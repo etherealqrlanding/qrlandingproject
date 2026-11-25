@@ -153,6 +153,7 @@ export const api = {
     bookingHorizon: () => request<{ months: number | null }>('/api/settings/booking-horizon'),
     exchangeRate: () => request<{ rate: number }>('/api/settings/exchange-rate'),
     whatsapp: () => request<{ number: string | null }>('/api/settings/whatsapp'),
+    paymentMethods: () => request<{ card: boolean; pix: boolean; card_primary: string | null; card_fallback: string | null }>('/api/settings/payment-methods', { cache: 'no-store' }),
   },
   status: {
     maintenance: () => request<{ maintenance: boolean }>('/health/status'),

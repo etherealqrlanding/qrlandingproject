@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getProductBySlug, listCategories, listProducts } from '../repos/catalog.js';
 import { pool } from '../db.js';
-import { getSameDayCutoff, getExchangeRate, getSupportWhatsapp, getBookingHorizonMonths } from '../services/settings.js';
+import { getSameDayCutoff, getExchangeRate, getSupportWhatsapp, getBookingHorizonMonths, getPaymentSwitches } from '../services/settings.js';
+import { toPublicView } from '../services/paymentMethodsLogic.js';
 import { getAbout, getFaq, getTerms } from '../services/content.js';
 
 export const catalogRouter = Router();
@@ -137,6 +138,14 @@ catalogRouter.get('/settings/whatsapp', async (_req, res, next) => {
   try {
     const number = await getSupportWhatsapp();
     res.json({ data: { number } });
+  } catch (err) { next(err); }
+});
+
+// Medios de pago online prendidos — endpoint público (solo lectura). La web arma los botones y
+// los textos con esto; el servidor igual lo vuelve a validar al cobrar.
+catalogRouter.get('/settings/payment-methods', async (_req, res, next) => {
+  try {
+    res.json({ data: toPublicView(await getPaymentSwitches()) });
   } catch (err) { next(err); }
 });
 

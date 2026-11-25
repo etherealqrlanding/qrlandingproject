@@ -15,7 +15,7 @@ import {
   mapNauttStatusToOrderStatus,
   NauttError,
 } from '../services/nautt.js';
-import { getExchangeRate, getBaseExchangeRate, convertUsdToArs, getSameDayCutoff } from '../services/settings.js';
+import { getExchangeRate, getBaseExchangeRate, convertUsdToArs, getSameDayCutoff, isOnlineMethodEnabled } from '../services/settings.js';
 import {
   createPendingOrder,
   createOrderFromHold,
@@ -116,6 +116,12 @@ async function prepareCheckoutHold(
   // admin de la plataforma, nunca el propio vendedor (ver sellers.card_enabled).
   if (!sellerCheck[0].card_enabled) {
     return { ok: false, status: 403, body: { error: 'CARD_DISABLED' } };
+  }
+  // Interruptor GLOBAL del medio (panel admin → Medios de pago). Solo frena cobros NUEVOS:
+  // los webhooks y la sincronización de pagos ya en curso siguen funcionando aunque el medio
+  // se apague, para no dejar pagos aprobados sin confirmar.
+  if (!(await isOnlineMethodEnabled(paymentMethod))) {
+    return { ok: false, status: 403, body: { error: 'PAYMENT_METHOD_DISABLED', method: paymentMethod } };
   }
 
   // 1) Cargar option + product (precios autoritativos del backend)
@@ -392,6 +398,7 @@ checkoutRouter.post('/orders/:publicId/pix-refresh', checkoutLimiter, async (req
     const hold = await findHoldById(publicId);
     if (!hold) return res.status(404).json({ error: 'Not found' });
     if (hold.payment_method !== 'pix') return res.status(400).json({ error: 'La orden no es de PIX' });
+    if (!(await isOnlineMethodEnabled('pix'))) return res.status(403).json({ error: 'PAYMENT_METHOD_DISABLED', method: 'pix' });
 
     const availCheck = await checkHoldStillAvailableIfExpired(hold);
     if (!availCheck.ok) return res.status(409).json({ error: availCheck.message });
@@ -442,6 +449,7 @@ checkoutRouter.post('/orders/:publicId/mp-refresh', checkoutLimiter, async (req,
     const hold = await findHoldById(publicId);
     if (!hold) return res.status(404).json({ error: 'Not found' });
     if (hold.payment_method !== 'mercadopago') return res.status(400).json({ error: 'La orden no es de Mercado Pago' });
+    if (!(await isOnlineMethodEnabled('mercadopago'))) return res.status(403).json({ error: 'PAYMENT_METHOD_DISABLED', method: 'mercadopago' });
 
     const availCheck = await checkHoldStillAvailableIfExpired(hold);
     if (!availCheck.ok) return res.status(409).json({ error: availCheck.message });

@@ -40,14 +40,19 @@ interface Props {
   // (sellers.card_enabled). Default true: es el medio por defecto mientras se
   // resuelve el sellerInfo o si no hay ref cargado todavía.
   showCard?: boolean;
+  // Solo PIX prendido (tarjeta apagada): el primer beneficio no puede hablar de tarjeta.
+  showPix?: boolean;
 }
 
-export default function PlatformShowcase({ showCard = true }: Props) {
+export default function PlatformShowcase({ showCard = true, showPix = false }: Props) {
   const { t } = useTranslation();
   const benefits = t('platform.benefits', { returnObjects: true }) as Benefit[];
   // El primer beneficio menciona "pagos con tarjeta" -- si esta cuenta no la tiene
   // habilitada, no podemos prometer un medio de pago que después no va a estar.
-  const displayBenefits = showCard ? benefits : [
+  const displayBenefits = showCard ? benefits : showPix ? [
+    { title: benefits[0].title, desc: t('platform.benefit_pix_only_desc') },
+    ...benefits.slice(1),
+  ] : [
     { title: t('platform.benefit_cash_only_title'), desc: t('platform.benefit_cash_only_desc') },
     ...benefits.slice(1),
   ];

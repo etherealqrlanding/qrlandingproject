@@ -8,6 +8,7 @@ import HeroSlideshow from '../components/HeroSlideshow';
 import QuickSelect from '../components/QuickSelect';
 import PaymentMethods from '../components/PaymentMethods';
 import PlatformShowcase from '../components/PlatformShowcase';
+import { useOnlinePayments } from '../lib/usePaymentMethods';
 import ShareButton from '../components/ShareButton';
 import Reveal from '../components/Reveal';
 import { api, type SellerPublicInfo } from '../lib/api';
@@ -72,7 +73,7 @@ export default function Home() {
   const steps = t('hero.steps', { returnObjects: true }) as HeroStep[];
   // Mismo criterio que ProductPage: tarjeta es el medio por defecto (arranca mostrado
   // mientras carga sellerInfo), efectivo es la excepción (arranca oculto).
-  const showCardMethods = sellerInfo?.card_enabled !== false;
+  const { cardOn, pixOn } = useOnlinePayments(sellerInfo?.card_enabled);
   const showCashMethod = sellerInfo?.is_permanent === true;
 
   useEffect(() => {
@@ -224,7 +225,7 @@ export default function Home() {
             />
           </div>
 
-          <PaymentMethods variant="compact" className="mt-6" showCash={showCashMethod} showCard={showCardMethods} />
+          <PaymentMethods variant="compact" className="mt-6" showCash={showCashMethod} showCard={cardOn} showPix={pixOn} />
 
           {/* Cómo funciona: guía para el cliente que recién llega por el QR del vendedor */}
           <Reveal className="mt-16 w-full text-left rounded-2xl border border-gold/15 bg-ink-soft/40 p-6 md:p-8">
@@ -296,7 +297,7 @@ export default function Home() {
       </Reveal>
 
       <Reveal>
-        <PlatformShowcase showCard={showCardMethods} />
+        <PlatformShowcase showCard={cardOn} showPix={pixOn} />
       </Reveal>
     </>
   );

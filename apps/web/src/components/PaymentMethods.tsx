@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { payKey } from '../lib/paymentCopy';
 
 function PixIcon({ className }: { className?: string }) {
   return (
@@ -44,9 +45,11 @@ interface PaymentMethodsProps {
   /** Este vendedor tiene habilitado el cobro en efectivo (sellers.is_permanent) —
    * suma el badge de Efectivo. Default false: la mayoría de los perfiles no lo ofrece. */
   showCash?: boolean;
-  /** Tarjeta (Mercado Pago + Pix) habilitada para esta cuenta (sellers.card_enabled).
+  /** Tarjeta habilitada para esta cuenta Y prendida globalmente (admin → Medios de pago).
    * Default true: es el medio por defecto, casi ninguna cuenta lo tiene apagado. */
   showCard?: boolean;
+  /** PIX habilitado para esta cuenta Y prendido globalmente. Si no se pasa, sigue a showCard. */
+  showPix?: boolean;
 }
 
 /**
@@ -55,8 +58,10 @@ interface PaymentMethodsProps {
  * muestra "Tarjeta" en vez de la marca Mercado Pago para que un turista de
  * cualquier país entienda de inmediato que puede pagar con su tarjeta.
  */
-export default function PaymentMethods({ variant = 'compact', className = '', showCash = false, showCard = true }: PaymentMethodsProps) {
+export default function PaymentMethods({ variant = 'compact', className = '', showCash = false, showCard = true, showPix }: PaymentMethodsProps) {
   const { t } = useTranslation();
+  const pix = showPix ?? showCard;
+  const noteKey = payKey('payment_methods.currency_note', { cardOn: showCard, pixOn: pix });
 
   if (variant === 'detailed') {
     return (
@@ -78,7 +83,7 @@ export default function PaymentMethods({ variant = 'compact', className = '', sh
               <span>{t('payment_methods.card_brands')}</span>
             </span>
           )}
-          {showCard && (
+          {pix && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#32BCAD]/30 bg-[#32BCAD]/10 px-2.5 py-1 text-[11px] font-medium text-[#5fd9cb]">
               <PixIcon className="h-3 w-3" />
               PIX
@@ -113,6 +118,10 @@ export default function PaymentMethods({ variant = 'compact', className = '', sh
               <b className="font-medium text-cream/80">{t('payment_methods.card_label')}</b>
               <span className="hidden sm:inline text-cream/40">· {t('payment_methods.mp_types_short')}</span>
             </span>
+          </>
+        )}
+        {pix && (
+          <>
             <span aria-hidden className="hidden sm:block h-5 w-px bg-cream/15" />
             <span className="inline-flex items-center gap-2">
               <PixIcon className="h-5 w-5 text-[#5fd9cb]" />
@@ -122,7 +131,7 @@ export default function PaymentMethods({ variant = 'compact', className = '', sh
           </>
         )}
       </div>
-      <p className="mt-2 text-center text-xs text-cream/40">{t(showCard ? 'payment_methods.currency_note_card' : 'payment_methods.currency_note_cash_only')}</p>
+      <p className="mt-2 text-center text-xs text-cream/40">{t(noteKey)}</p>
     </div>
   );
 }

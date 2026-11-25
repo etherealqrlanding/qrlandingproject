@@ -18,6 +18,8 @@ import NumberStepper from '../components/NumberStepper';
 import { computeBookingTotals, round2, transferPriceRange } from '../lib/pricing';
 import { buildHouseScheduleSummary } from '../lib/schedule';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
+import { useOnlinePayments } from '../lib/usePaymentMethods';
+import { payKey, howToBookStep3 } from '../lib/paymentCopy';
 
 // Convierte un link normal de YouTube (watch?v=, youtu.be/, shorts/) a su URL de embed.
 // Devuelve null si no se pudo reconocer el formato (el video simplemente no se muestra).
@@ -91,8 +93,10 @@ export default function ProductPage() {
   // Si la cuenta no tiene tarjeta habilitada (sellers.card_enabled = false), el único
   // medio que le queda es pago manual -- evita abrir el checkout con Mercado Pago
   // preseleccionado cuando esa opción ni se va a mostrar.
-  const defaultPaymentMethod: 'mercadopago' | 'cash' = sellerInfo?.card_enabled === false ? 'cash' : 'mercadopago';
-  const showCardMethods = sellerInfo?.card_enabled !== false;
+  // También respeta los interruptores globales (admin → Medios de pago): si tarjeta está
+  // apagada se preselecciona PIX, y si no queda ningún medio online, pago manual.
+  const { cardOn, pixOn } = useOnlinePayments(sellerInfo?.card_enabled);
+  const defaultPaymentMethod: 'mercadopago' | 'pix' | 'cash' = cardOn ? 'mercadopago' : pixOn ? 'pix' : 'cash';
   const showCashMethod = sellerInfo?.is_permanent === true;
 
   useEffect(() => {
@@ -212,7 +216,7 @@ export default function ProductPage() {
             <h2 className="font-display text-3xl text-cream">{t('product.options_title')}</h2>
             <p className="mt-2 text-cream/60 text-sm">{t('product.options_subtitle')}</p>
 
-            <HowToBookCard showCard={showCardMethods} showCash={showCashMethod} />
+            <HowToBookCard cardOn={cardOn} pixOn={pixOn} showCash={showCashMethod} />
 
             <div className="mt-6 grid gap-4">
               {product.options.map((opt, i) => (
@@ -799,16 +803,12 @@ function OptionCard({
 
 // Card de incentivo al lado del título de opciones — 3 pasos simples para bajar
 // la fricción de reservar justo donde el cliente está por elegir una opción.
-function HowToBookCard({ showCard, showCash }: { showCard: boolean; showCash: boolean }) {
-  const { t } = useTranslation();
+function HowToBookCard({ cardOn, pixOn, showCash }: { cardOn: boolean; pixOn: boolean; showCash: boolean }) {
+  const { t, i18n } = useTranslation();
   // El paso 3 depende de qué medios tiene habilitados esta cuenta puntual
   // (sellers.card_enabled / is_permanent) -- nunca hay que nombrar un medio que
   // después no aparece como opción real en el selector de pago.
-  const step3Key = showCard && showCash
-    ? 'product.how_to_book_step3_card_cash'
-    : showCard
-      ? 'product.how_to_book_step3_card_only'
-      : 'product.how_to_book_step3_cash_only';
+  const step3Text = howToBookStep3(t, i18n.language, { cardOn, pixOn }, showCash);
   return (
     <div className="mt-5 rounded-lg border border-gold/20 bg-gold/5 p-4 sm:p-5">
       <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-0 sm:divide-x sm:divide-gold/15">
@@ -818,7 +818,7 @@ function HowToBookCard({ showCard, showCash }: { showCard: boolean; showCash: bo
               {step}
             </span>
             <span className="text-sm text-cream/75 leading-snug">
-              {t(step === 3 ? step3Key : `product.how_to_book_step${step}`)}
+              {step === 3 ? step3Text : t(`product.how_to_book_step${step}`)}
             </span>
           </div>
         ))}
@@ -957,10 +957,13 @@ function BookingSummary({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [option?.id]);
 
+  // Hook antes del return temprano. Combina la cuenta del vendedor con los interruptores globales.
+  const { cardOn, pixOn, anyOnline } = useOnlinePayments(sellerInfo?.card_enabled);
+
   if (!option) return null;
 
   const showCash = sellerInfo?.is_permanent === true;
-  const showCard = sellerInfo?.card_enabled !== false;
+  const showCard = anyOnline;
   const showChildPrice = option.price_child_usd != null;
   const showTransferRow = option.transfer_mode !== 'none';
   const urgentDayLabel = urgentDay
@@ -1038,11 +1041,11 @@ function BookingSummary({
 
       <div className="mt-3 rounded-lg bg-gold/5 border border-gold/15 px-2.5 py-2 flex gap-2 items-start">
         <span className="text-gold-soft text-sm shrink-0 leading-none mt-0.5">💱</span>
-        <p className="text-[11px] text-cream/60 leading-snug">{t(showCard ? 'product.currency_notice_card' : 'product.currency_notice_cash_only')}</p>
+        <p className="text-[11px] text-cream/60 leading-snug">{t(payKey('product.currency_notice', { cardOn, pixOn }))}</p>
       </div>
 
       <div className="mt-3 space-y-1.5">
-        {showCard && (
+        {cardOn && (
           <button
             type="button"
             disabled={preview.capacityBlocked}
@@ -1053,7 +1056,7 @@ function BookingSummary({
             {showCash ? t('checkout.pay_with_mp') : t('product.book_cta')}
           </button>
         )}
-        {showCard && (
+        {pixOn && (
           <button
             type="button"
             disabled={preview.capacityBlocked}
@@ -1074,7 +1077,7 @@ function BookingSummary({
             {t('checkout.pay_with_seller')}
           </button>
         )}
-        <p className="mt-1 text-xs text-cream/40 text-center">{t(showCard ? 'product.secure_payment_card' : 'product.secure_payment_cash_only')}</p>
+        <p className="mt-1 text-xs text-cream/40 text-center">{t(payKey('product.secure_payment', { cardOn, pixOn }))}</p>
       </div>
     </div>
   );

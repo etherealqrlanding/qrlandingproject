@@ -9,6 +9,7 @@ import NumberStepper from '../NumberStepper';
 import SimpleSelect from '../SimpleSelect';
 import { computeBookingTotals, transferPriceRange, transferUnitPrice, round2 } from '../../lib/pricing';
 import { zoneForHotel } from '../../lib/hotels';
+import { useOnlinePayments } from '../../lib/usePaymentMethods';
 
 // Núcleo del formulario de reserva manual: datos del pasajero, disponibilidad en vivo,
 // cálculo de precios, traslado y método de pago. Lo comparten el portal de vendedores
@@ -52,9 +53,18 @@ export default function BookingForm({
   option, childrenAgeLabel, infantAgeLabel, allowCash, allowCard, contextBanner, submitLabels, submitting, externalError, initialDate, initialAdults, initialChildren, onValidSubmit,
 }: BookingFormProps) {
   const [localError, setLocalError] = useState<string | null>(null);
+  // `allowCard` es lo que permite la cuenta del vendedor; se cruza con los interruptores
+  // globales del admin (Medios de pago) para saber qué botones mostrar de verdad.
+  const { cardOn, pixOn, anyOnline } = useOnlinePayments(allowCard);
   const [paymentMethod, setPaymentMethod] = useState<'mercadopago' | 'cash' | 'pix'>(
-    allowCash ? 'cash' : (allowCard ? 'mercadopago' : 'cash'),
+    allowCash ? 'cash' : (cardOn ? 'mercadopago' : pixOn ? 'pix' : 'cash'),
   );
+  // Si el medio elegido se apaga (cambió el interruptor global), pasa a uno disponible.
+  useEffect(() => {
+    if ((paymentMethod === 'mercadopago' && !cardOn) || (paymentMethod === 'pix' && !pixOn)) {
+      setPaymentMethod(allowCash ? 'cash' : cardOn ? 'mercadopago' : pixOn ? 'pix' : 'cash');
+    }
+  }, [paymentMethod, cardOn, pixOn, allowCash]);
   const [cutoffTime, setCutoffTime] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   // 'none' no tiene traslado. 'optional' arranca en "No" (el pasajero decide si lo
@@ -435,7 +445,7 @@ export default function BookingForm({
         {/* Método de pago */}
         <div className="rounded-lg border border-gold/15 bg-ink/30 p-4 space-y-2">
           <p className="text-xs uppercase tracking-widest text-gold-soft">Forma de pago</p>
-          {!allowCash && allowCard && (
+          {!allowCash && allowCard && anyOnline && (
             <div className="rounded-md border border-bordeaux-light/30 bg-bordeaux-deep/20 px-3 py-2 text-xs text-bordeaux-light">
               Este recomendador solo tiene habilitado el pago online. El cobro en efectivo requiere autorización especial.
             </div>
@@ -445,7 +455,7 @@ export default function BookingForm({
               Este recomendador no tiene habilitado el cobro con tarjeta. Solo se puede cargar pago manual.
             </div>
           )}
-          <div className={`grid gap-2 ${(allowCash ? 1 : 0) + (allowCard ? 2 : 0) >= 3 ? 'grid-cols-1 sm:grid-cols-3' : (allowCash ? 1 : 0) + (allowCard ? 2 : 0) === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+          <div className={`grid gap-2 ${(allowCash ? 1 : 0) + (cardOn ? 1 : 0) + (pixOn ? 1 : 0) >= 3 ? 'grid-cols-1 sm:grid-cols-3' : (allowCash ? 1 : 0) + (cardOn ? 1 : 0) + (pixOn ? 1 : 0) === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
             {allowCash && (
               <button
                 type="button"
@@ -460,7 +470,7 @@ export default function BookingForm({
                 <span className="text-xs opacity-70">Efectivo en el momento</span>
               </button>
             )}
-            {allowCard && (
+            {cardOn && (
               <button
                 type="button"
                 onClick={() => setPaymentMethod('mercadopago')}
@@ -474,7 +484,7 @@ export default function BookingForm({
                 <span className="text-xs opacity-70">Visa / Mastercard / Amex</span>
               </button>
             )}
-            {allowCard && (
+            {pixOn && (
               <button
                 type="button"
                 onClick={() => setPaymentMethod('pix')}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminSetting } from '../../lib/adminApi';
 import { SELLER_KINDS } from '../../lib/sellerKinds';
+import PaymentMethodsSection from './sections/PaymentMethodsSection';
 
 // Preview en vivo del tipo de cambio con markup mientras el admin edita el %, sin
 // esperar a guardar -- solo para mostrar, el cálculo real lo hace el backend al guardar.
@@ -662,6 +663,8 @@ export default function SettingsPage() {
           setArchiveRetention(res.days);
         }}
       />
+
+      <PaymentMethodsSection />
 
       {/* Modo mantenimiento */}
       <header>

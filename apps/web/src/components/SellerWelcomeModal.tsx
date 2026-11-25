@@ -4,6 +4,8 @@ import { api, ApiError, type SellerPublicInfo } from '../lib/api';
 import { clearRef } from '../lib/referral';
 import { SELLER_KINDS, sellerKindIcon } from '../lib/sellerKinds';
 import PaymentMethods from './PaymentMethods';
+import { useOnlinePayments } from '../lib/usePaymentMethods';
+import { howToBookStep3 } from '../lib/paymentCopy';
 
 interface Props {
   code: string;
@@ -11,8 +13,9 @@ interface Props {
 }
 
 export default function SellerWelcomeModal({ code, onClose }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [info, setInfo] = useState<SellerPublicInfo | null>(null);
+  const { cardOn, pixOn } = useOnlinePayments(info?.card_enabled);
   const [failed, setFailed] = useState(false);
   const [inactive, setInactive] = useState(false);
   const backdropRef = useRef<HTMLDivElement>(null);
@@ -169,11 +172,7 @@ export default function SellerWelcomeModal({ code, onClose }: Props) {
                   // esta cuenta puntual (is_permanent/card_enabled), o termina prometiendo
                   // un medio de pago que después no aparece como opción real.
                   const stepText = key === 'step3'
-                    ? t(info.card_enabled && info.is_permanent
-                        ? 'product.how_to_book_step3_card_cash'
-                        : info.card_enabled
-                          ? 'product.how_to_book_step3_card_only'
-                          : 'product.how_to_book_step3_cash_only')
+                    ? howToBookStep3(t, i18n.language, { cardOn, pixOn }, info.is_permanent)
                     : t(`seller_welcome.steps.${profileKey}.${key}`);
                   return (
                     <div key={key} className="flex items-center gap-2.5">
@@ -188,7 +187,7 @@ export default function SellerWelcomeModal({ code, onClose }: Props) {
 
               {/* Medios de pago — efectivo solo si este vendedor lo tiene habilitado
                   (flag real is_permanent; el perfil solo lo sugiere en el admin). */}
-              <PaymentMethods variant="detailed" className="mb-4" showCash={info.is_permanent} showCard={info.card_enabled} />
+              <PaymentMethods variant="detailed" className="mb-4" showCash={info.is_permanent} showCard={cardOn} showPix={pixOn} />
 
               {/* CTA */}
               <button

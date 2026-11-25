@@ -13,6 +13,8 @@ import NumberStepper from './NumberStepper';
 import SimpleSelect from './SimpleSelect';
 import { computeBookingTotals, transferPriceRange, transferUnitPrice, round2 } from '../lib/pricing';
 import { zoneForHotel } from '../lib/hotels';
+import { useOnlinePayments } from '../lib/usePaymentMethods';
+import { payKey } from '../lib/paymentCopy';
 
 interface Props {
   product: ProductDetail;
@@ -61,12 +63,21 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage;
   const exchangeRate = useExchangeRate();
+  // `showCard` es lo que permite la cuenta del vendedor; acá se cruza con los interruptores
+  // globales del admin (Medios de pago) para saber qué botones mostrar de verdad.
+  const { cardOn, pixOn, refresh: refreshPayments } = useOnlinePayments(showCard);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const storedRef = getStoredRef();
   const [paymentMethod, setPaymentMethod] = useState<'mercadopago' | 'cash' | 'pix'>(
-    initialPaymentMethod ?? (showCard ? 'mercadopago' : 'cash'),
+    initialPaymentMethod ?? (cardOn ? 'mercadopago' : pixOn ? 'pix' : 'cash'),
   );
+  // Si el medio elegido se apaga (cambió el interruptor global), pasa al que quede disponible.
+  useEffect(() => {
+    if ((paymentMethod === 'mercadopago' && !cardOn) || (paymentMethod === 'pix' && !pixOn)) {
+      setPaymentMethod(cardOn ? 'mercadopago' : pixOn ? 'pix' : 'cash');
+    }
+  }, [paymentMethod, cardOn, pixOn]);
   const [cutoffTime, setCutoffTime] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   // 'none' no tiene traslado, así que este estado no aplica. 'optional' arranca en
@@ -280,7 +291,13 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
       }
     } catch (err) {
       const message = err instanceof ApiError ? err.message : (err as Error).message;
-      setError(message);
+      if (message === 'PAYMENT_METHOD_DISABLED') {
+        // El admin apagó el medio mientras el cliente completaba el formulario.
+        refreshPayments();
+        setError(t('checkout.method_disabled'));
+      } else {
+        setError(message);
+      }
       setSubmitting(false);
     }
   };
@@ -482,7 +499,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
             </div>
             <div className="mt-4 pt-3 border-t border-gold/10 flex gap-2 items-start">
               <span className="text-gold-soft shrink-0 leading-none mt-0.5">💱</span>
-              <p className="text-xs text-cream/60 leading-relaxed">{t(showCard ? 'checkout.currency_notice_card' : 'checkout.currency_notice_cash_only')}</p>
+              <p className="text-xs text-cream/60 leading-relaxed">{t(payKey('checkout.currency_notice', { cardOn, pixOn }))}</p>
             </div>
           </div>
 
@@ -512,8 +529,8 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
               (típico en mobile, si no bajó hasta el final) igual pueda elegir acá. */}
           <div className="rounded-lg border border-gold/15 bg-ink/30 p-4 space-y-2">
             <p className="text-xs uppercase tracking-widest text-gold-soft">{t('checkout.payment_method')}</p>
-            <div className={`grid gap-2 ${(showCard ? 2 : 0) + (showCash ? 1 : 0) >= 3 ? 'grid-cols-1 sm:grid-cols-3' : (showCard ? 2 : 0) + (showCash ? 1 : 0) === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
-              {showCard && (
+            <div className={`grid gap-2 ${(cardOn ? 1 : 0) + (pixOn ? 1 : 0) + (showCash ? 1 : 0) >= 3 ? 'grid-cols-1 sm:grid-cols-3' : (cardOn ? 1 : 0) + (pixOn ? 1 : 0) + (showCash ? 1 : 0) === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+              {cardOn && (
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('mercadopago')}
@@ -526,7 +543,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
                   <span className="flex items-center gap-1.5 font-medium">{CreditCardIcon}{t('payment_methods.card_brands')}</span>
                 </button>
               )}
-              {showCard && (
+              {pixOn && (
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('pix')}

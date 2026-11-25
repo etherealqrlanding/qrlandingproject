@@ -1,4 +1,9 @@
 import { pool } from '../db.js';
+import { config } from '../config.js';
+import {
+  normalizeSwitches, validateSwitchChange,
+  type ConfiguredMap, type OnlineMethod, type PaymentSwitches,
+} from './paymentMethodsLogic.js';
 
 const RATE_KEY = 'exchange_rate_usd_ars';
 const RATE_DESCRIPTION = 'Tipo de cambio USD→ARS aplicado al cobrar con Mercado Pago.';
@@ -351,3 +356,54 @@ export function checkOperationWindow(
   return { blocked: true, message };
 }
 
+
+// ─── Medios de pago online (interruptores globales) ──────
+// El efectivo no está acá: es un permiso por vendedor (sellers.is_permanent).
+const PAYMENT_METHODS_KEY = 'payment_methods';
+const PAYMENT_CACHE_TTL_MS = 5_000;
+let paymentSwitchesCache: { value: PaymentSwitches; expiresAt: number } | null = null;
+
+export async function getPaymentSwitches(): Promise<PaymentSwitches> {
+  if (paymentSwitchesCache && paymentSwitchesCache.expiresAt > Date.now()) return paymentSwitchesCache.value;
+  const { rows } = await pool.query<{ value: unknown }>(
+    `SELECT value FROM settings WHERE key = $1 LIMIT 1`,
+    [PAYMENT_METHODS_KEY],
+  );
+  const value = normalizeSwitches(rows[0]?.value);
+  paymentSwitchesCache = { value, expiresAt: Date.now() + PAYMENT_CACHE_TTL_MS };
+  return value;
+}
+
+/** Qué medios tienen credenciales cargadas en el servidor (no dice si funcionan, solo si están). */
+export function getConfiguredPaymentMethods(): ConfiguredMap {
+  return {
+    mercadopago: Boolean(config.MP_ACCESS_TOKEN),
+    pix: Boolean(config.NAUTT_API_KEY),
+    // Payway todavía no está integrado: no se puede prender hasta la Fase 2.
+    payway: false,
+  };
+}
+
+export async function isOnlineMethodEnabled(method: OnlineMethod): Promise<boolean> {
+  return (await getPaymentSwitches())[method];
+}
+
+/** Guarda los interruptores validando las reglas. Devuelve el error en español o null si guardó. */
+export async function setPaymentSwitches(next: PaymentSwitches): Promise<string | null> {
+  paymentSwitchesCache = null;
+  const prev = await getPaymentSwitches();
+  const error = validateSwitchChange(prev, next, getConfiguredPaymentMethods());
+  if (error) return error;
+  await pool.query(
+    `INSERT INTO settings (key, value, description)
+     VALUES ($1, $2::jsonb, $3)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+    [
+      PAYMENT_METHODS_KEY,
+      JSON.stringify(next),
+      'Medios de pago online prendidos/apagados para todo el sitio (Mercado Pago, PIX, Payway).',
+    ],
+  );
+  paymentSwitchesCache = null;
+  return null;
+}

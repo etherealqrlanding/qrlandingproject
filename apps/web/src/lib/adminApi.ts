@@ -5,6 +5,15 @@ import type { OrderEvent } from './orderEvents';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000';
 
+export type PaymentMethodKey = 'mercadopago' | 'pix' | 'payway';
+export type PaymentSwitches = Record<PaymentMethodKey, boolean>;
+export interface AdminPaymentMethods {
+  switches: PaymentSwitches;
+  /** Si el servidor tiene las credenciales de cada medio (no dice si funcionan). */
+  configured: PaymentSwitches;
+  public: { card: boolean; pix: boolean; card_primary: 'mercadopago' | 'payway' | null; card_fallback: 'payway' | null };
+}
+
 export class AdminApiError extends Error {
   constructor(public status: number, message: string, public details?: unknown) {
     super(message);
@@ -1056,6 +1065,13 @@ export const adminApi = {
       request<{ enabled: boolean }>('/api/admin/settings/maintenance', {
         method: 'PUT',
         body: JSON.stringify({ enabled }),
+      }),
+    getPaymentMethods: () =>
+      request<AdminPaymentMethods>('/api/admin/settings/payment-methods'),
+    setPaymentMethods: (switches: PaymentSwitches) =>
+      request<AdminPaymentMethods>('/api/admin/settings/payment-methods', {
+        method: 'PUT',
+        body: JSON.stringify(switches),
       }),
   },
 };

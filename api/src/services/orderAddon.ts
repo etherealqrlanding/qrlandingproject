@@ -1,6 +1,7 @@
 import { pool } from '../db.js';
 import { config } from '../config.js';
 import { createPreference } from './mercadopago.js';
+import { isOnlineMethodEnabled } from './settings.js';
 import { computeOrderIncrease, type OrderIncreaseSnapshot } from './orderIncrease.js';
 import { createOrderAddon, setAddonPreferenceId } from '../repos/addons.js';
 import { logPaymentEvent, applyFreeOrderChange } from '../repos/orders.js';
@@ -102,6 +103,10 @@ export async function createAddonForOrder(params: {
   }
   if (row.status !== 'paid') {
     return { ok: false, httpStatus: 400, error: `Solo se pueden ampliar reservas pagadas. Estado actual: ${row.status}` };
+  }
+  // La ampliación genera un cobro NUEVO con Mercado Pago: respeta el interruptor global.
+  if (!(await isOnlineMethodEnabled('mercadopago'))) {
+    return { ok: false, httpStatus: 403, error: 'El cobro con tarjeta está desactivado en este momento. Probá de nuevo más tarde o coordiná el pago de la ampliación con el administrador.' };
   }
 
   const addTransfer = Boolean(params.addTransfer) && row.transfer_qty === 0;

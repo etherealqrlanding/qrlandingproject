@@ -96,6 +96,7 @@
     ],
     "benefit_cash_only_title": "Reservas 100% seguras",
     "benefit_cash_only_desc": "Confirmação criptografada em cada reserva. O pagamento em dinheiro é combinado diretamente com seu recomendador.",
+    "benefit_pix_only_desc": "Pagamentos protegidos com PIX e confirmação criptografada em cada reserva.",
     "cta": "Reserve sua noite de tango"
   },
   "shows": {
@@ -122,8 +123,6 @@
     "how_to_book_title": "Como reservar",
     "how_to_book_step1": "Escolha a opção que mais gostar",
     "how_to_book_step2": "Verifique a disponibilidade e escolha o dia",
-    "how_to_book_step3_card_cash": "Pague com cartão, PIX ou dinheiro",
-    "how_to_book_step3_card_only": "Pague com cartão ou PIX",
     "how_to_book_step3_cash_only": "Pague em dinheiro ao recomendador",
     "how_to_book_note": "Confirmação imediata por e-mail",
     "per_adult": "por adulto",
@@ -173,6 +172,11 @@
     "error": "Não foi possível carregar este serviço",
     "currency_notice_card": "Com cartão, a cobrança é processada em pesos argentinos (ARS); com PIX, em reais (BRL). Os preços em USD são de referência e convertidos pela taxa de câmbio vigente.",
     "currency_notice_cash_only": "Os preços em USD são de referência. O valor final em dinheiro é combinado diretamente com seu recomendador.",
+    "how_to_book_step3_pay": "Pague com {{methods}}",
+    "secure_payment_card_only": "Pagamento 100% seguro: cartão (crédito, débito ou saldo em conta) em pesos.",
+    "secure_payment_pix_only": "Pagamento 100% seguro com PIX, em reais.",
+    "currency_notice_card_only": "A cobrança com cartão é processada em pesos argentinos (ARS). Os preços em USD são de referência e convertidos pela taxa de câmbio vigente.",
+    "currency_notice_pix_only": "A cobrança com PIX é processada em reais (BRL). Os preços em USD são de referência e convertidos pela taxa de câmbio vigente.",
     "ars_estimate": "≈ ARS {{amount}} (est.)"
   },
   "checkout": {
@@ -224,6 +228,9 @@
     "capacity_max_reached": "Capacidade máxima atingida para esta data",
     "currency_notice_card": "Os preços são exibidos em dólares (USD) como referência. Com cartão, a cobrança é processada em pesos argentinos (ARS); com PIX, em reais (BRL). O valor na moeda local é estimado até a confirmação do pagamento.",
     "currency_notice_cash_only": "Os preços são exibidos em dólares (USD) como referência. O valor final em dinheiro é combinado diretamente com seu recomendador.",
+    "currency_notice_card_only": "Os preços são exibidos em dólares (USD) como referência. Com cartão, a cobrança é processada em pesos argentinos (ARS). O valor na moeda local é estimado até a confirmação do pagamento.",
+    "currency_notice_pix_only": "Os preços são exibidos em dólares (USD) como referência. Com PIX, a cobrança é processada em reais (BRL). O valor na moeda local é estimado até a confirmação do pagamento.",
+    "method_disabled": "Esse meio de pagamento não está mais disponível. Escolha outro para continuar.",
     "ars_estimate": "≈ ARS {{amount}} (estimado pela taxa atual)"
   },
   "return": {
@@ -255,6 +262,10 @@
     "secure_note": "Pagamentos 100% seguros",
     "currency_note_card": "Os preços são exibidos em USD como referência. A cobrança é processada em pesos argentinos (ARS) com cartão, ou em reais (BRL) com PIX.",
     "currency_note_cash_only": "Os preços são exibidos em USD como referência. O pagamento em dinheiro é combinado diretamente com seu recomendador.",
+    "name_card": "cartão",
+    "name_cash": "dinheiro",
+    "currency_note_card_only": "Os preços são exibidos em USD como referência. A cobrança é processada em pesos argentinos (ARS) com cartão.",
+    "currency_note_pix_only": "Os preços são exibidos em USD como referência. A cobrança é processada em reais (BRL) com PIX.",
     "mp_credit": "Crédito",
     "mp_debit": "Débito",
     "mp_wallet": "Saldo em conta",

@@ -26,7 +26,7 @@ import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment,
 import { addConnection, removeConnection } from '../../services/sseNotifier.js';
 import { createPreference } from '../../services/mercadopago.js';
 import { createPixCharge } from '../../services/nautt.js';
-import { getExchangeRate, getBaseExchangeRate, getExchangeRateMode, convertUsdToArs, getModifyWindow, getCancelWindow, getSameDayCutoff, getArchiveRetentionDays, checkOperationWindow, getSellerKindBaseCommission } from '../../services/settings.js';
+import { getExchangeRate, getBaseExchangeRate, getExchangeRateMode, convertUsdToArs, getModifyWindow, getCancelWindow, getSameDayCutoff, getArchiveRetentionDays, checkOperationWindow, getSellerKindBaseCommission, isOnlineMethodEnabled } from '../../services/settings.js';
 import { computeEffectiveCommissionPercentForCatalog, NULL_KIND_BUCKET } from '../../services/commission.js';
 import { createPendingOrder, setOrderPreferenceId, setOrderPixCharge, logPaymentEvent, applyOrderReduction, listSellerArchive, restoreFromSellerArchive, archiveBySeller, ConcurrentModificationError, updateTransferHotel } from '../../repos/orders.js';
 import { getSellerFaq } from '../../services/content.js';
@@ -437,6 +437,12 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
     if ((input.payment_method === 'mercadopago' || input.payment_method === 'pix') && !seller.card_enabled) {
       return res.status(403).json({
         error: 'Tu perfil no tiene habilitado el cobro con tarjeta. Usá pago manual para procesar la reserva.',
+      });
+    }
+    // Interruptor global del medio, que maneja el admin de la plataforma.
+    if ((input.payment_method === 'mercadopago' || input.payment_method === 'pix') && !(await isOnlineMethodEnabled(input.payment_method))) {
+      return res.status(403).json({
+        error: 'Ese medio de pago está desactivado en este momento. Elegí otro para procesar la reserva.',
       });
     }
 

@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../db.js';
-import { getExchangeRate, setExchangeRate, getExchangeRateMode, setExchangeRateMode, setExchangeRateFromAuto, getExchangeRateMarkupPercent, setExchangeRateMarkupPercent, getSameDayCutoff, setSameDayCutoff, getBookingHorizonMonths, setBookingHorizonMonths, getModifyWindow, setModifyWindow, getCancelWindow, setCancelWindow, getMaintenanceMode, setMaintenanceMode, getArchiveRetentionDays, setArchiveRetentionDays, getSupportWhatsapp, setSupportWhatsapp, getSellerKindBaseCommission, setSellerKindBaseCommission } from '../../services/settings.js';
+import { getExchangeRate, setExchangeRate, getExchangeRateMode, setExchangeRateMode, setExchangeRateFromAuto, getExchangeRateMarkupPercent, setExchangeRateMarkupPercent, getSameDayCutoff, setSameDayCutoff, getBookingHorizonMonths, setBookingHorizonMonths, getModifyWindow, setModifyWindow, getCancelWindow, setCancelWindow, getMaintenanceMode, setMaintenanceMode, getArchiveRetentionDays, setArchiveRetentionDays, getSupportWhatsapp, setSupportWhatsapp, getSellerKindBaseCommission, setSellerKindBaseCommission, getPaymentSwitches, setPaymentSwitches, getConfiguredPaymentMethods } from '../../services/settings.js';
+import { toPublicView } from '../../services/paymentMethodsLogic.js';
 import { fetchOficialVentaRate } from '../../services/exchangeRateSync.js';
 import { getAbout, setAbout, getFaq, setFaq, getSellerFaq, setSellerFaq, getTerms, setTerms } from '../../services/content.js';
 import { ALL_COMMISSION_KIND_KEYS } from '../../services/commission.js';
@@ -12,6 +13,35 @@ adminSettingsRouter.get('/', async (_req, res, next) => {
   try {
     const { rows } = await pool.query(`SELECT key, value, description, updated_at FROM settings ORDER BY key`);
     res.json({ data: rows });
+  } catch (err) { next(err); }
+});
+
+// ─── Medios de pago online: interruptores globales ───
+const paymentSwitchesSchema = z.object({
+  mercadopago: z.boolean(),
+  pix: z.boolean(),
+  payway: z.boolean(),
+});
+
+async function paymentMethodsResponse() {
+  const switches = await getPaymentSwitches();
+  return { switches, configured: getConfiguredPaymentMethods(), public: toPublicView(switches) };
+}
+
+adminSettingsRouter.get('/payment-methods', async (_req, res, next) => {
+  try {
+    res.json({ data: await paymentMethodsResponse() });
+  } catch (err) { next(err); }
+});
+
+adminSettingsRouter.put('/payment-methods', async (req, res, next) => {
+  try {
+    const parsed = paymentSwitchesSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+    const error = await setPaymentSwitches(parsed.data);
+    if (error) return res.status(400).json({ error });
+    console.info(`[payment-methods] ${req.admin?.email ?? '?'} cambió los medios de pago: ${JSON.stringify(parsed.data)}`);
+    res.json({ data: await paymentMethodsResponse() });
   } catch (err) { next(err); }
 });
 

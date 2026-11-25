@@ -12,7 +12,7 @@ import { recomputeCashCommission } from '../../services/orderCommission.js';
 import { createAddonForOrder, createCashAddonForOrder } from '../../services/orderAddon.js';
 import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder } from '../../repos/addons.js';
 import { syncOrderWithMp } from '../checkout.js';
-import { getModifyWindow, getCancelWindow, checkOperationWindow, getExchangeRate, getBaseExchangeRate, convertUsdToArs } from '../../services/settings.js';
+import { getModifyWindow, getCancelWindow, checkOperationWindow, getExchangeRate, getBaseExchangeRate, convertUsdToArs, isOnlineMethodEnabled } from '../../services/settings.js';
 import { checkAvailabilityTxLocked, checkSingleDateAvailability } from '../../repos/availability.js';
 import { createOrderReducedByAdminNotification, createCashAddonCreatedByAdminNotification, createOrderCreatedByAdminNotification } from '../../repos/notifications.js';
 import { config } from '../../config.js';
@@ -89,6 +89,12 @@ adminOrdersRouter.post('/', async (req, res, next) => {
     if ((input.payment_method === 'mercadopago' || input.payment_method === 'pix') && !seller.card_enabled) {
       return res.status(403).json({
         error: 'Ese recomendador no tiene habilitado el cobro con tarjeta. Usá pago manual para esta reserva.',
+      });
+    }
+    // Interruptor global del medio (Ajustes → Medios de pago).
+    if ((input.payment_method === 'mercadopago' || input.payment_method === 'pix') && !(await isOnlineMethodEnabled(input.payment_method))) {
+      return res.status(403).json({
+        error: 'Ese medio de pago está desactivado en este momento (Ajustes → Medios de pago). Elegí otro para esta reserva.',
       });
     }
 

@@ -96,6 +96,7 @@
     ],
     "benefit_cash_only_title": "100% secure bookings",
     "benefit_cash_only_desc": "Encrypted confirmation on every booking. Cash payment is arranged directly with your recommender.",
+    "benefit_pix_only_desc": "Secure PIX payments, with encrypted confirmation on every booking.",
     "cta": "Book your tango night"
   },
   "shows": {
@@ -122,8 +123,6 @@
     "how_to_book_title": "How to book",
     "how_to_book_step1": "Pick the option you like best",
     "how_to_book_step2": "Check availability and pick a date",
-    "how_to_book_step3_card_cash": "Pay by card, PIX or cash",
-    "how_to_book_step3_card_only": "Pay by card or PIX",
     "how_to_book_step3_cash_only": "Pay in cash to your recommender",
     "how_to_book_note": "Instant confirmation by email",
     "per_adult": "per adult",
@@ -173,6 +172,11 @@
     "error": "We couldn't load this experience",
     "currency_notice_card": "By card, charges are processed in Argentine pesos (ARS); with PIX, in Brazilian reais (BRL). USD prices are for reference and are converted at the current exchange rate.",
     "currency_notice_cash_only": "USD prices are for reference. The final cash amount is arranged directly with your recommender.",
+    "how_to_book_step3_pay": "Pay with {{methods}}",
+    "secure_payment_card_only": "100% secure payment: card (credit, debit or account balance) in pesos.",
+    "secure_payment_pix_only": "100% secure payment with PIX, in reais.",
+    "currency_notice_card_only": "Card charges are processed in Argentine pesos (ARS). USD prices are for reference and are converted at the current exchange rate.",
+    "currency_notice_pix_only": "PIX charges are processed in Brazilian reais (BRL). USD prices are for reference and are converted at the current exchange rate.",
     "ars_estimate": "≈ ARS {{amount}} (est.)"
   },
   "checkout": {
@@ -224,6 +228,9 @@
     "capacity_max_reached": "Maximum capacity reached for this date",
     "currency_notice_card": "Prices are shown in US dollars (USD) as a reference. By card, the charge is processed in Argentine pesos (ARS); with PIX, in Brazilian reais (BRL). The local-currency amount is an estimate until the payment is confirmed.",
     "currency_notice_cash_only": "Prices are shown in US dollars (USD) as a reference. The final cash amount is arranged directly with your recommender.",
+    "currency_notice_card_only": "Prices are shown in US dollars (USD) as a reference. By card, the charge is processed in Argentine pesos (ARS). The local-currency amount is an estimate until the payment is confirmed.",
+    "currency_notice_pix_only": "Prices are shown in US dollars (USD) as a reference. With PIX, the charge is processed in Brazilian reais (BRL). The local-currency amount is an estimate until the payment is confirmed.",
+    "method_disabled": "That payment method is no longer available. Please choose another one to continue.",
     "ars_estimate": "≈ ARS {{amount}} (estimated at current rate)"
   },
   "return": {
@@ -255,6 +262,10 @@
     "secure_note": "100% secure payments",
     "currency_note_card": "Prices are shown in USD as a reference. Charges are processed in Argentine pesos (ARS) by card, or in Brazilian reais (BRL) with PIX.",
     "currency_note_cash_only": "Prices are shown in USD as a reference. Cash payment is arranged directly with your recommender.",
+    "name_card": "card",
+    "name_cash": "cash",
+    "currency_note_card_only": "Prices are shown in USD as a reference. Charges are processed in Argentine pesos (ARS) by card.",
+    "currency_note_pix_only": "Prices are shown in USD as a reference. Charges are processed in Brazilian reais (BRL) with PIX.",
     "mp_credit": "Credit",
     "mp_debit": "Debit",
     "mp_wallet": "Account balance",

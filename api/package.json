@@ -17,7 +17,8 @@
     "seed:faq": "tsx src/scripts/seed-faq.ts",
     "seed:menu-senor-tango": "tsx src/scripts/seed-menu-senor-tango.ts",
     "seed:menu-remaining": "tsx src/scripts/seed-menu-remaining-houses.ts",
-    "send:test-emails": "tsx src/scripts/send-test-emails.ts"
+    "send:test-emails": "tsx src/scripts/send-test-emails.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.4",
