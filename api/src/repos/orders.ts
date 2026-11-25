@@ -219,9 +219,9 @@ export async function createOrderFromHold(
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [holdId]);
 
     const { rows: holdRows } = await client.query<{
-      id: string; payment_method: string; expires_at: string; payload: CreateOrderInput;
+      id: string; payment_method: string; card_provider: string | null; expires_at: string; payload: CreateOrderInput;
     }>(
-      `SELECT id, payment_method, expires_at, payload FROM checkout_holds WHERE id = $1 FOR UPDATE`,
+      `SELECT id, payment_method, card_provider, expires_at, payload FROM checkout_holds WHERE id = $1 FOR UPDATE`,
       [holdId],
     );
     const hold = holdRows[0];
@@ -242,10 +242,10 @@ export async function createOrderFromHold(
          total_usd, total_ars, exchange_rate_used, commission_exchange_rate_used, currency,
          ref_code, payment_method, utm_source, utm_medium, utm_campaign,
          mp_payment_id, mp_payment_status, mp_payment_method, paid_at,
-         hold_expired_before_payment
+         hold_expired_before_payment, card_provider
        ) VALUES (
          $1::uuid, 'paid', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ARS', $11, $12, $13, $14, $15,
-         $16, $17, $18, NOW(), $19
+         $16, $17, $18, NOW(), $19, $20
        )
        RETURNING id, public_id`,
       [
@@ -257,6 +257,8 @@ export async function createOrderFromHold(
         payload.utm?.source ?? null, payload.utm?.medium ?? null, payload.utm?.campaign ?? null,
         gateway.mp_payment_id, gateway.mp_payment_status, gateway.mp_payment_method,
         holdExpiredBeforePayment,
+        // Quién cobró la tarjeta (Mercado Pago o Payway); null para PIX.
+        hold.payment_method === 'mercadopago' ? (hold.card_provider ?? 'mercadopago') : null,
       ],
     );
     const order = orderRows[0];

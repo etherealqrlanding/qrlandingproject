@@ -1,7 +1,7 @@
 import { pool } from '../db.js';
 import { config } from '../config.js';
 import {
-  normalizeSwitches, validateSwitchChange,
+  normalizeSwitches, validateSwitchChange, isCardCheckoutEnabled,
   type ConfiguredMap, type OnlineMethod, type PaymentSwitches,
 } from './paymentMethodsLogic.js';
 
@@ -379,9 +379,14 @@ export function getConfiguredPaymentMethods(): ConfiguredMap {
   return {
     mercadopago: Boolean(config.MP_ACCESS_TOKEN),
     pix: Boolean(config.NAUTT_API_KEY),
-    // Payway todavía no está integrado: no se puede prender hasta la Fase 2.
-    payway: false,
+    // Payway todavía no tiene integración real: solo se puede prender en modo simulado (local).
+    payway: config.PAYWAY_MODE === 'mock',
   };
+}
+
+/** Checkout con tarjeta: alcanza con que Mercado Pago o Payway estén prendidos. */
+export async function isCardCheckoutAvailable(): Promise<boolean> {
+  return isCardCheckoutEnabled(await getPaymentSwitches());
 }
 
 export async function isOnlineMethodEnabled(method: OnlineMethod): Promise<boolean> {

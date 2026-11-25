@@ -85,3 +85,19 @@ export function toPublicView(sw: PaymentSwitches): PublicPaymentMethods {
 export function isMethodEnabled(sw: PaymentSwitches, method: OnlineMethod): boolean {
   return sw[method];
 }
+
+/** ¿Se puede iniciar un checkout con tarjeta? Alcanza con que haya algún proveedor de tarjeta prendido. */
+export function isCardCheckoutEnabled(sw: PaymentSwitches): boolean {
+  return sw.mercadopago || sw.payway;
+}
+
+/**
+ * ¿Ofrecer "probá con otra vía" a un cliente cuyo pago con Mercado Pago falló? Solo si Payway está
+ * prendido y el intento en curso fue con Mercado Pago (si ya falló Payway no hay otro proveedor).
+ */
+export function canOfferCardFallback(
+  sw: PaymentSwitches,
+  hold: { payment_method: string; card_provider: string | null },
+): boolean {
+  return sw.payway && hold.payment_method === 'mercadopago' && hold.card_provider === 'mercadopago';
+}

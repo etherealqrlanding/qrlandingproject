@@ -29,6 +29,9 @@ const schema = z.object({
   MP_INTEGRATOR_ID: z.string().optional(),
   // Nautt Finance (PIX en reales). Opcional: sin API key el server arranca igual y el
   // checkout con PIX responde un error claro (mismo criterio que las credenciales de emails).
+  // Payway (tarjetas, respaldo de Mercado Pago). 'off' = no disponible; 'mock' = simulado SOLO
+  // para desarrollo local (nunca en producción). El modo real se suma cuando se integre la API.
+  PAYWAY_MODE: z.enum(['off', 'mock']).default('off'),
   NAUTT_API_KEY: z.string().min(10).optional(),
   NAUTT_BASE_URL: z.string().url().default('https://api.nauttfinance.com'),
   // UUIDs de la moneda BRL y del método de pago PIX (mapping conversion) en la cuenta Nautt.
@@ -76,6 +79,13 @@ const schema = z.object({
       code: z.ZodIssueCode.custom,
       path: ['MP_WEBHOOK_SECRET'],
       message: 'MP_WEBHOOK_SECRET es obligatorio en producción (configuralo con el secreto real del panel de Mercado Pago) para poder verificar la firma del webhook.',
+    });
+  }
+  if (data.NODE_ENV === 'production' && data.PAYWAY_MODE === 'mock') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['PAYWAY_MODE'],
+      message: 'PAYWAY_MODE=mock es solo para desarrollo local: en producción simularía pagos aprobados sin cobrar.',
     });
   }
   // Si PIX está activo (hay API key de Nautt), en producción exigimos AL MENOS un mecanismo

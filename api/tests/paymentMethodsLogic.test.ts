@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_SWITCHES, normalizeSwitches, validateSwitchChange, cardRouting, toPublicView, isMethodEnabled,
+  isCardCheckoutEnabled, canOfferCardFallback,
 } from '../src/services/paymentMethodsLogic.ts';
 
 const allConfigured = { mercadopago: true, pix: true, payway: true };
@@ -54,4 +55,18 @@ test('vista pública: "card" es uno solo aunque haya dos proveedores; PIX es ind
 test('isMethodEnabled', () => {
   assert.equal(isMethodEnabled({ mercadopago: false, pix: true, payway: false }, 'mercadopago'), false);
   assert.equal(isMethodEnabled({ mercadopago: false, pix: true, payway: false }, 'pix'), true);
+});
+
+test('checkout con tarjeta alcanza con que haya un proveedor prendido', () => {
+  assert.equal(isCardCheckoutEnabled({ mercadopago: false, pix: true, payway: true }), true);
+  assert.equal(isCardCheckoutEnabled({ mercadopago: true, pix: false, payway: false }), true);
+  assert.equal(isCardCheckoutEnabled({ mercadopago: false, pix: true, payway: false }), false);
+});
+
+test('respaldo: solo si Payway está prendido y el intento fue con Mercado Pago', () => {
+  const both = { mercadopago: true, pix: false, payway: true };
+  assert.equal(canOfferCardFallback(both, { payment_method: 'mercadopago', card_provider: 'mercadopago' }), true);
+  assert.equal(canOfferCardFallback(both, { payment_method: 'mercadopago', card_provider: 'payway' }), false);
+  assert.equal(canOfferCardFallback(both, { payment_method: 'pix', card_provider: null }), false);
+  assert.equal(canOfferCardFallback({ mercadopago: true, pix: true, payway: false }, { payment_method: 'mercadopago', card_provider: 'mercadopago' }), false);
 });

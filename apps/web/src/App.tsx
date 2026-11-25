@@ -18,6 +18,7 @@ import Terms from './pages/Terms';
 import Contact from './pages/Contact';
 import CheckoutReturn from './pages/CheckoutReturn';
 import PixCheckoutPage from './pages/PixCheckoutPage';
+import PaywaySandboxPage from './pages/PaywaySandboxPage';
 import VerifyOrder from './pages/VerifyOrder';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -242,6 +243,7 @@ function PublicApp() {
             <Route path="/contacto" element={<Contact />} />
             <Route path="/verificar/:publicId" element={<VerifyOrder />} />
             <Route path="/checkout/pix" element={<PixCheckoutPage />} />
+            {import.meta.env.DEV && <Route path="/checkout/payway-sandbox" element={<PaywaySandboxPage />} />}
             <Route path="/checkout/success" element={<CheckoutReturn variant="success" />} />
             <Route path="/checkout/pending" element={<CheckoutReturn variant="pending" />} />
             <Route path="/checkout/failure" element={<CheckoutReturn variant="failure" />} />

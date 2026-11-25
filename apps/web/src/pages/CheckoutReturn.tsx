@@ -18,6 +18,8 @@ export default function CheckoutReturn({ variant }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
+  const [fallbackBusy, setFallbackBusy] = useState(false);
+  const [fallbackError, setFallbackError] = useState(false);
 
   useEffect(() => {
     if (!orderId) { setLoading(false); return; }
@@ -56,6 +58,23 @@ export default function CheckoutReturn({ variant }: Props) {
     } catch {
       setRefreshError(true);
       setRefreshing(false);
+    }
+  };
+
+  // Tarjeta rechazada (típico en tarjetas internacionales con Mercado Pago): si hay otra vía
+  // de tarjeta prendida, se ofrece reintentar el MISMO cupo sin empezar de nuevo.
+  const canFallback = variant === 'failure' && order?.card_fallback_available === true;
+
+  const handleFallback = async () => {
+    if (!orderId) return;
+    setFallbackBusy(true);
+    setFallbackError(false);
+    try {
+      const res = await api.checkout.cardFallback(orderId);
+      globalThis.location.href = res.init_point;
+    } catch {
+      setFallbackError(true);
+      setFallbackBusy(false);
     }
   };
 
@@ -100,7 +119,25 @@ export default function CheckoutReturn({ variant }: Props) {
           </div>
         )}
 
-        {canRefreshMp && (
+        {canFallback && (
+          <div className="mt-8 rounded-lg border border-gold/40 bg-gold/10 p-5">
+            <p className="font-medium text-cream">{t('return.fallback_title')}</p>
+            <p className="mt-1 text-sm text-cream/70">{t('return.fallback_message')}</p>
+            {fallbackError && (
+              <p className="mt-2 text-sm text-bordeaux-light">{t('return.fallback_error')}</p>
+            )}
+            <button
+              type="button"
+              onClick={handleFallback}
+              disabled={fallbackBusy}
+              className="btn-primary mt-3 disabled:opacity-50"
+            >
+              {fallbackBusy ? '…' : t('return.fallback_button')}
+            </button>
+          </div>
+        )}
+
+        {canRefreshMp && !canFallback && (
           <div className="mt-8 rounded-lg border border-gold-soft/30 bg-gold-soft/5 p-5">
             <p className="text-sm text-cream/80">{t('return.mp_expired_message')}</p>
             {refreshError && (

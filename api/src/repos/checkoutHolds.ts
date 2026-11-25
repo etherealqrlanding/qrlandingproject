@@ -15,6 +15,8 @@ export interface CreateHoldInput {
 export interface HoldRow {
   id: string;
   payment_method: 'mercadopago' | 'pix';
+  /** Proveedor que está cobrando con tarjeta (null en PIX). Ver migración 070. */
+  card_provider: 'mercadopago' | 'payway' | null;
   option_id: number;
   service_date: string;
   pax: number;
@@ -45,10 +47,13 @@ export async function createCheckoutHold(input: CreateHoldInput): Promise<{ id: 
 
     const expiresAt = new Date(Date.now() + input.ttlMinutes * 60_000);
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO checkout_holds (payment_method, option_id, service_date, pax, expires_at, payload)
-       VALUES ($1, $2, $3::date, $4, $5, $6::jsonb)
+      `INSERT INTO checkout_holds (payment_method, card_provider, option_id, service_date, pax, expires_at, payload)
+       VALUES ($1, $2, $3, $4::date, $5, $6, $7::jsonb)
        RETURNING id`,
-      [input.paymentMethod, input.optionId, input.serviceDate, input.pax, expiresAt, JSON.stringify(input.payload)],
+      [
+        input.paymentMethod, input.paymentMethod === 'mercadopago' ? 'mercadopago' : null,
+        input.optionId, input.serviceDate, input.pax, expiresAt, JSON.stringify(input.payload),
+      ],
     );
 
     await client.query('COMMIT');
@@ -67,6 +72,16 @@ export async function createCheckoutHold(input: CreateHoldInput): Promise<{ id: 
  * `expiration_date_to` que se le mandó a MP en la nueva preference — no se pasa al crear
  * el hold por primera vez (ya nace con el TTL correcto desde createCheckoutHold).
  */
+/** Cambia quién está cobrando la tarjeta de este hold (respaldo Mercado Pago → Payway, o al revés). */
+export async function setHoldCardProvider(
+  holdId: string, provider: 'mercadopago' | 'payway', expiresAt?: Date,
+): Promise<void> {
+  await pool.query(
+    `UPDATE checkout_holds SET card_provider = $2, expires_at = COALESCE($3, expires_at) WHERE id = $1`,
+    [holdId, provider, expiresAt ?? null],
+  );
+}
+
 export async function setHoldPreference(
   holdId: string, preferenceId: string, initPoint: string, expiresAt?: Date,
 ): Promise<void> {
@@ -103,7 +118,7 @@ export async function setHoldPixCharge(holdId: string, pix: {
 
 export async function findHoldById(id: string): Promise<HoldRow | null> {
   const { rows } = await pool.query<HoldRow>(
-    `SELECT id, payment_method, option_id, to_char(service_date, 'YYYY-MM-DD') AS service_date,
+    `SELECT id, payment_method, card_provider, option_id, to_char(service_date, 'YYYY-MM-DD') AS service_date,
             pax, expires_at, payload, mp_preference_id, mp_init_point,
             nautt_order_uuid, pix_qrcode, pix_fiat_amount_brl::float AS pix_fiat_amount_brl, created_at
        FROM checkout_holds WHERE id = $1 LIMIT 1`,

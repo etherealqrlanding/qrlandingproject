@@ -80,6 +80,10 @@ export interface OrderStatus {
   // congelado (checkout_hold), no una orden real todavía.
   is_hold?: boolean;
   hold_expires_at?: string | null;
+  // Solo en holds de tarjeta: quién está cobrando, y si se puede ofrecer "probar con otra vía"
+  // (el pago con Mercado Pago falló y hay Payway prendido).
+  card_provider?: 'mercadopago' | 'payway' | null;
+  card_fallback_available?: boolean;
 }
 
 export interface CashCheckoutResponse {
@@ -186,6 +190,18 @@ export const api = {
       ),
     // Regenera el link de Mercado Pago para el MISMO hold cuando el anterior venció —
     // sin reiniciar el checkout ni perder el cupo (si todavía sigue disponible).
+    // Respaldo de tarjeta: cobra el MISMO cupo con otra vía (Payway) tras fallar Mercado Pago.
+    cardFallback: (publicId: string) =>
+      request<{ order_public_id: string; init_point: string }>(
+        `/api/checkout/orders/${encodeURIComponent(publicId)}/card-fallback`,
+        { method: 'POST' },
+      ),
+    // Solo desarrollo local (PAYWAY_MODE=mock): resuelve el cobro simulado de Payway.
+    resolvePaywaySandbox: (publicId: string, outcome: 'approved' | 'rejected') =>
+      request<{ outcome: string; applied: boolean }>(
+        `/api/checkout/payway-sandbox/${encodeURIComponent(publicId)}/resolve`,
+        { method: 'POST', body: JSON.stringify({ outcome }) },
+      ),
     refreshMp: (publicId: string) =>
       request<CheckoutResponse>(
         `/api/checkout/orders/${encodeURIComponent(publicId)}/mp-refresh`,

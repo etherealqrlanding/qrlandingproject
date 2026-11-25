@@ -15,7 +15,9 @@ import {
   mapNauttStatusToOrderStatus,
   NauttError,
 } from '../services/nautt.js';
-import { getExchangeRate, getBaseExchangeRate, convertUsdToArs, getSameDayCutoff, isOnlineMethodEnabled } from '../services/settings.js';
+import { getExchangeRate, getBaseExchangeRate, convertUsdToArs, getSameDayCutoff, isOnlineMethodEnabled, isCardCheckoutAvailable, getPaymentSwitches } from '../services/settings.js';
+import { cardRouting, canOfferCardFallback } from '../services/paymentMethodsLogic.js';
+import { createPaywayCharge, PaywayError } from '../services/payway.js';
 import {
   createPendingOrder,
   createOrderFromHold,
@@ -27,6 +29,7 @@ import {
 import {
   createCheckoutHold,
   setHoldPreference,
+  setHoldCardProvider,
   setHoldPixCharge,
   findHoldById,
   findHoldOrOrderRefByNauttOrderUuid,
@@ -120,7 +123,9 @@ async function prepareCheckoutHold(
   // Interruptor GLOBAL del medio (panel admin → Medios de pago). Solo frena cobros NUEVOS:
   // los webhooks y la sincronización de pagos ya en curso siguen funcionando aunque el medio
   // se apague, para no dejar pagos aprobados sin confirmar.
-  if (!(await isOnlineMethodEnabled(paymentMethod))) {
+  // 'mercadopago' acá significa "tarjeta": alcanza con que Mercado Pago O Payway estén prendidos.
+  const methodOn = paymentMethod === 'pix' ? await isOnlineMethodEnabled('pix') : await isCardCheckoutAvailable();
+  if (!methodOn) {
     return { ok: false, status: 403, body: { error: 'PAYMENT_METHOD_DISABLED', method: paymentMethod } };
   }
 
@@ -484,6 +489,7 @@ checkoutRouter.post('/orders/:publicId/mp-refresh', checkoutLimiter, async (req,
       });
       const newExpiresAt = new Date(Date.now() + MP_HOLD_TTL_MINUTES * 60_000);
       await setHoldPreference(publicId, pref.id, pref.init_point, newExpiresAt);
+      await setHoldCardProvider(publicId, 'mercadopago');
       await logPaymentEvent(null, 'preference_refreshed', pref.id, { hold_id: publicId, init_point: pref.init_point });
       res.json({
         data: {
@@ -507,6 +513,72 @@ checkoutRouter.post('/orders/:publicId/mp-refresh', checkoutLimiter, async (req,
   }
 });
 
+// ─── POST /api/checkout/orders/:publicId/card-fallback ────
+// Respaldo de tarjeta: el pago con Mercado Pago falló y el cliente elige "probar con otra
+// vía" → se cobra con Payway el MISMO cupo (hold). Solo si Payway está prendido.
+// Ojo: el link de Mercado Pago ya emitido sigue vivo hasta que venza; si el cliente lo pagara
+// después de pagar con Payway, quedaría un cobro doble que hay que reintegrar a mano.
+checkoutRouter.post('/orders/:publicId/card-fallback', checkoutLimiter, async (req, res, next) => {
+  try {
+    const publicId = req.params.publicId;
+    if (!/^[0-9a-f-]{8,40}$/i.test(publicId)) return res.status(400).json({ error: 'Invalid id' });
+
+    const existingOrder = await findOrderByPublicId(publicId);
+    if (existingOrder) return res.status(409).json({ error: 'La orden ya está pagada' });
+
+    const hold = await findHoldById(publicId);
+    if (!hold) return res.status(404).json({ error: 'Not found' });
+    if (!canOfferCardFallback(await getPaymentSwitches(), hold)) {
+      return res.status(403).json({ error: 'PAYMENT_METHOD_DISABLED', method: 'payway' });
+    }
+
+    const availCheck = await checkHoldStillAvailableIfExpired(hold);
+    if (!availCheck.ok) return res.status(409).json({ error: availCheck.message });
+
+    try {
+      const charge = await createPaywayCharge({ holdId: publicId, webOrigin: config.WEB_ORIGIN });
+      await setHoldCardProvider(publicId, 'payway', new Date(Date.now() + MP_HOLD_TTL_MINUTES * 60_000));
+      await logPaymentEvent(null, 'payway_fallback_started', charge.paymentRef, {
+        hold_id: publicId, previous_provider: 'mercadopago',
+      });
+      res.json({ data: { order_public_id: publicId, init_point: charge.redirectUrl } });
+    } catch (err) {
+      await logPaymentEvent(null, 'payway_fallback_failed', null, {
+        hold_id: publicId, message: (err as Error).message,
+      }).catch(() => {});
+      return res.status(err instanceof PaywayError ? err.status : 502).json({
+        error: 'No se pudo iniciar el pago con la otra vía. Probá de nuevo en un momento.',
+      });
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── POST /api/checkout/payway-sandbox/:publicId/resolve ──
+// SOLO desarrollo local (PAYWAY_MODE=mock; la config lo prohíbe en producción): resuelve el
+// cobro simulado de Payway como aprobado o rechazado, para probar el flujo de respaldo.
+checkoutRouter.post('/payway-sandbox/:publicId/resolve', checkoutLimiter, async (req, res, next) => {
+  try {
+    if (config.PAYWAY_MODE !== 'mock') return res.status(404).json({ error: 'Not found' });
+    const publicId = req.params.publicId;
+    if (!/^[0-9a-f-]{8,40}$/i.test(publicId)) return res.status(400).json({ error: 'Invalid id' });
+
+    const hold = await findHoldById(publicId);
+    if (hold && hold.card_provider !== 'payway') return res.status(400).json({ error: 'El cobro no es de Payway' });
+    if (!hold && !(await findOrderByPublicId(publicId))) return res.status(404).json({ error: 'Not found' });
+
+    const approved = req.body?.outcome === 'approved';
+    const result = await applyGatewayResolution(publicId, approved ? 'paid' : 'failed', {
+      label: 'Payway (simulado)', paymentId: `mock-${publicId}`,
+      gatewayStatus: approved ? 'approved' : 'rejected', gatewayMethod: 'payway_mock',
+    });
+    res.json({ data: { outcome: approved ? 'approved' : 'rejected', applied: result.applied } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ─── POST /api/checkout/preferences ───────────────────────
 checkoutRouter.post('/preferences', checkoutLimiter, async (req, res, next) => {
   try {
@@ -518,6 +590,35 @@ checkoutRouter.post('/preferences', checkoutLimiter, async (req, res, next) => {
 
     const prep = await prepareCheckoutHold(input, 'mercadopago', MP_HOLD_TTL_MINUTES);
     if (!prep.ok) return res.status(prep.status).json(prep.body);
+
+    // Mercado Pago apagado y Payway prendido: la tarjeta la cobra Payway. La respuesta mantiene
+    // la forma de siempre (init_point = URL donde el cliente paga), así la web no cambia.
+    if (cardRouting(await getPaymentSwitches()).primary === 'payway') {
+      try {
+        await setHoldCardProvider(prep.holdId, 'payway');
+        const charge = await createPaywayCharge({ holdId: prep.holdId, webOrigin: config.WEB_ORIGIN });
+        await logPaymentEvent(null, 'payway_charge_created', charge.paymentRef, { hold_id: prep.holdId });
+        return res.json({
+          data: {
+            order_public_id: prep.holdId,
+            preference_id: charge.paymentRef,
+            init_point: charge.redirectUrl,
+            sandbox_init_point: charge.redirectUrl,
+            total_usd: prep.subtotalUsd,
+            total_ars: prep.totalArs,
+            exchange_rate: prep.rate,
+          },
+        });
+      } catch (err) {
+        await releaseHold(prep.holdId);
+        await logPaymentEvent(null, 'payway_charge_failed', null, {
+          hold_id: prep.holdId, message: (err as Error).message,
+        }).catch(() => {});
+        return res.status(err instanceof PaywayError ? err.status : 502).json({
+          error: 'No se pudo iniciar el pago con tarjeta. Probá con otro medio de pago.',
+        });
+      }
+    }
 
     try {
       const pref = await createPreference({
@@ -1198,6 +1299,9 @@ checkoutRouter.get('/orders/:publicId', async (req, res, next) => {
             customer_email: hold.payload.customer.email,
             customer_name: hold.payload.customer.name,
             payment_method: hold.payment_method,
+            card_provider: hold.card_provider,
+            // El cliente puede reintentar con otra vía de tarjeta (Mercado Pago falló y hay Payway).
+            card_fallback_available: canOfferCardFallback(await getPaymentSwitches(), hold),
             pix_qrcode: hold.pix_qrcode,
             pix_expires_at: hold.expires_at,
             pix_fiat_amount_brl: hold.pix_fiat_amount_brl,

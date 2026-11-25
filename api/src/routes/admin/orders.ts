@@ -586,11 +586,11 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     await client.query('BEGIN');
 
     const { rows: orderRows } = await client.query<{
-      id: number; status: string; mp_payment_id: string | null; payment_method: string;
+      id: number; status: string; mp_payment_id: string | null; payment_method: string; card_provider: string | null;
       total_usd: number; total_ars: number; exchange_rate_used: number; commission_exchange_rate_used: number;
       service_date: string | Date; commission_percent: number | null;
     }>(
-      `SELECT o.id, o.status::text AS status, o.mp_payment_id, o.payment_method,
+      `SELECT o.id, o.status::text AS status, o.mp_payment_id, o.payment_method, o.card_provider,
               o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
               o.exchange_rate_used::float AS exchange_rate_used,
               COALESCE(o.commission_exchange_rate_used, o.exchange_rate_used)::float AS commission_exchange_rate_used,
@@ -613,6 +613,13 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     if (order.payment_method === 'pix') {
       throw new RouteValidationError(400,
         'Los reintegros de PIX no se procesan automáticamente. Hacé la devolución manualmente desde el panel de Nautt (transferencia PIX a la clave del cliente) y, si corresponde, marcá la orden como "cancelled" desde el detalle.',
+      );
+    }
+
+    // Idem Payway: su id de pago vive en mp_payment_id y Mercado Pago no puede reintegrarlo.
+    if (order.card_provider === 'payway') {
+      throw new RouteValidationError(400,
+        'Esta orden se cobró con Payway: los reintegros automáticos todavía no están disponibles. Hacé la devolución desde el panel de Payway y, si corresponde, marcá la orden como "cancelled" desde el detalle.',
       );
     }
 
@@ -789,7 +796,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
 
     // 1) Cargar orden + item + atribución CON LOCK (todo lo congelado que necesita el cálculo)
     const { rows } = await client.query<{
-      order_id: number; status: string; payment_method: string; mp_payment_id: string | null;
+      order_id: number; status: string; payment_method: string; card_provider: string | null; mp_payment_id: string | null;
       total_usd: number; total_ars: number; exchange_rate_used: number; commission_exchange_rate_used: number;
       item_id: number; adults: number; children: number;
       unit_price_adult_usd: number; unit_price_child_usd: number | null;
@@ -798,7 +805,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       service_date: string | Date;
       commission_percent: number | null;
     }>(
-      `SELECT o.id AS order_id, o.status::text AS status, o.payment_method, o.mp_payment_id,
+      `SELECT o.id AS order_id, o.status::text AS status, o.payment_method, o.card_provider, o.mp_payment_id,
               o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
               o.exchange_rate_used::float AS exchange_rate_used,
               COALESCE(o.commission_exchange_rate_used, o.exchange_rate_used)::float AS commission_exchange_rate_used,
@@ -828,6 +835,11 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     // 2) Validaciones de estado
     if (row.status !== 'paid') {
       throw new RouteValidationError(400, `Solo se pueden modificar reservas pagadas. Estado actual: ${row.status}`);
+    }
+    if (row.card_provider === 'payway') {
+      throw new RouteValidationError(400,
+        'Esta reserva se cobró con Payway: modificarla requiere un reintegro que todavía no está automatizado. Gestioná el cambio manualmente desde el panel de Payway.',
+      );
     }
     if (row.payment_method !== 'mercadopago') {
       throw new RouteValidationError(400, row.payment_method === 'pix'
