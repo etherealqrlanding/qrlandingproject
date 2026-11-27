@@ -688,6 +688,40 @@ export async function applyOrderIncrease(input: OrderIncreaseInput): Promise<voi
   }
 }
 
+/**
+ * Registra (una sola vez) que se avisó al admin de un pago a reconciliar. Devuelve true solo la
+ * PRIMERA vez para esa clave: los reintentos del webhook y las re-sincronizaciones vuelven a pasar
+ * por el mismo caso y no deben mandar un email cada vez. El advisory lock serializa dos webhooks
+ * simultáneos con la misma clave.
+ */
+export async function claimCriticalPaymentAlert(key: string, payload: unknown): Promise<boolean> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`critical_payment_alert:${key}`]);
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM payment_events WHERE event_type = 'critical_payment_alert' AND mp_resource_id = $1 LIMIT 1`,
+      [key],
+    );
+    if (rowCount) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    await client.query(
+      `INSERT INTO payment_events (order_id, event_type, mp_resource_id, payload)
+       VALUES (NULL, 'critical_payment_alert', $1, $2::jsonb)`,
+      [key, JSON.stringify(payload)],
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export async function logPaymentEvent(
   orderId: number | null,
   eventType: string,

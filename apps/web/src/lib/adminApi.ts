@@ -557,6 +557,19 @@ export interface AdminProductRangeAvailabilityRow {
   remaining: number;
 }
 
+// Casillas de los emails (Settings → Emails). `stored` = lo cargado en el panel (null = vacío);
+// `effective` = lo que realmente se usa, y de dónde sale (panel / entorno / email de admin).
+export type EmailContactSource = 'panel' | 'entorno' | 'email de admin' | 'sin configurar';
+export interface EmailContactsResponse {
+  stored: { admin_notification_email: string | null; reply_to: string | null };
+  effective: {
+    admin_notification_email: string | null;
+    admin_source: EmailContactSource;
+    reply_to: string | null;
+    reply_to_source: EmailContactSource;
+  };
+}
+
 export interface AdminSetting {
   key: string;
   value: Record<string, unknown>;
@@ -1001,6 +1014,12 @@ export const adminApi = {
     updateSupportWhatsapp: (number: string) =>
       request<{ number: string | null }>('/api/admin/settings/support-whatsapp', {
         method: 'PUT', body: JSON.stringify({ number }),
+      }),
+    getEmailContacts: () =>
+      request<EmailContactsResponse>('/api/admin/settings/email-contacts'),
+    updateEmailContacts: (input: { admin_notification_email: string; reply_to: string }) =>
+      request<EmailContactsResponse>('/api/admin/settings/email-contacts', {
+        method: 'PUT', body: JSON.stringify(input),
       }),
     getModifyWindow: () =>
       request<{ hours: number | null }>('/api/admin/settings/modify-window'),

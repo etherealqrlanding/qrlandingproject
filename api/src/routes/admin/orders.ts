@@ -4,6 +4,7 @@ import type { PoolClient } from 'pg';
 import { pool } from '../../db.js';
 import { RouteValidationError } from '../../errors.js';
 import { refundPayment, createPreference } from '../../services/mercadopago.js';
+import { refundIdempotencyKey } from '../../services/refundLogic.js';
 import { createPixCharge } from '../../services/nautt.js';
 import { sendOrderPaidNotifications, sendOrderRefundedNotifications, sendOrderModifiedNotifications, sendOrderIncreasedNotifications, sendCashCollectedNotifications, sendAdminCancelledNotifications, sendOrderRescheduledNotifications, sendCashOrderNotifications, sendCashAddonPendingNotifications, sendFreeOrderUpdateNotifications, sendPaymentLinkEmail } from '../../services/email.js';
 import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, setOrderPreferenceId, setOrderPixCharge, updateTransferHotel } from '../../repos/orders.js';
@@ -582,10 +583,11 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     const { rows: orderRows } = await client.query<{
       id: number; status: string; mp_payment_id: string | null; payment_method: string;
       total_usd: number; total_ars: number; exchange_rate_used: number; commission_exchange_rate_used: number;
-      service_date: string | Date; commission_percent: number | null;
+      service_date: string | Date; commission_percent: number | null; refunded_amount_ars: number;
     }>(
       `SELECT o.id, o.status::text AS status, o.mp_payment_id, o.payment_method,
               o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
+              COALESCE(o.refunded_amount_ars, 0)::float AS refunded_amount_ars,
               o.exchange_rate_used::float AS exchange_rate_used,
               COALESCE(o.commission_exchange_rate_used, o.exchange_rate_used)::float AS commission_exchange_rate_used,
               oi.service_date,
@@ -639,8 +641,9 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
 
     // 2) Disparar el refund en MP con idempotency key determinística (todavía con el
     //    lock sostenido). Así, si se reintenta (doble clic, timeout, reproceso), MP NO
-    //    reintegra dos veces.
-    const idempotencyKey = `refund:${order.id}:${isPartial ? amountArs : 'full'}`;
+    //    reintegra dos veces. Incluye lo ya reintegrado para que un segundo parcial del
+    //    mismo monto no choque con el primero (ver refundLogic.ts).
+    const idempotencyKey = refundIdempotencyKey(order.id, order.refunded_amount_ars, isPartial ? amountArs : undefined);
     try {
       refundResponse = await refundPayment(order.mp_payment_id, amountArs, idempotencyKey);
       refundAlreadyIssued = true;

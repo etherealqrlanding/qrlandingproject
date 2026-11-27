@@ -43,7 +43,7 @@ tests/                node:test (lógica pura de lib/)
 | Mercado Pago | tarjeta (ARS) + webhook firmado | `MP_*` |
 | Nautt Finance | PIX (BRL) + webhook (firma Svix o token) | `NAUTT_*` |
 | Payway | respaldo de tarjeta, hoy solo en `mock` | `PAYWAY_MODE` |
-| Resend / SMTP | emails transaccionales | `RESEND_API_KEY`, `SMTP_*`, `EMAIL_FROM` |
+| Resend / SMTP | emails transaccionales (remitente `@tangoqr.net`: DKIM/SPF/DMARC ok, **sin MX**). El **email de admin y el reply-to se configuran en el panel** (Settings → Emails, setting `email_contacts`); las variables de entorno son solo respaldo (ver `emailContactsLogic.ts`). Reintenta fallas transitorias | `RESEND_API_KEY`, `SMTP_*`, `EMAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL`/`EMAIL_REPLY_TO` (respaldo) |
 | dolarapi.com | dólar oficial | — |
 | Render | hosting de API y web, deploy desde GitHub (ver Entornos). MCP en solo lectura | — |
 

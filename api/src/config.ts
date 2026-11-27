@@ -50,6 +50,10 @@ const schema = z.object({
   // Transporte preferido: SMTP (ej. Gmail) si SMTP_* está configurado; si no, Resend.
   RESEND_API_KEY: z.string().min(10).optional(),
   EMAIL_FROM: z.string().default('Tango QR <onboarding@resend.dev>'),
+  // A dónde llegan las RESPUESTAS de clientes y vendedores (tangoqr.net, el dominio del remitente,
+  // no tiene MX). Respaldo: lo normal es configurarlo desde el panel (Settings → Emails). Si no hay
+  // ni panel ni esta variable, se usa el email de admin. Ver emailContactsLogic.ts.
+  EMAIL_REPLY_TO: z.string().email().optional(),
   ADMIN_NOTIFICATION_EMAIL: z.string().email().optional(),
   // SMTP (Gmail u otro). Para Gmail: host=smtp.gmail.com, port=465, user=tu@gmail.com,
   // pass=contraseña de aplicación (requiere 2FA). EMAIL_FROM debe usar ese mismo gmail.

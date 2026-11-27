@@ -279,6 +279,32 @@ export async function setSupportWhatsapp(number: string): Promise<void> {
   );
 }
 
+const EMAIL_CONTACTS_KEY = 'email_contacts';
+
+// Casillas de los emails, editables desde el panel (ver emailContactsLogic.ts para la prioridad
+// panel → variable de entorno). null = "no configurado en el panel, usar el respaldo".
+export async function getEmailContacts(): Promise<{ admin_notification_email: string | null; reply_to: string | null }> {
+  const { rows } = await pool.query<{ value: { admin_notification_email?: string | null; reply_to?: string | null } }>(
+    `SELECT value FROM settings WHERE key = $1 LIMIT 1`,
+    [EMAIL_CONTACTS_KEY],
+  );
+  const v = rows[0]?.value ?? {};
+  return { admin_notification_email: v.admin_notification_email ?? null, reply_to: v.reply_to ?? null };
+}
+
+export async function setEmailContacts(input: { admin_notification_email: string | null; reply_to: string | null }): Promise<void> {
+  await pool.query(
+    `INSERT INTO settings (key, value, description)
+     VALUES ($1, $2::jsonb, $3)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+    [
+      EMAIL_CONTACTS_KEY,
+      JSON.stringify(input),
+      'Email de administración (avisos de ventas, cancelaciones y pagos a reconciliar) y casilla de respuesta (reply-to) de los emails.',
+    ],
+  );
+}
+
 const ARCHIVE_RETENTION_KEY = 'archive_retention_days';
 const DEFAULT_ARCHIVE_RETENTION_DAYS = 5;
 

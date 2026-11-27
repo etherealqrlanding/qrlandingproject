@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { adminApi, AdminApiError, type AdminSetting } from '../../lib/adminApi';
+import { adminApi, AdminApiError, type AdminSetting, type EmailContactsResponse, type EmailContactSource } from '../../lib/adminApi';
 import { SELLER_KINDS } from '../../lib/sellerKinds';
 
 // Preview en vivo del tipo de cambio con markup mientras el admin edita el %, sin
@@ -221,6 +221,89 @@ function WhatsAppForm({
   );
 }
 
+const SOURCE_LABEL: Record<EmailContactSource, string> = {
+  panel: 'configurado acá',
+  entorno: 'valor por defecto del servidor',
+  'email de admin': 'mismo que el email de administración',
+  'sin configurar': 'sin configurar',
+};
+
+function EmailContactsForm({
+  data,
+  onSave,
+}: {
+  data: EmailContactsResponse | null;
+  onSave: (input: { admin_notification_email: string; reply_to: string }) => Promise<void>;
+}) {
+  const [admin, setAdmin] = useState('');
+  const [replyTo, setReplyTo] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAdmin(data?.stored.admin_notification_email ?? '');
+    setReplyTo(data?.stored.reply_to ?? '');
+  }, [data]);
+
+  const isEmail = (v: string) => v.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isEmail(admin) || !isEmail(replyTo)) {
+      setErr('Revisá los emails: tienen que tener el formato nombre@dominio.com (o dejá el campo vacío).');
+      return;
+    }
+    setErr(null); setMsg(null); setSaving(true);
+    try {
+      await onSave({ admin_notification_email: admin.trim(), reply_to: replyTo.trim() });
+      setMsg('✓ Guardado. Se aplica a los próximos emails.');
+      setTimeout(() => setMsg(null), 4000);
+    } catch (e) { setErr((e as Error).message); }
+    finally { setSaving(false); }
+  };
+
+  const eff = data?.effective;
+
+  return (
+    <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
+      <h2 className="font-display text-2xl text-cream">Emails</h2>
+      <p className="mt-2 text-sm text-cream/60">
+        A dónde llegan los avisos internos y las respuestas de los clientes. Cambiarlo acá aplica a los próximos
+        emails, sin tocar código. Si dejás un campo vacío se usa el valor por defecto del servidor.
+      </p>
+      <form onSubmit={handleSave} className="mt-5 space-y-4">
+        <label className="block max-w-md">
+          <span className="block text-sm text-cream/80 mb-1.5">Email de administración</span>
+          <input type="email" value={admin} onChange={(e) => setAdmin(e.target.value)}
+            placeholder={eff?.admin_notification_email ?? 'admin@ejemplo.com'} className="input" />
+          <span className="mt-1 block text-xs text-cream/45">
+            Recibe los avisos de ventas, cancelaciones, rendiciones y los <b>pagos a reconciliar</b> (urgentes).
+            {eff && <> En uso: <span className="text-cream/70">{eff.admin_notification_email ?? '—'}</span> ({SOURCE_LABEL[eff.admin_source]}).</>}
+          </span>
+        </label>
+        <label className="block max-w-md">
+          <span className="block text-sm text-cream/80 mb-1.5">Email para respuestas (reply-to)</span>
+          <input type="email" value={replyTo} onChange={(e) => setReplyTo(e.target.value)}
+            placeholder={eff?.reply_to ?? 'soporte@ejemplo.com'} className="input" />
+          <span className="mt-1 block text-xs text-cream/45">
+            Si un cliente o recomendador responde un email, la respuesta llega acá.
+            {eff && <> En uso: <span className="text-cream/70">{eff.reply_to ?? '—'}</span> ({SOURCE_LABEL[eff.reply_to_source]}).</>}
+          </span>
+        </label>
+        {eff?.admin_source === 'sin configurar' && (
+          <p className="text-sm text-bordeaux-light">⚠ No hay email de administración: los avisos internos no se están enviando.</p>
+        )}
+        <button type="submit" disabled={saving} className="btn-primary disabled:opacity-50">
+          {saving ? 'Guardando...' : 'Guardar'}
+        </button>
+        {msg && <p className="text-sm text-gold">{msg}</p>}
+        {err && <p className="text-sm text-bordeaux-light">{err}</p>}
+      </form>
+    </section>
+  );
+}
+
 function ArchiveRetentionForm({
   days,
   onSave,
@@ -313,6 +396,7 @@ export default function SettingsPage() {
   const [rateModeSaving, setRateModeSaving] = useState(false);
   const [rateModeMsg, setRateModeMsg] = useState<string | null>(null);
   const [whatsapp, setWhatsapp] = useState<string | null>(null);
+  const [emailContacts, setEmailContacts] = useState<EmailContactsResponse | null>(null);
   const [kindCommissions, setKindCommissions] = useState<Record<string, number> | null>(null);
   const [rateMarkup, setRateMarkup] = useState<string>('0');
   const [rawRate, setRawRate] = useState<number | null>(null);
@@ -354,6 +438,10 @@ export default function SettingsPage() {
   };
 
   useEffect(() => { load(); }, []);
+  // Aparte del Promise.all de load(): si falla (p. ej. API vieja sin el endpoint), no rompe el resto.
+  useEffect(() => {
+    adminApi.settings.getEmailContacts().then(setEmailContacts).catch(() => setEmailContacts(null));
+  }, []);
 
   const handleToggleMaintenance = async () => {
     setMaintenanceSaving(true);
@@ -469,6 +557,13 @@ export default function SettingsPage() {
         onSave={async (n) => {
           const res = await adminApi.settings.updateSupportWhatsapp(n);
           setWhatsapp(res.number);
+        }}
+      />
+
+      <EmailContactsForm
+        data={emailContacts}
+        onSave={async (input) => {
+          setEmailContacts(await adminApi.settings.updateEmailContacts(input));
         }}
       />
 

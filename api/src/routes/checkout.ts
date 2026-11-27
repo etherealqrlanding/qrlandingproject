@@ -21,6 +21,7 @@ import {
   createOrderFromHold,
   updateOrderFromPayment,
   logPaymentEvent,
+  claimCriticalPaymentAlert,
   findOrderByPublicId,
   getOrderVerificationInfo,
 } from '../repos/orders.js';
@@ -33,7 +34,7 @@ import {
   releaseHold,
   type HoldRow,
 } from '../repos/checkoutHolds.js';
-import { sendOrderPaidNotifications, sendCashOrderNotifications, sendOrderIncreasedNotifications } from '../services/email.js';
+import { sendOrderPaidNotifications, sendCashOrderNotifications, sendOrderIncreasedNotifications, sendCriticalPaymentAlert } from '../services/email.js';
 import { createOrderPaidNotification, createCashBookingNotification, notifyAdminsNewOrderPaid } from '../repos/notifications.js';
 import { checkSingleDateAvailability } from '../repos/availability.js';
 import { findAddonByPublicId, applyAddonPayment, cancelPendingAddonsForOrder } from '../repos/addons.js';
@@ -812,6 +813,16 @@ checkoutRouter.post('/cash', checkoutLimiter, async (req, res, next) => {
   }
 });
 
+// Avisa al admin por email de un pago aprobado que requiere reconciliación manual, UNA sola vez
+// por (referencia, pago): los reintentos del webhook y las re-sincronizaciones vuelven a pasar por
+// acá. Fire-and-forget: nunca debe romper el procesamiento del webhook.
+function alertCriticalPaymentOnce(input: { gateway: string; reference: string; paymentId: string | null; reason: string }): void {
+  const key = `${input.reference}:${input.paymentId ?? 'sin-pago'}`;
+  claimCriticalPaymentAlert(key, { gateway: input.gateway, reason: input.reason })
+    .then((first) => (first ? sendCriticalPaymentAlert(input) : undefined))
+    .catch((err) => console.error('[email] alerta de pago a reconciliar falló', input.reference, err));
+}
+
 // Aplica un pago de MP a su orden: actualiza estado + payment_id y, si pasa a
 // 'paid' por primera vez, dispara las notificaciones. Idempotente y atómico —
 // updateOrderFromPayment toma el lock de fila y aplica la guarda de estado terminal
@@ -882,6 +893,10 @@ async function applyGatewayResolution(
       await logPaymentEvent(null, 'webhook_paid_no_hold_or_order', eventDataId ?? gateway.paymentId, {
         hold_id: publicId, status: gateway.gatewayStatus,
       }).catch(() => {});
+      alertCriticalPaymentOnce({
+        gateway: gateway.label, reference: publicId, paymentId: gateway.paymentId,
+        reason: 'Llegó un pago APROBADO que no tiene orden ni reserva temporal asociada (probablemente se purgó antes de que se confirmara el pago). El cliente pagó y no tiene reserva.',
+      });
       return { applied: false };
     }
 
@@ -897,6 +912,10 @@ async function applyGatewayResolution(
         `[CRITICAL] Pago aprobado en ${gateway.label} para la orden ${materialized.public_id} llegó después de que ` +
         `su cupo (hold) ya había vencido. Se creó igual (hold_expired_before_payment=true) — revisar cupo real.`,
       );
+      alertCriticalPaymentOnce({
+        gateway: gateway.label, reference: materialized.public_id, paymentId: gateway.paymentId,
+        reason: 'El pago se aprobó DESPUÉS de que venció la reserva temporal del cupo. La orden se creó igual (el cliente pagó), pero ese cupo pudo haberse vendido a otra persona: verificá la disponibilidad real.',
+      });
     }
 
     sendOrderPaidNotifications(materialized.id).catch((err) =>
@@ -925,6 +944,10 @@ async function applyGatewayResolution(
         `[CRITICAL] Pago aprobado en ${gateway.label} para la orden ${publicId} (payment_id=${gateway.paymentId ?? '?'}) ` +
         `llegó después de que la reserva ya había caducado. Requiere reconciliación manual.`,
       );
+      alertCriticalPaymentOnce({
+        gateway: gateway.label, reference: publicId, paymentId: gateway.paymentId,
+        reason: 'Llegó un pago APROBADO para una reserva que ya estaba CADUCADA. El sistema no la confirma solo porque el cupo pudo revenderse: decidí si se confirma o se reintegra.',
+      });
     }
     return { applied: false, status: updated.status, orderId: updated.id };
   }
