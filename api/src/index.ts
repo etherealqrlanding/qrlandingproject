@@ -87,7 +87,10 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
 app.listen(config.PORT, () => {
   console.log(`🎭 Tango QR API listening on http://localhost:${config.PORT}`);
   console.log(`   Environment: ${config.NODE_ENV}`);
-  console.log(`   MP Access Token: ${config.MP_ACCESS_TOKEN.slice(0, 30)}...`);
+  // Nunca imprimir el token (ni un pedazo): los logs de Render quedan guardados y los ve cualquiera
+  // con acceso al servicio. Alcanza con saber si está cargado y si es de prueba o productivo.
+  const mpToken = config.MP_ACCESS_TOKEN;
+  console.log(`   Mercado Pago: ${mpToken ? (mpToken.startsWith('TEST-') ? 'configurado (TEST)' : 'configurado') : 'sin token'}`);
   console.log(`   Resend: ${config.RESEND_API_KEY ? 'enabled (' + config.EMAIL_FROM + ')' : 'disabled'}`);
   // Caducidad automática de reservas en efectivo no cobradas (>24h).
   startExpiryJob();
