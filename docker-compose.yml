@@ -11,6 +11,8 @@ services:
       - "5432:5432"
     volumes:
       - ./.pgdata:/var/lib/postgresql/data
+      # Esquema auth mínimo de Supabase para que las migraciones apliquen en una base nueva.
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U tangoqr -d tangoqr"]
       interval: 5s

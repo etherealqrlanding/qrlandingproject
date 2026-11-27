@@ -14,3 +14,6 @@ coverage/
 *.tsbuildinfo
 .pgdata/
 api/tmp-test-emails/
+
+# Claude Code: settings personales (los compartidos van en .claude/settings.json)
+.claude/settings.local.json

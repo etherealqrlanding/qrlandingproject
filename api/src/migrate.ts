@@ -1,11 +1,22 @@
 // Runner de migraciones simple: aplica .sql en orden alfabético y registra en schema_migrations.
+//
+// Flags (los usa .claude/scripts/migrar.sh para las bases remotas; en local no hacen falta):
+//   --estado                 solo lista lo pendiente, no aplica nada.
+//   --esperadas=a.sql,b.sql  aplica solo si lo pendiente es exactamente esa lista (ver migrateLogic.ts).
 import { readdir, readFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool } from './db.js';
+import { config } from './config.js';
+import { planMigrations, describeDbHost } from './migrateLogic.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(__dirname, '..', 'migrations');
+
+const args = process.argv.slice(2);
+const soloEstado = args.includes('--estado');
+const esperadasArg = args.find((a) => a.startsWith('--esperadas='));
+const esperadas = esperadasArg === undefined ? undefined : esperadasArg.slice('--esperadas='.length).split(',');
 
 async function getAppliedMigrations(): Promise<Set<string>> {
   try {
@@ -18,17 +29,21 @@ async function getAppliedMigrations(): Promise<Set<string>> {
 }
 
 async function run() {
-  const files = (await readdir(MIGRATIONS_DIR))
-    .filter((f) => f.endsWith('.sql'))
-    .sort();
+  console.log(`Base: ${describeDbHost(config.DATABASE_URL)}`);
+  const files = await readdir(MIGRATIONS_DIR);
 
-  if (files.length === 0) {
-    console.log('No migration files found.');
+  const plan = planMigrations(files, await getAppliedMigrations(), esperadas);
+  const pending = plan.pending;
+
+  if (soloEstado) {
+    console.log(pending.length ? `Pendientes (${pending.length}):\n${pending.map((f) => `  - ${f}`).join('\n')}` : 'Pendientes (0)');
     return;
   }
-
-  const applied = await getAppliedMigrations();
-  const pending = files.filter((f) => !applied.has(f));
+  if (!plan.ok) {
+    console.error(`✗ ${plan.error}`);
+    process.exitCode = 1;
+    return;
+  }
 
   if (pending.length === 0) {
     console.log('✅ All migrations are up to date.');
