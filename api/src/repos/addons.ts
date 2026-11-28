@@ -3,6 +3,7 @@ import { pool } from '../db.js';
 import { checkAvailabilityTxLocked } from './availability.js';
 import { computeOrderIncrease, type OrderIncreaseSnapshot } from '../services/orderIncrease.js';
 import { recomputeCashCommission } from '../services/orderCommission.js';
+import { updateAttributionCommission } from './orders.js';
 
 // Objeto con .query — sirve tanto para el pool como para un client dentro de una transacción.
 type Queryable = Pick<PoolClient, 'query'>;
@@ -76,15 +77,16 @@ export async function createOrderAddon(input: CreateAddonInput): Promise<Created
   try {
     await client.query('BEGIN');
 
-    // Lock de la orden: dos ampliaciones creadas a la vez para la misma reserva se
-    // serializan acá y la segunda ve a la primera como pendiente.
-    await client.query(`SELECT id FROM orders WHERE id = $1 FOR UPDATE`, [input.orderId]);
-    await assertNoPendingAddon(input.orderId, client);
-
+    // Primero el advisory lock de cupo (opción+fecha) y DESPUÉS el de la fila de la orden:
+    // es el orden que usan todas las rutas (ver reschedule en admin/orders.ts); invertirlo
+    // arma deadlocks. Dos ampliaciones simultáneas de la misma reserva comparten fecha,
+    // así que el advisory lock ya las serializa y la segunda ve a la primera pendiente.
     await checkAvailabilityTxLocked(
       client, input.optionId, input.defaultCapacityPerDay, input.serviceDate,
       input.extraAdults + input.extraChildren,
     );
+    await client.query(`SELECT id FROM orders WHERE id = $1 FOR UPDATE`, [input.orderId]);
+    await assertNoPendingAddon(input.orderId, client);
 
     const { rows } = await client.query<{ id: number; public_id: string }>(
       `INSERT INTO order_addons (
@@ -380,13 +382,10 @@ export async function applyAddonPayment(
         newCommissionUsd = round2(newTotalUsd * (cur.commission_percent ?? 0) / 100);
       }
       const newCommissionArs = round2(newCommissionUsd * cur.commission_exchange_rate_used);
-      await client.query(
-        `UPDATE order_attributions
-            SET commission_amount_usd = $1, commission_amount_ars = $2,
-                net_total_usd_snapshot = COALESCE($3, net_total_usd_snapshot)
-          WHERE order_id = $4`,
-        [newCommissionUsd, newCommissionArs, newNetTotalUsd, addon.order_id],
-      );
+      // Si la comisión ya se liquidó, no se recalcula (queda la diferencia registrada).
+      await updateAttributionCommission(client, addon.order_id, {
+        commissionUsd: newCommissionUsd, commissionArs: newCommissionArs, netTotalUsd: newNetTotalUsd,
+      });
     }
     // Efectivo cobrado (cash_collected_at) o pago MP.
     const isCash = addon.payment_method === 'cash';

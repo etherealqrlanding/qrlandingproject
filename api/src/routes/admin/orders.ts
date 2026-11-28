@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { computeBookingTotals } from '../../services/bookingTotalsLogic.js';
+import { isOperatingDay } from '../../services/operatingDayLogic.js';
 import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import { pool } from '../../db.js';
@@ -7,18 +9,25 @@ import { refundPayment, createPreference } from '../../services/mercadopago.js';
 import { refundIdempotencyKey, planRefund, addonRefundIdempotencyKey } from '../../services/refundLogic.js';
 import { createPixCharge } from '../../services/nautt.js';
 import { sendOrderPaidNotifications, sendOrderRefundedNotifications, sendOrderModifiedNotifications, sendOrderIncreasedNotifications, sendCashCollectedNotifications, sendAdminCancelledNotifications, sendOrderRescheduledNotifications, sendCashOrderNotifications, sendCashAddonPendingNotifications, sendFreeOrderUpdateNotifications, sendPaymentLinkEmail } from '../../services/email.js';
-import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, setOrderPreferenceId, setOrderPixCharge, updateTransferHotel } from '../../repos/orders.js';
+import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, setOrderPreferenceId, setOrderPixCharge, updateTransferHotel, updateAttributionCommission } from '../../repos/orders.js';
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
 import { recomputeCashCommission } from '../../services/orderCommission.js';
 import { createAddonForOrder, createCashAddonForOrder } from '../../services/orderAddon.js';
 import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon } from '../../repos/addons.js';
 import { syncOrderWithMp } from '../checkout.js';
-import { getModifyWindow, getCancelWindow, checkOperationWindow, getExchangeRate, getBaseExchangeRate, convertUsdToArs } from '../../services/settings.js';
-import { checkAvailabilityTxLocked, checkSingleDateAvailability } from '../../repos/availability.js';
-import { createOrderReducedByAdminNotification, createCashAddonCreatedByAdminNotification, createOrderCreatedByAdminNotification } from '../../repos/notifications.js';
+import { getModifyWindow, getCancelWindow, checkOperationWindow, bookingWindowError, getExchangeRate, getBaseExchangeRate, convertUsdToArs } from '../../services/settings.js';
+import { checkAvailabilityTxLocked, checkSingleDateAvailability, AvailabilityError } from '../../repos/availability.js';
+import { createOrderReducedByAdminNotification, createCashAddonCreatedByAdminNotification, createOrderCreatedByAdminNotification, notifySellerOrderChangedByAdmin } from '../../repos/notifications.js';
 import { config } from '../../config.js';
 
 export const adminOrdersRouter = Router();
+
+// Aviso al vendedor de un cambio hecho por el admin sobre una venta suya (ver
+// notifySellerOrderChangedByAdmin). Sale siempre, aunque no se notifique al cliente.
+function tellSeller(orderId: number, change: string): void {
+  notifySellerOrderChangedByAdmin(orderId, change).catch((e) =>
+    console.error('[notif] notifySellerOrderChangedByAdmin failed for order', orderId, e));
+}
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -104,6 +113,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
       net_price_adult_ars: string | null; net_price_child_ars: string | null;
       net_transfer_price_ars: string | null; net_transfer_price_ars_palermo: string | null;
       available_days: number[];
+      product_available_days: number[];
       default_capacity_per_day: number;
       product_name: string; product_slug: string;
       is_active: boolean; product_active: boolean;
@@ -124,7 +134,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
          o.net_price_child_ars::text    AS net_price_child_ars,
          o.net_transfer_price_ars::text AS net_transfer_price_ars,
          o.net_transfer_price_ars_palermo::text AS net_transfer_price_ars_palermo,
-         o.available_days, o.default_capacity_per_day, o.is_active,
+         o.available_days, p.available_days AS product_available_days, o.default_capacity_per_day, o.is_active,
          p.name AS product_name, p.slug AS product_slug,
          p.is_active AS product_active
        FROM product_options o
@@ -140,10 +150,13 @@ adminOrdersRouter.post('/', async (req, res, next) => {
     const date = new Date(`${input.service_date}T00:00:00`);
     if (Number.isNaN(date.getTime())) return res.status(400).json({ error: 'Fecha inválida' });
     if (date.getTime() < Date.now() - 86_400_000) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
-    const isoDow = date.getDay() === 0 ? 7 : date.getDay();
-    if (option.available_days.length > 0 && !option.available_days.includes(isoDow)) {
+    // Días de la casa Y del tier (operatingDayLogic.ts).
+    if (!isOperatingDay(input.service_date, option.available_days, option.product_available_days)) {
       return res.status(400).json({ error: 'La opción no opera ese día', available_days: option.available_days });
     }
+    // El admin no pasa por el horario límite del día, pero sí por el horizonte de venta.
+    const windowErr = await bookingWindowError(input.service_date, { cutoff: false });
+    if (windowErr) return res.status(windowErr.status).json({ error: windowErr.message });
 
     const availCheck = await checkSingleDateAvailability(
       option.id, option.default_capacity_per_day, input.service_date, input.adults + input.children,
@@ -152,69 +165,18 @@ adminOrdersRouter.post('/', async (req, res, next) => {
       return res.status(409).json({ error: availCheck.message ?? 'Fecha no disponible' });
     }
 
-    const priceAdult = Number.parseFloat(option.price_adult_usd);
-    const priceChild = option.price_child_usd != null ? Number.parseFloat(option.price_child_usd) : 0;
-    if (input.children > 0 && option.price_child_usd == null) {
-      return res.status(400).json({ error: 'Esta opción no tiene precio para menores' });
-    }
-    const transferPriceUsd = option.transfer_mode === 'optional'
-      ? (input.transfer_zone === 'palermo' && option.transfer_price_usd_palermo != null
-          ? Number.parseFloat(option.transfer_price_usd_palermo)
-          : Number.parseFloat(option.transfer_price_usd ?? '0'))
-      : 0;
-    const pax = input.adults + input.children;
-    // Todo o nada: cualquier transfer_qty > 0 recibido significa "sí quiero traslado".
-    // 'included' no cobra distinto, pero el cliente igual puede rechazarlo; si no
-    // manda nada se asume que sí (compatibilidad con clientes viejos).
-    const transferQty = option.transfer_mode === 'included' ? ((input.transfer_qty == null || input.transfer_qty > 0) ? pax : 0)
-      : option.transfer_mode === 'optional' ? ((input.transfer_qty ?? 0) > 0 ? pax : 0)
-      : 0;
-    const transferSubtotal = option.transfer_mode === 'optional'
-      ? Math.round(transferPriceUsd * transferQty * 100) / 100
-      : 0;
-    // Infantes: nunca pagan tarifa de entrada, pero siempre pagan traslado (mismo
-    // precio que un adulto) en cuanto el tier tiene traslado con costo.
-    const infants = input.infants ?? 0;
-    const infantTransferApplies = option.transfer_mode === 'optional' && transferQty > 0;
-    const infantTransferUsd = infantTransferApplies ? Math.round(transferPriceUsd * infants * 100) / 100 : 0;
-    const subtotalUsd = Math.round((input.adults * priceAdult + input.children * priceChild) * 100) / 100 + transferSubtotal + infantTransferUsd;
-
+    // Totales, traslado por zona, infantes y neto: reglas en bookingTotalsLogic.ts (con tests).
     const rate = await getExchangeRate();
+    const totals = computeBookingTotals(option, input, rate);
+    if (!totals.ok) return res.status(400).json({ error: 'Esta opción no tiene precio para menores' });
+    const { priceAdult, priceChild, subtotalUsd } = totals;
+    const transferQty = totals.transferQty;
+    const infants = totals.infants;
+    const infantTransferUsd = totals.infantTransferUsd;
+    const netTotalUsd = totals.netTotalUsd;
     const totalArs = convertUsdToArs(subtotalUsd, rate);
+    // Sin el markup del admin: solo para convertir la comisión del recomendador.
     const commissionRate = await getBaseExchangeRate();
-
-    const netCurrency = option.net_price_currency ?? 'USD';
-    let netTotalUsd: number | null = null;
-    if (netCurrency === 'USD') {
-      const netAdult = option.net_price_adult_usd != null ? Number.parseFloat(option.net_price_adult_usd) : null;
-      const netChild = option.net_price_child_usd != null ? Number.parseFloat(option.net_price_child_usd) : null;
-      const netTransferBase = option.net_transfer_price_usd != null ? Number.parseFloat(option.net_transfer_price_usd) : null;
-      const netTransferPalermo = option.net_transfer_price_usd_palermo != null ? Number.parseFloat(option.net_transfer_price_usd_palermo) : null;
-      const netTransfer = input.transfer_zone === 'palermo' && netTransferPalermo != null ? netTransferPalermo : netTransferBase;
-      if (netAdult != null) {
-        netTotalUsd = Math.round((
-          input.adults * netAdult
-          + input.children * (netChild ?? netAdult)
-          + (option.transfer_mode === 'optional' && netTransfer != null ? netTransfer * transferQty : 0)
-          + (infantTransferApplies && netTransfer != null ? netTransfer * infants : 0)
-        ) * 100) / 100;
-      }
-    } else {
-      const netAdultArs = option.net_price_adult_ars != null ? Number.parseFloat(option.net_price_adult_ars) : null;
-      const netChildArs = option.net_price_child_ars != null ? Number.parseFloat(option.net_price_child_ars) : null;
-      const netTransferArsBase = option.net_transfer_price_ars != null ? Number.parseFloat(option.net_transfer_price_ars) : null;
-      const netTransferArsPalermo = option.net_transfer_price_ars_palermo != null ? Number.parseFloat(option.net_transfer_price_ars_palermo) : null;
-      const netTransferArs = input.transfer_zone === 'palermo' && netTransferArsPalermo != null ? netTransferArsPalermo : netTransferArsBase;
-      if (netAdultArs != null && rate > 0) {
-        const netTotalArs = Math.round((
-          input.adults * netAdultArs
-          + input.children * (netChildArs ?? netAdultArs)
-          + (option.transfer_mode === 'optional' && netTransferArs != null ? netTransferArs * transferQty : 0)
-          + (infantTransferApplies && netTransferArs != null ? netTransferArs * infants : 0)
-        ) * 100) / 100;
-        netTotalUsd = Math.round((netTotalArs / rate) * 100) / 100;
-      }
-    }
 
     const order = await createPendingOrder({
       customer: input.customer,
@@ -553,6 +515,8 @@ adminOrdersRouter.get('/:publicId', async (req, res, next) => {
 const updateStatusSchema = z.object({
   status: z.enum(['pending', 'paid', 'failed', 'cancelled']),
   note: z.string().max(500).optional(),
+  // Confirmación explícita de cerrar una orden pagada ONLINE sin reintegro (ver abajo).
+  without_refund: z.boolean().optional(),
 });
 
 // ─── Refund: cancela la reserva y reintegra al cliente ────────
@@ -712,10 +676,18 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     );
 
     if (newCommissionUsd != null) {
-      await client.query(
-        `UPDATE order_attributions SET commission_amount_usd = $1, commission_amount_ars = $2 WHERE order_id = $3`,
-        [newCommissionUsd, newCommissionArs, order.id],
+      // Si ya se le liquidó al vendedor, no se recalcula (queda la diferencia registrada).
+      await updateAttributionCommission(client, order.id, { commissionUsd: newCommissionUsd, commissionArs: newCommissionArs ?? 0 });
+    } else if (!isPartial) {
+      // Reintegro total de una venta cuya comisión YA se liquidó: el vendedor cobró por una
+      // venta que se devolvió. No se toca lo liquidado, pero queda registrado para ajustarlo.
+      const { rows: paidOut } = await client.query(
+        `SELECT 1 FROM order_attributions WHERE order_id = $1 AND paid_to_seller_at IS NOT NULL`,
+        [order.id],
       );
+      if (paidOut.length > 0) {
+        await updateAttributionCommission(client, order.id, { commissionUsd: 0, commissionArs: 0 });
+      }
     }
 
     await client.query(
@@ -738,6 +710,10 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     }
 
     await client.query('COMMIT');
+
+    tellSeller(order.id, isPartial
+      ? `hicimos un reintegro parcial de USD ${amountUsdToRefund} al pasajero. Tu comisión se ajustó al nuevo total.`
+      : 'reintegramos la reserva completa al pasajero. La venta queda anulada.');
 
     // 4) Notificar (fire-and-forget) — incluye cliente + admin + vendedor si hubo atribución
     if (parsed.data.notify_customer !== false) {
@@ -952,6 +928,8 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
 
     await client.query('COMMIT');
 
+    tellSeller(row.order_id, `la redujimos a ${parsed.data.adults + parsed.data.children} pax y le reintegramos USD ${calc.refundUsd} al pasajero por tarjeta. Tu comisión se ajustó al nuevo total.`);
+
     // 6) Notificar (fire-and-forget)
     if (parsed.data.notify_customer !== false) {
       const dateChange = parsed.data.reschedule_from && parsed.data.reschedule_to
@@ -1044,6 +1022,7 @@ adminOrdersRouter.post('/:publicId/collect-cash', async (req, res, next) => {
       [order.id, JSON.stringify({ actor: 'admin', currency })],
     );
 
+    tellSeller(order.id, `la marcamos como cobrada en efectivo (${currency}). Queda pendiente de rendir el neto.`);
     sendCashCollectedNotifications(order.id, 'admin').catch((e) =>
       console.error('[collect-cash admin] email send failed:', e),
     );
@@ -1250,6 +1229,7 @@ adminOrdersRouter.post('/:publicId/increase-cash', async (req, res, next) => {
       // Infantes solos y/o traslado incluido activado: ya se aplicó, sin costo.
       sendFreeOrderUpdateNotifications(result.orderId, result.transferActivated).catch((e) =>
         console.error('[email] free order update notification failed for order', result.orderId, e));
+      tellSeller(result.orderId, result.transferActivated ? 'activamos el traslado del grupo (sin costo).' : 'sumamos infantes (sin costo).');
       return res.json({ data: result.data });
     }
 
@@ -1309,6 +1289,7 @@ adminOrdersRouter.post('/addons/:addonPublicId/collect', async (req, res, next) 
         origTransferQty: r.origTransferQty ?? 0, newTransferQty: r.newTransferQty ?? 0,
       } : null).catch((e) =>
         console.error('[email] cash addon collect notification failed', e));
+      tellSeller(r.orderId, `marcamos como cobrada en efectivo la ampliación de USD ${r.chargeUsd ?? 0}.`);
     }
     res.json({ data: { ok: true, charge_usd: r.chargeUsd, charge_ars: r.chargeArs } });
   } catch (err) { next(err); }
@@ -1360,6 +1341,7 @@ adminOrdersRouter.post('/:publicId/add-mp', async (req, res, next) => {
       // Infantes solos y/o traslado incluido activado: ya se aplicó, sin link que generar.
       sendFreeOrderUpdateNotifications(result.orderId, result.transferActivated).catch((e) =>
         console.error('[email] free order update notification failed for order', result.orderId, e));
+      tellSeller(result.orderId, result.transferActivated ? 'activamos el traslado del grupo (sin costo).' : 'sumamos infantes (sin costo).');
     }
 
     res.json({ data: result.data });
@@ -1468,17 +1450,19 @@ adminOrdersRouter.post('/:publicId/reschedule', async (req, res, next) => {
     const windowCheck = checkOperationWindow(modifyWindowHours, row.service_date);
     if (windowCheck.blocked) throw new RouteValidationError(409, windowCheck.message ?? 'Fuera de la ventana permitida.');
 
-    const { rows: optionRows } = await client.query<{ default_capacity_per_day: number; available_days: number[] }>(
-      `SELECT default_capacity_per_day, available_days FROM product_options WHERE id = $1 LIMIT 1`,
+    const { rows: optionRows } = await client.query<{ default_capacity_per_day: number; available_days: number[]; product_available_days: number[] }>(
+      `SELECT po.default_capacity_per_day, po.available_days, p.available_days AS product_available_days
+         FROM product_options po JOIN products p ON p.id = po.product_id WHERE po.id = $1 LIMIT 1`,
       [row.option_id],
     );
     const option = optionRows[0];
     if (!option) throw new RouteValidationError(404, 'Opción no encontrada');
 
-    const isoDow = newDateObj.getDay() === 0 ? 7 : newDateObj.getDay();
-    if (option.available_days.length > 0 && !option.available_days.includes(isoDow)) {
+    if (!isOperatingDay(new_date, option.available_days, option.product_available_days)) {
       throw new RouteValidationError(400, 'El servicio no opera ese día de la semana.');
     }
+    const windowErr = await bookingWindowError(new_date, { cutoff: false });
+    if (windowErr) throw new RouteValidationError(windowErr.status, windowErr.message);
 
     // Ampliaciones pendientes (sin cobrar todavía): hoy reservan cupo en la fecha VIEJA.
     // Si no las movemos junto con la orden, ese pax queda reservado en la fecha vieja (cupo
@@ -1512,6 +1496,7 @@ adminOrdersRouter.post('/:publicId/reschedule', async (req, res, next) => {
     await logPaymentEvent(row.order_id, 'order_rescheduled', null, {
       prev_date: row.service_date, new_date, actor: 'admin', reason: reason ?? null,
     });
+    tellSeller(row.order_id, `cambiamos la fecha del ${row.service_date} al ${new_date}.`);
 
     if (notify_customer !== false) {
       sendOrderRescheduledNotifications(row.order_id, row.service_date, new_date, reason ?? null, 'admin').catch((e) =>
@@ -1542,31 +1527,88 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
 
     // Cargamos el estado previo para detectar transiciones (ej: pending → paid dispara emails)
-    const { rows: prevRows } = await pool.query<{ status: string }>(
-      `SELECT status::text AS status FROM orders WHERE public_id = $1 LIMIT 1`,
+    const { rows: prevRows } = await pool.query<{
+      status: string; payment_method: string; option_id: number; service_date: string; pax: number; default_capacity_per_day: number;
+    }>(
+      `SELECT o.status::text AS status, o.payment_method, oi.option_id, to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
+              (oi.adults + oi.children) AS pax, po.default_capacity_per_day
+         FROM orders o
+         JOIN order_items oi ON oi.order_id = o.id
+         JOIN product_options po ON po.id = oi.option_id
+        WHERE o.public_id = $1
+        ORDER BY oi.id LIMIT 1`,
       [publicId],
     );
-    const previousStatus = prevRows[0]?.status;
+    const prev = prevRows[0];
+    if (!prev) return res.status(404).json({ error: 'Not found' });
+    const previousStatus = prev.status;
 
-    const { rows } = await pool.query(
-      `UPDATE orders
-          SET status = $1::order_status,
-              internal_notes = COALESCE($2, internal_notes),
-              paid_at = CASE WHEN $1 = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
-              cancelled_by   = CASE WHEN $1 = 'cancelled' THEN 'admin' ELSE cancelled_by END,
-              cancelled_at   = CASE WHEN $1 = 'cancelled' AND cancelled_at IS NULL THEN NOW() ELSE cancelled_at END,
-              updated_at = NOW()
-        WHERE public_id = $3
-        RETURNING id, status::text AS status`,
-      [parsed.data.status, parsed.data.note ?? null, publicId],
-    );
-    if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    // Una orden PAGADA online (tarjeta o PIX) no se cierra con un cambio de estado: el cliente
+    // pagó y se quedaría sin reserva y sin devolución. Antes se podía con un clic. Para eso está
+    // "Reintegrar" (MP) o el reintegro manual desde Nautt (PIX). Solo se permite si el admin
+    // confirma que el dinero ya se devolvió por fuera del sistema y deja el motivo anotado.
+    const closesPaidOnline = previousStatus === 'paid' && prev.payment_method !== 'cash' && parsed.data.status !== 'paid';
+    if (closesPaidOnline && !parsed.data.without_refund) {
+      return res.status(409).json({
+        code: 'REFUND_REQUIRED',
+        error: prev.payment_method === 'pix'
+          ? 'Esta reserva se pagó por PIX. Para cancelarla, primero devolvé el dinero desde el panel de Nautt.'
+          : 'Esta reserva se pagó con tarjeta. Para cancelarla usá "Reintegrar": así el cliente recupera su dinero.',
+      });
+    }
+    if (closesPaidOnline && (parsed.data.note ?? '').trim().length < 5) {
+      return res.status(400).json({ error: 'Para cerrarla sin reintegro, anotá el motivo (por ejemplo, cómo se le devolvió el dinero).' });
+    }
+
+    // Reactivar una orden cerrada (cancelada, caducada, fallida o reintegrada) vuelve a
+    // ocupar cupo: mientras estuvo cerrada ese lugar pudo venderse. Antes se reactivaba sin
+    // mirar el cupo y el admin podía sobrevender la fecha con un clic. Mismo lock que el
+    // checkout. `WHERE status = previo` hace la transición atómica frente a un webhook o
+    // a otra acción que la haya cambiado en el medio.
+    const holdsCapacity = (s: string) => s === 'pending' || s === 'paid';
+    const client: PoolClient = await pool.connect();
+    let rows: { id: number; status: string }[];
+    try {
+      await client.query('BEGIN');
+      if (holdsCapacity(parsed.data.status) && !holdsCapacity(previousStatus)) {
+        await checkAvailabilityTxLocked(client, prev.option_id, prev.default_capacity_per_day, prev.service_date, prev.pax);
+      }
+      ({ rows } = await client.query<{ id: number; status: string }>(
+        `UPDATE orders
+            SET status = $1::order_status,
+                internal_notes = COALESCE($2, internal_notes),
+                paid_at = CASE WHEN $1 = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
+                cancelled_by   = CASE WHEN $1 = 'cancelled' THEN 'admin' ELSE cancelled_by END,
+                cancelled_at   = CASE WHEN $1 = 'cancelled' AND cancelled_at IS NULL THEN NOW() ELSE cancelled_at END,
+                updated_at = NOW()
+          WHERE public_id = $3 AND status = $4::order_status
+          RETURNING id, status::text AS status`,
+        [parsed.data.status, parsed.data.note ?? null, publicId, previousStatus],
+      ));
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      if (err instanceof AvailabilityError) {
+        return res.status(409).json({ error: `No se puede reactivar: ${err.message} Liberá cupo o reprogramala a otra fecha.` });
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+    if (rows.length === 0) return res.status(409).json({ error: 'La orden cambió de estado mientras tanto. Recargá y volvé a intentar.' });
 
     await pool.query(
       `INSERT INTO payment_events (order_id, event_type, payload)
        VALUES ($1, 'admin_status_change', $2::jsonb)`,
-      [rows[0].id, JSON.stringify({ status: parsed.data.status, note: parsed.data.note ?? null, previous: previousStatus })],
+      [rows[0].id, JSON.stringify({
+        status: parsed.data.status, note: parsed.data.note ?? null, previous: previousStatus,
+        ...(closesPaidOnline ? { sin_reintegro_confirmado: true } : {}),
+      })],
     );
+    if (parsed.data.status !== previousStatus) {
+      const label: Record<string, string> = { pending: 'pendiente', paid: 'pagada', failed: 'fallida', cancelled: 'cancelada' };
+      tellSeller(rows[0].id, `cambiamos su estado de "${label[previousStatus] ?? previousStatus}" a "${label[parsed.data.status] ?? parsed.data.status}".`);
+    }
 
     // Disparar notificaciones por email según la transición de estado
     if (parsed.data.status === 'paid' && previousStatus !== 'paid') {

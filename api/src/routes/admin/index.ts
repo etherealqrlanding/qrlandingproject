@@ -109,7 +109,7 @@ adminRouter.get('/me', async (req, res, next) => {
          (SELECT COALESCE(SUM(
             CASE WHEN a.net_total_usd_snapshot IS NOT NULL
                  THEN a.net_total_usd_snapshot * o.exchange_rate_used
-                 ELSE o.total_ars END
+                 ELSE o.total_ars - a.commission_amount_ars END
           ), 0)::float
           FROM orders o
           JOIN order_attributions a ON a.order_id = o.id

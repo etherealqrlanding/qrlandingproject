@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { computeBookingTotals } from '../../services/bookingTotalsLogic.js';
+import { isOperatingDay } from '../../services/operatingDayLogic.js';
 import { z } from 'zod';
 import QRCode from 'qrcode';
 import type { PoolClient } from 'pg';
@@ -26,7 +28,7 @@ import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment,
 import { addConnection, removeConnection } from '../../services/sseNotifier.js';
 import { createPreference } from '../../services/mercadopago.js';
 import { createPixCharge } from '../../services/nautt.js';
-import { getExchangeRate, getBaseExchangeRate, getExchangeRateMode, convertUsdToArs, getModifyWindow, getCancelWindow, getSameDayCutoff, getArchiveRetentionDays, checkOperationWindow, getSellerKindBaseCommission } from '../../services/settings.js';
+import { getExchangeRate, getBaseExchangeRate, getExchangeRateMode, convertUsdToArs, getModifyWindow, getCancelWindow, getSameDayCutoff, getArchiveRetentionDays, bookingWindowError, checkOperationWindow, getSellerKindBaseCommission } from '../../services/settings.js';
 import { computeEffectiveCommissionPercentForCatalog, NULL_KIND_BUCKET } from '../../services/commission.js';
 import { createPendingOrder, setOrderPreferenceId, setOrderPixCharge, logPaymentEvent, applyOrderReduction, listSellerArchive, restoreFromSellerArchive, archiveBySeller, ConcurrentModificationError, updateTransferHotel } from '../../repos/orders.js';
 import { getSellerFaq } from '../../services/content.js';
@@ -233,33 +235,33 @@ sellerRouter.get('/me', async (req, res, next) => {
        LEFT JOIN LATERAL (
          SELECT
            COUNT(*) FILTER (WHERE o.status = 'paid') AS orders_paid,
-           -- Facturación y comisión: SOLO Mercado Pago. En efectivo (pago manual) el
+           -- Facturación y comisión: SOLO online (tarjeta y PIX: nosotros cobramos y le liquidamos). En efectivo (pago manual) el
            -- vendedor cobra el monto que decide y no lo trazamos: solo nos importa el
            -- neto a rendir (net_pending_settlement, abajo). Ver migración 016 / feature
            -- de monto abierto en efectivo.
-           SUM(o.total_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago') AS revenue_paid_usd,
-           SUM(o.total_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago') AS revenue_paid_ars,
-           SUM(a.commission_amount_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago') AS commission_earned_usd,
-           SUM(a.commission_amount_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago') AS commission_earned_ars,
+           SUM(o.total_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')) AS revenue_paid_usd,
+           SUM(o.total_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')) AS revenue_paid_ars,
+           SUM(a.commission_amount_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')) AS commission_earned_usd,
+           SUM(a.commission_amount_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')) AS commission_earned_ars,
            -- MP: comisión que ya te liquidamos
            SUM(a.commission_amount_usd) FILTER (
-             WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NOT NULL
+             WHERE o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NOT NULL
            ) AS commission_paid_usd,
            SUM(a.commission_amount_ars) FILTER (
-             WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NOT NULL
+             WHERE o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NOT NULL
            ) AS commission_paid_ars,
            -- MP: comisión que te debemos liquidar (pendiente)
            SUM(a.commission_amount_usd) FILTER (
-             WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NULL
+             WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NULL
            ) AS commission_pending_usd,
            SUM(a.commission_amount_ars) FILTER (
-             WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NULL
+             WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NULL
            ) AS commission_pending_ars,
            -- Efectivo: neto que tenés que rendirnos (pendiente)
-           SUM(a.net_total_usd_snapshot) FILTER (
+           SUM(COALESCE(a.net_total_usd_snapshot, o.total_usd - a.commission_amount_usd)) FILTER (
              WHERE o.status = 'paid' AND o.payment_method = 'cash' AND a.net_settled_at IS NULL
            ) AS net_pending_settlement_usd,
-           SUM(a.net_total_usd_snapshot * o.exchange_rate_used) FILTER (
+           SUM(COALESCE(a.net_total_usd_snapshot * o.exchange_rate_used, o.total_ars - a.commission_amount_ars)) FILTER (
              WHERE o.status = 'paid' AND o.payment_method = 'cash' AND a.net_settled_at IS NULL
            ) AS net_pending_settlement_ars
          FROM order_attributions a
@@ -352,7 +354,8 @@ sellerRouter.get('/me/commissions', async (req, res, next) => {
        FROM order_attributions a
        JOIN orders o ON o.id = a.order_id
       WHERE a.seller_id = $1
-        AND o.status = 'paid'
+        -- Lo liquidado es plata que ya se le pagó: se ve aunque la orden se haya
+        -- reintegrado después (antes desaparecía y el total liquidado cambiaba).
         AND a.paid_to_seller_at IS NOT NULL
       GROUP BY DATE(a.paid_to_seller_at)
       ORDER BY paid_date DESC`,
@@ -452,6 +455,7 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
       net_price_adult_ars: string | null; net_price_child_ars: string | null;
       net_transfer_price_ars: string | null; net_transfer_price_ars_palermo: string | null;
       available_days: number[];
+      product_available_days: number[];
       default_capacity_per_day: number;
       product_name: string; product_slug: string;
       is_active: boolean; product_active: boolean;
@@ -472,7 +476,7 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
          o.net_price_child_ars::text    AS net_price_child_ars,
          o.net_transfer_price_ars::text AS net_transfer_price_ars,
          o.net_transfer_price_ars_palermo::text AS net_transfer_price_ars_palermo,
-         o.available_days, o.default_capacity_per_day, o.is_active,
+         o.available_days, p.available_days AS product_available_days, o.default_capacity_per_day, o.is_active,
          p.name AS product_name, p.slug AS product_slug,
          p.is_active AS product_active
        FROM product_options o
@@ -489,10 +493,14 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
     const date = new Date(`${input.service_date}T00:00:00`);
     if (Number.isNaN(date.getTime())) return res.status(400).json({ error: 'Fecha inválida' });
     if (date.getTime() < Date.now() - 86_400_000) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
-    const isoDow = date.getDay() === 0 ? 7 : date.getDay();
-    if (option.available_days.length > 0 && !option.available_days.includes(isoDow)) {
+    // Días de la casa Y del tier (operatingDayLogic.ts).
+    if (!isOperatingDay(input.service_date, option.available_days, option.product_available_days)) {
       return res.status(400).json({ error: 'La opción no opera ese día', available_days: option.available_days });
     }
+    // Horizonte + horario límite: el recomendador los ve en su configuración como reglas que lo
+    // alcanzan, pero antes el servidor no se los aplicaba (bookingWindowLogic.ts).
+    const windowErr = await bookingWindowError(input.service_date, { cutoff: true });
+    if (windowErr) return res.status(windowErr.status).json({ error: windowErr.message });
 
     // Validar disponibilidad puntual: fechas cerradas y capacidad real
     const availCheck = await checkSingleDateAvailability(
@@ -503,70 +511,18 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
     }
 
     // Calcular totales
-    const priceAdult = Number.parseFloat(option.price_adult_usd);
-    const priceChild = option.price_child_usd != null ? Number.parseFloat(option.price_child_usd) : 0;
-    if (input.children > 0 && option.price_child_usd == null) {
-      return res.status(400).json({ error: 'Esta opción no tiene precio para menores' });
-    }
-    const transferPriceUsd = option.transfer_mode === 'optional'
-      ? (input.transfer_zone === 'palermo' && option.transfer_price_usd_palermo != null
-          ? Number.parseFloat(option.transfer_price_usd_palermo)
-          : Number.parseFloat(option.transfer_price_usd ?? '0'))
-      : 0;
-    const pax = input.adults + input.children;
-    // Todo o nada: cualquier transfer_qty > 0 recibido significa "sí quiero traslado".
-    // 'included' no cobra distinto, pero el cliente igual puede rechazarlo; si no
-    // manda nada se asume que sí (compatibilidad con clientes viejos).
-    const transferQty = option.transfer_mode === 'included' ? ((input.transfer_qty == null || input.transfer_qty > 0) ? pax : 0)
-      : option.transfer_mode === 'optional' ? ((input.transfer_qty ?? 0) > 0 ? pax : 0)
-      : 0;
-    const transferSubtotal = option.transfer_mode === 'optional'
-      ? Math.round(transferPriceUsd * transferQty * 100) / 100
-      : 0;
-    // Infantes: nunca pagan tarifa de entrada, pero siempre pagan traslado (mismo
-    // precio que un adulto) en cuanto el tier tiene traslado con costo.
-    const infants = input.infants ?? 0;
-    const infantTransferApplies = option.transfer_mode === 'optional' && transferQty > 0;
-    const infantTransferUsd = infantTransferApplies ? Math.round(transferPriceUsd * infants * 100) / 100 : 0;
-    const subtotalUsd = Math.round((input.adults * priceAdult + input.children * priceChild) * 100) / 100 + transferSubtotal + infantTransferUsd;
-
+    // Totales, traslado por zona, infantes y neto: reglas en bookingTotalsLogic.ts (con tests).
     const rate = await getExchangeRate();
+    const totals = computeBookingTotals(option, input, rate);
+    if (!totals.ok) return res.status(400).json({ error: 'Esta opción no tiene precio para menores' });
+    const { priceAdult, priceChild, subtotalUsd } = totals;
+    const transferQty = totals.transferQty;
+    const infants = totals.infants;
+    const infantTransferUsd = totals.infantTransferUsd;
+    const netTotalUsd = totals.netTotalUsd;
     const totalArs = convertUsdToArs(subtotalUsd, rate);
+    // Sin el markup del admin: solo para convertir la comisión del recomendador.
     const commissionRate = await getBaseExchangeRate();
-
-    // Neto: monto mínimo que el operador debe recibir (para la comisión en efectivo).
-    const netCurrency = option.net_price_currency ?? 'USD';
-    let netTotalUsd: number | null = null;
-    if (netCurrency === 'USD') {
-      const netAdult = option.net_price_adult_usd != null ? Number.parseFloat(option.net_price_adult_usd) : null;
-      const netChild = option.net_price_child_usd != null ? Number.parseFloat(option.net_price_child_usd) : null;
-      const netTransferBase = option.net_transfer_price_usd != null ? Number.parseFloat(option.net_transfer_price_usd) : null;
-      const netTransferPalermo = option.net_transfer_price_usd_palermo != null ? Number.parseFloat(option.net_transfer_price_usd_palermo) : null;
-      const netTransfer = input.transfer_zone === 'palermo' && netTransferPalermo != null ? netTransferPalermo : netTransferBase;
-      if (netAdult != null) {
-        netTotalUsd = Math.round((
-          input.adults * netAdult
-          + input.children * (netChild ?? netAdult)
-          + (option.transfer_mode === 'optional' && netTransfer != null ? netTransfer * transferQty : 0)
-          + (infantTransferApplies && netTransfer != null ? netTransfer * infants : 0)
-        ) * 100) / 100;
-      }
-    } else {
-      const netAdultArs = option.net_price_adult_ars != null ? Number.parseFloat(option.net_price_adult_ars) : null;
-      const netChildArs = option.net_price_child_ars != null ? Number.parseFloat(option.net_price_child_ars) : null;
-      const netTransferArsBase = option.net_transfer_price_ars != null ? Number.parseFloat(option.net_transfer_price_ars) : null;
-      const netTransferArsPalermo = option.net_transfer_price_ars_palermo != null ? Number.parseFloat(option.net_transfer_price_ars_palermo) : null;
-      const netTransferArs = input.transfer_zone === 'palermo' && netTransferArsPalermo != null ? netTransferArsPalermo : netTransferArsBase;
-      if (netAdultArs != null && rate > 0) {
-        const netTotalArs = Math.round((
-          input.adults * netAdultArs
-          + input.children * (netChildArs ?? netAdultArs)
-          + (option.transfer_mode === 'optional' && netTransferArs != null ? netTransferArs * transferQty : 0)
-          + (infantTransferApplies && netTransferArs != null ? netTransferArs * infants : 0)
-        ) * 100) / 100;
-        netTotalUsd = Math.round((netTotalArs / rate) * 100) / 100;
-      }
-    }
 
     // Crear orden — ref_code = código del vendedor, utm marca origen
     const order = await createPendingOrder({
@@ -722,6 +678,7 @@ sellerRouter.get('/me/commissions/:date/orders', async (req, res, next) => {
          o.total_usd::float        AS total_usd,
          o.total_ars::float        AS total_ars,
          o.payment_method,
+         o.status::text            AS status,
          a.commission_amount_usd::float AS commission_amount_usd,
          a.commission_amount_ars::float AS commission_amount_ars,
          o.created_at
@@ -730,7 +687,6 @@ sellerRouter.get('/me/commissions/:date/orders', async (req, res, next) => {
        JOIN order_items oi ON oi.order_id = o.id
       WHERE a.seller_id = $1
         AND DATE(a.paid_to_seller_at) = $2::date
-        AND o.status = 'paid'
       ORDER BY o.created_at DESC`,
       [req.seller!.sellerId, dateParam],
     );
@@ -1485,17 +1441,19 @@ sellerRouter.post('/me/orders/:publicId/reschedule', async (req, res, next) => {
     const windowCheck = checkOperationWindow(modifyWindowHours, row.service_date);
     if (windowCheck.blocked) throw new RouteValidationError(409, windowCheck.message ?? 'Fuera de la ventana permitida.');
 
-    const { rows: optionRows } = await client.query<{ default_capacity_per_day: number; available_days: number[] }>(
-      `SELECT default_capacity_per_day, available_days FROM product_options WHERE id = $1 LIMIT 1`,
+    const { rows: optionRows } = await client.query<{ default_capacity_per_day: number; available_days: number[]; product_available_days: number[] }>(
+      `SELECT po.default_capacity_per_day, po.available_days, p.available_days AS product_available_days
+         FROM product_options po JOIN products p ON p.id = po.product_id WHERE po.id = $1 LIMIT 1`,
       [row.option_id],
     );
     const option = optionRows[0];
     if (!option) throw new RouteValidationError(404, 'Opción no encontrada');
 
-    const isoDow = newDateObj.getDay() === 0 ? 7 : newDateObj.getDay();
-    if (option.available_days.length > 0 && !option.available_days.includes(isoDow)) {
+    if (!isOperatingDay(new_date, option.available_days, option.product_available_days)) {
       throw new RouteValidationError(400, 'El servicio no opera ese día de la semana.');
     }
+    const windowErr = await bookingWindowError(new_date, { cutoff: true });
+    if (windowErr) throw new RouteValidationError(windowErr.status, windowErr.message);
 
     // Ampliaciones pendientes (sin cobrar todavía): hoy reservan cupo en la fecha VIEJA.
     // Si no las movemos junto con la orden, ese pax queda reservado en la fecha vieja (cupo

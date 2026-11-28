@@ -77,8 +77,10 @@ async function publicRequest<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     let message = `Request failed: ${res.status}`;
-    try { const body = await res.json(); message = body?.error ?? message; } catch { /* ignore */ }
-    throw new AdminApiError(res.status, message);
+    let details: unknown;
+    try { const body = await res.json(); message = body?.error ?? message; details = body; } catch { /* ignore */ }
+    // details = el body completo, para que la UI pueda reaccionar a un `code` del servidor.
+    throw new AdminApiError(res.status, message, details);
   }
   const body = await res.json();
   return body.data;
@@ -874,10 +876,12 @@ export const adminApi = {
       `/api/admin/orders/${encodeURIComponent(publicId)}`,
     ),
     events: (publicId: string) => request<OrderEvent[]>(`/api/admin/orders/${encodeURIComponent(publicId)}/events`),
-    updateStatus: (publicId: string, status: string, note?: string) =>
+    // withoutRefund: confirma cerrar una orden pagada online SIN reintegro (el dinero ya se
+    // devolvió por fuera). Sin esto el servidor responde 409 con code REFUND_REQUIRED.
+    updateStatus: (publicId: string, status: string, note?: string, withoutRefund?: boolean) =>
       request<{ ok: true; status: string }>(`/api/admin/orders/${encodeURIComponent(publicId)}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ status, note }),
+        body: JSON.stringify({ status, note, ...(withoutRefund ? { without_refund: true } : {}) }),
       }),
     archive: (publicId: string) =>
       request<{ ok: true }>(`/api/admin/orders/${encodeURIComponent(publicId)}/archive`, { method: 'POST' }),

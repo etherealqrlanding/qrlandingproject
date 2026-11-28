@@ -268,6 +268,38 @@ export async function createOrderReducedByAdminNotification(input: {
   });
 }
 
+/**
+ * Aviso in-app (+ push en vivo) al vendedor cuando el ADMIN cambia una venta suya: reintegro,
+ * modificación, cambio de fecha o de estado, cobro marcado por el admin. El email sale solo si
+ * el admin deja tildado "notificar al cliente", y antes el vendedor tampoco se enteraba cuando
+ * lo destildaba: veía su venta cambiada (o su comisión) sin saber por qué. Este aviso sale
+ * siempre. No hace nada si la orden no tiene vendedor o es una cuenta interna (is_house).
+ */
+export async function notifySellerOrderChangedByAdmin(orderId: number, change: string): Promise<void> {
+  const { rows } = await pool.query<{
+    seller_id: number; public_id: string; customer_name: string; option_name: string; service_date: string;
+  }>(
+    `SELECT a.seller_id, o.public_id, o.customer_name, oi.option_name_snapshot AS option_name,
+            to_char(oi.service_date, 'DD/MM/YYYY') AS service_date
+       FROM order_attributions a
+       JOIN sellers s ON s.id = a.seller_id
+       JOIN orders o ON o.id = a.order_id
+       JOIN order_items oi ON oi.order_id = o.id
+      WHERE a.order_id = $1 AND NOT s.is_house
+      ORDER BY oi.id LIMIT 1`,
+    [orderId],
+  );
+  const row = rows[0];
+  if (!row) return;
+  await createNotification({
+    seller_id: row.seller_id,
+    type: 'order_changed_by_admin',
+    title: '✎ El equipo modificó una venta tuya',
+    body: `Reserva de ${row.customer_name} para "${row.option_name}" (${row.service_date}): ${change}`,
+    metadata: { order_id: orderId, order_public_id: row.public_id, change },
+  });
+}
+
 // Notifica al vendedor cuando el ADMIN crea una ampliación en efectivo pendiente de
 // cobro sobre una orden suya: el vendedor tiene que ir a cobrarla, así que es la
 // notificación más urgente de las dos (requiere una acción, no solo enterarse).

@@ -1,6 +1,8 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
+import { verifyMpSignature, verifyStandardWebhookSignature as verifyStandardSig } from '../services/webhookSignature.js';
+import { computeBookingTotals } from '../services/bookingTotalsLogic.js';
+import { isOperatingDay } from '../services/operatingDayLogic.js';
 import { z } from 'zod';
-import crypto from 'node:crypto';
 import { pool } from '../db.js';
 import { config } from '../config.js';
 import {
@@ -15,7 +17,7 @@ import {
   mapNauttStatusToOrderStatus,
   NauttError,
 } from '../services/nautt.js';
-import { getExchangeRate, getBaseExchangeRate, convertUsdToArs, getSameDayCutoff } from '../services/settings.js';
+import { getExchangeRate, getBaseExchangeRate, convertUsdToArs, bookingWindowError } from '../services/settings.js';
 import {
   createPendingOrder,
   createOrderFromHold,
@@ -32,11 +34,12 @@ import {
   findHoldById,
   findHoldOrOrderRefByNauttOrderUuid,
   releaseHold,
+  reserveExpiredHold,
   type HoldRow,
 } from '../repos/checkoutHolds.js';
 import { sendOrderPaidNotifications, sendCashOrderNotifications, sendOrderIncreasedNotifications, sendCriticalPaymentAlert } from '../services/email.js';
 import { createOrderPaidNotification, createCashBookingNotification, notifyAdminsNewOrderPaid } from '../repos/notifications.js';
-import { checkSingleDateAvailability } from '../repos/availability.js';
+import { checkSingleDateAvailability, AvailabilityError } from '../repos/availability.js';
 import { findAddonByPublicId, applyAddonPayment, cancelPendingAddonsForOrder } from '../repos/addons.js';
 import { checkoutLimiter, webhookLimiter } from '../middleware/rateLimit.js';
 import { generateVoucherPdf } from '../services/voucherPdf.js';
@@ -132,6 +135,7 @@ async function prepareCheckoutHold(
     net_price_adult_ars: string | null; net_price_child_ars: string | null;
     net_transfer_price_ars: string | null; net_transfer_price_ars_palermo: string | null;
     available_days: number[];
+    product_available_days: number[];
     default_capacity_per_day: number;
     product_name: string; product_slug: string;
     is_active: boolean; product_active: boolean;
@@ -151,7 +155,7 @@ async function prepareCheckoutHold(
             o.net_price_child_ars::text      AS net_price_child_ars,
             o.net_transfer_price_ars::text   AS net_transfer_price_ars,
             o.net_transfer_price_ars_palermo::text AS net_transfer_price_ars_palermo,
-            o.available_days, o.default_capacity_per_day, o.is_active,
+            o.available_days, p.available_days AS product_available_days, o.default_capacity_per_day, o.is_active,
             p.name AS product_name, p.slug AS product_slug, p.is_active AS product_active
        FROM product_options o
        JOIN products p ON p.id = o.product_id
@@ -167,20 +171,11 @@ async function prepareCheckoutHold(
   const date = new Date(`${input.service_date}T00:00:00`);
   if (Number.isNaN(date.getTime())) return { ok: false, status: 400, body: { error: 'Invalid service_date' } };
   if (date.getTime() < Date.now() - 86_400_000) return { ok: false, status: 400, body: { error: 'service_date cannot be in the past' } };
-  const cutoffTime = await getSameDayCutoff();
-  if (cutoffTime) {
-    const nowBA = new Date(Date.now() - 3 * 60 * 60 * 1000);
-    const todayBA = nowBA.toISOString().slice(0, 10);
-    if (input.service_date === todayBA) {
-      const currentMin = nowBA.getUTCHours() * 60 + nowBA.getUTCMinutes();
-      const [ch, cm] = cutoffTime.split(':').map(Number);
-      if (currentMin >= ch * 60 + cm) {
-        return { ok: false, status: 409, body: { error: `Reservas para hoy se aceptan hasta las ${cutoffTime} (hora Buenos Aires)` } };
-      }
-    }
-  }
-  const isoDow = date.getDay() === 0 ? 7 : date.getDay();
-  if (option.available_days.length > 0 && !option.available_days.includes(isoDow)) {
+  // Horizonte de meses + horario límite del mismo día (bookingWindowLogic.ts).
+  const windowErr = await bookingWindowError(input.service_date, { cutoff: true });
+  if (windowErr) return { ok: false, status: windowErr.status, body: { error: windowErr.message } };
+  // Días de la casa Y del tier (operatingDayLogic.ts).
+  if (!isOperatingDay(input.service_date, option.available_days, option.product_available_days)) {
     return { ok: false, status: 400, body: { error: 'This option does not operate on the selected day', available_days: option.available_days } };
   }
 
@@ -191,78 +186,18 @@ async function prepareCheckoutHold(
   if (!availCheck.ok) return { ok: false, status: 409, body: { error: availCheck.message ?? 'Fecha no disponible' } };
 
   // 3) Totales (USD)
-  const priceAdult = Number.parseFloat(option.price_adult_usd);
-  const priceChild = option.price_child_usd != null ? Number.parseFloat(option.price_child_usd) : 0;
-  if (input.children > 0 && option.price_child_usd == null) {
-    return { ok: false, status: 400, body: { error: 'This option does not allow children pricing' } };
-  }
-  // 'optional' = con costo, el cliente elige sumarlo. 'included' = ya está en el
-  // precio del servicio, siempre aplica y no se cobra aparte.
-  // Zona Palermo: solo si la casa configuró un precio distinto para esa zona
-  // (transfer_price_usd_palermo); si no, siempre se cobra el precio base.
-  const transferPriceUsd = option.transfer_mode === 'optional'
-    ? (input.transfer_zone === 'palermo' && option.transfer_price_usd_palermo != null
-        ? Number.parseFloat(option.transfer_price_usd_palermo)
-        : Number.parseFloat(option.transfer_price_usd ?? '0'))
-    : 0;
-  const pax = input.adults + input.children;
-  // El traslado es todo o nada, nunca una cantidad parcial: 'optional' depende del
-  // Sí/No del cliente (cualquier transfer_qty > 0 recibido se interpreta como "sí",
-  // nunca se toma el número tal cual). 'included' no cobra distinto según la
-  // respuesta, pero el cliente igual puede rechazarlo (no necesita el pickup) --
-  // si no manda nada, se asume que sí lo quiere (compatibilidad con clientes viejos).
-  const transferQty = option.transfer_mode === 'included' ? ((input.transfer_qty == null || input.transfer_qty > 0) ? pax : 0)
-    : option.transfer_mode === 'optional' ? ((input.transfer_qty ?? 0) > 0 ? pax : 0)
-    : 0;
-  const transferSubtotal = option.transfer_mode === 'optional'
-    ? Math.round(transferPriceUsd * transferQty * 100) / 100
-    : 0;
-  // Infantes: nunca pagan tarifa de entrada, pero siempre pagan traslado (mismo
-  // precio que un adulto) en cuanto el tier tiene traslado con costo — ocupan
-  // lugar en el vehículo igual que cualquier otro pasajero.
-  const infants = input.infants ?? 0;
-  const infantTransferApplies = option.transfer_mode === 'optional' && transferQty > 0;
-  const infantTransferUsd = infantTransferApplies ? Math.round(transferPriceUsd * infants * 100) / 100 : 0;
-  const subtotalUsd = Math.round((input.adults * priceAdult + input.children * priceChild) * 100) / 100 + transferSubtotal + infantTransferUsd;
-
-  // 4) Tipo de cambio (para totales en ARS y netos en ARS)
+  // Totales, traslado por zona, infantes y neto: reglas en bookingTotalsLogic.ts (con tests).
   const rate = await getExchangeRate();
+  const totals = computeBookingTotals(option, input, rate);
+  if (!totals.ok) return { ok: false, status: 400, body: { error: 'This option does not allow children pricing' } };
+  const { priceAdult, priceChild, subtotalUsd } = totals;
+  const transferQty = totals.transferQty;
+  const infants = totals.infants;
+  const infantTransferUsd = totals.infantTransferUsd;
+  const netTotalUsd = totals.netTotalUsd;
   const totalArs = convertUsdToArs(subtotalUsd, rate);
-  // Sin el markup del admin -- solo para convertir la comisión del recomendador,
-  // así el margen de tipo de cambio queda 100% para la plataforma.
+  // Sin el markup del admin: solo para convertir la comisión del recomendador.
   const commissionRate = await getBaseExchangeRate();
-
-  // Neto (mínimo a recibir por el operador), igual que en /preferences
-  const netCurrency = option.net_price_currency ?? 'USD';
-  let netTotalUsd: number | null = null;
-  if (netCurrency === 'USD') {
-    const netAdult = option.net_price_adult_usd != null ? Number.parseFloat(option.net_price_adult_usd) : null;
-    const netChild = option.net_price_child_usd != null ? Number.parseFloat(option.net_price_child_usd) : null;
-    const netTransferBase = option.net_transfer_price_usd != null ? Number.parseFloat(option.net_transfer_price_usd) : null;
-    const netTransferPalermo = option.net_transfer_price_usd_palermo != null ? Number.parseFloat(option.net_transfer_price_usd_palermo) : null;
-    const netTransfer = input.transfer_zone === 'palermo' && netTransferPalermo != null ? netTransferPalermo : netTransferBase;
-    if (netAdult != null) {
-      netTotalUsd = Math.round((
-        input.adults * netAdult + input.children * (netChild ?? netAdult)
-        + (option.transfer_mode === 'optional' && netTransfer != null ? netTransfer * transferQty : 0)
-        + (infantTransferApplies && netTransfer != null ? netTransfer * infants : 0)
-      ) * 100) / 100;
-    }
-  } else {
-    const netAdultArs = option.net_price_adult_ars != null ? Number.parseFloat(option.net_price_adult_ars) : null;
-    const netChildArs = option.net_price_child_ars != null ? Number.parseFloat(option.net_price_child_ars) : null;
-    const netTransferArsBase = option.net_transfer_price_ars != null ? Number.parseFloat(option.net_transfer_price_ars) : null;
-    const netTransferArsPalermo = option.net_transfer_price_ars_palermo != null ? Number.parseFloat(option.net_transfer_price_ars_palermo) : null;
-    const netTransferArs = input.transfer_zone === 'palermo' && netTransferArsPalermo != null ? netTransferArsPalermo : netTransferArsBase;
-    if (netAdultArs != null && rate > 0) {
-      const netTotalArs = Math.round((
-        input.adults * netAdultArs + input.children * (netChildArs ?? netAdultArs)
-        + (option.transfer_mode === 'optional' && netTransferArs != null ? netTransferArs * transferQty : 0)
-        + (infantTransferApplies && netTransferArs != null ? netTransferArs * infants : 0)
-      ) * 100) / 100;
-      netTotalUsd = Math.round((netTotalArs / rate) * 100) / 100;
-    }
-  }
 
   // 5) Congelar el cupo (hold) — la orden real se crea recién cuando se confirma el pago
   const hold = await createCheckoutHold({
@@ -365,19 +300,20 @@ checkoutRouter.post('/pix', checkoutLimiter, async (req, res, next) => {
 // orden. Reutiliza el monto original (total_usd). Solo aplica a órdenes PIX pendientes.
 // Un hold vencido deja de contar en la disponibilidad (expires_at > NOW() lo filtra) —
 // mientras estuvo vencido, otro checkout pudo haber tomado ese mismo cupo. Antes de
-// revivirlo (extender su vencimiento en pix-refresh / mp-refresh) hay que re-verificar
-// que el cupo siga entrando; si no vale la pena chequear (todavía no venció), se salta.
-// Best-effort (sin lock): la ventana de una doble regeneración simultánea del MISMO
-// hold es remota — no justifica la complejidad de un advisory lock acá.
-async function checkHoldStillAvailableIfExpired(hold: HoldRow): Promise<{ ok: true } | { ok: false; message: string }> {
+// revivirlo (regenerar el cobro en pix-refresh / mp-refresh) se vuelve a reservar el cupo
+// con el mismo lock que el checkout (reserveExpiredHold). Antes era un chequeo sin lock y
+// dos compras simultáneas por el último lugar podían pasar las dos.
+async function reserveHoldIfExpired(hold: HoldRow, ttlMinutes: number): Promise<{ ok: true } | { ok: false; message: string }> {
   if (new Date(hold.expires_at).getTime() >= Date.now()) return { ok: true };
-  const result = await checkSingleDateAvailability(
-    hold.option_id, hold.payload.default_capacity_per_day, hold.service_date, hold.pax,
-  );
-  if (!result.ok) {
-    return { ok: false, message: result.message ?? 'Ese cupo ya no está disponible — probá con otra fecha.' };
+  try {
+    await reserveExpiredHold(hold.id, ttlMinutes, hold.payload.default_capacity_per_day);
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof AvailabilityError) {
+      return { ok: false, message: err.message || 'Ese cupo ya no está disponible — probá con otra fecha.' };
+    }
+    throw err;
   }
-  return { ok: true };
 }
 
 checkoutRouter.post('/orders/:publicId/pix-refresh', checkoutLimiter, async (req, res, next) => {
@@ -423,7 +359,7 @@ checkoutRouter.post('/orders/:publicId/pix-refresh', checkoutLimiter, async (req
       }
     }
 
-    const availCheck = await checkHoldStillAvailableIfExpired(hold);
+    const availCheck = await reserveHoldIfExpired(hold, PIX_HOLD_INITIAL_TTL_MINUTES);
     if (!availCheck.ok) return res.status(409).json({ error: availCheck.message });
 
     try {
@@ -504,7 +440,7 @@ checkoutRouter.post('/orders/:publicId/mp-refresh', checkoutLimiter, async (req,
       });
     }
 
-    const availCheck = await checkHoldStillAvailableIfExpired(hold);
+    const availCheck = await reserveHoldIfExpired(hold, MP_HOLD_TTL_MINUTES);
     if (!availCheck.ok) return res.status(409).json({ error: availCheck.message });
 
     const { rows: optionRows } = await pool.query<{ product_slug: string }>(
@@ -686,6 +622,7 @@ checkoutRouter.post('/cash', checkoutLimiter, async (req, res, next) => {
       net_price_adult_ars: string | null; net_price_child_ars: string | null;
       net_transfer_price_ars: string | null; net_transfer_price_ars_palermo: string | null;
       available_days: number[];
+      product_available_days: number[];
       default_capacity_per_day: number;
       product_name: string; product_slug: string;
       is_active: boolean; product_active: boolean;
@@ -705,7 +642,7 @@ checkoutRouter.post('/cash', checkoutLimiter, async (req, res, next) => {
               o.net_price_child_ars::text    AS net_price_child_ars,
               o.net_transfer_price_ars::text AS net_transfer_price_ars,
               o.net_transfer_price_ars_palermo::text AS net_transfer_price_ars_palermo,
-              o.available_days, o.default_capacity_per_day, o.is_active,
+              o.available_days, p.available_days AS product_available_days, o.default_capacity_per_day, o.is_active,
               p.name AS product_name, p.slug AS product_slug,
               p.is_active AS product_active
          FROM product_options o
@@ -722,25 +659,13 @@ checkoutRouter.post('/cash', checkoutLimiter, async (req, res, next) => {
     const date = new Date(`${input.service_date}T00:00:00`);
     if (Number.isNaN(date.getTime())) return res.status(400).json({ error: 'Invalid service_date' });
     if (date.getTime() < Date.now() - 86_400_000) return res.status(400).json({ error: 'service_date cannot be in the past' });
-    const isoDow = date.getDay() === 0 ? 7 : date.getDay();
-    if (option.available_days.length > 0 && !option.available_days.includes(isoDow)) {
+    // Días de la casa Y del tier (operatingDayLogic.ts).
+    if (!isOperatingDay(input.service_date, option.available_days, option.product_available_days)) {
       return res.status(400).json({ error: 'This option does not operate on the selected day', available_days: option.available_days });
     }
-    // Validar horario límite global para reservas del mismo día (hora Buenos Aires = UTC-3)
-    const cutoffTimeCash = await getSameDayCutoff();
-    if (cutoffTimeCash) {
-      const nowBA = new Date(Date.now() - 3 * 60 * 60 * 1000);
-      const todayBA = nowBA.toISOString().slice(0, 10);
-      if (input.service_date === todayBA) {
-        const currentMin = nowBA.getUTCHours() * 60 + nowBA.getUTCMinutes();
-        const [ch, cm] = cutoffTimeCash.split(':').map(Number);
-        if (currentMin >= ch * 60 + cm) {
-          return res.status(409).json({
-            error: `Reservas para hoy se aceptan hasta las ${cutoffTimeCash} (hora Buenos Aires)`,
-          });
-        }
-      }
-    }
+    // Horizonte de meses + horario límite del mismo día (bookingWindowLogic.ts).
+    const windowErrCash = await bookingWindowError(input.service_date, { cutoff: true });
+    if (windowErrCash) return res.status(windowErrCash.status).json({ error: windowErrCash.message });
 
     // Validar disponibilidad puntual: fechas cerradas y capacidad real
     const availCheckCash = await checkSingleDateAvailability(
@@ -751,68 +676,18 @@ checkoutRouter.post('/cash', checkoutLimiter, async (req, res, next) => {
     }
 
     // Cálculo de totales
-    const priceAdult = Number.parseFloat(option.price_adult_usd);
-    const priceChild = option.price_child_usd != null ? Number.parseFloat(option.price_child_usd) : 0;
-    if (input.children > 0 && option.price_child_usd == null) {
-      return res.status(400).json({ error: 'This option does not allow children pricing' });
-    }
-    const transferPriceUsdCash = option.transfer_mode === 'optional'
-      ? (input.transfer_zone === 'palermo' && option.transfer_price_usd_palermo != null
-          ? Number.parseFloat(option.transfer_price_usd_palermo)
-          : Number.parseFloat(option.transfer_price_usd ?? '0'))
-      : 0;
-    const paxCash = input.adults + input.children;
-    // Todo o nada: cualquier transfer_qty > 0 recibido significa "sí quiero traslado".
-    // 'included' no cobra distinto, pero el cliente igual puede rechazarlo; si no
-    // manda nada se asume que sí (compatibilidad con clientes viejos).
-    const transferQtyCash = option.transfer_mode === 'included' ? ((input.transfer_qty == null || input.transfer_qty > 0) ? paxCash : 0)
-      : option.transfer_mode === 'optional' ? ((input.transfer_qty ?? 0) > 0 ? paxCash : 0)
-      : 0;
-    const transferSubtotalCash = option.transfer_mode === 'optional'
-      ? Math.round(transferPriceUsdCash * transferQtyCash * 100) / 100
-      : 0;
-    const infantsCash = input.infants ?? 0;
-    const infantTransferAppliesCash = option.transfer_mode === 'optional' && transferQtyCash > 0;
-    const infantTransferUsdCash = infantTransferAppliesCash ? Math.round(transferPriceUsdCash * infantsCash * 100) / 100 : 0;
-    const subtotalUsd = Math.round((input.adults * priceAdult + input.children * priceChild) * 100) / 100 + transferSubtotalCash + infantTransferUsdCash;
-
+    // Totales, traslado por zona, infantes y neto: reglas en bookingTotalsLogic.ts (con tests).
     const rate = await getExchangeRate();
+    const totals = computeBookingTotals(option, input, rate);
+    if (!totals.ok) return res.status(400).json({ error: 'This option does not allow children pricing' });
+    const { priceAdult, priceChild, subtotalUsd } = totals;
+    const transferQtyCash = totals.transferQty;
+    const infantsCash = totals.infants;
+    const infantTransferUsdCash = totals.infantTransferUsd;
+    const netTotalUsdCash = totals.netTotalUsd;
     const totalArs = convertUsdToArs(subtotalUsd, rate);
+    // Sin el markup del admin: solo para convertir la comisión del recomendador.
     const commissionRate = await getBaseExchangeRate();
-
-    // Neto para efectivo
-    const netCurrencyCash = option.net_price_currency ?? 'USD';
-    let netTotalUsdCash: number | null = null;
-    if (netCurrencyCash === 'USD') {
-      const netAdultCash = option.net_price_adult_usd != null ? Number.parseFloat(option.net_price_adult_usd) : null;
-      const netChildCash = option.net_price_child_usd != null ? Number.parseFloat(option.net_price_child_usd) : null;
-      const netTransferCashBase = option.net_transfer_price_usd != null ? Number.parseFloat(option.net_transfer_price_usd) : null;
-      const netTransferCashPalermo = option.net_transfer_price_usd_palermo != null ? Number.parseFloat(option.net_transfer_price_usd_palermo) : null;
-      const netTransferCash = input.transfer_zone === 'palermo' && netTransferCashPalermo != null ? netTransferCashPalermo : netTransferCashBase;
-      if (netAdultCash != null) {
-        netTotalUsdCash = Math.round((
-          input.adults * netAdultCash
-          + input.children * (netChildCash ?? netAdultCash)
-          + (option.transfer_mode === 'optional' && netTransferCash != null ? netTransferCash * transferQtyCash : 0)
-          + (infantTransferAppliesCash && netTransferCash != null ? netTransferCash * infantsCash : 0)
-        ) * 100) / 100;
-      }
-    } else {
-      const netAdultArsCash = option.net_price_adult_ars != null ? Number.parseFloat(option.net_price_adult_ars) : null;
-      const netChildArsCash = option.net_price_child_ars != null ? Number.parseFloat(option.net_price_child_ars) : null;
-      const netTransferArsCashBase = option.net_transfer_price_ars != null ? Number.parseFloat(option.net_transfer_price_ars) : null;
-      const netTransferArsCashPalermo = option.net_transfer_price_ars_palermo != null ? Number.parseFloat(option.net_transfer_price_ars_palermo) : null;
-      const netTransferArsCash = input.transfer_zone === 'palermo' && netTransferArsCashPalermo != null ? netTransferArsCashPalermo : netTransferArsCashBase;
-      if (netAdultArsCash != null && rate > 0) {
-        const netTotalArs = Math.round((
-          input.adults * netAdultArsCash
-          + input.children * (netChildArsCash ?? netAdultArsCash)
-          + (option.transfer_mode === 'optional' && netTransferArsCash != null ? netTransferArsCash * transferQtyCash : 0)
-          + (infantTransferAppliesCash && netTransferArsCash != null ? netTransferArsCash * infantsCash : 0)
-        ) * 100) / 100;
-        netTotalUsdCash = Math.round((netTotalArs / rate) * 100) / 100;
-      }
-    }
 
     // Verificar que el ref_code pertenece a un vendedor activo y permanente
     const { rows: sellerCheck } = await pool.query<{ id: number; is_permanent: boolean }>(
@@ -1412,53 +1287,14 @@ checkoutRouter.post('/orders/:publicId/sync', async (req, res, next) => {
   }
 });
 
-// Verificación de firma de webhook estándar (Svix / "Standard Webhooks"), que es lo que usa
-// Nautt (secreto con prefijo whsec_). Headers: webhook-id, webhook-timestamp, webhook-signature.
-// Firma esperada = base64(HMAC_SHA256(secretBytes, bytes(`${id}.${ts}.` + rawBody))). El header
-// trae una o más firmas separadas por espacio, cada una como "v1,<firma>". Tolerancia ±5 min
-// contra replays. Devuelve false ante cualquier header faltante o inválido (nunca tira).
+// Firmas de webhooks: lógica pura en services/webhookSignature.ts (con tests). Acá solo se leen
+// los headers del request de Nautt.
 function verifyStandardWebhookSignature(req: Request, rawBody: Buffer | undefined, secret: string): boolean {
-  try {
-    const id = req.header('webhook-id');
-    const ts = req.header('webhook-timestamp');
-    const sigHeader = req.header('webhook-signature');
-    if (!id || !ts || !sigHeader || !rawBody) return false;
-    const tsNum = Number(ts);
-    if (!Number.isFinite(tsNum) || Math.abs(Math.floor(Date.now() / 1000) - tsNum) > 300) return false;
-    // El secreto viene como (nautt_)?whsec_<base64>. La parte base64 son los bytes de la clave.
-    const secretBytes = Buffer.from(secret.replace(/^(nautt_)?whsec_/, ''), 'base64');
-    const signed = Buffer.concat([Buffer.from(`${id}.${ts}.`), rawBody]);
-    const expected = crypto.createHmac('sha256', secretBytes).update(signed).digest('base64');
-    const expectedBuf = Buffer.from(expected);
-    for (const part of sigHeader.split(' ')) {
-      const sig = part.includes(',') ? part.slice(part.indexOf(',') + 1) : part;
-      const sigBuf = Buffer.from(sig);
-      if (sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf)) return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-// HMAC-SHA256 según docs MP: el manifest es `id:{data.id};request-id:{x-request-id};ts:{ts}`
-// donde ts y v1 vienen en el header x-signature como "ts=...,v1=..."
-function verifyMpSignature(
-  signatureHeader: string,
-  requestId: string,
-  dataId: string,
-  secret: string,
-): boolean {
-  if (!signatureHeader) return false;
-  const parts = Object.fromEntries(
-    signatureHeader.split(',').map((p) => p.trim().split('=') as [string, string]),
-  );
-  const ts = parts.ts;
-  const v1 = parts.v1;
-  if (!ts || !v1) return false;
-  const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
-  const expected = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
-  // Comparación constant-time
-  if (expected.length !== v1.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1));
+  return verifyStandardSig({
+    id: req.header('webhook-id'),
+    timestamp: req.header('webhook-timestamp'),
+    signature: req.header('webhook-signature'),
+    rawBody,
+    secret,
+  });
 }

@@ -62,6 +62,40 @@ export async function createCheckoutHold(input: CreateHoldInput): Promise<{ id: 
 }
 
 /**
+ * Vuelve a reservar el cupo de un hold VENCIDO antes de regenerar su cobro (mp-refresh /
+ * pix-refresh). Mientras estuvo vencido dejó de contar en la disponibilidad y otro checkout
+ * pudo tomar ese lugar. Antes esto se chequeaba sin lock: dos compras simultáneas por el
+ * último cupo podían pasar las dos. Ahora usa el mismo advisory lock + chequeo autoritativo
+ * que createCheckoutHold y extiende expires_at en la misma transacción (el cobro nuevo
+ * después lo ajusta a su vencimiento real). Si el hold sigue vigente no hace nada.
+ * Lanza AvailabilityError (→ 409) si ya no hay lugar.
+ */
+export async function reserveExpiredHold(holdId: string, ttlMinutes: number, defaultCapacityPerDay: number): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ option_id: number; service_date: string; pax: number; expired: boolean }>(
+      `SELECT option_id, to_char(service_date, 'YYYY-MM-DD') AS service_date, pax, expires_at <= NOW() AS expired
+         FROM checkout_holds WHERE id = $1`,
+      [holdId],
+    );
+    const hold = rows[0];
+    if (!hold || !hold.expired) { await client.query('COMMIT'); return; }
+    await checkAvailabilityTxLocked(client, hold.option_id, defaultCapacityPerDay, hold.service_date, hold.pax);
+    await client.query(
+      `UPDATE checkout_holds SET expires_at = NOW() + make_interval(mins => $2) WHERE id = $1`,
+      [holdId, ttlMinutes],
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
  * Guarda los datos de la preference de MP en el hold. `expiresAt` es opcional: se pasa
  * al regenerar el link vencido (mp-refresh) para extender `expires_at` del hold al mismo
  * `expiration_date_to` que se le mandó a MP en la nueva preference — no se pasa al crear

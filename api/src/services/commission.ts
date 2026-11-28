@@ -1,5 +1,6 @@
 import { pool } from '../db.js';
 import { getSellerKindBaseCommission } from './settings.js';
+import { effectiveCommissionPercent } from './commissionRule.js';
 
 // Perfiles válidos de vendedor (mismos valores que SELLER_KINDS en el front —
 // apps/web/src/lib/sellerKinds.ts) más el bucket para vendedores sin perfil elegido.
@@ -7,7 +8,6 @@ export const SELLER_KIND_VALUES = ['recepcion', 'choferes', 'guias', 'agencias',
 export const NULL_KIND_BUCKET = 'sin_especificar';
 export const ALL_COMMISSION_KIND_KEYS = [...SELLER_KIND_VALUES, NULL_KIND_BUCKET] as const;
 
-const clampPercent = (n: number): number => Math.max(0, Math.min(100, Math.round(n * 100) / 100));
 
 /**
  * Comisión EFECTIVA para una venta puntual: base del perfil del vendedor (o
@@ -35,10 +35,8 @@ export async function computeEffectiveCommissionPercent(
       [optionId, kindKey],
     ),
   ]);
-  const base = baseMap[kindKey] ?? 10;
   const row = rows[0];
-  const adjustment = row?.override_adjustment ?? row?.general_adjustment ?? 0;
-  return clampPercent(base + adjustment);
+  return effectiveCommissionPercent(baseMap[kindKey], row?.general_adjustment, row?.override_adjustment);
 }
 
 /**
@@ -50,7 +48,7 @@ export async function computeEffectiveCommissionPercentForCatalog(
   sellerKind: string | null,
 ): Promise<Record<number, number>> {
   const kindKey = sellerKind ?? NULL_KIND_BUCKET;
-  const base = (await getSellerKindBaseCommission())[kindKey] ?? 10;
+  const base = (await getSellerKindBaseCommission())[kindKey];
 
   const { rows } = await pool.query<{ id: number; general_adjustment: number; override_adjustment: number | null }>(
     `SELECT o.id, o.commission_adjustment_percent::float AS general_adjustment,
@@ -64,8 +62,7 @@ export async function computeEffectiveCommissionPercentForCatalog(
 
   const result: Record<number, number> = {};
   for (const row of rows) {
-    const adjustment = row.override_adjustment ?? row.general_adjustment ?? 0;
-    result[row.id] = clampPercent(base + adjustment);
+    result[row.id] = effectiveCommissionPercent(base, row.general_adjustment, row.override_adjustment);
   }
   return result;
 }

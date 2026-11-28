@@ -36,10 +36,32 @@ código. Las fuentes están citadas para poder verificarlas.
 | **Online** (tarjeta MP/Payway, PIX) | `commission_percent% × total` | Nosotros cobramos y **le liquidamos** la comisión | `order_attributions.paid_to_seller_at` |
 | **Efectivo** | `total − neto` | El vendedor cobra todo y **nos rinde el neto** | `order_attributions.net_settled_at` |
 
+**Liquidaciones** (`repos/sellers.ts`, paneles del admin y del portal):
+- "Online" es **tarjeta y PIX** (`payment_method IN ('mercadopago','pix')`) en totales, pendientes y
+  `markCommissionsPaid`. Hasta el 2026-11-28 PIX quedaba afuera: su comisión no se podía liquidar.
+- **Lo liquidado no cambia para atrás**: si una orden con `paid_to_seller_at` se reduce, se amplía o
+  se reintegra, la comisión NO se recalcula (`updateAttributionCommission`). Queda un evento
+  `commission_frozen_after_payout` con la diferencia, para ajustarla a mano en la próxima liquidación.
+  El historial de liquidaciones muestra lo liquidado aunque la orden se haya reintegrado después.
+- Neto a rendir, en todos lados: `net_total_usd_snapshot` (× dólar de la orden en ARS) o, si la
+  opción no tenía neto, `total − comisión`.
+- El email y el aviso de "liquidamos / rendiste" suman solo las órdenes que esa operación marcó.
+- Cada cambio del admin sobre una venta atribuida le deja al vendedor un aviso en su portal
+  (`notifySellerOrderChangedByAdmin`), aunque el admin destilde "notificar al cliente".
+- **Efectivo y markup (política vigente, a propósito):** la comisión en ARS se calcula SIN markup,
+  pero el neto a rendir es `neto × dólar con markup`. Por eso en efectivo
+  total ≠ neto + comisión: la diferencia (markup sobre la comisión) le queda al vendedor. Cambiarlo
+  es una decisión comercial, no un bug.
+- **Pendiente:** saldo a favor/en contra automático para las diferencias de comisiones ya
+  liquidadas (hoy se ajustan a mano con el evento `commission_frozen_after_payout`).
+
+**Totales de una reserva nueva** (entradas, traslado por zona, infantes y neto): una sola función,
+`computeBookingTotals` en `bookingTotalsLogic.ts`, que usan el checkout, el portal y la carga del admin.
+
 **% efectivo** = base del perfil (setting por `seller_kind`, default 10) + ajuste del tier
 (`product_options.commission_adjustment_percent`). Si hay un override para esa combinación
 (`option_kind_commission_adjustments`), el override **reemplaza** al ajuste del tier en vez de
-sumarse. El resultado se acota a 0–100. Ver `computeEffectiveCommissionPercent`.
+sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con tests).
 
 **Congelamiento:** se calcula **una sola vez** al crear la orden y queda en
 `commission_percent_snapshot`. Lo mismo pasa con `net_total_usd_snapshot`, `exchange_rate_used` y
@@ -87,6 +109,21 @@ sumarse. El resultado se acota a 0–100. Ver `computeEffectiveCommissionPercent
   pago**. Nunca se caduca un pago legítimo.
 - El cupo se congela durante el checkout con `checkout_holds`, que se reconcilian y purgan
   (`expireHolds.ts`).
+- **Cupo ocupado** = pax de órdenes `paid`/`pending` + ampliaciones `pending` + holds vigentes
+  (`option_booked_pax`, migr. 036). El calendario público, el checkout y el admin usan esa misma
+  cuenta. Todo lo que **vuelve a ocupar** cupo pasa por el lock `checkAvailabilityTxLocked`: crear
+  una orden, un hold o una ampliación, reprogramar, revivir un hold vencido (`reserveExpiredHold`)
+  y que el admin reactive una orden cerrada.
+- Una fecha está abierta si opera **la casa Y el tier** (`operatingDayLogic.ts`), en el calendario,
+  en todas las vías de venta y al reprogramar.
+- **Ventana de venta** (`bookingWindowLogic.ts`, `bookingWindowError`): el horizonte de meses rige
+  para todas las vías (checkout, portal, carga del admin, reprogramación). El horario límite del
+  mismo día rige para el checkout y el portal del recomendador; el admin no lo tiene (carga tarde a
+  propósito).
+- Una orden **pagada online** no se cierra con un cambio de estado manual (409 `REFUND_REQUIRED`):
+  se reintegra. Solo se puede si el admin confirma que el dinero ya se devolvió por fuera y anota
+  el motivo (queda `sin_reintegro_confirmado` en el historial).
+- Al cerrarse una orden (cancelada, caducada o reintegrada) se cancelan sus ampliaciones pendientes.
 - Las órdenes canceladas, reintegradas, caducadas o fallidas se auto-archivan tras N días
   (`autoArchiveOrders.ts`). El vendedor puede restaurarlas.
 - Los webhooks son **idempotentes**: un webhook que llega para una orden ya en estado terminal se

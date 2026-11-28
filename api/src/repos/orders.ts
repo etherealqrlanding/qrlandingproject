@@ -482,14 +482,11 @@ export async function applyOrderReduction(input: OrderReductionInput, externalCl
     );
 
     if (input.newCommissionUsd != null) {
-      await client.query(
-        `UPDATE order_attributions
-            SET commission_amount_usd = $1,
-                commission_amount_ars = $2,
-                net_total_usd_snapshot = COALESCE($3, net_total_usd_snapshot)
-          WHERE order_id = $4`,
-        [input.newCommissionUsd, input.newCommissionArs ?? 0, input.newNetTotalUsd, input.orderId],
-      );
+      await updateAttributionCommission(client, input.orderId, {
+        commissionUsd: input.newCommissionUsd,
+        commissionArs: input.newCommissionArs ?? 0,
+        netTotalUsd: input.newNetTotalUsd,
+      });
     }
 
     await client.query(
@@ -515,6 +512,52 @@ export async function applyOrderReduction(input: OrderReductionInput, externalCl
   } finally {
     if (ownsTransaction) client.release();
   }
+}
+
+/**
+ * Actualiza la comisión (y el neto, si viene) de la atribución de una orden SALVO que ya se le
+ * haya liquidado al vendedor (paid_to_seller_at). Lo liquidado es plata que ya se pagó: antes
+ * un reintegro parcial, una reducción o una ampliación posterior la recalculaba y el historial
+ * del vendedor cambiaba para atrás. En ese caso no se toca y queda un evento con la diferencia,
+ * para ajustarla a mano en la próxima liquidación. Devuelve false si quedó congelada.
+ */
+export async function updateAttributionCommission(
+  db: Pick<PoolClient, 'query'>,
+  orderId: number,
+  next: { commissionUsd: number; commissionArs: number; netTotalUsd?: number | null },
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE order_attributions
+        SET commission_amount_usd = $1,
+            commission_amount_ars = $2,
+            net_total_usd_snapshot = COALESCE($3, net_total_usd_snapshot)
+      WHERE order_id = $4 AND paid_to_seller_at IS NULL`,
+    [next.commissionUsd, next.commissionArs, next.netTotalUsd ?? null, orderId],
+  );
+  if (rowCount) return true;
+  const { rows } = await db.query<{ usd: number; ars: number }>(
+    `SELECT commission_amount_usd::float AS usd, commission_amount_ars::float AS ars
+       FROM order_attributions WHERE order_id = $1 AND paid_to_seller_at IS NOT NULL`,
+    [orderId],
+  );
+  const paid = rows[0];
+  if (!paid) return true; // sin atribución: no había nada que actualizar
+  const deltaUsd = Math.round((next.commissionUsd - paid.usd) * 100) / 100;
+  if (deltaUsd !== 0) {
+    await db.query(
+      `INSERT INTO payment_events (order_id, event_type, payload) VALUES ($1, 'commission_frozen_after_payout', $2::jsonb)`,
+      [orderId, JSON.stringify({
+        liquidada_usd: paid.usd, liquidada_ars: paid.ars,
+        corresponderia_usd: next.commissionUsd, corresponderia_ars: next.commissionArs,
+        diferencia_usd: deltaUsd,
+        nota: deltaUsd < 0
+          ? 'La comisión ya se le pagó al vendedor y la orden bajó: el vendedor quedó con de más. Descontalo en la próxima liquidación.'
+          : 'La comisión ya se le pagó al vendedor y la orden subió: se le debe la diferencia en la próxima liquidación.',
+      })],
+    );
+    console.warn(`[comision] Orden ${orderId}: comisión ya liquidada, no se recalcula (diferencia USD ${deltaUsd}).`);
+  }
+  return false;
 }
 
 export interface FreeOrderChangeInput {
@@ -685,14 +728,11 @@ export async function applyOrderIncrease(input: OrderIncreaseInput): Promise<voi
     );
 
     if (input.newCommissionUsd != null) {
-      await client.query(
-        `UPDATE order_attributions
-            SET commission_amount_usd = $1,
-                commission_amount_ars = $2,
-                net_total_usd_snapshot = COALESCE($3, net_total_usd_snapshot)
-          WHERE order_id = $4`,
-        [input.newCommissionUsd, input.newCommissionArs ?? 0, input.newNetTotalUsd, input.orderId],
-      );
+      await updateAttributionCommission(client, input.orderId, {
+        commissionUsd: input.newCommissionUsd,
+        commissionArs: input.newCommissionArs ?? 0,
+        netTotalUsd: input.newNetTotalUsd,
+      });
     }
 
     await client.query(

@@ -72,25 +72,25 @@ export async function listSellersWithStats(): Promise<SellerWithStats[]> {
          SELECT
            COUNT(*) FILTER (WHERE o.id IS NOT NULL) AS orders_total,
            COUNT(*) FILTER (WHERE o.status = 'paid') AS orders_paid,
-           -- Facturación y comisión: SOLO Mercado Pago. En efectivo el vendedor cobra el
+           -- Facturación y comisión: SOLO online (tarjeta y PIX: nosotros cobramos y le liquidamos). En efectivo el vendedor cobra el
            -- monto que decide y no lo trazamos; su aporte al negocio se mide por el neto
            -- (net_pending_settlement, abajo), no por venta/comisión.
-           SUM(o.total_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago') AS revenue_paid_usd,
-           SUM(o.total_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago') AS revenue_paid_ars,
-           SUM(a.commission_amount_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago') AS commission_paid_usd,
-           SUM(a.commission_amount_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago') AS commission_paid_ars,
+           SUM(o.total_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')) AS revenue_paid_usd,
+           SUM(o.total_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')) AS revenue_paid_ars,
+           SUM(a.commission_amount_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')) AS commission_paid_usd,
+           SUM(a.commission_amount_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')) AS commission_paid_ars,
            -- MP: lo que le debemos liquidar al vendedor (comisión pendiente)
            SUM(a.commission_amount_usd) FILTER (
-             WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NULL
+             WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NULL
            ) AS commission_pending_payment_usd,
            SUM(a.commission_amount_ars) FILTER (
-             WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NULL
+             WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NULL
            ) AS commission_pending_payment_ars,
            -- Efectivo: neto que el vendedor nos debe rendir (pendiente)
-           SUM(a.net_total_usd_snapshot) FILTER (
+           SUM(COALESCE(a.net_total_usd_snapshot, o.total_usd - a.commission_amount_usd)) FILTER (
              WHERE o.status = 'paid' AND o.payment_method = 'cash' AND a.net_settled_at IS NULL
            ) AS net_pending_settlement_usd,
-           SUM(a.net_total_usd_snapshot * o.exchange_rate_used) FILTER (
+           SUM(COALESCE(a.net_total_usd_snapshot * o.exchange_rate_used, o.total_ars - a.commission_amount_ars)) FILTER (
              WHERE o.status = 'paid' AND o.payment_method = 'cash' AND a.net_settled_at IS NULL
            ) AS net_pending_settlement_ars
            FROM order_attributions a
@@ -383,13 +383,26 @@ export async function listSellerOrders(
   return rows;
 }
 
+/** Resultado de una liquidación: SOLO las órdenes que esta operación marcó (no las que ya estaban). */
+export interface SettlementResult {
+  count: number;
+  orderIds: number[];
+  totalUsd: number;
+  totalArs: number;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 /**
- * MP: marca como liquidada (pagada al vendedor) la comisión de las órdenes indicadas.
- * Solo afecta órdenes de Mercado Pago, pagadas y no marcadas todavía.
+ * Online (tarjeta y PIX): marca como liquidada (pagada al vendedor) la comisión de las
+ * órdenes indicadas. Solo afecta órdenes online, pagadas y no marcadas todavía.
+ * Antes solo aceptaba 'mercadopago': la comisión de PIX se calculaba pero no se podía liquidar.
+ * Los totales salen de RETURNING: antes se sumaban todas las órdenes pedidas, incluso las que ya
+ * estaban liquidadas, y el email al vendedor podía informar un monto de más.
  */
-export async function markCommissionsPaid(sellerId: number, orderIds: number[]): Promise<number> {
-  if (orderIds.length === 0) return 0;
-  const result = await pool.query(
+export async function markCommissionsPaid(sellerId: number, orderIds: number[]): Promise<SettlementResult> {
+  if (orderIds.length === 0) return { count: 0, orderIds: [], totalUsd: 0, totalArs: 0 };
+  const { rows } = await pool.query<{ order_id: number; usd: number; ars: number }>(
     `UPDATE order_attributions
         SET paid_to_seller_at = NOW()
       WHERE seller_id = $1
@@ -399,32 +412,46 @@ export async function markCommissionsPaid(sellerId: number, orderIds: number[]):
           SELECT 1 FROM orders o
            WHERE o.id = order_attributions.order_id
              AND o.status = 'paid'
-             AND o.payment_method = 'mercadopago'
-        )`,
+             AND o.payment_method IN ('mercadopago', 'pix')
+        )
+      RETURNING order_id, commission_amount_usd::float AS usd, commission_amount_ars::float AS ars`,
     [sellerId, orderIds],
   );
-  return result.rowCount ?? 0;
+  return {
+    count: rows.length,
+    orderIds: rows.map((r) => r.order_id),
+    totalUsd: round2(rows.reduce((s, r) => s + (r.usd ?? 0), 0)),
+    totalArs: round2(rows.reduce((s, r) => s + (r.ars ?? 0), 0)),
+  };
 }
 
 /**
  * Efectivo: marca como rendido el neto que el vendedor nos debía liquidar.
  * Solo afecta órdenes en efectivo, pagadas (cobradas) y no marcadas todavía.
+ * El neto en ARS usa la misma fórmula que los paneles: neto × dólar de la orden o, si la
+ * opción no tenía neto, total − comisión.
  */
-export async function markNetSettled(sellerId: number, orderIds: number[]): Promise<number> {
-  if (orderIds.length === 0) return 0;
-  const result = await pool.query(
-    `UPDATE order_attributions
+export async function markNetSettled(sellerId: number, orderIds: number[]): Promise<SettlementResult> {
+  if (orderIds.length === 0) return { count: 0, orderIds: [], totalUsd: 0, totalArs: 0 };
+  const { rows } = await pool.query<{ order_id: number; usd: number; ars: number }>(
+    `UPDATE order_attributions a
         SET net_settled_at = NOW()
-      WHERE seller_id = $1
-        AND order_id = ANY($2::int[])
-        AND net_settled_at IS NULL
-        AND EXISTS (
-          SELECT 1 FROM orders o
-           WHERE o.id = order_attributions.order_id
-             AND o.status = 'paid'
-             AND o.payment_method = 'cash'
-        )`,
+       FROM orders o
+      WHERE o.id = a.order_id
+        AND a.seller_id = $1
+        AND a.order_id = ANY($2::int[])
+        AND a.net_settled_at IS NULL
+        AND o.status = 'paid'
+        AND o.payment_method = 'cash'
+      RETURNING a.order_id,
+                COALESCE(a.net_total_usd_snapshot, o.total_usd - a.commission_amount_usd)::float AS usd,
+                COALESCE(a.net_total_usd_snapshot * o.exchange_rate_used, o.total_ars - a.commission_amount_ars)::float AS ars`,
     [sellerId, orderIds],
   );
-  return result.rowCount ?? 0;
+  return {
+    count: rows.length,
+    orderIds: rows.map((r) => r.order_id),
+    totalUsd: round2(rows.reduce((s, r) => s + (r.usd ?? 0), 0)),
+    totalArs: round2(rows.reduce((s, r) => s + (r.ars ?? 0), 0)),
+  };
 }

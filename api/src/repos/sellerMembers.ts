@@ -49,26 +49,26 @@ export async function getSellerPeriodStats(
   const { rows } = await pool.query<SellerPeriodStats>(
     `SELECT
        COALESCE(COUNT(*) FILTER (WHERE o.status = 'paid'), 0)::int AS orders_paid,
-       COALESCE(SUM(o.total_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago'), 0)::float AS revenue_paid_usd,
-       COALESCE(SUM(o.total_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago'), 0)::float AS revenue_paid_ars,
-       COALESCE(SUM(a.commission_amount_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago'), 0)::float AS commission_earned_usd,
-       COALESCE(SUM(a.commission_amount_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method = 'mercadopago'), 0)::float AS commission_earned_ars,
+       COALESCE(SUM(o.total_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')), 0)::float AS revenue_paid_usd,
+       COALESCE(SUM(o.total_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')), 0)::float AS revenue_paid_ars,
+       COALESCE(SUM(a.commission_amount_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')), 0)::float AS commission_earned_usd,
+       COALESCE(SUM(a.commission_amount_ars) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix')), 0)::float AS commission_earned_ars,
        COALESCE(SUM(a.commission_amount_usd) FILTER (
-         WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NOT NULL
+         WHERE o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NOT NULL
        ), 0)::float AS commission_paid_usd,
        COALESCE(SUM(a.commission_amount_ars) FILTER (
-         WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NOT NULL
+         WHERE o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NOT NULL
        ), 0)::float AS commission_paid_ars,
        COALESCE(SUM(a.commission_amount_usd) FILTER (
-         WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NULL
+         WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NULL
        ), 0)::float AS commission_pending_usd,
        COALESCE(SUM(a.commission_amount_ars) FILTER (
-         WHERE o.status = 'paid' AND o.payment_method = 'mercadopago' AND a.paid_to_seller_at IS NULL
+         WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago', 'pix') AND a.paid_to_seller_at IS NULL
        ), 0)::float AS commission_pending_ars,
-       COALESCE(SUM(a.net_total_usd_snapshot) FILTER (
+       COALESCE(SUM(COALESCE(a.net_total_usd_snapshot, o.total_usd - a.commission_amount_usd)) FILTER (
          WHERE o.status = 'paid' AND o.payment_method = 'cash' AND a.net_settled_at IS NULL
        ), 0)::float AS net_pending_settlement_usd,
-       COALESCE(SUM(a.net_total_usd_snapshot * o.exchange_rate_used) FILTER (
+       COALESCE(SUM(COALESCE(a.net_total_usd_snapshot * o.exchange_rate_used, o.total_ars - a.commission_amount_ars)) FILTER (
          WHERE o.status = 'paid' AND o.payment_method = 'cash' AND a.net_settled_at IS NULL
        ), 0)::float AS net_pending_settlement_ars
        FROM order_attributions a

@@ -166,3 +166,63 @@ test('🔴 dos reducciones seguidas del mismo monto (ej. quitar un infante y des
   assert.equal(first, retry);
   assert.notEqual(first, second);
 });
+
+// ── Validaciones: lo que NO se puede hacer en cada sentido ──
+
+test('reducir: cantidades inválidas o que en realidad aumentan se rechazan', () => {
+  const bad = [
+    { adults: 1.5, children: 1, transferQty: 3, infants: 1 },
+    { adults: 0, children: 1, transferQty: 1, infants: 1 },
+    { adults: 3, children: 1, transferQty: 3, infants: 1 },
+    { adults: 2, children: 1, transferQty: 4, infants: 1 },
+    { adults: 2, children: 1, transferQty: 3, infants: 2 },
+    { adults: 2, children: 1, transferQty: 3, infants: 1 }, // sin cambios → sin reintegro
+  ];
+  for (const t of bad) assert.equal(computeOrderReduction(redSnap(), t).ok, false, JSON.stringify(t));
+});
+
+test('reducir el traslado por debajo de los pax lo recorta solo', () => {
+  const red = computeOrderReduction(redSnap(), { adults: 1, children: 0, transferQty: 3, infants: 1 });
+  assert.equal(red.ok, true);
+  assert.equal(red.newTransferQty, 1);
+});
+
+test('reducir sin atribución no calcula comisión', () => {
+  const red = computeOrderReduction(redSnap({ commissionPercent: null }), { adults: 1, children: 1, transferQty: 2, infants: 1 });
+  assert.equal(red.newCommissionUsd, null);
+});
+
+test('cancelar el traslado cancela también el de los infantes', () => {
+  const red = computeOrderReduction(redSnap(), { adults: 2, children: 1, transferQty: 0, infants: 1 });
+  assert.equal(red.newInfantTransferUsd, 0);
+  assert.equal(red.refundUsd, 80); // 3 × 20 + 20 del infante
+});
+
+test('ampliar: cantidades inválidas, de más o que en realidad reducen se rechazan', () => {
+  const bad = [
+    { adults: 2.5, children: 1, infants: 1, addTransfer: false },
+    { adults: 21, children: 1, infants: 1, addTransfer: false },
+    { adults: 1, children: 1, infants: 1, addTransfer: false },
+    { adults: 2, children: 1, infants: 1, addTransfer: false }, // nada para agregar
+  ];
+  for (const t of bad) assert.equal(computeOrderIncrease(incSnap(), t).ok, false, JSON.stringify(t));
+});
+
+test('ampliar con menores en un tier sin precio de menor se rechaza', () => {
+  const inc = computeOrderIncrease(incSnap({ unitPriceChildUsd: null, origChildren: 0, subtotalUsd: 280 }), { adults: 2, children: 1, infants: 1, addTransfer: false });
+  assert.equal(inc.ok, false);
+});
+
+test('pedir traslado en un tier sin traslado no tiene efecto', () => {
+  const inc = computeOrderIncrease(
+    incSnap({ transferMode: 'none', transferQty: 0, infantTransferUsd: 0, subtotalUsd: 250 }),
+    { adults: 3, children: 1, infants: 1, addTransfer: true },
+  );
+  assert.equal(inc.chargeUsd, 100);
+  assert.equal(inc.transferAdded, false);
+});
+
+test('efectivo sin neto cargado no inventa un neto', () => {
+  assert.deepEqual(recomputeCashCommission(null, 330, 450), { newNetTotalUsd: null, newCommissionUsd: 0 });
+  assert.deepEqual(recomputeCashCommission(100, 0, 450), { newNetTotalUsd: null, newCommissionUsd: 0 });
+});

@@ -2,7 +2,7 @@ import { pool } from '../db.js';
 import { logPaymentEvent } from '../repos/orders.js';
 import { createOrderExpiredNotification } from '../repos/notifications.js';
 import { syncOrderWithMp, syncOrderWithNautt, syncAddonWithMp } from '../routes/checkout.js';
-import { listStalePendingAddons, expireAddon, expireStaleCashAddons, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
+import { listStalePendingAddons, expireAddon, expireStaleCashAddons, cancelPendingAddonsForOrder, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
 
 const EXPIRY_HOURS = 24;
 // MP: abandonos de checkout. Se caducan antes que el efectivo porque el link de pago
@@ -21,11 +21,22 @@ const ADDON_EXPIRY_HOURS = ADDON_LINK_EXPIRY_HOURS;
 const CASH_ADDON_EXPIRY_HOURS = 24;
 const SWEEP_INTERVAL_MS = 15 * 60_000; // cada 15 minutos
 
+// Una orden caducada ya no existe como reserva: sus ampliaciones sin cobrar no pueden seguir
+// reteniendo cupo (ni cobrarse después). Antes quedaban 'pending' hasta su propio vencimiento.
+async function releasePendingAddons(orderId: number): Promise<void> {
+  await cancelPendingAddonsForOrder(orderId).catch((e) =>
+    console.error('[expire] cancelPendingAddonsForOrder failed for order', orderId, e),
+  );
+}
+
 async function expireOrder(id: number, reason: string): Promise<void> {
-  await pool.query(
+  const { rowCount } = await pool.query(
     `UPDATE orders SET status = 'expired', updated_at = NOW() WHERE id = $1 AND status = 'pending'`,
     [id],
   );
+  // Si en el medio se pagó o se canceló por otra vía, no se caducó: no hay nada que avisar.
+  if (!rowCount) return;
+  await releasePendingAddons(id);
   await logPaymentEvent(id, 'order_expired_auto', null, { reason }).catch((e) =>
     console.error('[expire] logPaymentEvent failed for order', id, e),
   );
@@ -52,6 +63,7 @@ export async function expireStaleCashOrders(): Promise<number> {
   );
 
   for (const { id } of rows) {
+    await releasePendingAddons(id);
     await logPaymentEvent(id, 'order_expired_auto', null, {
       reason: `Reserva en efectivo no cobrada dentro de las ${EXPIRY_HOURS} hs`,
     }).catch((e) => console.error('[expire] logPaymentEvent failed for order', id, e));
