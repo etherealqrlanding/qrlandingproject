@@ -27,10 +27,10 @@ Node 22. Mostrale un resumen corto: qué está bien y qué falta. `✗` es impre
 ## 2. Arreglar, en este orden
 
 1. **Dependencias:** `npm install`.
-2. **Claves y variables:** preguntá dónde guardó el archivo `tangoqr-variables.env` (se lo pasa su
-   compañero por un gestor de contraseñas; tiene que estar fuera del repo) y corré
-   `node .claude/scripts/configurar-dev.mjs <ruta>`. Sin el archivo se puede correr sin ruta: la app
-   anda en local, pero sin GitHub, asistente ni Trello.
+2. **Claves y variables:** corré `node .claude/scripts/configurar-dev.mjs` sin ruta: busca
+   `tangoqr-variables.env` en el Escritorio y en Descargas. Si no lo encuentra, preguntá dónde lo
+   guardó (se lo pasa su compañero por un gestor de contraseñas; fuera del repo) y pasale la ruta. Sin
+   el archivo la app anda en local, pero sin GitHub, asistente ni Trello.
 3. **Base local:** `npm run db:up` (necesita Docker abierto; si no lo tiene, pedile que lo instale o
    que use un Postgres local y ajuste `DATABASE_URL`). Después `npm run db:migrate` y `npm run db:seed`.
 4. **Servicios** (cada uno en segundo plano): `npm run dev:auth`, `npm run dev:api`, `npm run dev:web`.
@@ -42,8 +42,8 @@ Node 22. Mostrale un resumen corto: qué está bien y qué falta. `✗` es impre
 
 - Al abrir Claude Code en la carpeta tiene que **aprobar** las conexiones de `.mcp.json`
   (Trello, Supabase, Render).
-- Después, `/mcp` → **Authenticate** en cada una, con una cuenta que tenga acceso (tablero BACKLOG de
-  Trello, organización de Supabase, espacio de trabajo de Render). Supabase queda en solo lectura.
+- Después, `/mcp` → **Authenticate** en las que tenga acceso: Trello (tablero BACKLOG) es la que hace
+  falta; Supabase (solo lectura) y Render son opcionales (ver `/sumar-dev`).
 - GitHub lo conecta el paso 2 con el token compartido; no pide inicio de sesión.
 - Las herramientas aparecen recién al **recargar** Claude Code.
 
@@ -59,7 +59,7 @@ qué sirve cada cosa que falte.
 Quien las cambia actualiza el archivo `tangoqr-variables.env` y se lo pasa al otro. En cada compu:
 
 ```bash
-node .claude/scripts/configurar-dev.mjs <ruta> --actualizar
+node .claude/scripts/configurar-dev.mjs --actualizar
 ```
 
 Reiniciar la API y recargar Claude Code. ⚠️ Recordale que **develop y prod usan sus propias variables

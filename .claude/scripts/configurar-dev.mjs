@@ -2,6 +2,7 @@
 //
 //   node .claude/scripts/configurar-dev.mjs [ruta/tangoqr-variables.env] [--actualizar] [--solo-claude]
 //
+// Sin ruta, busca `tangoqr-variables.env` en el Escritorio y en Descargas.
 // - Crea api/.env y apps/web/.env para correr TODO en local (base local e inicio de sesión simulado).
 // - Con el archivo de variables compartido (que NO va en el repo): conecta el MCP de GitHub (en la
 //   configuración personal de Claude Code) y carga las claves del asistente, Trello y pagos de prueba.
@@ -42,7 +43,13 @@ const LOCAL_WEB = {
 const args = process.argv.slice(2);
 const soloClaude = args.includes('--solo-claude');
 const actualizar = args.includes('--actualizar');
-const archivo = args.find((a) => !a.startsWith('--'));
+/** El archivo de claves donde se le pide a la persona que lo guarde. */
+function buscarArchivo() {
+  return ['Desktop', 'Escritorio', 'Downloads', 'Descargas']
+    .map((carpeta) => join(homedir(), carpeta, 'tangoqr-variables.env'))
+    .find((ruta) => existsSync(ruta));
+}
+const archivo = args.find((a) => !a.startsWith('--')) ?? buscarArchivo();
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function salir(mensaje) {
@@ -52,6 +59,7 @@ function salir(mensaje) {
 
 const variables = new Map();
 if (archivo) {
+  console.log(`Archivo de claves: ${archivo}`);
   if (!existsSync(archivo)) salir(`No encontré el archivo: ${archivo}`);
   if (resolve(archivo).startsWith(raiz + '/')) salir('El archivo de variables está DENTRO del repo. Movelo afuera para que no se suba por error.');
   for (const linea of readFileSync(archivo, 'utf8').split(/\r?\n/)) {
@@ -139,6 +147,6 @@ if (archivo) {
   const faltan = [TOKEN_GITHUB, ...(soloClaude ? [] : COMPARTIDAS)].filter((k) => !variables.has(k));
   if (faltan.length) console.log(`⚠️  El archivo no trae: ${faltan.join(', ')}`);
 } else {
-  console.log('Sin archivo de variables: la app queda para correr en local, sin GitHub, asistente ni Trello.');
+  console.log('No encontré tangoqr-variables.env en el Escritorio ni en Descargas: la app queda para correr en local, sin GitHub, asistente ni Trello.');
 }
 console.log('Listo. Para ver qué falta: node .claude/scripts/diagnostico-dev.mjs');

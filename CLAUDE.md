@@ -97,6 +97,7 @@ Definición de "terminado":
 - `/release`: verificación final y armado del PR (para cuando se pase a PRs).
 - `/subir`: commit y push con checks y doble confirmación (`develop` → `main`/prod).
 - `/migrar-prod`: estado de migraciones en Supabase develop/prod y aplicación a mano en casos especiales.
+- `/sumar-dev`: guía para invitar (o dar de baja) a un dev: servicios, archivo de claves y mensaje.
 - `/arrancar`: poner el proyecto en marcha en una compu (diagnóstico, claves, base local, MCP).
 - `/ticket <ID>`: trabajar un reporte del tablero de Trello (ej. `BUG-12`): lo trae, verifica la causa,
   propone el plan, implementa y actualiza la tarjeta.
