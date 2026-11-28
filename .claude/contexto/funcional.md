@@ -263,4 +263,5 @@ sumar, PIX pagado de un QR viejo.
 - El asistente IA es de **solo lectura**: no puede modificar nada. Si el admin reporta una falla o pide
   un cambio, arma un **ticket**: el admin lo lee y, si quiere, lo carga en el Trello del equipo de
   desarrollo con el botón "Subir a Trello" (con confirmación) o lo copia a mano. Al subirlo se muestra
-  su identificador (por ejemplo, BUG-12), que sirve para hablar del reporte con el equipo.
+  su identificador (por ejemplo, BUG-12), que sirve para hablar del reporte con el equipo. El asistente
+  también puede mirar el tablero: en qué lista está un ticket, sus comentarios y qué hay pendiente.

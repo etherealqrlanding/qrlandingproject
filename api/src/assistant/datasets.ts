@@ -235,7 +235,7 @@ export const DATASETS: Record<string, Dataset> = {
     orden: { columna: 'clave' },
   },
   reportes_a_desarrollo: {
-    descripcion: 'Tickets que los admins subieron al tablero de Trello, con su identificador (ej. BUG-12). El avance de cada uno se ve en Trello, no acá.',
+    descripcion: 'Tickets que los admins subieron al tablero de Trello, con su identificador (ej. BUG-12). El avance de cada uno (lista, comentarios) se consulta con consultar_tablero.',
     from: `(SELECT * FROM assistant_tickets WHERE trello_url IS NOT NULL) tk LEFT JOIN admin_users au ON au.id = tk.admin_id`,
     columnas: {
       identificador: ['tk.code', 'texto'], titulo: ['tk.title', 'texto'], subido_por: ['au.full_name', 'texto'],

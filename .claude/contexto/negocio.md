@@ -195,6 +195,10 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   Trello en el tablero) en su título; el admin lo ve al subirla. Los tickets son **cortos** a propósito
   (qué pasa, por qué, qué hacer y dónde, listo cuando). Variables `TRELLO_API_KEY`,
   `TRELLO_TOKEN`, `TRELLO_LIST_ID`; sin las tres, el botón no aparece.
+- **Consulta el tablero** (`consultar_tablero`, `assistant/trelloBoard.ts`): estado, descripción y
+  comentarios de los tickets, y antes de armar uno revisa si ya existe. Solo lecturas y solo del tablero
+  de la lista configurada; no mueve, comenta ni archiva. Los admins leen todo lo que se escriba ahí,
+  incluidos los comentarios de los devs.
 - Fase 3 (pendiente): acciones sobre la app propuestas por el asistente que el admin confirma.
 
 ## Glosario rápido

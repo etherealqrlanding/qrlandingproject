@@ -64,7 +64,8 @@ qué riesgo tiene y qué falta decidir. **No edites código ni la tarjeta sin un
 
 - Se sube **solo** con `/subir`, que lo escribe el dev. No lo reemplaces con comandos de git.
 - Con el cambio **live en develop**, comentá la tarjeta (`add_comment`) en lenguaje de negocio: qué se
-  cambió, el commit y cómo probarlo en tangoqr-dev. Sin código, sin claves, sin datos de clientes.
+  cambió, el commit y cómo probarlo en tangoqr-dev. Sin código, sin claves, sin datos de clientes (los
+  admins leen estos comentarios desde el asistente).
 - Si existe la lista "En pruebas", movela ahí; si no, queda en "En proceso" y decíselo al dev.
 - A **"Hecho"** solo cuando alguien confirmó que funciona. Nunca archives ni marques completa una
   tarjeta sin que te lo pidan.

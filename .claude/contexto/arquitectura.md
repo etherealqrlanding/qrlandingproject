@@ -59,7 +59,7 @@ tests/                node:test (lógica pura de lib/)
 | Resend / SMTP | emails transaccionales (remitente `@tangoqr.net`: DKIM/SPF/DMARC ok, **sin MX**). El **email de admin y el reply-to se configuran en el panel** (Settings → Emails, setting `email_contacts`); las variables de entorno son solo respaldo (ver `emailContactsLogic.ts`). Reintenta fallas transitorias | `RESEND_API_KEY`, `SMTP_*`, `EMAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL`/`EMAIL_REPLY_TO` (respaldo) |
 | dolarapi.com | dólar oficial | — |
 | Anthropic (Claude Managed Agents) | asistente IA del panel (beta). Agente y entorno creados con `asistente:setup`; uno por entorno | `ANTHROPIC_API_KEY`, `ASSISTANT_AGENT_ID`, `ASSISTANT_ENVIRONMENT_ID` (opcionales: sin ellas el asistente no aparece); `ASSISTANT_GITHUB_TOKEN` + `ASSISTANT_REPO_BRANCH` para que lea el código |
-| Trello | botón "Subir a Trello" de los tickets del asistente (solo crea tarjetas en una lista) | `TRELLO_API_KEY`, `TRELLO_TOKEN`, `TRELLO_LIST_ID` (opcionales) |
+| Trello | tickets del asistente: botón "Subir a Trello" (crea tarjetas en una lista) y lectura de ese tablero | `TRELLO_API_KEY`, `TRELLO_TOKEN`, `TRELLO_LIST_ID` (opcionales) |
 | Render | hosting de API y web, deploy desde GitHub (ver Entornos). MCP en solo lectura | — |
 
 En local, `npm run dev:auth` (`scripts/dev/mock-auth.mjs`) simula el inicio de sesión de Supabase, así

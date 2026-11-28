@@ -73,6 +73,7 @@ const CRITICOS = [
   'dataQuery.ts',
   'ticket.ts',
   'trelloClient.ts',
+  'trelloBoard.ts',
   'checkoutReturnLogic.ts',
 ];
 const cov = new Map([...tApi.cov, ...tWeb.cov]);

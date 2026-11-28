@@ -144,6 +144,7 @@ const TOOL_LABELS: Record<string, string> = {
   estado_sistema: 'Revisando el estado del sistema',
   consultar_datos: 'Consultando los datos',
   armar_ticket: 'Armando el ticket',
+  consultar_tablero: 'Mirando el tablero',
   read: 'Revisando el código',
   grep: 'Revisando el código',
   glob: 'Revisando el código',
