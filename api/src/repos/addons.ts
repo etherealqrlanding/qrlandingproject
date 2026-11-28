@@ -9,6 +9,34 @@ type Queryable = Pick<PoolClient, 'query'>;
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
+// Vigencia del link de MP de una ampliación. El barrido de caducidad (expireOrders.ts)
+// usa el mismo valor: el link deja de aceptar pagos cuando el cupo se libera, en vez
+// de seguir cobrando una ampliación que ya caducó.
+export const ADDON_LINK_EXPIRY_HOURS = 3;
+
+/**
+ * Una orden con una ampliación PENDIENTE no se puede volver a modificar hasta que esa
+ * ampliación se cobre o se cancele. El cargo de la ampliación se calculó sobre la
+ * composición de ese momento: si en el medio se reduce la reserva o se crea otra
+ * ampliación, lo que el cliente paga deja de coincidir con lo que se le suma (ej. dos
+ * links que activan el traslado cobran dos veces el traslado de los pax originales).
+ */
+export class PendingAddonError extends Error {
+  readonly status = 409;
+  constructor() {
+    super('Esta reserva tiene una ampliación pendiente de cobro. Cobrala o cancelala antes de volver a modificarla.');
+    this.name = 'PendingAddonError';
+  }
+}
+
+export async function assertNoPendingAddon(orderId: number, db: Queryable = pool): Promise<void> {
+  const { rows } = await db.query(
+    `SELECT 1 FROM order_addons WHERE order_id = $1 AND status = 'pending' LIMIT 1`,
+    [orderId],
+  );
+  if (rows.length > 0) throw new PendingAddonError();
+}
+
 export interface CreateAddonInput {
   orderId: number;
   optionId: number;
@@ -47,6 +75,11 @@ export async function createOrderAddon(input: CreateAddonInput): Promise<Created
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // Lock de la orden: dos ampliaciones creadas a la vez para la misma reserva se
+    // serializan acá y la segunda ve a la primera como pendiente.
+    await client.query(`SELECT id FROM orders WHERE id = $1 FOR UPDATE`, [input.orderId]);
+    await assertNoPendingAddon(input.orderId, client);
 
     await checkAvailabilityTxLocked(
       client, input.optionId, input.defaultCapacityPerDay, input.serviceDate,
@@ -119,6 +152,10 @@ export interface ApplyAddonResult {
   // refunded/cancelled — no se fusionó pax ni se debe notificar al pasajero como si su
   // reserva hubiera aumentado. Requiere reconciliación manual (ver payment_events).
   closedOrder?: boolean;
+  // El pago no se pudo fusionar solo y hay que revisarlo a mano (ampliación ya caducada
+  // o cancelada que igual se cobró, o un cargo que ya no coincide con la orden). El
+  // caller avisa al admin. En efectivo no se marca nada: el vendedor no debe cobrar.
+  needsReview?: string;
   orderId?: number;
   chargeUsd?: number;
   chargeArs?: number;
@@ -169,8 +206,21 @@ export async function applyAddonPayment(
       return { applied: true, alreadyApplied: true, orderId: addon.order_id };
     }
     if (addon.status !== 'pending') {
-      // 'expired' o 'cancelled': el link ya no aplica. Se resuelve manualmente.
+      // 'expired' o 'cancelled': el cupo ya se liberó y no se fusiona. Si igual entró un
+      // pago de MP (link pagado justo al vencer), la plata está cobrada: queda registrado
+      // y el caller avisa al admin para devolverla o sumar el pax a mano.
       await client.query('ROLLBACK');
+      if (mpPaymentId && addon.payment_method === 'mercadopago') {
+        await pool.query(
+          `INSERT INTO payment_events (order_id, event_type, mp_resource_id, payload)
+           VALUES ($1, 'addon_paid_after_closed', $2, $3::jsonb)`,
+          [addon.order_id, mpPaymentId, JSON.stringify({ addon_id: addon.id, addon_status: addon.status, charge_usd: addon.charge_usd })],
+        );
+        return {
+          applied: false, orderId: addon.order_id, chargeUsd: addon.charge_usd, chargeArs: addon.charge_ars,
+          needsReview: `Se cobró una ampliación (USD ${addon.charge_usd}) que ya estaba "${addon.status}": el pasajero extra NO se sumó a la reserva. Devolvé el pago o sumalo a mano si hay cupo.`,
+        };
+      }
       return { applied: false };
     }
 
@@ -182,6 +232,7 @@ export async function applyAddonPayment(
     // segundo ve el estado ya committeado, no el de antes.
     const { rows: orderRows } = await client.query<{
       order_id: number; status: string; exchange_rate_used: number; commission_exchange_rate_used: number; payment_method: string;
+      total_usd: number; total_ars: number;
       item_id: number; adults: number; children: number; infants: number;
       unit_price_adult_usd: number; unit_price_child_usd: number | null;
       subtotal_usd: number; transfer_qty: number; infant_transfer_usd: number;
@@ -192,6 +243,7 @@ export async function applyAddonPayment(
               o.exchange_rate_used::float AS exchange_rate_used,
               COALESCE(o.commission_exchange_rate_used, o.exchange_rate_used)::float AS commission_exchange_rate_used,
               o.payment_method,
+              o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
               oi.id AS item_id, oi.adults, oi.children, oi.infants,
               oi.unit_price_adult_usd::float AS unit_price_adult_usd,
               oi.unit_price_child_usd::float AS unit_price_child_usd,
@@ -231,7 +283,10 @@ export async function applyAddonPayment(
         `[CRITICAL] Pago de ampliación aprobado para la orden ${addon.order_id} (addon=${addon.id}) ` +
         `pero la orden ya estaba "${cur.status}". Requiere reconciliación manual.`,
       );
-      return { applied: true, closedOrder: true, orderId: addon.order_id, chargeUsd: addon.charge_usd, chargeArs: addon.charge_ars };
+      return {
+        applied: true, closedOrder: true, orderId: addon.order_id, chargeUsd: addon.charge_usd, chargeArs: addon.charge_ars,
+        needsReview: `Se cobró una ampliación (USD ${addon.charge_usd}) de una reserva que ya estaba "${cur.status}". Hay que devolver ese pago.`,
+      };
     }
 
     const snap: OrderIncreaseSnapshot = {
@@ -253,9 +308,25 @@ export async function applyAddonPayment(
     const calc = computeOrderIncrease(snap, {
       adults: newAdults, children: newChildren, infants: newInfants, addTransfer: addon.add_transfer,
     });
-    if (!calc.ok) {
-      // La orden cambió de forma incompatible: no fusionamos automáticamente. Marcamos
-      // el addon 'paid' (el cobro se hizo) y dejamos rastro para revisión manual.
+    // Lo que se suma a la orden tiene que ser EXACTAMENTE lo que se cobró. Si la orden
+    // cambió desde que se generó la ampliación (o el cálculo ya no da), no se fusiona
+    // sola: se fusionaría un servicio distinto del que el cliente pagó.
+    const mismatch = !calc.ok
+      ? (calc.error ?? 'La ampliación ya no se puede aplicar.')
+      : Math.abs(calc.chargeUsd - addon.charge_usd) > 0.01
+        ? `El cargo de la ampliación (USD ${addon.charge_usd}) ya no coincide con la reserva actual (USD ${calc.chargeUsd}).`
+        : null;
+    if (mismatch) {
+      if (addon.payment_method === 'cash') {
+        // Efectivo: todavía no se cobró nada. No se marca, para que el vendedor no cobre
+        // una ampliación que ya no corresponde; la cancela y crea una nueva.
+        await client.query('ROLLBACK');
+        return {
+          applied: false, orderId: addon.order_id,
+          needsReview: `${mismatch} Cancelá esta ampliación y creá una nueva.`,
+        };
+      }
+      // MP: el cobro ya se hizo. Marcamos el addon 'paid' y dejamos rastro para revisión.
       await client.query(
         `UPDATE order_addons SET status = 'paid', mp_payment_id = $1, paid_at = NOW() WHERE id = $2`,
         [mpPaymentId, addon.id],
@@ -263,11 +334,19 @@ export async function applyAddonPayment(
       await client.query(
         `INSERT INTO payment_events (order_id, event_type, payload)
          VALUES ($1, 'addon_apply_mismatch', $2::jsonb)`,
-        [addon.order_id, JSON.stringify({ addon_id: addon.id, error: calc.error })],
+        [addon.order_id, JSON.stringify({ addon_id: addon.id, error: mismatch })],
       );
       await client.query('COMMIT');
-      return { applied: true, orderId: addon.order_id, chargeUsd: addon.charge_usd, chargeArs: addon.charge_ars };
+      return {
+        applied: true, orderId: addon.order_id, chargeUsd: addon.charge_usd, chargeArs: addon.charge_ars,
+        needsReview: `${mismatch} El pago está cobrado pero el pasajero extra NO se sumó a la reserva.`,
+      };
     }
+
+    // Totales por DELTA: suben exactamente lo cobrado por esta ampliación. Antes se
+    // pisaban con el subtotal nuevo y se perdía cualquier reintegro parcial previo.
+    const newTotalUsd = round2(cur.total_usd + addon.charge_usd);
+    const newTotalArs = round2(cur.total_ars + addon.charge_ars);
 
     await client.query(
       `UPDATE order_items
@@ -286,7 +365,7 @@ export async function applyAddonPayment(
     );
     await client.query(
       `UPDATE orders SET total_usd = $1, total_ars = $2, updated_at = NOW() WHERE id = $3`,
-      [calc.newSubtotalUsd, calc.newTotalArs, addon.order_id],
+      [newTotalUsd, newTotalArs, addon.order_id],
     );
     // Recalcular comisión según el medio de pago de la orden.
     if (cur.seller_id != null) {
@@ -297,7 +376,8 @@ export async function applyAddonPayment(
         newCommissionUsd = cash.newCommissionUsd;
         newNetTotalUsd = cash.newNetTotalUsd;
       } else {
-        newCommissionUsd = round2(calc.newSubtotalUsd * (cur.commission_percent ?? 0) / 100);
+        // Online: % congelado × lo cobrado (igual que la reducción y el reintegro parcial).
+        newCommissionUsd = round2(newTotalUsd * (cur.commission_percent ?? 0) / 100);
       }
       const newCommissionArs = round2(newCommissionUsd * cur.commission_exchange_rate_used);
       await client.query(

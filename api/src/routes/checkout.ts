@@ -394,6 +394,35 @@ checkoutRouter.post('/orders/:publicId/pix-refresh', checkoutLimiter, async (req
     if (!hold) return res.status(404).json({ error: 'Not found' });
     if (hold.payment_method !== 'pix') return res.status(400).json({ error: 'La orden no es de PIX' });
 
+    // Antes se generaba SIEMPRE un QR nuevo y se pisaba el uuid de Nautt del hold: si el cliente
+    // pagaba el QR anterior (todavía válido), ese pago no encontraba la reserva y se perdía.
+    // 1) QR todavía vigente → se devuelve el mismo.
+    if (new Date(hold.expires_at).getTime() > Date.now() && hold.pix_qrcode && hold.nautt_order_uuid) {
+      return res.json({
+        data: {
+          order_public_id: publicId,
+          nautt_order_uuid: hold.nautt_order_uuid,
+          pix_qrcode: hold.pix_qrcode,
+          pix_expires_at: hold.expires_at,
+          fiat_brl: hold.pix_fiat_amount_brl,
+          total_usd: hold.payload.total_usd,
+          reused: true,
+        },
+      });
+    }
+    // 2) El QR anterior ya se pagó (Nautt lo reporta como pagado/procesando): se sincroniza en vez
+    //    de generar otro cobro.
+    if (hold.nautt_order_uuid) {
+      const prev = await getNauttOrder(hold.nautt_order_uuid).catch(() => null);
+      if (prev && mapNauttStatusToOrderStatus(prev.status) === 'paid') {
+        await syncOrderWithNautt(publicId).catch(() => {});
+        return res.status(409).json({
+          error: 'PAYMENT_IN_PROGRESS',
+          message: 'Ese PIX ya se pagó. No hace falta pagar de nuevo: te va a llegar la confirmación por email.',
+        });
+      }
+    }
+
     const availCheck = await checkHoldStillAvailableIfExpired(hold);
     if (!availCheck.ok) return res.status(409).json({ error: availCheck.message });
 
@@ -443,6 +472,37 @@ checkoutRouter.post('/orders/:publicId/mp-refresh', checkoutLimiter, async (req,
     const hold = await findHoldById(publicId);
     if (!hold) return res.status(404).json({ error: 'Not found' });
     if (hold.payment_method !== 'mercadopago') return res.status(400).json({ error: 'La orden no es de Mercado Pago' });
+
+    // Protección contra el doble cobro: antes se creaba SIEMPRE una preference nueva, aunque la
+    // anterior siguiera vigente → dos links pagables para la misma reserva.
+    // 1) Si el link actual todavía no venció, se devuelve el mismo (no se crea otro).
+    if (new Date(hold.expires_at).getTime() > Date.now() && hold.mp_init_point) {
+      return res.json({
+        data: {
+          order_public_id: publicId,
+          preference_id: hold.mp_preference_id,
+          init_point: hold.mp_init_point,
+          sandbox_init_point: hold.mp_init_point,
+          total_usd: hold.payload.total_usd,
+          total_ars: hold.payload.total_ars,
+          exchange_rate: hold.payload.exchange_rate_used,
+          reused: true,
+        },
+      });
+    }
+    // 2) Si MP ya tiene un pago aprobado o en curso para esta reserva, no se genera otro link:
+    //    se sincroniza (puede materializar la orden) y se le avisa al cliente.
+    const existingPayment = await searchPaymentByExternalRef(publicId).catch(() => null);
+    if (existingPayment && ['approved', 'authorized', 'pending', 'in_process', 'in_mediation'].includes(existingPayment.status ?? '')) {
+      await syncOrderWithMp(publicId).catch(() => {});
+      await logPaymentEvent(null, 'preference_refresh_blocked_payment_in_progress', existingPayment.id != null ? String(existingPayment.id) : null, {
+        hold_id: publicId, status: existingPayment.status,
+      }).catch(() => {});
+      return res.status(409).json({
+        error: 'PAYMENT_IN_PROGRESS',
+        message: 'Ya hay un pago registrado para esta reserva. No hace falta pagar de nuevo: te va a llegar la confirmación por email.',
+      });
+    }
 
     const availCheck = await checkHoldStillAvailableIfExpired(hold);
     if (!availCheck.ok) return res.status(409).json({ error: availCheck.message });
@@ -930,23 +990,28 @@ async function applyGatewayResolution(
     return { applied: true, status: 'paid', orderId: materialized.id };
   }
 
-  if (updated.status !== newStatus) {
-    // La guarda ignoró el intento de revertir un estado terminal — queda registrado
-    // para que sea visible en el histórico, pero no se toca nada más ni se notifica.
-    await logPaymentEvent(updated.id, 'webhook_ignored_terminal_state', eventDataId ?? gateway.paymentId, {
+  if (updated.decision.action === 'ignore') {
+    const { reason } = updated.decision;
+    // El mismo pago aprobado reportado de nuevo (reintento del webhook, sync del retorno): no es
+    // un bloqueo, la orden ya está como corresponde. No ensucia el histórico.
+    if (reason === 'sin_cambio_en_orden_pagada' && newStatus === updated.status) {
+      return { applied: true, status: updated.status, orderId: updated.id };
+    }
+    // Ver paymentTransitionLogic.ts: otro intento sobre una orden pagada, un doble cobro o un pago
+    // sobre una orden ya cerrada. Queda registrado; la orden no se toca.
+    await logPaymentEvent(updated.id, `webhook_ignored_${reason}`, eventDataId ?? gateway.paymentId, {
       payment_id: gateway.paymentId, status: gateway.gatewayStatus, current_status: updated.status, attempted_status: newStatus,
     });
-    if (updated.status === 'expired' && newStatus === 'paid') {
-      // El cliente sí pagó, pero la reserva ya se dio por caducada (y su cupo pudo haberse
-      // revendido) — no hay forma segura de confirmar sola. Requiere reconciliación manual:
-      // chequear cupo real y decidir si se confirma o se reintegra.
+    if (updated.decision.alert) {
       console.error(
-        `[CRITICAL] Pago aprobado en ${gateway.label} para la orden ${publicId} (payment_id=${gateway.paymentId ?? '?'}) ` +
-        `llegó después de que la reserva ya había caducado. Requiere reconciliación manual.`,
+        `[CRITICAL] ${gateway.label}: pago ${gateway.paymentId ?? '?'} (${gateway.gatewayStatus}) sobre la orden ${publicId} ` +
+        `en estado ${updated.status} — ${reason}. Requiere reconciliación manual.`,
       );
       alertCriticalPaymentOnce({
         gateway: gateway.label, reference: publicId, paymentId: gateway.paymentId,
-        reason: 'Llegó un pago APROBADO para una reserva que ya estaba CADUCADA. El sistema no la confirma solo porque el cupo pudo revenderse: decidí si se confirma o se reintegra.',
+        reason: reason === 'pago_duplicado'
+          ? 'DOBLE COBRO: llegó un SEGUNDO pago aprobado para una reserva que ya estaba pagada con otro pago. El cliente pagó dos veces: reintegrá este segundo pago desde el panel de Mercado Pago/Nautt.'
+          : `Llegó un pago APROBADO para una reserva que ya estaba ${updated.status === 'expired' ? 'CADUCADA' : updated.status === 'refunded' ? 'REINTEGRADA' : 'CANCELADA'}. El sistema no la reabre solo (el cupo pudo revenderse): decidí si se confirma o se reintegra.`,
       });
     }
     return { applied: false, status: updated.status, orderId: updated.id };
@@ -1023,7 +1088,13 @@ export async function syncOrderWithMp(publicId: string): Promise<{ found: boolea
 // Aplica el pago aprobado de un addon a su orden y notifica (solo en la primera aplicación).
 async function applyAddonAndNotify(publicId: string, mpPaymentId: string | null): Promise<void> {
   const r = await applyAddonPayment(publicId, mpPaymentId);
-  if (r.applied && !r.alreadyApplied && !r.closedOrder && r.orderId != null) {
+  // Ampliación cobrada que no se pudo sumar sola (caducada, orden cerrada o el cargo ya
+  // no coincide): la plata está en MP y alguien tiene que resolverla. Aviso único.
+  if (r.needsReview) {
+    console.error(`[CRITICAL] Ampliación ${publicId} (orden ${r.orderId ?? '?'}): ${r.needsReview}`);
+    alertCriticalPaymentOnce({ gateway: 'Mercado Pago (ampliación)', reference: publicId, paymentId: mpPaymentId, reason: r.needsReview });
+  }
+  if (r.applied && !r.alreadyApplied && !r.closedOrder && !r.needsReview && r.orderId != null) {
     sendOrderIncreasedNotifications(r.orderId, r.chargeUsd ?? 0, r.chargeArs ?? 0, null, r.extraAdults != null ? {
       extraAdults: r.extraAdults, extraChildren: r.extraChildren ?? 0, extraInfants: r.extraInfants ?? 0,
       origTransferQty: r.origTransferQty ?? 0, newTransferQty: r.newTransferQty ?? 0,
@@ -1159,6 +1230,17 @@ checkoutRouter.post('/nautt-webhook', webhookLimiter, async (req: Request, res: 
     const ref = await findHoldOrOrderRefByNauttOrderUuid(nauttOrderUuid);
     if (!ref) {
       await logPaymentEvent(null, 'nautt_webhook_no_match', nauttOrderUuid, {});
+      // Puede ser un QR viejo que se pagó después de que se generó otro, o un hold ya purgado.
+      // Si Nautt lo da por PAGADO, el cliente pagó y no hay reserva: se avisa al admin (antes
+      // se perdía sin rastro). Se re-consulta a Nautt: nunca se confía en el body.
+      const real = await getNauttOrder(nauttOrderUuid).catch(() => null);
+      if (real && mapNauttStatusToOrderStatus(real.status) === 'paid') {
+        console.error(`[CRITICAL] PIX/Nautt: orden ${nauttOrderUuid} PAGADA sin reserva asociada. Requiere reconciliación manual.`);
+        alertCriticalPaymentOnce({
+          gateway: 'PIX/Nautt', reference: nauttOrderUuid, paymentId: nauttOrderUuid,
+          reason: 'Llegó un PIX PAGADO que no corresponde a ninguna reserva activa (por ejemplo, un QR anterior que se pagó después de regenerarlo). El cliente pagó y no tiene reserva confirmada: buscá la orden de Nautt y decidí si se confirma o se devuelve.',
+        });
+      }
       return res.status(200).json({ received: true, note: 'no matching order or hold' });
     }
     // syncOrderWithNautt re-consulta el estado real a Nautt y lo aplica (idempotente).

@@ -14,6 +14,14 @@ export interface OrderReductionSnapshot {
   origInfants: number;
   infantTransferUsd: number;   // monto congelado (no por-unidad) del traslado de infantes
   totalArs: number;            // ARS realmente cobrado por la orden
+  // USD realmente cobrado por la orden (orders.total_usd). Puede ser MENOR que
+  // subtotalUsd si hubo un reintegro parcial manual: ese descuento baja el total pero
+  // no la composición. Si no viene, se asume igual a subtotalUsd.
+  totalUsd?: number;
+  // Tope del reintegro por Mercado Pago: lo que queda del pago ORIGINAL (total menos
+  // ampliaciones cobradas con su propio pago). El reintegro sale solo de ese pago y MP
+  // rechaza uno mayor. No viene en efectivo.
+  maxRefundUsd?: number;
   exchangeRateUsed: number;
   // Tipo de cambio SIN el markup del admin, congelado en la orden -- se usa solo
   // para la comisión, nunca para el reintegro al cliente (ver getBaseExchangeRate).
@@ -31,7 +39,8 @@ export interface ReductionTarget {
 export interface ReductionResult {
   ok: boolean;
   error?: string;
-  newSubtotalUsd: number;
+  newSubtotalUsd: number;   // composición nueva (order_items.subtotal_usd)
+  newTotalUsd: number;      // lo cobrado después del reintegro (orders.total_usd)
   newTotalArs: number;
   refundUsd: number;
   refundArs: number;
@@ -49,7 +58,7 @@ export interface ReductionResult {
 
 const fail = (error: string): ReductionResult => ({
   ok: false, error,
-  newSubtotalUsd: 0, newTotalArs: 0, refundUsd: 0, refundArs: 0,
+  newSubtotalUsd: 0, newTotalUsd: 0, newTotalArs: 0, refundUsd: 0, refundArs: 0,
   newCommissionUsd: null, newCommissionArs: null, newTransferQty: 0,
   newInfants: 0, newInfantTransferUsd: 0,
 });
@@ -110,22 +119,36 @@ export function computeOrderReduction(
     return fail('La nueva composición no genera ningún reintegro (no hay cambios que reduzcan el total).');
   }
 
+  // El reintegro es lo que vale lo que se quita (a precio congelado) y se descuenta de
+  // lo REALMENTE cobrado. Así un reintegro parcial manual previo no se "deshace": antes
+  // la orden quedaba con total = nuevo subtotal y el descuento desaparecía.
+  const totalUsd = snap.totalUsd ?? snap.subtotalUsd;
+  if (refundUsd > round2(totalUsd)) {
+    return fail(`El reintegro de esta modificación (USD ${refundUsd}) supera lo que queda cobrado en la reserva (USD ${round2(totalUsd)}) por un reintegro anterior. Revisalo a mano.`);
+  }
+  if (snap.maxRefundUsd != null && refundUsd > round2(snap.maxRefundUsd)) {
+    return fail(`Esta reserva tiene ampliaciones cobradas con otro pago. El reintegro sale del pago original, al que le quedan USD ${round2(snap.maxRefundUsd)}, y esta modificación necesita USD ${refundUsd}. Usá el reintegro total o resolvelo a mano.`);
+  }
+  const newTotalUsd = round2(totalUsd - refundUsd);
+
   // ARS proporcional a lo REALMENTE cobrado → nunca se reintegra más de lo pagado.
-  const refundArs = snap.subtotalUsd > 0
-    ? Math.round((refundUsd / snap.subtotalUsd) * snap.totalArs)
+  const refundArs = totalUsd > 0
+    ? Math.round((refundUsd / totalUsd) * snap.totalArs)
     : 0;
   const newTotalArs = round2(snap.totalArs - refundArs);
 
+  // Online: % congelado × lo que queda cobrado (mismo criterio que el reintegro parcial).
   let newCommissionUsd: number | null = null;
   let newCommissionArs: number | null = null;
   if (snap.commissionPercent != null) {
-    newCommissionUsd = round2(newSubtotalUsd * snap.commissionPercent / 100);
+    newCommissionUsd = round2(newTotalUsd * snap.commissionPercent / 100);
     newCommissionArs = round2(newCommissionUsd * snap.commissionExchangeRateUsed);
   }
 
   return {
     ok: true,
     newSubtotalUsd,
+    newTotalUsd,
     newTotalArs,
     refundUsd,
     refundArs,

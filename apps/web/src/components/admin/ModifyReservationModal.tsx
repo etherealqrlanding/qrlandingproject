@@ -200,9 +200,11 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
     ? item.transfer_price_usd_palermo
     : item.transfer_price_usd;
 
-  // Tipo de cambio implícito de la orden (coherente con el total ya cobrado) -- se usa
-  // para convertir cada línea del desglose a ARS, igual que el delta total.
-  const arsRate = subtotal > 0 ? order.total_ars / subtotal : 0;
+  // Tipo de cambio implícito de la orden (ARS cobrados por cada USD cobrado) -- se usa
+  // para convertir cada línea del desglose a ARS, igual que el delta total. Sale del
+  // total y no del subtotal: después de un reintegro parcial manual, los dos difieren.
+  const totalUsd = Number(order.total_usd);
+  const arsRate = totalUsd > 0 ? order.total_ars / totalUsd : 0;
 
   const preview = useMemo(() => {
     const lines: { label: string; usd: number }[] = [];
@@ -211,34 +213,31 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
       const extraChildren = children - origChildren;
       const extraInfants = infants - origInfants;
       const newTickets = round2(adults * unitAdult + children * (unitChild ?? 0));
+      // Mismas reglas que computeOrderIncrease (api/src/services/orderIncrease.ts):
+      // un traslado ya activo se extiende solo a los pax NUEVOS al precio congelado de
+      // la orden (no según el transfer_mode actual del tier); uno nuevo cubre a todo el
+      // grupo al precio actual de la zona ('included' sin cargo).
       let newTransferQty = 0;
       let transferAdded = false;
-      let transferRatePerPax = 0;
-      if (transferMode === 'optional') {
-        if (transferAlreadyActive) {
-          newTransferQty = newPax;
-          transferRatePerPax = transferPerPaxFrozen;
-        } else if (wantsFreshTransfer) {
-          newTransferQty = newPax;
-          transferRatePerPax = freshTransferPriceUsd;
-          transferAdded = true;
-        }
-      } else if (transferMode === 'included') {
-        if (transferAlreadyActive) {
-          newTransferQty = newPax;
-        } else if (wantsFreshTransfer) {
-          newTransferQty = newPax;
-          transferAdded = true;
+      let newTransferPortion = 0;
+      let newInfantTransfer = 0;
+      if (transferAlreadyActive) {
+        newTransferQty = Math.min(origTransferQty + extraAdults + extraChildren, newPax);
+        newTransferPortion = round2(transferPortion + transferPerPaxFrozen * (newTransferQty - origTransferQty));
+        newInfantTransfer = round2(infantTransferUsd + transferPerPaxFrozen * extraInfants);
+      } else if (wantsFreshTransfer) {
+        newTransferQty = newPax;
+        transferAdded = true;
+        if (transferMode === 'optional') {
+          newTransferPortion = round2(freshTransferPriceUsd * newTransferQty);
+          newInfantTransfer = round2(freshTransferPriceUsd * infants);
         }
       }
-      const newTransferPortion = transferMode === 'optional' ? round2(transferRatePerPax * newTransferQty) : 0;
-      const oldTransferPortion = transferAlreadyActive ? round2(transferPerPaxFrozen * origTransferQty) : 0;
-      const infantTransferApplies = transferMode === 'optional' && newTransferQty > 0;
-      const newInfantTransfer = infantTransferApplies ? round2(transferRatePerPax * infants) : 0;
+      const oldTransferPortion = transferAlreadyActive ? transferPortion : 0;
       const newSubtotal = round2(newTickets + newTransferPortion + newInfantTransfer);
       const delta = round2(newSubtotal - subtotal);
-      const deltaArs = subtotal > 0 ? Math.round((Math.abs(delta) / subtotal) * order.total_ars) : 0;
-      const newSubtotalArs = subtotal > 0 ? Math.round((newSubtotal / subtotal) * order.total_ars) : 0;
+      const deltaArs = Math.round(Math.abs(delta) * arsRate);
+      const newSubtotalArs = Math.round(order.total_ars + deltaArs);
 
       if (extraAdults > 0) lines.push({ label: `Adultos: ${origAdults} → ${adults} (+${extraAdults})`, usd: round2(extraAdults * unitAdult) });
       if (extraChildren > 0) lines.push({ label: `Menores: ${origChildren} → ${children} (+${extraChildren})`, usd: round2(extraChildren * (unitChild ?? 0)) });
@@ -251,9 +250,9 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
       const combinedTransferDeltaUsd = round2(transferDeltaUsd + infantTransferDeltaUsd);
       if (transferAdded) {
         lines.push({ label: `Traslado: se activa para los ${newPax + infants} pasajero${(newPax + infants) !== 1 ? 's' : ''}`, usd: combinedTransferDeltaUsd });
-      } else if (transferMode === 'optional' && transferAlreadyActive && (newTransferQty > origTransferQty || infantTransferDeltaUsd > 0.005)) {
+      } else if (transferAlreadyActive && combinedTransferDeltaUsd > 0.005) {
         lines.push({ label: `Traslado: se extiende a ${newPax + infants} pasajeros`, usd: combinedTransferDeltaUsd });
-      } else if (transferMode === 'included' && transferAlreadyActive && newPax > origPax) {
+      } else if (transferAlreadyActive && newPax > origPax) {
         lines.push({ label: `Traslado incluido: se extiende a ${newPax} pasajeros (sin cargo)`, usd: 0 });
       }
 
@@ -278,8 +277,9 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
     const newInfantTransfer = effectiveTransferQty > 0 ? round2(infantTransferPerInfantFrozen * infants) : 0;
     const newSubtotal = round2(newTickets + newTransfer + newInfantTransfer);
     const delta = round2(newSubtotal - subtotal);
-    const deltaArs = subtotal > 0 ? Math.round((Math.abs(delta) / subtotal) * order.total_ars) : 0;
-    const newSubtotalArs = subtotal > 0 ? Math.round((newSubtotal / subtotal) * order.total_ars) : 0;
+    // Igual que computeOrderReduction: el reintegro se descuenta de lo realmente cobrado.
+    const deltaArs = Math.round(Math.abs(delta) * arsRate);
+    const newSubtotalArs = Math.round(order.total_ars - deltaArs);
 
     if (removedAdults > 0) lines.push({ label: `Adultos: ${origAdults} → ${adults} (-${removedAdults})`, usd: -round2(removedAdults * unitAdult) });
     if (removedChildren > 0) lines.push({ label: `Menores: ${origChildren} → ${children} (-${removedChildren})`, usd: -round2(removedChildren * (unitChild ?? 0)) });
@@ -302,7 +302,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
       transferAdded: false,
     };
   }, [
-    isIncreasing, adults, children, infants, unitAdult, unitChild, subtotal, order.total_ars,
+    isIncreasing, adults, children, infants, unitAdult, unitChild, subtotal, order.total_ars, arsRate,
     transferMode, transferAlreadyActive, wantsFreshTransfer, transferPerPaxFrozen, freshTransferPriceUsd,
     newPax, transferOn, origTransferQty, infantTransferPerInfantFrozen, origAdults, origChildren, origInfants,
     origPax, transferPortion, infantTransferUsd,

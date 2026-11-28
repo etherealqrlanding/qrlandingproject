@@ -14,6 +14,7 @@ import { startHoldSweepJob } from './services/expireHolds.js';
 import { startAutoArchiveJob } from './services/autoArchiveOrders.js';
 import { startExchangeRateSyncJob } from './services/exchangeRateSync.js';
 import { AvailabilityError } from './repos/availability.js';
+import { PendingAddonError } from './repos/addons.js';
 
 const app = express();
 
@@ -79,6 +80,10 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
   // Cupo agotado detectado dentro de la transacción (guarda anti-sobreventa) → 409.
   if (err instanceof AvailabilityError) {
     return res.status(409).json({ error: err.message, reason: err.reason });
+  }
+  // Ampliación pendiente de cobro: no se puede volver a modificar la reserva → 409.
+  if (err instanceof PendingAddonError) {
+    return res.status(409).json({ error: err.message });
   }
   console.error('Unhandled error:', err);
   res.status(500).json({ error: 'Internal server error' });

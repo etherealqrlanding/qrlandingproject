@@ -4,14 +4,14 @@ import type { PoolClient } from 'pg';
 import { pool } from '../../db.js';
 import { RouteValidationError } from '../../errors.js';
 import { refundPayment, createPreference } from '../../services/mercadopago.js';
-import { refundIdempotencyKey } from '../../services/refundLogic.js';
+import { refundIdempotencyKey, planRefund, addonRefundIdempotencyKey } from '../../services/refundLogic.js';
 import { createPixCharge } from '../../services/nautt.js';
 import { sendOrderPaidNotifications, sendOrderRefundedNotifications, sendOrderModifiedNotifications, sendOrderIncreasedNotifications, sendCashCollectedNotifications, sendAdminCancelledNotifications, sendOrderRescheduledNotifications, sendCashOrderNotifications, sendCashAddonPendingNotifications, sendFreeOrderUpdateNotifications, sendPaymentLinkEmail } from '../../services/email.js';
 import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, setOrderPreferenceId, setOrderPixCharge, updateTransferHotel } from '../../repos/orders.js';
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
 import { recomputeCashCommission } from '../../services/orderCommission.js';
 import { createAddonForOrder, createCashAddonForOrder } from '../../services/orderAddon.js';
-import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder } from '../../repos/addons.js';
+import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon } from '../../repos/addons.js';
 import { syncOrderWithMp } from '../checkout.js';
 import { getModifyWindow, getCancelWindow, checkOperationWindow, getExchangeRate, getBaseExchangeRate, convertUsdToArs } from '../../services/settings.js';
 import { checkAvailabilityTxLocked, checkSingleDateAvailability } from '../../repos/availability.js';
@@ -627,33 +627,61 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
       );
     }
 
-    // Refund parcial: validar y convertir USD → ARS con el rate de la orden
+    // Ampliaciones pagadas con su PROPIO pago de MP: también hay que devolverlas en un
+    // reintegro total (ver planRefund en refundLogic.ts). Lockeadas junto con la orden.
+    const { rows: paidMpAddons } = await client.query<{ id: number; mp_payment_id: string; charge_usd: number }>(
+      `SELECT id, mp_payment_id, charge_usd::float AS charge_usd
+         FROM order_addons
+        WHERE order_id = $1 AND status = 'paid' AND payment_method = 'mercadopago' AND mp_payment_id IS NOT NULL
+        ORDER BY id
+        FOR UPDATE`,
+      [order.id],
+    );
+    const plan = planRefund({
+      totalUsd: order.total_usd,
+      paidMpAddons: paidMpAddons.map((a) => ({ id: a.id, chargeUsd: a.charge_usd })),
+      amountUsd: parsed.data.amount_usd,
+    });
+    if (plan.kind === 'error') throw new RouteValidationError(400, plan.message);
+
+    // Refund parcial: convertir USD → ARS con el rate de la orden
     let amountArs: number | undefined;
     let amountUsdToRefund: number | undefined;
-    const isPartial = parsed.data.amount_usd != null && parsed.data.amount_usd < order.total_usd;
-    if (parsed.data.amount_usd != null) {
-      if (parsed.data.amount_usd > order.total_usd) {
-        throw new RouteValidationError(400, `El monto a reintegrar (USD ${parsed.data.amount_usd}) supera el total de la orden (USD ${order.total_usd}).`);
-      }
-      amountUsdToRefund = parsed.data.amount_usd;
-      amountArs = Math.round(parsed.data.amount_usd * order.exchange_rate_used * 100) / 100;
+    const isPartial = plan.kind === 'partial';
+    if (plan.kind === 'partial') {
+      amountUsdToRefund = plan.amountUsd;
+      amountArs = Math.round(plan.amountUsd * order.exchange_rate_used * 100) / 100;
     }
 
-    // 2) Disparar el refund en MP con idempotency key determinística (todavía con el
-    //    lock sostenido). Así, si se reintenta (doble clic, timeout, reproceso), MP NO
-    //    reintegra dos veces. Incluye lo ya reintegrado para que un segundo parcial del
-    //    mismo monto no choque con el primero (ver refundLogic.ts).
+    // 2) Disparar los refunds en MP con idempotency key determinística (todavía con el
+    //    lock sostenido). Así, si se reintenta (doble clic, timeout, reproceso, o falló una
+    //    de las ampliaciones), MP NO reintegra dos veces lo que ya salió. Incluye lo ya
+    //    reintegrado para que un segundo parcial del mismo monto no choque (refundLogic.ts).
     const idempotencyKey = refundIdempotencyKey(order.id, order.refunded_amount_ars, isPartial ? amountArs : undefined);
+    const addonRefunds: { addon_id: number; mp_payment_id: string; refund_id: string | number | null }[] = [];
     try {
       refundResponse = await refundPayment(order.mp_payment_id, amountArs, idempotencyKey);
       refundAlreadyIssued = true;
+      if (plan.kind === 'full') {
+        for (const addon of paidMpAddons) {
+          const r = await refundPayment(addon.mp_payment_id, undefined, addonRefundIdempotencyKey(addon.id));
+          addonRefunds.push({ addon_id: addon.id, mp_payment_id: addon.mp_payment_id, refund_id: r?.id ?? null });
+        }
+      }
     } catch (err) {
       await client.query('ROLLBACK');
       const message = (err as Error).message ?? 'Refund failed';
       await logPaymentEvent(order.id, 'refund_failed', order.mp_payment_id, {
         error: message, reason: parsed.data.reason, amount_usd: amountUsdToRefund,
+        original_refunded: refundAlreadyIssued, addon_refunds_done: addonRefunds,
       });
-      return res.status(502).json({ error: `Mercado Pago rechazó el refund: ${message}` });
+      // Si el pago original (o alguna ampliación) ya se reintegró y falló otra, reintentar es
+      // seguro: las claves de idempotencia hacen que MP no repita lo que ya salió.
+      return res.status(502).json({
+        error: refundAlreadyIssued
+          ? `Se reintegró parte de la reserva pero Mercado Pago rechazó el reintegro de una ampliación: ${message}. Volvé a intentarlo: lo ya reintegrado no se repite.`
+          : `Mercado Pago rechazó el refund: ${message}`,
+      });
     }
 
     // 3) Actualizar la orden:
@@ -698,6 +726,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
         refund_id: refundResponse?.id ?? null,
         amount_ars: refundResponse?.amount ?? amountArs ?? null,
         amount_usd: amountUsdToRefund ?? order.total_usd,
+        addon_refunds: addonRefunds,
       })],
     );
 
@@ -788,6 +817,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     const { rows } = await client.query<{
       order_id: number; status: string; payment_method: string; mp_payment_id: string | null;
       total_usd: number; total_ars: number; exchange_rate_used: number; commission_exchange_rate_used: number;
+      refunded_amount_ars: number;
       item_id: number; adults: number; children: number;
       unit_price_adult_usd: number; unit_price_child_usd: number | null;
       subtotal_usd: number; transfer_qty: number; transfer_hotel: string | null;
@@ -797,6 +827,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     }>(
       `SELECT o.id AS order_id, o.status::text AS status, o.payment_method, o.mp_payment_id,
               o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
+              COALESCE(o.refunded_amount_ars, 0)::float AS refunded_amount_ars,
               o.exchange_rate_used::float AS exchange_rate_used,
               COALESCE(o.commission_exchange_rate_used, o.exchange_rate_used)::float AS commission_exchange_rate_used,
               oi.id AS item_id, oi.adults, oi.children,
@@ -834,6 +865,18 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     if (!row.mp_payment_id) {
       throw new RouteValidationError(400, 'La orden no tiene un pago de Mercado Pago confirmado. Sincronizala con MP primero.');
     }
+    // Con una ampliación pendiente, su link cobraría sobre una composición que ya no existe.
+    await assertNoPendingAddon(row.order_id, client);
+
+    // Ampliaciones cobradas con su propio pago de MP: el reintegro de la modificación
+    // sale solo del pago original, así que su tope es lo que queda de ese pago.
+    const { rows: addonRows } = await client.query<{ addons_usd: number }>(
+      `SELECT COALESCE(SUM(charge_usd), 0)::float AS addons_usd
+         FROM order_addons
+        WHERE order_id = $1 AND status = 'paid' AND payment_method = 'mercadopago' AND mp_payment_id IS NOT NULL`,
+      [row.order_id],
+    );
+    const paidMpAddonsUsd = addonRows[0]?.addons_usd ?? 0;
 
     // 3) Calcular la reducción (validación + montos) sobre datos congelados
     const snap: OrderReductionSnapshot = {
@@ -845,6 +888,8 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       transferQty: row.transfer_qty,
       origInfants: row.infants,
       infantTransferUsd: row.infant_transfer_usd,
+      totalUsd: row.total_usd,
+      maxRefundUsd: paidMpAddonsUsd > 0 ? row.total_usd - paidMpAddonsUsd : undefined,
       totalArs: row.total_ars,
       exchangeRateUsed: row.exchange_rate_used,
       commissionExchangeRateUsed: row.commission_exchange_rate_used,
@@ -858,10 +903,12 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     });
     if (!calc.ok) throw new RouteValidationError(400, calc.error ?? 'No se pudo calcular la reducción.');
 
-    // 4) Refund en MP (todavía con el lock sostenido). Idempotency key atada a la
-    //    composición DESTINO: reintentar el mismo cambio devuelve el mismo refund;
-    //    reducciones sucesivas (que apuntan a composiciones distintas) nunca colisionan.
-    const idempotencyKey = `refund:${row.order_id}:to:${parsed.data.adults}a${parsed.data.children}n${calc.newTransferQty}`;
+    // 4) Refund en MP (todavía con el lock sostenido). Misma clave que el reintegro
+    //    parcial (refundLogic.ts): cambia solo cuando un reintegro anterior quedó guardado.
+    //    Antes se armaba con la composición destino y sin infantes: quitar solo un
+    //    infante, o volver a una composición que ya existió (reducir → ampliar → reducir),
+    //    repetía la clave → MP devolvía el refund viejo y la orden igual se descontaba.
+    const idempotencyKey = refundIdempotencyKey(row.order_id, row.refunded_amount_ars, calc.refundArs);
     try {
       await refundPayment(row.mp_payment_id, calc.refundArs, idempotencyKey);
       refundAlreadyIssued = true;
@@ -892,6 +939,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       newInfantTransferUsd: calc.newInfantTransferUsd,
       newTransferHotel: newTransferQty > 0 ? row.transfer_hotel : null,
       newSubtotalUsd: calc.newSubtotalUsd,
+      newTotalUsd: calc.newTotalUsd,
       newTotalArs: calc.newTotalArs,
       refundUsd: calc.refundUsd,
       refundArs: calc.refundArs,
@@ -924,7 +972,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
         ok: true,
         refund_usd: calc.refundUsd,
         refund_ars: calc.refundArs,
-        new_total_usd: calc.newSubtotalUsd,
+        new_total_usd: calc.newTotalUsd,
         new_adults: parsed.data.adults,
         new_children: parsed.data.children,
         new_transfer_qty: newTransferQty,
@@ -1018,7 +1066,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
 
     const { rows } = await pool.query<{
       order_id: number; status: string; payment_method: string;
-      total_ars: number; exchange_rate_used: number; commission_exchange_rate_used: number;
+      total_usd: number; total_ars: number; exchange_rate_used: number; commission_exchange_rate_used: number;
       item_id: number; adults: number; children: number;
       unit_price_adult_usd: number; unit_price_child_usd: number | null;
       subtotal_usd: number; transfer_qty: number; transfer_hotel: string | null;
@@ -1028,6 +1076,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
       customer_name: string; option_name: string;
     }>(
       `SELECT o.id AS order_id, o.status::text AS status, o.payment_method,
+              o.total_usd::float AS total_usd,
               o.total_ars::float AS total_ars, o.exchange_rate_used::float AS exchange_rate_used,
               COALESCE(o.commission_exchange_rate_used, o.exchange_rate_used)::float AS commission_exchange_rate_used,
               o.customer_name,
@@ -1061,6 +1110,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
     }
     const adminReduceCheck = checkOperationWindow(await getModifyWindow(), row.service_date);
     if (adminReduceCheck.blocked) return res.status(409).json({ error: adminReduceCheck.message });
+    await assertNoPendingAddon(row.order_id);
 
     const snap: OrderReductionSnapshot = {
       origAdults: row.adults,
@@ -1071,6 +1121,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
       transferQty: row.transfer_qty,
       origInfants: row.infants,
       infantTransferUsd: row.infant_transfer_usd,
+      totalUsd: row.total_usd,
       totalArs: row.total_ars,
       exchangeRateUsed: row.exchange_rate_used,
       commissionExchangeRateUsed: row.commission_exchange_rate_used,
@@ -1107,6 +1158,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
       newInfantTransferUsd: calc.newInfantTransferUsd,
       newTransferHotel: newTransferQty > 0 ? row.transfer_hotel : null,
       newSubtotalUsd: calc.newSubtotalUsd,
+      newTotalUsd: calc.newTotalUsd,
       newTotalArs: calc.newTotalArs,
       refundUsd: calc.refundUsd,
       refundArs: calc.refundArs,
@@ -1152,7 +1204,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
         ok: true,
         refund_usd: calc.refundUsd,
         refund_ars: calc.refundArs,
-        new_total_usd: calc.newSubtotalUsd,
+        new_total_usd: calc.newTotalUsd,
         new_adults: parsed.data.adults,
         new_children: parsed.data.children,
         new_transfer_qty: newTransferQty,
@@ -1247,7 +1299,7 @@ adminOrdersRouter.post('/addons/:addonPublicId/collect', async (req, res, next) 
     if (addon.status !== 'pending') return res.status(409).json({ error: 'La ampliación ya fue procesada.' });
 
     const r = await applyAddonPayment(addonPublicId, null);
-    if (!r.applied) return res.status(409).json({ error: 'No se pudo aplicar la ampliación.' });
+    if (!r.applied) return res.status(409).json({ error: r.needsReview ?? 'No se pudo aplicar la ampliación.' });
     if (r.closedOrder) {
       return res.status(409).json({ error: 'La reserva ya se había cerrado (reintegrada/cancelada) antes de este cobro — no se sumó el pasajero extra. Queda registrado para revisión manual.' });
     }

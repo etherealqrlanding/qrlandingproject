@@ -237,6 +237,7 @@
     "failure_title": "Payment did not complete",
     "failure_subtitle": "No charge was made. You can try again or contact us on WhatsApp.",
     "mp_expired_message": "The payment link expired. Generate a new one to continue with the same booking.",
+    "mp_confirming_message": "We're confirming your payment with Mercado Pago. It may take a few minutes: as soon as it's credited you'll get the confirmation by email. There's no need to pay again.",
     "mp_refresh_button": "Generate new payment link",
     "mp_refresh_error": "Couldn't generate a new link. The slot may no longer be available — try booking again.",
     "order_ref": "Order reference",

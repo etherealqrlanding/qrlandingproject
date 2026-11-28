@@ -2,7 +2,7 @@ import { pool } from '../db.js';
 import { config } from '../config.js';
 import { createPreference } from './mercadopago.js';
 import { computeOrderIncrease, type OrderIncreaseSnapshot } from './orderIncrease.js';
-import { createOrderAddon, setAddonPreferenceId } from '../repos/addons.js';
+import { createOrderAddon, setAddonPreferenceId, assertNoPendingAddon, PendingAddonError, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
 import { logPaymentEvent, applyFreeOrderChange } from '../repos/orders.js';
 
 export type AddonLinkResult =
@@ -31,6 +31,18 @@ export type AddonLinkResult =
       data: { order_public_id: string; new_total_usd: number };
     }
   | { ok: false; httpStatus: number; error: string };
+
+// Chequeo temprano (con mensaje claro) de la regla de PendingAddonError. La garantía
+// real está en createOrderAddon, que lo vuelve a chequear con la orden lockeada.
+async function pendingAddonError(orderId: number): Promise<{ ok: false; httpStatus: number; error: string } | null> {
+  try {
+    await assertNoPendingAddon(orderId);
+    return null;
+  } catch (err) {
+    if (err instanceof PendingAddonError) return { ok: false, httpStatus: err.status, error: err.message };
+    throw err;
+  }
+}
 
 /**
  * Genera un "addon" (agregado) con su propio link de Mercado Pago por la DIFERENCIA de
@@ -103,6 +115,8 @@ export async function createAddonForOrder(params: {
   if (row.status !== 'paid') {
     return { ok: false, httpStatus: 400, error: `Solo se pueden ampliar reservas pagadas. Estado actual: ${row.status}` };
   }
+  const pendingErr = await pendingAddonError(row.order_id);
+  if (pendingErr) return pendingErr;
 
   const addTransfer = Boolean(params.addTransfer) && row.transfer_qty === 0;
   // Precio ACTUAL por pax para la zona elegida -- solo se usa si se activa el
@@ -201,6 +215,9 @@ export async function createAddonForOrder(params: {
       service_date: row.service_date,
     },
     webOrigin: config.WEB_ORIGIN,
+    // Sin vencimiento, el link se podía pagar después de que la ampliación caducara y
+    // liberara el cupo: el cliente pagaba y el pax nunca se sumaba.
+    expiresInMinutes: ADDON_LINK_EXPIRY_HOURS * 60,
   });
 
   await setAddonPreferenceId(addon.id, pref.id, pref.init_point);
@@ -321,6 +338,8 @@ export async function createCashAddonForOrder(params: {
   if (row.net_settled_at) {
     return { ok: false, httpStatus: 409, error: 'Esta orden ya fue rendida al operador. No se puede modificar una vez liquidada.' };
   }
+  const pendingErr = await pendingAddonError(row.order_id);
+  if (pendingErr) return pendingErr;
 
   const addTransfer = Boolean(params.addTransfer) && row.transfer_qty === 0;
   const transferPriceUsd = addTransfer

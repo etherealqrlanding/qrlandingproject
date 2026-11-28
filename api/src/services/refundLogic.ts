@@ -1,7 +1,51 @@
 // Lógica pura de reintegros (sin DB ni config) para poder testearla.
 
+/** Clave de idempotencia del reintegro TOTAL de una ampliación (addon) pagada con su propio pago de MP. */
+export function addonRefundIdempotencyKey(addonId: number): string {
+  return `refund:addon:${addonId}:full`;
+}
+
 /**
- * Clave de idempotencia para el refund en Mercado Pago.
+ * Qué pagos de MP hay que reintegrar.
+ *
+ * Por qué: una ampliación pagada con link es OTRO pago de MP (order_addons.mp_payment_id) y su
+ * monto se suma a orders.total_usd. Antes el reintegro "total" solo devolvía el pago original y
+ * marcaba la orden como reintegrada por el total → la plata de las ampliaciones no se devolvía.
+ * - Total: el pago original + cada ampliación pagada por MP.
+ * - Parcial manual: solo puede salir del pago original, así que el tope es el total menos las
+ *   ampliaciones (MP rechazaría un parcial mayor que lo que queda de ese pago).
+ */
+export type RefundPlan =
+  | { kind: 'full'; addonIds: number[] }
+  | { kind: 'partial'; amountUsd: number }
+  | { kind: 'error'; message: string };
+
+export function planRefund(input: {
+  totalUsd: number;
+  paidMpAddons: { id: number; chargeUsd: number }[];
+  amountUsd?: number;
+}): RefundPlan {
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const addonsUsd = round2(input.paidMpAddons.reduce((s, a) => s + a.chargeUsd, 0));
+  if (input.amountUsd == null || input.amountUsd >= input.totalUsd) {
+    if (input.amountUsd != null && input.amountUsd > input.totalUsd) {
+      return { kind: 'error', message: `El monto a reintegrar (USD ${input.amountUsd}) supera el total de la orden (USD ${input.totalUsd}).` };
+    }
+    return { kind: 'full', addonIds: input.paidMpAddons.map((a) => a.id) };
+  }
+  const maxPartial = round2(input.totalUsd - addonsUsd);
+  if (input.paidMpAddons.length > 0 && input.amountUsd > maxPartial) {
+    return {
+      kind: 'error',
+      message: `Esta reserva tiene ampliaciones cobradas con otro pago (USD ${addonsUsd}). El reintegro parcial manual sale del pago original y puede ser de hasta USD ${maxPartial}. Para devolver también las ampliaciones, usá el reintegro total.`,
+    };
+  }
+  return { kind: 'partial', amountUsd: input.amountUsd };
+}
+
+/**
+ * Clave de idempotencia para el refund en Mercado Pago (reintegro parcial o total, y el de
+ * una modificación que reduce la reserva).
  *
  * Tiene que ser IGUAL al reintentar el MISMO reintegro (doble clic, timeout, o el refund salió en
  * MP pero falló el UPDATE local y se hizo ROLLBACK) → MP devuelve el mismo refund y no reintegra dos

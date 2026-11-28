@@ -91,6 +91,16 @@ sumarse. El resultado se acota a 0–100. Ver `computeEffectiveCommissionPercent
   (`autoArchiveOrders.ts`). El vendedor puede restaurarlas.
 - Los webhooks son **idempotentes**: un webhook que llega para una orden ya en estado terminal se
   ignora y se registra en `logPaymentEvent`.
+- **Cada intento de pago es un pago distinto** (MP: un id por intento; PIX: un uuid de Nautt por QR),
+  todos con la misma referencia. Una orden **pagada solo cambia por eventos de SU MISMO pago**
+  (reintegro o contracargo). Un intento rechazado que llega tarde o un cupón que vence se ignoran;
+  un **segundo pago aprobado es un doble cobro**: no pisa el primero y dispara la alerta
+  [URGENTE] al admin. Regla en `paymentTransitionLogic.ts` (con tests); no la saltees con un
+  `UPDATE` directo.
+- Regenerar el link de MP o el QR de PIX **solo si el anterior venció** y no hay un pago aprobado o
+  en curso. La página de retorno re-consulta varias veces antes de ofrecer "pagar de nuevo".
+- MP **no acepta Rapipago, Pago Fácil ni cajero** (`excluded_payment_types: ticket, atm`), por
+  decisión del 2026-11-28: el cupón tarda días y la reserva temporal vence a los 30 min.
 - Los **addons** (ampliaciones) tienen sus propios estados: `pending`, `paid`, `expired` y
   `cancelled`.
 
@@ -109,7 +119,24 @@ sumarse. El resultado se acota a 0–100. Ver `computeEffectiveCommissionPercent
 
 - **Neto**: lo que la casa o la plataforma se queda. En efectivo es lo que el vendedor nos rinde.
 - **Rendir / liquidar**: saldar la deuda entre vendedor y plataforma.
+- **Reintegro**: el total devuelve el pago original **y cada ampliación pagada por link** (otro pago
+  de MP, cada uno con su clave de idempotencia). El parcial manual sale solo del pago original:
+  su tope es el total menos las ampliaciones (`planRefund` en `refundLogic.ts`). PIX se reintegra a
+  mano desde Nautt.
 - **Ampliación / reducción**: modificar una reserva ya creada (`orderIncrease.ts`,
-  `orderReduction.ts`, `orderAddon.ts`).
+  `orderReduction.ts`, `orderAddon.ts`). Son simétricas: sumar y quitar los mismos pasajeros
+  deja la orden igual (tests en `api/tests/orderModifications.test.ts`).
+  - Precios congelados de la orden. Un traslado ya activo se extiende solo a los pax nuevos, al
+    precio por pax ya cobrado, aunque la casa haya cambiado después el `transfer_mode` del tier.
+  - El total de la orden se mueve por **delta**: la ampliación suma exactamente lo cobrado y la
+    reducción resta exactamente lo reintegrado, de `orders.total_usd` (lo cobrado), no del
+    subtotal. Así un reintegro parcial manual previo no se pierde. La comisión online es el %
+    congelado sobre ese total; en efectivo, el neto escala con el subtotal.
+  - Con una **ampliación pendiente** no se puede reducir ni crear otra (`PendingAddonError`, 409).
+  - El link de MP de una ampliación vence a las 3 h, igual que su cupo. Si igual se cobra una
+    ampliación caducada, o el cargo ya no coincide con la orden, no se fusiona sola: alerta
+    [URGENTE] al admin.
+  - El reintegro de una reducción por MP sale del pago original: su tope es el total menos las
+    ampliaciones pagadas aparte. Usa la misma clave de idempotencia que el reintegro parcial.
 - **Hold**: reserva temporal de cupo mientras el cliente paga.
 - **Voucher**: PDF que recibe el cliente (`voucherPdf.ts`).

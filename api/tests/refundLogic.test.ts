@@ -1,6 +1,40 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { refundIdempotencyKey } from '../src/services/refundLogic.ts';
+import { refundIdempotencyKey, planRefund, addonRefundIdempotencyKey } from '../src/services/refundLogic.ts';
+
+test('🔴 reintegro total de una orden con ampliaciones pagadas por MP: devuelve también cada ampliación', () => {
+  assert.deepEqual(
+    planRefund({ totalUsd: 300, paidMpAddons: [{ id: 11, chargeUsd: 80 }, { id: 12, chargeUsd: 20 }] }),
+    { kind: 'full', addonIds: [11, 12] },
+  );
+});
+
+test('reintegro total sin ampliaciones: solo el pago original', () => {
+  assert.deepEqual(planRefund({ totalUsd: 200, paidMpAddons: [] }), { kind: 'full', addonIds: [] });
+});
+
+test('un parcial igual al total se trata como total (y devuelve las ampliaciones)', () => {
+  assert.deepEqual(planRefund({ totalUsd: 300, paidMpAddons: [{ id: 11, chargeUsd: 100 }], amountUsd: 300 }), { kind: 'full', addonIds: [11] });
+});
+
+test('parcial dentro del pago original: OK', () => {
+  assert.deepEqual(planRefund({ totalUsd: 300, paidMpAddons: [{ id: 11, chargeUsd: 100 }], amountUsd: 150 }), { kind: 'partial', amountUsd: 150 });
+});
+
+test('parcial que excede el pago original cuando hay ampliaciones: error claro con el tope', () => {
+  const p = planRefund({ totalUsd: 300, paidMpAddons: [{ id: 11, chargeUsd: 100 }], amountUsd: 250 });
+  assert.equal(p.kind, 'error');
+  assert.match(p.kind === 'error' ? p.message : '', /hasta USD 200/);
+});
+
+test('monto mayor al total: error', () => {
+  assert.equal(planRefund({ totalUsd: 100, paidMpAddons: [], amountUsd: 120 }).kind, 'error');
+});
+
+test('cada ampliación tiene su propia clave de idempotencia', () => {
+  assert.notEqual(addonRefundIdempotencyKey(11), addonRefundIdempotencyKey(12));
+  assert.equal(addonRefundIdempotencyKey(11), addonRefundIdempotencyKey(11));
+});
 
 test('reintentar el mismo reintegro (nada persistido todavía) da la misma clave → MP no reintegra dos veces', () => {
   assert.equal(refundIdempotencyKey(7, 0, 15000), refundIdempotencyKey(7, 0, 15000));

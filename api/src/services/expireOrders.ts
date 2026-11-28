@@ -2,7 +2,7 @@ import { pool } from '../db.js';
 import { logPaymentEvent } from '../repos/orders.js';
 import { createOrderExpiredNotification } from '../repos/notifications.js';
 import { syncOrderWithMp, syncOrderWithNautt, syncAddonWithMp } from '../routes/checkout.js';
-import { listStalePendingAddons, expireAddon, expireStaleCashAddons } from '../repos/addons.js';
+import { listStalePendingAddons, expireAddon, expireStaleCashAddons, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
 
 const EXPIRY_HOURS = 24;
 // MP: abandonos de checkout. Se caducan antes que el efectivo porque el link de pago
@@ -14,8 +14,9 @@ const MP_EXPIRY_HOURS = 3;
 // del vendedor o la carga manual del admin (createPendingOrder) — el checkout público
 // usa el mecanismo de holds (ver services/expireHolds.ts), no este.
 const PIX_EXPIRY_HOURS = 1;
-// Addons (ampliaciones con link de MP): mismo criterio que las órdenes MP.
-const ADDON_EXPIRY_HOURS = 3;
+// Addons (ampliaciones con link de MP): mismo criterio que las órdenes MP. Es la misma
+// vigencia que se le pone al link (orderAddon.ts), así no se cobra uno ya caducado.
+const ADDON_EXPIRY_HOURS = ADDON_LINK_EXPIRY_HOURS;
 // Ampliaciones en efectivo no cobradas: mismo criterio que las reservas en efectivo.
 const CASH_ADDON_EXPIRY_HOURS = 24;
 const SWEEP_INTERVAL_MS = 15 * 60_000; // cada 15 minutos

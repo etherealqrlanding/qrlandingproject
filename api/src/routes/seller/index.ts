@@ -22,7 +22,7 @@ import { sendSellerPasswordReset, sendCashOrderNotifications, sendCashCollectedN
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
 import { recomputeCashCommission } from '../../services/orderCommission.js';
 import { createCashAddonForOrder } from '../../services/orderAddon.js';
-import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder } from '../../repos/addons.js';
+import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon } from '../../repos/addons.js';
 import { addConnection, removeConnection } from '../../services/sseNotifier.js';
 import { createPreference } from '../../services/mercadopago.js';
 import { createPixCharge } from '../../services/nautt.js';
@@ -1120,7 +1120,7 @@ sellerRouter.post('/me/addons/:addonPublicId/collect', async (req, res, next) =>
       addonPublicId, null,
       memberCheck.memberId != null ? { id: memberCheck.memberId, name: memberCheck.memberName ?? '' } : null,
     );
-    if (!r.applied) return res.status(409).json({ error: 'No se pudo aplicar la ampliación.' });
+    if (!r.applied) return res.status(409).json({ error: r.needsReview ?? 'No se pudo aplicar la ampliación.' });
     if (r.closedOrder) {
       return res.status(409).json({ error: 'La reserva ya se había cerrado (reintegrada/cancelada) antes de este cobro — no se sumó el pasajero extra. Queda registrado para revisión manual.' });
     }
@@ -1187,7 +1187,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
 
     const { rows } = await pool.query<{
       order_id: number; status: string; payment_method: string;
-      total_ars: number; exchange_rate_used: number; commission_exchange_rate_used: number;
+      total_usd: number; total_ars: number; exchange_rate_used: number; commission_exchange_rate_used: number;
       item_id: number; adults: number; children: number;
       unit_price_adult_usd: number; unit_price_child_usd: number | null;
       subtotal_usd: number; transfer_qty: number; transfer_hotel: string | null;
@@ -1196,7 +1196,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
       net_total_usd: number | null; net_settled_at: string | null;
     }>(
       `SELECT o.id AS order_id, o.status::text AS status, o.payment_method,
-              o.total_ars::float AS total_ars, o.exchange_rate_used::float AS exchange_rate_used,
+              o.total_usd::float AS total_usd, o.total_ars::float AS total_ars, o.exchange_rate_used::float AS exchange_rate_used,
               COALESCE(o.commission_exchange_rate_used, o.exchange_rate_used)::float AS commission_exchange_rate_used,
               oi.id AS item_id, oi.adults, oi.children,
               oi.unit_price_adult_usd::float AS unit_price_adult_usd,
@@ -1226,6 +1226,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
     }
     const sellerReduceCheck = checkOperationWindow(await getModifyWindow(), row.service_date);
     if (sellerReduceCheck.blocked) return res.status(409).json({ error: sellerReduceCheck.message });
+    await assertNoPendingAddon(row.order_id);
 
     const snap: OrderReductionSnapshot = {
       origAdults: row.adults,
@@ -1236,6 +1237,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
       transferQty: row.transfer_qty,
       origInfants: row.infants,
       infantTransferUsd: row.infant_transfer_usd,
+      totalUsd: row.total_usd,
       totalArs: row.total_ars,
       exchangeRateUsed: row.exchange_rate_used,
       commissionExchangeRateUsed: row.commission_exchange_rate_used,
@@ -1267,6 +1269,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
       newInfantTransferUsd: calc.newInfantTransferUsd,
       newTransferHotel: newTransferQty > 0 ? row.transfer_hotel : null,
       newSubtotalUsd: calc.newSubtotalUsd,
+      newTotalUsd: calc.newTotalUsd,
       newTotalArs: calc.newTotalArs,
       refundUsd: calc.refundUsd,
       refundArs: calc.refundArs,
@@ -1293,7 +1296,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
       );
     }
 
-    res.json({ data: { ok: true, refund_usd: calc.refundUsd, refund_ars: calc.refundArs, new_total_usd: calc.newSubtotalUsd } });
+    res.json({ data: { ok: true, refund_usd: calc.refundUsd, refund_ars: calc.refundArs, new_total_usd: calc.newTotalUsd } });
   } catch (err) {
     if (err instanceof ConcurrentModificationError) return res.status(409).json({ error: err.message });
     next(err);
