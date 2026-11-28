@@ -25,6 +25,7 @@ function windowBlockMsg(hours: number | null): string {
 import ModifyReservationModal from '../../components/admin/ModifyReservationModal';
 import OrderHistory from '../../components/OrderHistory';
 import type { OrderEvent } from '../../lib/orderEvents';
+import { paymentLabel } from '../../lib/paymentLabels';
 
 // Estado mostrado al vendedor según método de pago + sub-estado real de la orden:
 //  - Pendiente: reservó, todavía no se cobró.
@@ -50,7 +51,7 @@ const STATUS_FILTER_OPTIONS = [
   { value: 'pending', label: 'Pendientes' },
   { value: 'collected', label: 'Cobradas' },
   { value: 'settled', label: 'Rendidas' },
-  { value: 'paid', label: 'Pagadas (Tarjeta)' },
+  { value: 'paid', label: 'Pagadas (online)' },
   { value: 'expired', label: 'Caducadas' },
   { value: 'cancelled', label: 'Canceladas' },
 ];
@@ -107,12 +108,6 @@ function topExtraBadge(o: SellerOrder, includePayment: boolean): ExtraBadgeKey |
   }
   return null;
 }
-
-const PAYMENT_LABEL: Record<string, string> = {
-  mercadopago: 'Tarjeta',
-  cash: 'Efectivo',
-  pix: 'PIX',
-};
 
 // El portal muestra la plata en pesos (el negocio opera en ARS).
 function fmtArs(ars: number) {
@@ -990,7 +985,7 @@ export default function SellerOrders() {
                             : <span className="text-amber-400">Sin hotel indicado</span>}
                         </DetailRow>
                       )}
-                      <DetailRow label="Pago">{PAYMENT_LABEL[o.payment_method] ?? o.payment_method}</DetailRow>
+                      <DetailRow label="Pago">{paymentLabel(o.payment_method)}</DetailRow>
                       <AttributionPicker publicId={o.public_id} currentName={o.seller_member_name} members={members} paymentMethod={o.payment_method}
                         unlockedMember={unlockedMembers[o.public_id] ?? null}
                         onMemberValidated={(memberId, pin) => markUnlocked(o.public_id, memberId, pin)}
@@ -1256,7 +1251,7 @@ export default function SellerOrders() {
                               </div>
                               <div className="space-y-1.5">
                                 <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Pago y liquidación</p>
-                                <DetailRow label="Medio">{PAYMENT_LABEL[o.payment_method] ?? o.payment_method}</DetailRow>
+                                <DetailRow label="Medio">{paymentLabel(o.payment_method)}</DetailRow>
                                 <AttributionPicker publicId={o.public_id} currentName={o.seller_member_name} members={members} paymentMethod={o.payment_method}
                         unlockedMember={unlockedMembers[o.public_id] ?? null}
                         onMemberValidated={(memberId, pin) => markUnlocked(o.public_id, memberId, pin)}

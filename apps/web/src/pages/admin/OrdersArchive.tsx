@@ -7,6 +7,7 @@ import ExpandToggle from '../../components/ExpandToggle';
 import SellerFilterSelect from '../../components/admin/SellerFilterSelect';
 import DateRangePicker from '../../components/DateRangePicker';
 import { useReturnHighlight } from '../../hooks/useReturnHighlight';
+import { paymentLabel } from '../../lib/paymentLabels';
 
 const LAST_VIEWED_KEY = 'lastViewedArchivedOrderId';
 
@@ -54,7 +55,7 @@ function ArchivedOrderExtraDetails({ o }: Readonly<{ o: ArchivedOrderItem }>) {
       {o.adults != null && (
         <DetailRow label="Pasajeros">{o.adults} ad.{o.children ? ` · ${o.children} men.` : ''}</DetailRow>
       )}
-      <DetailRow label="Medio de pago">{o.payment_method === 'cash' ? 'Efectivo' : o.payment_method === 'pix' ? 'PIX' : 'Tarjeta'}</DetailRow>
+      <DetailRow label="Medio de pago">{paymentLabel(o.payment_method)}</DetailRow>
       {o.payment_method !== 'cash' && o.commission_amount_ars != null && (
         <DetailRow label="Incentivo por recomendación">{fmtArs(o.commission_amount_ars)}</DetailRow>
       )}

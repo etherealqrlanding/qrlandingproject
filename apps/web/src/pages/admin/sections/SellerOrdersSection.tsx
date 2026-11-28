@@ -4,6 +4,7 @@ import { adminApi, AdminApiError, type AdminSeller, type AdminSellerOrder } from
 import Checkbox from '../../../components/Checkbox';
 import DetailRow from '../../../components/DetailRow';
 import ExpandToggle from '../../../components/ExpandToggle';
+import { paymentLabel, settlementConfirmText } from '../../../lib/paymentLabels';
 
 interface Props { seller: AdminSeller; }
 
@@ -51,7 +52,7 @@ export default function SellerOrdersSection({ seller }: Props) {
   }, [seller.id, statusFilter, settlementFilter]);
 
   // Una orden está "pendiente de liquidar" según su método:
-  //  - MP   → todavía no le pagamos la comisión al vendedor (paid_to_seller_at NULL)
+  //  - Online (tarjeta o PIX) → todavía no le pagamos la comisión al vendedor (paid_to_seller_at NULL)
   //  - Cash → el vendedor todavía no nos rindió el neto (net_settled_at NULL)
   const isPendingSettlement = (o: AdminSellerOrder) =>
     o.status === 'paid' &&
@@ -121,12 +122,10 @@ export default function SellerOrdersSection({ seller }: Props) {
     const byId = new Map(orders.map((o) => [o.order_id, o]));
     const mpIds = selectedOrderIds.filter((id) => byId.get(id)?.payment_method !== 'cash');
     const cashIds = selectedOrderIds.filter((id) => byId.get(id)?.payment_method === 'cash');
-    const totalArs = Math.round(selectedTotal.mpArs + selectedTotal.cashArs).toLocaleString('es-AR');
-    if (!confirm(
-      `Liquidar ${selectedOrderIds.length} venta(s) por un total de ARS ${totalArs}?\n` +
-      `• ${mpIds.length} por Tarjeta (ARS ${Math.round(selectedTotal.mpArs).toLocaleString('es-AR')}): marcamos el incentivo como pagado al recomendador.\n` +
-      `• ${cashIds.length} en efectivo (ARS ${Math.round(selectedTotal.cashArs).toLocaleString('es-AR')}): marcamos el neto como rendido por el recomendador.`,
-    )) return;
+    if (!confirm(settlementConfirmText({
+      onlineCount: mpIds.length, onlineArs: selectedTotal.mpArs,
+      cashCount: cashIds.length, cashArs: selectedTotal.cashArs,
+    }))) return;
     try {
       setProcessing(true);
       let updated = 0;
@@ -145,9 +144,9 @@ export default function SellerOrdersSection({ seller }: Props) {
     <div className="space-y-6">
       {summary && (
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card label="Incentivo total (Tarjeta)" value={`ARS ${Math.round(summary.totalCommission).toLocaleString('es-AR')}`} sub="todas las ventas pagadas por tarjeta" />
-          <Card label="Ya pagado (Tarjeta)" value={`ARS ${Math.round(summary.paid).toLocaleString('es-AR')}`} sub="incentivo ya liquidado al recomendador" />
-          <Card label="A pagar (Tarjeta)" value={`ARS ${Math.round(summary.pending).toLocaleString('es-AR')}`} sub="incentivo pendiente de liquidar" highlight />
+          <Card label="Incentivo total (online)" value={`ARS ${Math.round(summary.totalCommission).toLocaleString('es-AR')}`} sub="ventas pagadas con tarjeta o PIX" />
+          <Card label="Ya pagado (online)" value={`ARS ${Math.round(summary.paid).toLocaleString('es-AR')}`} sub="incentivo ya liquidado al recomendador" />
+          <Card label="A pagar (online)" value={`ARS ${Math.round(summary.pending).toLocaleString('es-AR')}`} sub="incentivo pendiente de liquidar" highlight />
           <Card label="A cobrar neto (efectivo)" value={`ARS ${Math.round(summary.netToCollect).toLocaleString('es-AR')}`} sub="lo que el recomendador todavía nos tiene que rendir" />
         </div>
       )}
@@ -176,7 +175,7 @@ export default function SellerOrdersSection({ seller }: Props) {
               {' '}total a liquidar
               {selectedTotal.mpCount > 0 && selectedTotal.cashCount > 0 && (
                 <span className="block text-[11px] text-cream/40">
-                  Tarjeta: ARS {Math.round(selectedTotal.mpArs).toLocaleString('es-AR')} · Efectivo: ARS {Math.round(selectedTotal.cashArs).toLocaleString('es-AR')}
+                  Online: ARS {Math.round(selectedTotal.mpArs).toLocaleString('es-AR')} · Efectivo: ARS {Math.round(selectedTotal.cashArs).toLocaleString('es-AR')}
                 </span>
               )}
             </div>
@@ -438,8 +437,6 @@ function Card({ label, value, sub, highlight }: { label: string; value: string; 
 }
 
 
-const PAYMENT_LABEL: Record<string, string> = { mercadopago: 'Tarjeta', cash: 'Efectivo' };
-
 // Detalle para reconocer la orden al momento de liquidar — solo lectura, no repite
 // lo que ya se ve en la fila/tarjeta (cliente, servicio, monto, estado).
 // twoColumns: en la tabla de escritorio hay ancho de sobra (colSpan completo) y todo
@@ -450,7 +447,7 @@ function SettleOrderExtraDetails({ o, twoColumns }: Readonly<{ o: AdminSellerOrd
       {o.customer_phone && <DetailRow label="Teléfono">{o.customer_phone}</DetailRow>}
       {o.customer_nationality && <DetailRow label="Nacionalidad">{o.customer_nationality}</DetailRow>}
       <DetailRow label="Pasajeros">{o.adults} ad.{o.children ? ` · ${o.children} men.` : ''}</DetailRow>
-      <DetailRow label="Medio de pago">{PAYMENT_LABEL[o.payment_method] ?? o.payment_method}</DetailRow>
+      <DetailRow label="Medio de pago">{paymentLabel(o.payment_method)}</DetailRow>
       {o.payment_method === 'cash' && o.cash_collected_currency && (
         <DetailRow label="Cobrado en">{o.cash_collected_currency === 'USD' ? 'Dólares (USD)' : 'Pesos (ARS)'}</DetailRow>
       )}

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { sellerApi, SellerApiError, SELLER_NOTIFICATION_EVENT, type SellerCommission, type SellerCommissionOrder } from '../../lib/sellerApi';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import Collapse from '../../components/Collapse';
+import { paymentLabel } from '../../lib/paymentLabels';
 
 const PAGE_SIZE = 10;
 const SKELETON_KEYS = ['sk-a', 'sk-b', 'sk-c', 'sk-d'];
@@ -37,7 +38,7 @@ function OrderCard({ o }: Readonly<{ o: SellerCommissionOrder }>) {
         <span>
           {o.adults} ad.{o.children > 0 ? ` · ${o.children} men.` : ''}
           {' · '}
-          {o.payment_method === 'cash' ? 'Efectivo' : o.payment_method === 'pix' ? 'PIX' : 'MercadoPago'}
+          {paymentLabel(o.payment_method)}
         </span>
         <span className="text-gold font-mono font-medium">{fmt(o.commission_amount_ars)}</span>
       </div>
@@ -141,7 +142,7 @@ function DetailTable({ d }: Readonly<{ d: DetailState | undefined }>) {
               </td>
               <td className="px-3 py-2.5 text-cream/70 whitespace-nowrap">{fmtDate(o.service_date)}</td>
               <td className="px-3 py-2.5 text-cream/50 whitespace-nowrap">
-                {o.payment_method === 'cash' ? 'Efectivo' : o.payment_method === 'pix' ? 'PIX' : 'Tarjeta'}
+                {paymentLabel(o.payment_method)}
               </td>
               <td className="px-3 py-2.5 text-right font-mono text-cream/80 whitespace-nowrap">{fmt(o.total_ars)}</td>
               <td className="px-3 py-2.5 text-right font-mono text-gold whitespace-nowrap">{fmt(o.commission_amount_ars)}</td>

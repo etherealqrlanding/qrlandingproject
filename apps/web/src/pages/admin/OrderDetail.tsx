@@ -581,7 +581,7 @@ export default function OrderDetail() {
                     <Row label="Le liquidamos" highlight>{fmtArs(order.commission_amount_ars ?? 0)}</Row>
                   </div>
                   <p className="mt-3 rounded-md bg-ink/40 px-3 py-2 text-xs text-cream/70">
-                    ➜ Cobramos por tarjeta y <strong>le liquidamos su incentivo por recomendación ({fmtArs(order.commission_amount_ars ?? 0)})</strong> al recomendador.
+                    ➜ Cobramos por {order.payment_method === 'pix' ? 'PIX' : 'tarjeta'} y <strong>le liquidamos su incentivo por recomendación ({fmtArs(order.commission_amount_ars ?? 0)})</strong> al recomendador.
                   </p>
                   <div className="mt-2">
                     <Row label="Pago al recomendador">

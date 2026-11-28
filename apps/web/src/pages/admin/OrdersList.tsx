@@ -11,6 +11,7 @@ import Checkbox from '../../components/Checkbox';
 import DetailRow from '../../components/DetailRow';
 import ExpandToggle from '../../components/ExpandToggle';
 import Collapse from '../../components/Collapse';
+import { paymentLabel } from '../../lib/paymentLabels';
 
 
 
@@ -76,7 +77,6 @@ function orderTotalDisplay(o: AdminOrderListItem): string {
 // Detalle inline de la orden — solo lectura. Las acciones (reintegrar, modificar,
 // confirmar cobro, etc.) siguen viviendo únicamente en el detalle completo ("Ver →");
 // esto es para monitorear sin salir del listado.
-const PAYMENT_LABEL: Record<string, string> = { mercadopago: 'Tarjeta', cash: 'Efectivo', pix: 'PIX' };
 
 function paxLabel(adults: number, children: number, infants = 0) {
   const parts = [`${adults} adulto${adults !== 1 ? 's' : ''}`];
@@ -125,7 +125,7 @@ function OrderExtraDetails({ o, events, twoColumns }: Readonly<{ o: AdminOrderLi
         </DetailRow>
       )}
       {o.seller_member_name && <DetailRow label="Atendido por">{o.seller_member_name}</DetailRow>}
-      <DetailRow label="Medio de pago">{PAYMENT_LABEL[o.payment_method] ?? o.payment_method}</DetailRow>
+      <DetailRow label="Medio de pago">{paymentLabel(o.payment_method)}</DetailRow>
       {o.payment_method !== 'cash' && o.mp_payment_status && (
         <DetailRow label="Estado MP">{o.mp_payment_status}</DetailRow>
       )}
