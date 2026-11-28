@@ -78,7 +78,23 @@
       "mcp__github__rerun_workflow_run",
       "mcp__github__rerun_failed_jobs",
       "mcp__github__cancel_workflow_run",
-      "mcp__github__delete_workflow_run_logs"
+      "mcp__github__delete_workflow_run_logs",
+      "mcp__render__trigger_deploy",
+      "mcp__render__update_environment_variables",
+      "mcp__render__create_web_service",
+      "mcp__render__create_static_site",
+      "mcp__render__create_cron_job",
+      "mcp__render__create_postgres",
+      "mcp__render__create_key_value",
+      "mcp__render__run_cron_job",
+      "mcp__render__cancel_cron_job_run",
+      "mcp__render__create_blueprint",
+      "mcp__render__update_blueprint",
+      "mcp__render__approve_blueprint",
+      "mcp__render__create_workflow",
+      "mcp__render__create_workflow_version",
+      "mcp__render__start_flow_run",
+      "mcp__render__cancel_flow_run"
     ]
   },
   "hooks": {
