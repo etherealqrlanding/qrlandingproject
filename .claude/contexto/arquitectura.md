@@ -62,6 +62,11 @@ tests/                node:test (lógica pura de lib/)
 | Trello | tickets del asistente: botón "Subir a Trello" (crea tarjetas en una lista) y lectura de ese tablero | `TRELLO_API_KEY`, `TRELLO_TOKEN`, `TRELLO_LIST_ID` (opcionales) |
 | Render | hosting de API y web, deploy desde GitHub (ver Entornos). MCP en solo lectura | — |
 
+**Agentes del asistente** (uno por entorno; los IDs no son secretos). Si cambia su conocimiento o sus
+herramientas, correr `asistente:setup` para **los dos**: develop (y local)
+`agent_018595221ti54NQtyrs6sMh8` / `env_015hiGXcw9Dw4qi5hFyBfLga`; producción (`ASSISTANT_LABEL=prod`,
+lee `main`) `agent_013KPdn3nGAQu7gzw1zqHFN8` / `env_013AfyBvAkeiXE8rwREWr4ma`.
+
 En local, `npm run dev:auth` (`scripts/dev/mock-auth.mjs`) simula el inicio de sesión de Supabase, así
 no hace falta ninguna clave de la nube (ver `/arrancar`). Los webhooks necesitan un túnel público (ngrok, Cloudflare Tunnel u otro). Su URL va en
 `WEBHOOK_PUBLIC_URL`.

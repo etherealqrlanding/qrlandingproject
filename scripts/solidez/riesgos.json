@@ -366,7 +366,7 @@
       "severidad": "media",
       "estado": "abierto",
       "area": "asistente",
-      "descripcion": "Las conversaciones del asistente del admin (con datos de clientes que devuelven sus consultas) quedan guardadas en Anthropic sin una limpieza automática",
+      "descripcion": "Las conversaciones del asistente del admin (con datos de clientes que devuelven sus consultas) quedan guardadas en Anthropic sin una limpieza automática (activo en producción desde el 28/11/2026, con clientes reales)",
       "accion": "Definir cuántos días se guardan y borrar las sesiones viejas automáticamente"
     },
     {
@@ -398,8 +398,8 @@
       "severidad": "baja",
       "estado": "abierto",
       "area": "asistente",
-      "descripcion": "En local y en develop (Render) el asistente lee el código con el mismo token de GitHub que usa Claude Code, que tiene permisos de escritura. El agente no puede escribir (no tiene herramientas ni ve el token), pero el permiso es más amplio que lo necesario",
-      "accion": "Crear un token fine-grained SOLO con Contents: Read para el asistente y usar ese en develop y prod"
+      "descripcion": "En local, develop y producción (Render) el asistente lee el código con el mismo token de GitHub que usa Claude Code, que tiene permisos de escritura. El agente no puede escribir (no tiene herramientas ni ve el token), pero el permiso es más amplio que lo necesario",
+      "accion": "Crear un token fine-grained SOLO con Contents: Read para el asistente y reemplazarlo en develop, prod y el archivo compartido"
     }
   ]
 }
