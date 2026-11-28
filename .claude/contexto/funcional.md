@@ -260,6 +260,11 @@ sumar, PIX pagado de un QR viejo.
 - Prod y develop corren en Render; la base es Supabase. La API de prod está en plan gratuito: **se
   duerme** si nadie la usa y tarda ~1 min en despertar (y mientras duerme no caduca nada).
 - Cada cambio pasa por tests y un **índice de solidez** (0–100) que el equipo mide en cada subida.
+- El asistente IA arranca con un menú por temas (Tickets, Estadísticas, Órdenes,
+  Disponibilidad, Recomendadores, Productos, Guías); el botón ☰ lo vuelve a abrir. Las opciones con "completar" dejan la frase
+  empezada para agregar el dato.
+- Cuando el asistente nombra una pantalla, una orden, un recomendador o una casa, deja un **enlace**:
+  con un clic se abre ahí (en la pestaña, sección o filtro que corresponde) y el chat se cierra.
 - El asistente IA es de **solo lectura**: no puede modificar nada. Si el admin reporta una falla o pide
   un cambio, arma un **ticket**: el admin lo lee y, si quiere, lo carga en el Trello del equipo de
   desarrollo con el botón "Subir a Trello" (con confirmación) o lo copia a mano. Al subirlo se muestra

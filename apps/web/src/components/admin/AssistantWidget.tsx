@@ -1,17 +1,33 @@
 // Asistente IA del panel: botón flotante + chat. Fase 1, SOLO LECTURA: consulta órdenes, cupos,
 // liquidaciones y el estado del sistema, y explica las reglas del negocio. No modifica nada.
 // Solo se muestra a super_admin y admin, y solo si el asistente está configurado en el entorno.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { assistantLink } from '../../lib/panelLinks';
 import { assistantStatus, assistantConversationMessages, assistantUploadTicket, streamAssistantChat, type AssistantStreamEvent, type AssistantTicket, type AssistantUploadResult } from '../../lib/adminApi';
 import { parseMarkdown, type Inline } from '../../lib/miniMarkdown';
+import { buildAssistantMenu, type MenuGroup, type MenuOption } from '../../lib/assistantMenu';
 
 // Respuestas con formato (títulos, listas, tablas, negrita). Se arman elementos de React a partir
 // de miniMarkdown, nunca HTML crudo: un dato de un cliente no puede inyectar nada en la página.
+// Al cliquear un enlace del panel el chat se cierra, para que se vea la pantalla (la charla queda).
+const AlNavegar = createContext<() => void>(() => {});
+const ESTILO_ENLACE = 'font-medium text-gold underline decoration-gold/50 underline-offset-2 hover:decoration-gold';
+
+function EnlaceAsistente({ href, children }: Readonly<{ href: string; children: ReactNode }>) {
+  const alNavegar = useContext(AlNavegar);
+  const link = assistantLink(href);
+  if (!link) return <>{children}</>;
+  if (link.tipo === 'trello') return <a href={link.href} target="_blank" rel="noopener noreferrer" className={ESTILO_ENLACE}>{children} ↗</a>;
+  return <Link to={link.to} onClick={alNavegar} className={ESTILO_ENLACE}>{children} →</Link>;
+}
+
 function renderInline(nodes: Inline[]): ReactNode {
   return nodes.map((n, i) => {
     if (n.t === 'text') return <Fragment key={i}>{n.v}</Fragment>;
     if (n.t === 'bold') return <strong key={i} className="font-semibold text-cream">{renderInline(n.v)}</strong>;
     if (n.t === 'italic') return <em key={i}>{renderInline(n.v)}</em>;
+    if (n.t === 'link') return <EnlaceAsistente key={i} href={n.href}>{renderInline(n.v)}</EnlaceAsistente>;
     return <code key={i} className="rounded bg-ink px-1 py-0.5 text-[0.9em] text-gold-soft">{n.v}</code>;
   });
 }
@@ -150,12 +166,50 @@ const TOOL_LABELS: Record<string, string> = {
   glob: 'Revisando el código',
 };
 
-const SUGERENCIAS = [
-  '¿Cómo venimos hoy?',
-  '¿Hay algo raro en las últimas 48 horas?',
-  '¿Cuántos lugares quedan para el sábado?',
-  'Quiero reportar una falla',
-];
+// Menú de inicio: primero el tema, después la consulta. También se abre en medio de una conversación.
+function AssistantMenu({ grupos, onElegir }: Readonly<{ grupos: MenuGroup[]; onElegir: (opcion: MenuOption) => void }>) {
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const grupo = grupos.find((g) => g.id === abierto);
+  if (grupo) {
+    return (
+      <div className="space-y-2">
+        <button type="button" onClick={() => setAbierto(null)} className="text-xs text-gold-soft hover:text-gold">← Todos los temas</button>
+        <p className="text-sm font-semibold text-cream">{grupo.icono} {grupo.titulo}</p>
+        {grupo.opciones.map((o) => (
+          <button key={o.texto} type="button" onClick={() => onElegir(o)}
+            className="flex w-full items-center justify-between gap-3 rounded-lg border border-gold/15 px-3 py-2.5 text-left text-sm text-cream/90 hover:border-gold/40 hover:bg-gold/5">
+            <span>{o.texto}</span>
+            <span className="shrink-0 text-xs text-cream/40">{o.completar ? 'completar ✎' : '→'}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {grupos.map((g) => (
+        <button key={g.id} type="button" onClick={() => setAbierto(g.id)}
+          className="rounded-xl border border-gold/15 p-3 text-left hover:border-gold/40 hover:bg-gold/5 last:odd:col-span-2">
+          <span className="block text-lg" aria-hidden="true">{g.icono}</span>
+          <span className="block text-sm font-semibold text-cream">{g.titulo}</span>
+          <span className="block text-[11px] leading-snug text-cream/50">{g.detalle}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// El personaje de Claude en su naranja, dibujado en píxeles para el encabezado.
+const NARANJA_CLAUDE = '#D97757';
+
+function RobotClaude({ className }: Readonly<{ className?: string }>) {
+  return (
+    <svg viewBox="0 0 18 14" className={className} shapeRendering="crispEdges" aria-hidden="true">
+      <path fill={NARANJA_CLAUDE} d="M3 0h12v4h3v4h-3v3h-1v3h-1v-3h-1v3h-1v-3H7v3H6v-3H5v3H4v-3H3V8H0V4h3z" />
+      <path fill="#14100e" d="M5 3h1v3H5zM12 3h1v3h-1z" />
+    </svg>
+  );
+}
 
 const AVISO_RENOVADA = 'El asistente se actualizó: desde acá es una conversación nueva y no recuerda lo anterior.';
 
@@ -166,18 +220,21 @@ const STORAGE_KEY = 'tangoqr.asistente.conversacion';
 export default function AssistantWidget({ role }: { role: string }) {
   const [enabled, setEnabled] = useState(false);
   const [trello, setTrello] = useState(false);
+  const [modelo, setModelo] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>();
+  const [menu, setMenu] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (role !== 'super_admin' && role !== 'admin') return;
     assistantStatus()
-      .then((s) => { setEnabled(s.configured); setTrello(Boolean(s.trello)); })
+      .then((s) => { setEnabled(s.configured); setTrello(Boolean(s.trello)); setModelo(s.model ?? null); })
       .catch(() => setEnabled(false));
   }, [role]);
 
@@ -196,7 +253,7 @@ export default function AssistantWidget({ role }: { role: string }) {
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [messages]);
+  }, [messages, menu]);
 
   if (!enabled) return null;
 
@@ -207,6 +264,7 @@ export default function AssistantWidget({ role }: { role: string }) {
     const message = text.trim();
     if (!message || busy) return;
     setInput('');
+    setMenu(false);
     setBusy(true);
     setMessages((prev) => [...prev, { role: 'user', text: message }, { role: 'assistant', text: '', tools: [] }]);
     // Texto en vivo: cada evento trae el mensaje completo hasta ese momento (ya filtrado por la API).
@@ -246,7 +304,18 @@ export default function AssistantWidget({ role }: { role: string }) {
     ]);
   };
 
+  // Una opción que espera un dato queda escrita en el cuadro para completarla; las demás se envían.
+  const elegir = (opcion: MenuOption) => {
+    if (!opcion.completar) { send(opcion.pregunta); return; }
+    setInput(opcion.pregunta);
+    setMenu(false);
+    inputRef.current?.focus();
+  };
+  const grupos = buildAssistantMenu(new Date(), { tablero: trello });
+
   const nueva = () => {
+    setMenu(false);
+    setInput('');
     abortRef.current?.abort();
     setMessages([]);
     setConversationId(undefined);
@@ -254,7 +323,7 @@ export default function AssistantWidget({ role }: { role: string }) {
   };
 
   return (
-    <>
+    <AlNavegar.Provider value={() => setOpen(false)}>
       {!open && (
         <button
           type="button"
@@ -270,9 +339,16 @@ export default function AssistantWidget({ role }: { role: string }) {
         // Desktop: panel ancho (hasta 720 px) para leer tablas y respuestas largas cómodo.
         <div className="fixed inset-0 z-50 flex flex-col bg-ink-soft pb-[env(safe-area-inset-bottom)] md:inset-auto md:bottom-6 md:right-6 md:h-[min(85vh,860px)] md:w-[min(720px,calc(100vw-3rem))] md:rounded-xl md:border md:border-gold/30 md:pb-0 md:shadow-2xl">
           <div className="flex items-center justify-between border-b border-gold/10 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-5 md:pt-3">
-            <div>
-              <p className="text-sm font-semibold text-cream">Asistente de Tango QR</p>
-              <p className="text-[11px] text-cream/50">Solo consulta: no modifica nada</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <RobotClaude className="h-8 w-10 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-cream">Asistente de Tango QR</p>
+                <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-cream/50">
+                  <span className="font-semibold" style={{ color: NARANJA_CLAUDE }}>{modelo ?? 'Claude'}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Solo consulta: no modifica nada</span>
+                </p>
+              </div>
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={nueva} className="text-xs text-gold-soft hover:text-gold">Nueva</button>
@@ -282,14 +358,9 @@ export default function AssistantWidget({ role }: { role: string }) {
 
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-5 md:px-6">
             {messages.length === 0 && (
-              <div className="mx-auto max-w-lg space-y-2 pt-2">
-                <p className="text-sm text-cream/60">Preguntame por órdenes, cupos, recomendadores, liquidaciones o cómo funciona algo. Si algo falla, contámelo y te armo el ticket.</p>
-                {SUGERENCIAS.map((s) => (
-                  <button key={s} type="button" onClick={() => send(s)}
-                    className="block w-full text-left rounded-lg border border-gold/10 px-3 py-2 text-xs text-cream/80 hover:border-gold/30">
-                    {s}
-                  </button>
-                ))}
+              <div className="mx-auto max-w-lg space-y-3 pt-2">
+                <p className="text-sm text-cream/60">¿En qué te ayudo? Elegí un tema o escribime directamente.</p>
+                <AssistantMenu grupos={grupos} onElegir={elegir} />
               </div>
             )}
             {messages.map((m, i) => (
@@ -317,19 +388,32 @@ export default function AssistantWidget({ role }: { role: string }) {
                 ))}
               </div>
             ))}
+            {menu && messages.length > 0 && !busy && (
+              <div className="mx-auto max-w-lg border-t border-gold/20 pt-3">
+                <AssistantMenu grupos={grupos} onElegir={elegir} />
+              </div>
+            )}
           </div>
 
           <form
             onSubmit={(e) => { e.preventDefault(); send(input); }}
             className="flex gap-2 border-t border-gold/10 p-3 md:p-4"
           >
+            {messages.length > 0 && (
+              <button type="button" onClick={() => setMenu((v) => !v)} disabled={busy} aria-expanded={menu}
+                aria-label="Menú de consultas rápidas" title="Consultas rápidas"
+                className="rounded-lg border border-gold/20 px-3 text-lg text-gold hover:bg-gold/10 disabled:opacity-40">
+                ☰
+              </button>
+            )}
             <input
+              ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={busy ? 'Respondiendo…' : 'Escribí tu pregunta'}
               disabled={busy}
               maxLength={4000}
-              className="flex-1 rounded-lg bg-ink px-3 py-2.5 text-[15px] text-cream placeholder:text-cream/40 outline-none border border-gold/10 focus:border-gold/30"
+              className="min-w-0 flex-1 rounded-lg bg-ink px-3 py-2.5 text-[15px] text-cream placeholder:text-cream/40 outline-none border border-gold/10 focus:border-gold/30"
             />
             <button type="submit" disabled={busy || !input.trim()}
               className="rounded-lg bg-gold px-3 py-2 text-sm font-semibold text-ink disabled:opacity-40">
@@ -338,6 +422,6 @@ export default function AssistantWidget({ role }: { role: string }) {
           </form>
         </div>
       )}
-    </>
+    </AlNavegar.Provider>
   );
 }

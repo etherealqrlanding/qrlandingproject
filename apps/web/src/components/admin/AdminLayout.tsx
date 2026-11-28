@@ -6,6 +6,7 @@ import { adminApi, getAdminNotificationStreamUrl, type AdminNewOrderPaidEvent } 
 import { ADMIN_NAV, ADMIN_SUPER_NAV } from '../../lib/adminNav';
 import BottomNavAdmin from './BottomNavAdmin';
 import AssistantWidget from './AssistantWidget';
+import { useScrollToHash } from '../../lib/useUrlTarget';
 import Logo from '../Logo';
 
 const SSE_RECONNECT_MS = 5_000;
@@ -18,6 +19,7 @@ export default function AdminLayout() {
   const { me, signOut } = useAdminAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  useScrollToHash();
   const mainRef = useRef<HTMLElement>(null);
   const [toast, setToast] = useState<AdminNewOrderPaidEvent | null>(null);
   // Contador de órdenes nuevas sin ver — sube con cada push SSE, baja a 0 apenas el

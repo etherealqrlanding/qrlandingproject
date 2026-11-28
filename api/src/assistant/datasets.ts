@@ -38,6 +38,7 @@ export const DATASETS: Record<string, Dataset> = {
       ) st ON TRUE`,
     columnas: {
       codigo: ['s.code', 'texto'], nombre: ['s.name', 'texto'], perfil: ['s.kind', 'texto'],
+      enlace: [`'/admin/sellers/' || s.id`, 'texto'],
       activo: ['s.is_active', 'si_no'], de_la_casa: ['s.is_house', 'si_no'],
       puede_cobrar_efectivo: ['s.is_permanent', 'si_no'], tarjeta_habilitada: ['s.card_enabled', 'si_no'],
       equipo_habilitado: ['s.team_enabled', 'si_no'], pin_equipo_obligatorio: ['s.team_pin_required', 'si_no'],
@@ -55,7 +56,7 @@ export const DATASETS: Record<string, Dataset> = {
       neto_efectivo_por_rendir_ars: ['COALESCE(st.neto_ars, 0)', 'numero'],
       ultima_venta: ['st.ultima_venta', 'momento'], ultima_liquidacion: ['st.ultima_liquidacion', 'momento'],
     },
-    porDefecto: ['codigo', 'nombre', 'perfil', 'activo', 'puede_cobrar_efectivo', 'tarjeta_habilitada', 'ventas_pagadas'],
+    porDefecto: ['codigo', 'nombre', 'perfil', 'activo', 'puede_cobrar_efectivo', 'tarjeta_habilitada', 'ventas_pagadas', 'enlace'],
     orden: { columna: 'nombre' },
   },
   equipo: {
@@ -69,7 +70,7 @@ export const DATASETS: Record<string, Dataset> = {
     orden: { columna: 'recomendador' },
   },
   ordenes: {
-    descripcion: 'Todas las órdenes con cliente, servicio, montos, recomendador, comisión y liquidación. estado: pending, paid, failed, cancelled, refunded, expired. medio: mercadopago (tarjeta), pix, cash (efectivo). Para sumar plata cobrada filtrá estado = paid.',
+    descripcion: 'Todas las órdenes con cliente, servicio, montos, recomendador, comisión y liquidación. estado: pending, paid, failed, cancelled, refunded, expired. medio: mercadopago (tarjeta), pix, cash (efectivo). Para sumar plata cobrada filtrá estado = paid. Para estadísticas por día o por mes agrupá por dia_creada, mes_creada o mes_servicio.',
     from: `orders o
       LEFT JOIN LATERAL (SELECT * FROM order_items i WHERE i.order_id = o.id ORDER BY i.id LIMIT 1) oi ON TRUE
       LEFT JOIN order_attributions a ON a.order_id = o.id
@@ -77,6 +78,7 @@ export const DATASETS: Record<string, Dataset> = {
       LEFT JOIN seller_members m ON m.id = a.seller_member_id`,
     columnas: {
       codigo: ['LEFT(o.public_id::text, 8)', 'texto'], estado: ['o.status', 'texto'], medio: ['o.payment_method', 'texto'],
+      enlace: [`'/admin/orders/' || o.public_id`, 'texto'],
       cliente: ['o.customer_name', 'texto'], email: ['o.customer_email', 'texto'], telefono: ['o.customer_phone', 'texto'],
       nacionalidad: ['o.customer_nationality', 'texto'],
       casa: ['oi.product_name_snapshot', 'texto'], servicio: ['oi.option_name_snapshot', 'texto'], fecha_servicio: ['oi.service_date', 'fecha'],
@@ -90,12 +92,16 @@ export const DATASETS: Record<string, Dataset> = {
       comision_liquidada: ['a.paid_to_seller_at', 'momento'], neto_rendido: ['a.net_settled_at', 'momento'],
       estado_pago: ['o.mp_payment_status', 'texto'], metodo_del_pago: ['o.mp_payment_method', 'texto'],
       moneda_cobrada_efectivo: ['o.cash_collected_currency', 'texto'],
+      // Para estadísticas: agrupar por día o por mes (hora de Buenos Aires).
+      dia_creada: [`(o.created_at AT TIME ZONE 'America/Argentina/Buenos_Aires')::date`, 'fecha'],
+      mes_creada: [`to_char(o.created_at AT TIME ZONE 'America/Argentina/Buenos_Aires', 'YYYY-MM')`, 'texto'],
+      mes_servicio: [`to_char(oi.service_date, 'YYYY-MM')`, 'texto'],
       creada: ['o.created_at', 'momento'], pagada: ['o.paid_at', 'momento'], efectivo_cobrado: ['o.cash_collected_at', 'momento'],
       cancelada: ['o.cancelled_at', 'momento'], reintegrada: ['o.refunded_at', 'momento'], cancelada_por: ['o.cancelled_by', 'texto'],
       motivo_cancelacion: ['o.cancel_reason', 'texto'], notas_internas: ['o.internal_notes', 'texto'], origen: ['o.utm_source', 'texto'],
       archivada: ['o.archived_at', 'momento'], pagada_con_cupo_vencido: ['o.hold_expired_before_payment', 'si_no'],
     },
-    porDefecto: ['codigo', 'estado', 'medio', 'cliente', 'casa', 'servicio', 'fecha_servicio', 'adultos', 'menores', 'total_usd', 'recomendador_codigo', 'creada'],
+    porDefecto: ['codigo', 'estado', 'medio', 'cliente', 'casa', 'servicio', 'fecha_servicio', 'adultos', 'menores', 'total_usd', 'recomendador_codigo', 'creada', 'enlace'],
     orden: { columna: 'creada', descendente: true },
   },
   ampliaciones: {
@@ -158,6 +164,7 @@ export const DATASETS: Record<string, Dataset> = {
     from: 'products p LEFT JOIN categories c ON c.id = p.category_id',
     columnas: {
       nombre: ['p.name', 'texto'], slug: ['p.slug', 'texto'], categoria: ['c.name_es', 'texto'], activa: ['p.is_active', 'si_no'],
+      enlace: [`'/admin/products/' || p.id`, 'texto'],
       barrio: ['p.neighborhood_es', 'texto'], direccion: ['p.address_es', 'texto'], precio_desde_usd: ['p.starting_price_usd', 'numero'],
       dias: ['p.available_days', 'texto'], acepta_menores: ['p.accepts_children', 'si_no'],
       edad_menores: ['p.children_age_label', 'texto'], edad_infantes: ['p.infant_age_label', 'texto'],
@@ -165,7 +172,7 @@ export const DATASETS: Record<string, Dataset> = {
       retiro_cena_show: ['p.dinner_transfer_window_es', 'texto'], retiro_solo_show: ['p.show_only_transfer_window_es', 'texto'],
       resumen: ['p.short_description_es', 'texto'], descripcion: ['p.long_description_es', 'texto'], creada: ['p.created_at', 'momento'],
     },
-    porDefecto: ['nombre', 'activa', 'barrio', 'precio_desde_usd', 'dias', 'acepta_menores'],
+    porDefecto: ['nombre', 'activa', 'barrio', 'precio_desde_usd', 'dias', 'acepta_menores', 'enlace'],
     orden: { columna: 'nombre' },
   },
   servicios: {
@@ -173,6 +180,7 @@ export const DATASETS: Record<string, Dataset> = {
     from: 'product_options po JOIN products p ON p.id = po.product_id',
     columnas: {
       casa: ['p.name', 'texto'], casa_activa: ['p.is_active', 'si_no'], servicio: ['po.name_es', 'texto'], codigo: ['po.code', 'texto'],
+      enlace: [`'/admin/products/' || p.id || '?tab=options'`, 'texto'],
       activo: ['po.is_active', 'si_no'], con_cena: ['po.has_dinner', 'si_no'], descripcion: ['po.description_es', 'texto'],
       incluye: ['po.includes_es', 'texto'],
       precio_adulto_usd: ['po.price_adult_usd', 'numero'], precio_menor_usd: ['po.price_child_usd', 'numero'],
@@ -186,7 +194,7 @@ export const DATASETS: Record<string, Dataset> = {
       ajuste_comision_pct: ['po.commission_adjustment_percent', 'numero'],
       aviso_quedan_pocos: ['po.low_availability_threshold', 'numero'], muestra_lugares_libres: ['po.show_remaining_count', 'si_no'],
     },
-    porDefecto: ['casa', 'servicio', 'activo', 'precio_adulto_usd', 'precio_menor_usd', 'traslado_modo', 'traslado_usd', 'capacidad_diaria'],
+    porDefecto: ['casa', 'servicio', 'activo', 'precio_adulto_usd', 'precio_menor_usd', 'traslado_modo', 'traslado_usd', 'capacidad_diaria', 'enlace'],
     orden: { columna: 'casa' },
   },
   menus: {

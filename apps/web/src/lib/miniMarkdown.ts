@@ -9,7 +9,9 @@ export type Inline =
   | { t: 'text'; v: string }
   | { t: 'bold'; v: Inline[] }
   | { t: 'italic'; v: Inline[] }
-  | { t: 'code'; v: string };
+  | { t: 'code'; v: string }
+  // El destino NO se valida acá: quien dibuja decide con panelLinks.ts si se puede cliquear.
+  | { t: 'link'; v: Inline[]; href: string };
 
 export type Block =
   | { t: 'heading'; level: 1 | 2 | 3; v: Inline[] }
@@ -27,6 +29,10 @@ export function parseInline(src: string): Inline[] {
     if (src[i] === '`') {
       const end = src.indexOf('`', i + 1);
       if (end > i) { flush(); out.push({ t: 'code', v: src.slice(i + 1, end) }); i = end + 1; continue; }
+    }
+    if (src[i] === '[') {
+      const m = /^\[([^\[\]\n]+)\]\(([^()\s]+)\)/.exec(src.slice(i));
+      if (m) { flush(); out.push({ t: 'link', v: parseInline(m[1]), href: m[2] }); i += m[0].length; continue; }
     }
     if (src.startsWith('**', i)) {
       const end = src.indexOf('**', i + 2);

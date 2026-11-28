@@ -178,6 +178,7 @@ export const assistantTools: AssistantTool[] = [
       return withReadOnly(async (db) => {
         const { rows } = await db.query(
           `SELECT LEFT(o.public_id::text, 8) AS codigo, o.status::text AS estado, o.payment_method AS medio,
+                  '/admin/orders/' || o.public_id AS enlace,
                   o.customer_name AS cliente, oi.product_name_snapshot AS casa, oi.option_name_snapshot AS servicio,
                   to_char(oi.service_date, 'YYYY-MM-DD') AS fecha_servicio, oi.adults AS adultos, oi.children AS menores,
                   oi.infants AS infantes, o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
@@ -210,6 +211,8 @@ export const assistantTools: AssistantTool[] = [
       return withReadOnly(async (db) => {
         const { rows: found } = await db.query(
           `SELECT o.id, o.public_id::text AS codigo, o.status::text AS estado, o.payment_method AS medio,
+                  '/admin/orders/' || o.public_id AS enlace,
+                  CASE WHEN a.seller_id IS NOT NULL THEN '/admin/sellers/' || a.seller_id || '?tab=orders' END AS enlace_liquidacion,
                   o.customer_name AS cliente, o.customer_nationality AS nacionalidad,
                   o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
                   o.exchange_rate_used::float AS dolar_usado,
@@ -304,7 +307,8 @@ export const assistantTools: AssistantTool[] = [
         );
         if (sellers.length === 0) return { error: 'No encontré ningún recomendador con ese código o nombre.' };
         if (sellers.length > 1) return { varios: sellers.map(({ id: _id, ...s }) => s), nota: 'Hay varios: decime cuál.' };
-        const { id, ...seller } = sellers[0];
+        const { id, ...datos } = sellers[0];
+        const seller = { ...datos, enlace: `/admin/sellers/${id}`, enlace_ventas_y_liquidacion: `/admin/sellers/${id}?tab=orders` };
         const { rows: [stats] } = await db.query(
           `SELECT COUNT(*) FILTER (WHERE o.status = 'paid')::int AS ventas_pagadas,
                   ROUND(COALESCE(SUM(a.commission_amount_usd) FILTER (WHERE o.status = 'paid' AND o.payment_method IN ('mercadopago','pix') AND a.paid_to_seller_at IS NULL), 0)::numeric, 2)::float AS comision_online_pendiente_usd,

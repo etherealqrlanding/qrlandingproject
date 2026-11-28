@@ -41,3 +41,15 @@ test('🔴 el HTML que venga en el texto queda como texto, nunca como etiqueta',
     { t: 'p', v: [{ t: 'text', v: '<img src=x onerror=alert(1)>' }] },
   ]);
 });
+
+test('un enlace guarda su texto y su destino, también dentro de negrita y tablas', () => {
+  assert.deepEqual(parseInline('Andá a [Órdenes](/admin/orders?estado=paid).'), [
+    { t: 'text', v: 'Andá a ' },
+    { t: 'link', v: [{ t: 'text', v: 'Órdenes' }], href: '/admin/orders?estado=paid' },
+    { t: 'text', v: '.' },
+  ]);
+  assert.equal(parseInline('**[Cupos](/admin/holds)**')[0].t, 'bold');
+  // Corchetes sueltos o un enlace a medio escribir quedan como texto.
+  assert.deepEqual(parseInline('[BUG] sin destino'), [{ t: 'text', v: '[BUG] sin destino' }]);
+  assert.deepEqual(parseInline('[a](/admin/ord'), [{ t: 'text', v: '[a](/admin/ord' }]);
+});

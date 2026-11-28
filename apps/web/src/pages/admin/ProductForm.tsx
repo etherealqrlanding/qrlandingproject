@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { adminApi, AdminApiError, type AdminCategory, type AdminProductDetail } from '../../lib/adminApi';
+import { useTabFromUrl } from '../../lib/useUrlTarget';
 import OptionsEditor from './sections/OptionsEditor';
 import ImagesEditor from './sections/ImagesEditor';
 import ProductLogoEditor from './sections/ProductLogoEditor';
@@ -19,6 +20,7 @@ export default function ProductForm() {
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<Tab>('general');
+  useTabFromUrl<Tab>(['general', 'options', 'menu', 'availability', 'images', 'commission'], setTab);
   const [product, setProduct] = useState<AdminProductDetail | null>(null);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [loading, setLoading] = useState(!isNew);

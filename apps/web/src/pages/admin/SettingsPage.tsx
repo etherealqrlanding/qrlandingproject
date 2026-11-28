@@ -51,7 +51,7 @@ function SellerKindCommissionForm({
 
   return (
     <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 className="font-display text-2xl text-cream">Comisión base por perfil</h2>
+      <h2 id="comision-base" className="scroll-mt-24 font-display text-2xl text-cream">Comisión base por perfil</h2>
       <p className="mt-2 text-sm text-cream/60">
         Cada perfil de vendedor tiene una comisión base. Un producto puntual puede ajustarla (para arriba o para
         abajo) desde su editor -- la comisión final de cada venta es esta base más el ajuste del producto.
@@ -194,7 +194,7 @@ function WhatsAppForm({
 
   return (
     <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 className="font-display text-2xl text-cream">WhatsApp de contacto</h2>
+      <h2 id="whatsapp" className="scroll-mt-24 font-display text-2xl text-cream">WhatsApp de contacto</h2>
       <p className="mt-2 text-sm text-cream/60">
         Se usa en todo el contacto con nosotros de la app: el botón "Hablar por WhatsApp" del sitio público,
         el portal de recomendadores y el WhatsApp que se ofrece en los emails de reservas. Cambiarlo acá lo actualiza
@@ -267,7 +267,7 @@ function EmailContactsForm({
 
   return (
     <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 className="font-display text-2xl text-cream">Emails</h2>
+      <h2 id="emails" className="scroll-mt-24 font-display text-2xl text-cream">Emails</h2>
       <p className="mt-2 text-sm text-cream/60">
         A dónde llegan los avisos internos y las respuestas de los clientes. Cambiarlo acá aplica a los próximos
         emails, sin tocar código. Si dejás un campo vacío se usa el valor por defecto del servidor.
@@ -343,7 +343,7 @@ function ArchiveRetentionForm({
 
   return (
     <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 className="font-display text-2xl text-cream">Archivo automático</h2>
+      <h2 id="archivo-automatico" className="scroll-mt-24 font-display text-2xl text-cream">Archivo automático</h2>
       <p className="mt-2 text-sm text-cream/60">
         Las órdenes canceladas, reintegradas, caducadas o fallidas permanecen en la tabla principal este tiempo antes de archivarse solas.
         El botón de archivar a mano sigue disponible en cualquier momento.
@@ -569,7 +569,7 @@ export default function SettingsPage() {
 
       {/* Tipo de cambio */}
       <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-        <h2 className="font-display text-2xl text-cream">Tipo de cambio USD → ARS</h2>
+        <h2 id="tipo-de-cambio" className="scroll-mt-24 font-display text-2xl text-cream">Tipo de cambio USD → ARS</h2>
         <p className="mt-2 text-sm text-cream/60">
           Se aplica al generar cada cobro con tarjeta. El precio se muestra en USD pero el cobro se procesa en pesos argentinos.
         </p>
@@ -723,7 +723,7 @@ export default function SettingsPage() {
 
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Operaciones del día</p>
-        <h2 className="mt-1 font-display text-2xl text-cream">Ventanas horarias</h2>
+        <h2 id="ventanas-horarias" className="mt-1 scroll-mt-24 font-display text-2xl text-cream">Ventanas horarias</h2>
         <p className="mt-1 text-sm text-cream/50">
           Si configurás una ventana, las reservas cuya fecha de servicio es hoy solo podrán modificarse o cancelarse dentro del horario indicado (hora Buenos Aires).
           Fuera de esa franja, los botones quedan bloqueados para el admin y el recomendador.
@@ -761,7 +761,7 @@ export default function SettingsPage() {
       {/* Modo mantenimiento */}
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Emergencias</p>
-        <h2 className="mt-1 font-display text-2xl text-cream">Modo mantenimiento</h2>
+        <h2 id="modo-mantenimiento" className="mt-1 scroll-mt-24 font-display text-2xl text-cream">Modo mantenimiento</h2>
         <p className="mt-1 text-sm text-cream/50">
           Bloquea el sitio público para pasajeros. Útil ante imprevistos operativos o fuerza mayor.
           El panel de administración y el portal de recomendadores siguen accesibles.

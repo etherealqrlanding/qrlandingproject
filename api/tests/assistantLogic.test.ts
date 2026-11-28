@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { truncateForModel, sanitizePayload, parseOrderRef, parseDate, buildSystemPrompt } from '../src/assistant/assistantLogic.ts';
+import { truncateForModel, sanitizePayload, parseOrderRef, parseDate, buildSystemPrompt, modelLabel } from '../src/assistant/assistantLogic.ts';
 
 test('un resultado largo se recorta y avisa cuánto medía', () => {
   const out = truncateForModel('x'.repeat(50), 10);
@@ -75,4 +75,11 @@ test('el manual funcional va antes del contexto de negocio y el código queda co
   const p = buildSystemPrompt({ negocio: 'REGLAS', funcional: 'MANUAL', riesgosAbiertos: [], repoPath: '/workspace/repo' });
   assert.ok(p.indexOf('MANUAL') < p.indexOf('REGLAS'));
   assert.match(p, /respondé primero con el manual funcional/);
+});
+
+test('el nombre del modelo se muestra legible, y uno desconocido no se inventa', () => {
+  assert.equal(modelLabel('claude-sonnet-5-5'), 'Claude Sonnet 5.5');
+  assert.equal(modelLabel('claude-opus-5'), 'Claude Opus 5');
+  assert.equal(modelLabel('claude-haiku-4-5-20251001'), 'Claude Haiku 4.5');
+  assert.equal(modelLabel('otro-modelo'), null);
 });

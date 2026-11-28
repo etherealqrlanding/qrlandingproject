@@ -14,7 +14,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { pool } from '../db.js';
 import { config } from '../config.js';
 import { toolsByName } from './tools.js';
-import { truncateForModel } from './assistantLogic.js';
+import { truncateForModel, modelLabel } from './assistantLogic.js';
 import { releaseStuckSession } from './stuckSession.js';
 import { isSessionOutdated } from './outdatedSession.js';
 import { hideCode } from './outputGuard.js';
@@ -58,6 +58,22 @@ function getClient(): Anthropic {
 
 export function assistantConfigured(): boolean {
   return Boolean(config.ANTHROPIC_API_KEY && config.ASSISTANT_AGENT_ID && config.ASSISTANT_ENVIRONMENT_ID);
+}
+
+let modeloCache: { valor: string | null; hasta: number } | null = null;
+
+/** El modelo con el que responde el agente, para el encabezado del chat. Si no se puede saber, null. */
+export async function assistantModel(): Promise<string | null> {
+  if (!assistantConfigured()) return null;
+  if (modeloCache && modeloCache.hasta > Date.now()) return modeloCache.valor;
+  try {
+    const agent = await getClient().beta.agents.retrieve(config.ASSISTANT_AGENT_ID!, {}, { timeout: 5000, maxRetries: 0 });
+    modeloCache = { valor: modelLabel(agent.model.id), hasta: Date.now() + 10 * 60_000 };
+  } catch {
+    // Es un dato decorativo: una falla no puede esconder el asistente.
+    modeloCache = { valor: null, hasta: Date.now() + 60_000 };
+  }
+  return modeloCache.valor;
 }
 
 async function log(conversationId: number | null, adminId: string, kind: 'question' | 'tool' | 'error', toolName: string | null, detail: unknown) {

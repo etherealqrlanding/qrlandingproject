@@ -154,8 +154,16 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 
 ## Asistente IA del admin (fase 1, solo lectura)
 
-- Chat con botón flotante en el panel, **solo para `super_admin` y `admin`**. Corre en Claude Managed
+- Chat con botón flotante en el panel, **solo para `super_admin` y `admin`**. Arranca con un **menú por
+  temas** (tickets, estadísticas, órdenes, disponibilidad, recomendadores, productos, guías;
+  `apps/web/src/lib/assistantMenu.ts`),
+  que se reabre con ☰. Si cambia una pantalla o función que el menú menciona, actualizalo. Corre en Claude Managed
   Agents (Anthropic corre el loop; las consultas las ejecuta NUESTRA API).
+- **Enlaces a las pantallas** (muy importante para Agus): cuando nombra un lugar, una orden, un
+  recomendador o una casa, deja un enlace que lleva ahí y cierra el chat. Rutas en
+  `assistant/panelRoutes.ts` (lo que conoce el agente) y `apps/web/src/lib/panelLinks.ts` (lista blanca:
+  solo eso se puede cliquear); los datos traen su `enlace`. **Si agregás o movés una pantalla, pestaña o
+  sección, actualizá las dos** (`panelLinks.test.ts` falla si no coinciden con la app).
 - **Solo lectura de verdad:** cada consulta corre en una transacción `READ ONLY` con timeout de 5 s
   (`assistant/readOnly.ts`): Postgres rechaza cualquier escritura, diga lo que diga el modelo. No
   reintegra, no modifica órdenes ni precios: si le piden una acción, explica cómo hacerla en el panel.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { adminApi, AdminApiError, type AdminSeller } from '../../lib/adminApi';
+import { useTabFromUrl } from '../../lib/useUrlTarget';
 import { sellerKindLabel } from '../../lib/sellerKinds';
 import SellerDataSection from './sections/SellerDataSection';
 import SellerQrSection from './sections/SellerQrSection';
@@ -18,6 +19,7 @@ export default function SellerForm() {
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<Tab>('data');
+  useTabFromUrl<Tab>(['data', 'qr', 'orders', 'team'], setTab);
   const [seller, setSeller] = useState<AdminSeller | null>(null);
   const [loading, setLoading] = useState(!isNew);
   const [error, setError] = useState<string | null>(null);

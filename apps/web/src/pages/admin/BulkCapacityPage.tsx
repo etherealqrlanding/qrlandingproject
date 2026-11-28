@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { adminApi, AdminApiError, type AdminDateAvailabilityRow } from '../../lib/adminApi';
 import Checkbox from '../../components/Checkbox';
 import InlineNumberInput from '../../components/admin/InlineNumberInput';
@@ -84,7 +84,7 @@ export default function BulkCapacityPage() {
 
       {/* ── Horario límite global ── */}
       <section className="rounded-xl border border-gold/15 bg-ink-soft/50 p-6 mb-8">
-        <h2 className="font-display text-2xl text-cream">Horario límite de reservas</h2>
+        <h2 id="horario-limite" className="scroll-mt-24 font-display text-2xl text-cream">Horario límite de reservas</h2>
         <p className="mt-2 text-sm text-cream/60 max-w-xl">
           Después de esta hora <span className="text-cream/80">(Buenos Aires, UTC-3)</span> no se aceptan
           reservas para el día en curso en ningún show. Dejá vacío para no aplicar restricción.
@@ -134,7 +134,7 @@ export default function BulkCapacityPage() {
 
       {/* ── Horizonte de venta ── */}
       <section className="rounded-xl border border-gold/15 bg-ink-soft/50 p-6 mb-8">
-        <h2 className="font-display text-2xl text-cream">Horizonte de venta</h2>
+        <h2 id="horizonte-de-venta" className="scroll-mt-24 font-display text-2xl text-cream">Horizonte de venta</h2>
         <p className="mt-2 text-sm text-cream/60 max-w-xl">
           Hasta cuántos meses a futuro se puede reservar — aplica al checkout público, a la carga
           manual de admin/recomendador y a reprogramar una reserva existente. Ej: 12 = un año, 24 = dos
@@ -210,7 +210,13 @@ export default function BulkCapacityPage() {
 // como default permanente" cambia default_capacity_per_day del tier en cambio (todos
 // los días sin excepción propia).
 function CapacityByDate() {
-  const [date, setDate] = useState(todayLocalISO);
+  const [params] = useSearchParams();
+  const { key } = useLocation();
+  const pedida = params.get('fecha');
+  const fechaPedida = pedida && /^\d{4}-\d{2}-\d{2}$/.test(pedida) ? pedida : null;
+  const [date, setDate] = useState(() => fechaPedida ?? todayLocalISO());
+  // Un enlace a otra fecha estando ya en la pantalla.
+  useEffect(() => { if (fechaPedida) setDate(fechaPedida); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rows, setRows] = useState<AdminDateAvailabilityRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -350,7 +356,7 @@ function CapacityByDate() {
 
   return (
     <section>
-      <h2 className="font-display text-2xl text-cream mb-1">Cupo por fecha</h2>
+      <h2 id="cupo-por-fecha" className="mb-1 scroll-mt-24 font-display text-2xl text-cream">Cupo por fecha</h2>
       <p className="text-sm text-cream/50 mb-5">
         Elegí una fecha y mirá, para cada casa/tier, cuánto cupo queda — se calcula en vivo
         contra reservas confirmadas, pendientes y checkouts en curso (igual que el sitio público).

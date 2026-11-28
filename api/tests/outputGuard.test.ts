@@ -40,3 +40,11 @@ test('los datos del negocio no se tocan', () => {
     'Corre en Node.js.',
   ]) assert.equal(hideCode(texto), texto);
 });
+
+test('los enlaces a pantallas del panel y a Trello no se ocultan', () => {
+  for (const texto of [
+    'Andá a [Cupos del 05/12](/admin/products/bulk-capacity?fecha=2026-12-05#cupo-por-fecha).',
+    '[la orden a1b2c3d4](/admin/orders/a1b2c3d4-0000-4000-8000-123456789abc) y [liquidar](/admin/sellers/12?tab=orders)',
+    '[Contenido](/admin/content?tab=seller-faq) · [Settings](/admin/settings#emails) · [BUG-2](https://trello.com/c/pFDM4UUh/2-bug-2)',
+  ]) assert.equal(hideCode(texto), texto);
+});

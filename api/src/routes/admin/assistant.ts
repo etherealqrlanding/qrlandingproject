@@ -8,7 +8,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../db.js';
 import { requireRole } from '../../middleware/requireAdmin.js';
-import { runAssistantTurn, assistantConfigured, getConversationMessages, findSessionTicket, AssistantError, type AssistantStreamEvent } from '../../assistant/session.js';
+import { runAssistantTurn, assistantConfigured, getConversationMessages, findSessionTicket, assistantModel, AssistantError, type AssistantStreamEvent } from '../../assistant/session.js';
 import { createTrelloCard, renameTrelloCard, type TrelloCredentials } from '../../assistant/trelloClient.js';
 import { uploadTicket, UploadError } from '../../assistant/ticketUpload.js';
 import { config } from '../../config.js';
@@ -21,8 +21,10 @@ function trelloCredentials(): TrelloCredentials | null {
   return key && token && listId ? { key, token, listId } : null;
 }
 
-adminAssistantRouter.get('/status', (_req, res) => {
-  res.json({ data: { configured: assistantConfigured(), trello: Boolean(trelloCredentials()) } });
+adminAssistantRouter.get('/status', async (_req, res, next) => {
+  try {
+    res.json({ data: { configured: assistantConfigured(), trello: Boolean(trelloCredentials()), model: await assistantModel() } });
+  } catch (err) { next(err); }
 });
 
 // Solo se llega acá cuando el admin aprieta "Subir a Trello" y confirma: el agente no puede llamarlo.

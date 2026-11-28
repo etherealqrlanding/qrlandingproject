@@ -1101,8 +1101,10 @@ export async function assistantConversationMessages(id: string): Promise<Assista
   return request<AssistantConversationMessage[]>(`/api/admin/assistant/conversations/${encodeURIComponent(id)}/messages`);
 }
 
-export async function assistantStatus(): Promise<{ configured: boolean; trello?: boolean }> {
-  return request<{ configured: boolean; trello?: boolean }>('/api/admin/assistant/status');
+export interface AssistantStatus { configured: boolean; trello?: boolean; model?: string | null }
+
+export async function assistantStatus(): Promise<AssistantStatus> {
+  return request<AssistantStatus>('/api/admin/assistant/status');
 }
 
 /** Sube a Trello un ticket que el admin ya confirmó. Repetirlo devuelve la misma tarjeta. */
