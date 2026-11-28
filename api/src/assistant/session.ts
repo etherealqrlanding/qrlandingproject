@@ -15,14 +15,30 @@ import { pool } from '../db.js';
 import { config } from '../config.js';
 import { toolsByName } from './tools.js';
 import { truncateForModel } from './assistantLogic.js';
+import { releaseStuckSession } from './stuckSession.js';
+import { isSessionOutdated } from './outdatedSession.js';
+import { hideCode } from './outputGuard.js';
+import { ticketSchema, formatTicket } from './ticket.js';
 
 export type AssistantStreamEvent =
   | { type: 'conversation'; id: string }
-  | { type: 'delta'; id: string; text: string }
+  | { type: 'renewed' }
   | { type: 'message'; id: string; text: string }
   | { type: 'tool'; name: string }
+  | ({ type: 'ticket' } & AssistantTicket)
   | { type: 'done' }
   | { type: 'error'; message: string };
+
+export interface AssistantTicket { id: string; titulo: string; cuerpo: string; trelloUrl?: string; trelloCode?: string }
+
+/** El ticket que ve el admin, ya formateado y filtrado. null si los campos no alcanzan. */
+function ticketFrom(id: string, input: unknown, fecha: Date): AssistantTicket | null {
+  const parsed = ticketSchema.safeParse(input);
+  if (!parsed.success) return null;
+  const entorno = config.ASSISTANT_REPO_BRANCH === 'main' ? 'Producción' : 'Pruebas';
+  const { titulo, cuerpo } = formatTicket(parsed.data, { entorno, fecha });
+  return { id, titulo: hideCode(titulo), cuerpo: hideCode(cuerpo) };
+}
 
 export class AssistantError extends Error {
   constructor(public status: number, message: string) {
@@ -61,12 +77,17 @@ async function questionsToday(adminId: string): Promise<number> {
 }
 
 async function getOrCreateConversation(anthropic: Anthropic, adminId: string, conversationPublicId: string | undefined, firstText: string, modelOverride?: string) {
+  let renewed = false;
   if (conversationPublicId) {
     const { rows } = await pool.query<{ id: number; public_id: string; session_id: string }>(
       `SELECT id, public_id, session_id FROM assistant_conversations WHERE public_id = $1 AND admin_id = $2`,
       [conversationPublicId, adminId],
     );
-    if (rows[0]) return rows[0];
+    if (rows[0]) {
+      // Si el asistente se actualizó desde que nació esta conversación, se abre una nueva.
+      renewed = await isSessionOutdated(anthropic.beta, rows[0].session_id, config.ASSISTANT_AGENT_ID!);
+      if (!renewed) return { ...rows[0], isNew: false, renewed };
+    }
   }
   const session = await anthropic.beta.sessions.create({
     // modelOverride: solo para comparar modelos (evals); en uso normal el modelo es el del agente.
@@ -95,14 +116,14 @@ async function getOrCreateConversation(anthropic: Anthropic, adminId: string, co
      RETURNING id, public_id, session_id`,
     [adminId, session.id, firstText.slice(0, 80)],
   );
-  return rows[0];
+  return { ...rows[0], isNew: true, renewed };
 }
 
-async function runTool(name: string, input: unknown): Promise<{ text: string; isError: boolean }> {
+async function runTool(name: string, input: unknown, role?: string): Promise<{ text: string; isError: boolean }> {
   const tool = toolsByName.get(name);
   if (!tool) return { text: `Herramienta desconocida: ${name}`, isError: true };
   try {
-    const result = await tool.run(input);
+    const result = await tool.run(input, { role });
     return { text: truncateForModel(JSON.stringify(result)), isError: false };
   } catch (err) {
     // El error va al modelo (para que explique o reintente distinto), nunca el stack.
@@ -115,6 +136,7 @@ export interface ConversationMessage {
   role: 'user' | 'assistant';
   text: string;
   tools?: string[];
+  tickets?: AssistantTicket[];
 }
 
 /**
@@ -139,11 +161,42 @@ export async function getConversationMessages(adminId: string, conversationPubli
     } else if (ev.type === 'agent.custom_tool_use' || ev.type === 'agent.tool_use' || ev.type === 'agent.message') {
       let last = out[out.length - 1];
       if (!last || last.role !== 'assistant') { last = { role: 'assistant', text: '', tools: [] }; out.push(last); }
-      if (ev.type !== 'agent.message') last.tools!.push(ev.name);
-      else last.text = last.text ? `${last.text}\n\n${textOf(ev.content)}` : textOf(ev.content);
+      if (ev.type !== 'agent.message') {
+        last.tools!.push(ev.name);
+        const ticket = ev.type === 'agent.custom_tool_use' && ev.name === 'armar_ticket'
+          ? ticketFrom(ev.id, ev.input, new Date(ev.processed_at ?? Date.now())) : null;
+        if (ticket) (last.tickets ??= []).push(ticket);
+      }
+      else {
+        const text = hideCode(textOf(ev.content));
+        last.text = last.text ? `${last.text}\n\n${text}` : text;
+      }
+    }
+  }
+  // Los que ya se subieron a Trello se muestran con su link, no con el botón.
+  const tickets = out.flatMap((m) => m.tickets ?? []);
+  if (tickets.length) {
+    const { rows: subidos } = await pool.query<{ ticket_id: string; trello_url: string; code: string | null }>(
+      `SELECT ticket_id, trello_url, code FROM assistant_tickets WHERE ticket_id = ANY($1::text[]) AND trello_url IS NOT NULL`,
+      [tickets.map((t) => t.id)],
+    );
+    const porId = new Map(subidos.map((r) => [r.ticket_id, r]));
+    for (const t of tickets) {
+      t.trelloUrl = porId.get(t.id)?.trello_url;
+      t.trelloCode = porId.get(t.id)?.code ?? undefined;
     }
   }
   return out;
+}
+
+/** Un ticket de la conversación, tal como lo vio el admin (para subirlo a Trello). */
+export async function findSessionTicket(sessionId: string, ticketId: string): Promise<AssistantTicket | null> {
+  for await (const ev of getClient().beta.sessions.events.list(sessionId, { types: ['agent.custom_tool_use'] })) {
+    if (ev.type === 'agent.custom_tool_use' && ev.id === ticketId && ev.name === 'armar_ticket') {
+      return ticketFrom(ev.id, ev.input, new Date(ev.processed_at ?? Date.now()));
+    }
+  }
+  return null;
 }
 
 const TURN_TIMEOUT_MS = 3 * 60_000;
@@ -158,6 +211,8 @@ const READ_ONLY_BUILTINS = new Set(['read', 'glob', 'grep']);
  */
 export async function runAssistantTurn(params: {
   adminId: string;
+  /** Rol del admin que pregunta: algunos datos son solo para super_admin. */
+  role?: string;
   conversationId?: string;
   text: string;
   emit: (ev: AssistantStreamEvent) => void;
@@ -170,18 +225,29 @@ export async function runAssistantTurn(params: {
   }
   const conv = await getOrCreateConversation(anthropic, params.adminId, params.conversationId, params.text, params.modelOverride);
   params.emit({ type: 'conversation', id: conv.public_id });
+  if (conv.renewed) params.emit({ type: 'renewed' });
   await log(conv.id, params.adminId, 'question', null, { texto: params.text.slice(0, 2000) });
   await pool.query(`UPDATE assistant_conversations SET last_message_at = NOW() WHERE id = $1`, [conv.id]);
 
   const sessionId = conv.session_id;
+  // Un turno anterior cortado a la mitad deja la sesión esperando y rechaza mensajes nuevos.
+  if (!conv.isNew && (await releaseStuckSession(anthropic.beta.sessions.events, sessionId))) {
+    await log(conv.id, params.adminId, 'error', null, { error: 'turno anterior interrumpido: se destrabó la conversación' });
+  }
   const answered = new Set<string>();
+  // Texto en vivo acumulado por mensaje: el filtro necesita verlo entero, no pedazo por pedazo.
+  const drafts = new Map<string, string>();
   const deadline = Date.now() + TURN_TIMEOUT_MS;
 
   const handleToolUse = async (id: string, name: string, input: unknown) => {
     if (answered.has(id)) return;
     answered.add(id);
     params.emit({ type: 'tool', name });
-    const result = await runTool(name, input);
+    const result = await runTool(name, input, params.role);
+    if (name === 'armar_ticket' && !result.isError) {
+      const ticket = ticketFrom(id, input, new Date());
+      if (ticket) params.emit({ type: 'ticket', ...ticket });
+    }
     await log(conv.id, params.adminId, 'tool', name, { input, error: result.isError ? result.text : undefined });
     await anthropic.beta.sessions.events.send(sessionId, {
       events: [{
@@ -218,10 +284,13 @@ export async function runAssistantTurn(params: {
     for await (const ev of stream) {
       if (params.signal?.aborted || Date.now() > deadline) break;
       if (ev.type === 'event_delta' && ev.delta.type === 'content_delta' && ev.delta.content.type === 'text') {
-        params.emit({ type: 'delta', id: ev.event_id, text: ev.delta.content.text });
+        const draft = (drafts.get(ev.event_id) ?? '') + ev.delta.content.text;
+        drafts.set(ev.event_id, draft);
+        // Reemplaza lo mostrado de ese mensaje con la versión filtrada.
+        params.emit({ type: 'message', id: ev.event_id, text: hideCode(draft) });
       } else if (ev.type === 'agent.message') {
         const text = ev.content.filter((b) => b.type === 'text').map((b) => ('text' in b ? b.text : '')).join('');
-        params.emit({ type: 'message', id: ev.id, text });
+        params.emit({ type: 'message', id: ev.id, text: hideCode(text) });
       } else if (ev.type === 'agent.custom_tool_use') {
         await handleToolUse(ev.id, ev.name, ev.input);
       } else if (ev.type === 'agent.tool_use') {

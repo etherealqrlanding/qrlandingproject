@@ -131,6 +131,8 @@ configuración sensible).
   se mueve exactamente por lo cobrado o lo devuelto.
 - **Con una ampliación pendiente no se puede volver a modificar** la reserva: hay que cobrarla o
   cancelarla primero.
+- Esa traba es **solo para modificar**: una ampliación pendiente **no impide cancelar ni reintegrar**.
+  Al cerrarse la orden (cancelación o reintegro total), la ampliación pendiente se cancela sola.
 - **Reprogramar** (cambiar la fecha): verifica cupo en la fecha nueva, que la casa opere ese día y el
   horizonte. El recomendador solo puede reprogramar sus ventas en efectivo; las online las reprograma
   el admin.
@@ -258,4 +260,7 @@ sumar, PIX pagado de un QR viejo.
 - Prod y develop corren en Render; la base es Supabase. La API de prod está en plan gratuito: **se
   duerme** si nadie la usa y tarda ~1 min en despertar (y mientras duerme no caduca nada).
 - Cada cambio pasa por tests y un **índice de solidez** (0–100) que el equipo mide en cada subida.
-- El asistente IA es de **solo lectura**: no puede modificar nada.
+- El asistente IA es de **solo lectura**: no puede modificar nada. Si el admin reporta una falla o pide
+  un cambio, arma un **ticket**: el admin lo lee y, si quiere, lo carga en el Trello del equipo de
+  desarrollo con el botón "Subir a Trello" (con confirmación) o lo copia a mano. Al subirlo se muestra
+  su identificador (por ejemplo, BUG-12), que sirve para hablar del reporte con el equipo.

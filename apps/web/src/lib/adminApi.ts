@@ -1086,21 +1086,33 @@ export const adminApi = {
 // ─── Asistente IA del panel (fase 1: solo lectura) ─────────────────────────
 export type AssistantStreamEvent =
   | { type: 'conversation'; id: string }
-  | { type: 'delta'; id: string; text: string }
+  | { type: 'renewed' }
   | { type: 'message'; id: string; text: string }
   | { type: 'tool'; name: string }
+  | ({ type: 'ticket' } & AssistantTicket)
   | { type: 'done' }
   | { type: 'error'; message: string };
 
-export interface AssistantConversationMessage { role: 'user' | 'assistant'; text: string; tools?: string[] }
+export interface AssistantTicket { id: string; titulo: string; cuerpo: string; trelloUrl?: string; trelloCode?: string }
+export interface AssistantConversationMessage { role: 'user' | 'assistant'; text: string; tools?: string[]; tickets?: AssistantTicket[] }
 
 /** Mensajes de una conversación guardada (se leen de la sesión del agente: no gastan tokens). */
 export async function assistantConversationMessages(id: string): Promise<AssistantConversationMessage[]> {
   return request<AssistantConversationMessage[]>(`/api/admin/assistant/conversations/${encodeURIComponent(id)}/messages`);
 }
 
-export async function assistantStatus(): Promise<{ configured: boolean }> {
-  return request<{ configured: boolean }>('/api/admin/assistant/status');
+export async function assistantStatus(): Promise<{ configured: boolean; trello?: boolean }> {
+  return request<{ configured: boolean; trello?: boolean }>('/api/admin/assistant/status');
+}
+
+/** Sube a Trello un ticket que el admin ya confirmó. Repetirlo devuelve la misma tarjeta. */
+export interface AssistantUploadResult { url: string; code: string | null; yaExistia: boolean }
+
+export async function assistantUploadTicket(conversationId: string, ticketId: string): Promise<AssistantUploadResult> {
+  return request<AssistantUploadResult>(
+    `/api/admin/assistant/conversations/${encodeURIComponent(conversationId)}/tickets/${encodeURIComponent(ticketId)}/trello`,
+    { method: 'POST' },
+  );
 }
 
 /**

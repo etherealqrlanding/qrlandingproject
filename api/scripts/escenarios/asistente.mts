@@ -11,6 +11,9 @@ import { pool } from '../../src/db.ts';
 import { createPendingOrder } from '../../src/repos/orders.ts';
 import { withReadOnly } from '../../src/assistant/readOnly.ts';
 import { toolsByName } from '../../src/assistant/tools.ts';
+import { DATASETS } from '../../src/assistant/datasets.ts';
+import { uploadTicket, type UploadDeps } from '../../src/assistant/ticketUpload.ts';
+import { TrelloError } from '../../src/assistant/trelloClient.ts';
 
 if (!/localhost|127\.0\.0\.1/.test(config.DATABASE_URL)) throw new Error('solo local');
 
@@ -78,6 +81,80 @@ try {
 
   const sist = await run('estado_sistema', {});
   check('12. estado_sistema responde (y lee el índice de solidez del repo)', sist.api_viva === true && sist.indice_de_solidez != null);
+
+  // ── consultar_datos: todos los datos, y que cada SQL de la lista blanca ande de verdad ──
+  const rotas: string[] = [];
+  for (const [conjunto, d] of Object.entries(DATASETS)) {
+    const cols = Object.entries(d.columnas);
+    const valor = { texto: 'a', numero: '1', si_no: 'true', fecha: date, momento: date } as const;
+    const pedidos: Array<Record<string, unknown>> = [
+      { columnas: cols.map(([c]) => c) },
+      // Cada columna con cada operador que admite su tipo, y ordenada.
+      ...cols.flatMap(([columna, [, tipo]]) => [
+        { orden: { columna } },
+        ...['igual', 'distinto', 'vacio', 'no_vacio', ...(tipo === 'texto' ? ['contiene'] : tipo === 'si_no' ? [] : ['mayor_o_igual', 'menor_o_igual'])]
+          .map((operador) => ({ filtros: [{ columna, operador, valor: valor[tipo] }] })),
+        { agrupar_por: [columna] },
+        ...(tipo === 'numero' ? [{ sumar: [columna] }] : []),
+      ]),
+    ];
+    for (const p of pedidos) {
+      try {
+        await toolsByName.get('consultar_datos')!.run({ conjunto, ...p }, { role: 'super_admin' });
+      } catch (e) { rotas.push(`${conjunto} ${JSON.stringify(p).slice(0, 80)}: ${(e as Error).message}`); break; }
+    }
+  }
+  check(`13. consultar_datos: los ${Object.keys(DATASETS).length} conjuntos responden con cualquier columna, filtro, grupo y suma`, rotas.length === 0, rotas.slice(0, 3).join(' | '));
+
+  const todos = await run('consultar_datos', { conjunto: 'recomendadores', limite: 200 });
+  const { rows: [n] } = await pool.query(`SELECT COUNT(*)::int AS n FROM sellers`);
+  check('14. lista TODOS los recomendadores con sus nombres', todos.total_encontrado === n.n && (todos.filas as Array<{ nombre: string }>).every((f) => f.nombre), `${todos.total_encontrado} de ${n.n}`);
+
+  const saldo = await run('consultar_datos', { conjunto: 'recomendadores', columnas: ['neto_efectivo_por_rendir_usd', 'comision_online_pendiente_usd'], filtros: [{ columna: 'codigo', operador: 'igual', valor: seller.code }] });
+  const uno = (await run('recomendador', { texto: seller.code })).resumen as Record<string, number> | undefined;
+  const fs0 = (saldo.filas as Array<Record<string, number>>)[0];
+  check('15. los saldos del listado coinciden con la ficha del recomendador', !uno || (Math.abs(fs0.neto_efectivo_por_rendir_usd - uno.neto_efectivo_por_rendir_usd) < 0.01 && Math.abs(fs0.comision_online_pendiente_usd - uno.comision_online_pendiente_usd) < 0.01));
+
+  const propia = await run('consultar_datos', { conjunto: 'ordenes', filtros: [{ columna: 'codigo', operador: 'igual', valor: codigo }], sumar: ['total_usd'] });
+  check('16. los totales no duplican órdenes', (propia.filas as Array<{ cantidad: number; suma_total_usd: number }>)[0].cantidad === 1 && (propia.filas as Array<{ suma_total_usd: number }>)[0].suma_total_usd === 200);
+
+  const negado = await toolsByName.get('consultar_datos')!.run({ conjunto: 'usuarios_admin' }, { role: 'admin' }) as Record<string, unknown>;
+  check('17. 🔴 los usuarios del panel no se le muestran a un admin que no es super_admin', typeof negado.error === 'string' && !negado.filas);
+
+  // ── Subir a Trello: una sola tarjeta por ticket (Trello simulado, no se llama a nadie) ──
+  const admins = (await pool.query(`SELECT id FROM admin_users ORDER BY created_at LIMIT 2`)).rows;
+  const adminId: string = admins[0].id;
+  const conv = (await pool.query(`INSERT INTO assistant_conversations (admin_id, session_id, title) VALUES ($1, $2, 'escenario') RETURNING public_id`, [adminId, `sesn_escenario_${Date.now()}`])).rows[0];
+  const ticketId = `sevt_escenario_${Date.now()}`;
+  let creadas = 0;
+  const renombres: string[] = [];
+  const deps: UploadDeps = {
+    findTicket: async (_s, id) => (id.startsWith('sevt_escenario') ? { titulo: '[BUG] prueba', cuerpo: 'detalle' } : null),
+    createCard: async () => { creadas++; await new Promise((r) => setTimeout(r, 150)); return { id: `card${creadas}`, url: `https://trello.com/c/prueba${creadas}`, numero: 40 + creadas }; },
+    renameCard: async (_id, name) => { renombres.push(name); },
+  };
+  const pedido = { adminId, adminName: 'Escenario', conversationPublicId: conv.public_id, ticketId };
+  const rechazo = async (p: Promise<unknown>) => p.then(() => 0, (e: { status?: number }) => e.status ?? -1);
+  try {
+    check('18. otro admin no puede subir un ticket de una conversación ajena', await rechazo(uploadTicket(deps, { ...pedido, adminId: '00000000-0000-4000-8000-000000000000' })) === 404 && creadas === 0);
+    check('19. un ticket que no está en la conversación no se sube', await rechazo(uploadTicket(deps, { ...pedido, ticketId: 'sevt_inventado' })) === 404 && creadas === 0);
+    const fallo = await rechazo(uploadTicket({ ...deps, createCard: async () => { throw new TrelloError('sin credenciales'); } }, pedido));
+    const { rows: [libre] } = await pool.query(`SELECT COUNT(*)::int AS n FROM assistant_tickets WHERE ticket_id = $1`, [ticketId]);
+    check('20. si Trello falla se avisa y se puede reintentar', fallo === 502 && libre.n === 0);
+    const dos = await Promise.allSettled([uploadTicket(deps, pedido), uploadTicket(deps, pedido)]);
+    check('21. 🔴 dos clics a la vez crean una sola tarjeta', creadas === 1 && dos.filter((r) => r.status === 'fulfilled').length >= 1, `${creadas} creada(s)`);
+    const otra = await uploadTicket(deps, pedido);
+    check('22. volver a subirlo devuelve la misma tarjeta', otra.yaExistia && otra.url === 'https://trello.com/c/prueba1' && creadas === 1);
+    check('23. la tarjeta queda con su identificador y el admin lo recibe', otra.code === 'BUG-41' && renombres[0] === 'BUG-41 · prueba', `${otra.code} / ${renombres[0]}`);
+    const reportes = await run('consultar_datos', { conjunto: 'reportes_a_desarrollo', filtros: [{ columna: 'identificador', operador: 'igual', valor: 'bug-41' }] });
+    check('24. el asistente puede consultar los reportes cargados por su identificador', reportes.total_encontrado === 1);
+    await pool.query(`DELETE FROM assistant_tickets WHERE ticket_id = $1`, [ticketId]);
+    const sinNombre = await uploadTicket({ ...deps, renameCard: async () => { throw new TrelloError('no dejó'); } }, pedido);
+    check('25. si el renombre falla, la carga igual se confirma con su identificador', sinNombre.code === 'BUG-42' && !sinNombre.yaExistia);
+  } finally {
+    await pool.query(`DELETE FROM assistant_tickets WHERE ticket_id = $1`, [ticketId]);
+    await pool.query(`DELETE FROM assistant_conversations WHERE public_id = $1`, [conv.public_id]);
+  }
 } finally {
   if (orderId) {
     for (const t of ['order_addons', 'payment_events', 'order_attributions', 'order_items']) {

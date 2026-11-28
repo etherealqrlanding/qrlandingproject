@@ -3,17 +3,51 @@
 // POST /api/admin/assistant/chat   → responde por SSE (texto en vivo, herramientas usadas, fin)
 // GET  /api/admin/assistant/status → si está configurado en este entorno
 // GET  /api/admin/assistant/conversations → últimas conversaciones del admin
+// POST /api/admin/assistant/conversations/:id/tickets/:ticketId/trello → sube un ticket (confirmado)
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../db.js';
 import { requireRole } from '../../middleware/requireAdmin.js';
-import { runAssistantTurn, assistantConfigured, getConversationMessages, AssistantError, type AssistantStreamEvent } from '../../assistant/session.js';
+import { runAssistantTurn, assistantConfigured, getConversationMessages, findSessionTicket, AssistantError, type AssistantStreamEvent } from '../../assistant/session.js';
+import { createTrelloCard, renameTrelloCard, type TrelloCredentials } from '../../assistant/trelloClient.js';
+import { uploadTicket, UploadError } from '../../assistant/ticketUpload.js';
+import { config } from '../../config.js';
 
 export const adminAssistantRouter = Router();
 adminAssistantRouter.use(requireRole('super_admin', 'admin'));
 
+function trelloCredentials(): TrelloCredentials | null {
+  const { TRELLO_API_KEY: key, TRELLO_TOKEN: token, TRELLO_LIST_ID: listId } = config;
+  return key && token && listId ? { key, token, listId } : null;
+}
+
 adminAssistantRouter.get('/status', (_req, res) => {
-  res.json({ data: { configured: assistantConfigured() } });
+  res.json({ data: { configured: assistantConfigured(), trello: Boolean(trelloCredentials()) } });
+});
+
+// Solo se llega acá cuando el admin aprieta "Subir a Trello" y confirma: el agente no puede llamarlo.
+adminAssistantRouter.post('/conversations/:id/tickets/:ticketId/trello', async (req, res, next) => {
+  try {
+    const ids = z.object({ id: z.string().uuid(), ticketId: z.string().regex(/^[A-Za-z0-9_]{5,80}$/) }).safeParse(req.params);
+    if (!ids.success) return res.status(400).json({ error: 'ID inválido' });
+    const trello = trelloCredentials();
+    if (!assistantConfigured() || !trello) return res.status(503).json({ error: 'La carga a Trello no está configurada en este entorno.' });
+    const result = await uploadTicket(
+      {
+        findTicket: findSessionTicket,
+        createCard: (card) => createTrelloCard(trello, card),
+        renameCard: (cardId, name) => renameTrelloCard(trello, cardId, name),
+      },
+      {
+        adminId: req.admin!.id, adminName: req.admin!.full_name || 'un administrador',
+        conversationPublicId: ids.data.id, ticketId: ids.data.ticketId,
+      },
+    );
+    res.json({ data: result });
+  } catch (err) {
+    if (err instanceof UploadError) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
 });
 
 adminAssistantRouter.get('/conversations', async (req, res, next) => {
@@ -67,6 +101,7 @@ adminAssistantRouter.post('/chat', async (req, res) => {
   try {
     await runAssistantTurn({
       adminId: req.admin!.id,
+      role: req.admin!.role,
       conversationId: parsed.data.conversation_id,
       text: parsed.data.message,
       emit,

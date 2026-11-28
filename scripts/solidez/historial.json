@@ -70,5 +70,23 @@
       "web": 31
     },
     "riesgos_abiertos": 13
+  },
+  {
+    "fecha": "2026-11-28T06:01:38.479Z",
+    "commit": "c110dfd+cambios",
+    "total": 89.1,
+    "dimensiones": {
+      "checks": 15,
+      "cobertura": 14.7,
+      "areas": 19.5,
+      "escenarios": 15,
+      "riesgos": 19.9,
+      "higiene": 5
+    },
+    "tests": {
+      "api": 153,
+      "web": 31
+    },
+    "riesgos_abiertos": 15
   }
 ]

@@ -162,20 +162,40 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 - Herramientas armadas, no SQL libre (`assistant/tools.ts`): resumen del negocio, buscar órdenes,
   detalle de una orden con su historial, cupos de una fecha, situación de un recomendador, eventos a
   revisar y estado del sistema. Los datos que devuelven salen sin secretos (`sanitizePayload`).
+- **Ve todos los datos del negocio** con `consultar_datos`: el modelo elige conjunto, columnas, filtros,
+  agrupación y orden, y solo se aceptan las columnas declaradas en `assistant/datasets.ts` (lista
+  blanca; el SQL lo arma `dataQuery.ts`). Quedan afuera a propósito PINs, tokens, documentos de
+  clientes, links de pago y avisos crudos de los proveedores. Los usuarios admin, solo para
+  `super_admin`. **Si agregás una tabla o un dato que el admin ve en el panel, sumalo ahí.**
 - **Lee el código real (solo lectura):** si hay `ASSISTANT_GITHUB_TOKEN`, cada conversación monta el repo
   en la rama desplegada (`ASSISTANT_REPO_BRANCH`: `develop` en develop, `main` en prod). El agente tiene
   solo leer, buscar archivos y buscar texto: sin bash, sin editar, sin web. El token lo inyecta un
-  proxy de Anthropic y nunca entra al contenedor. Explica la funcionalidad en términos de negocio,
-  nunca pega código, y avisa si el código y este archivo no coinciden. Token: fine-grained con SOLO
+  proxy de Anthropic y nunca entra al contenedor. Explica con palabras cómo funciona hoy y por qué
+  pasa cada cosa, y avisa si el código y este archivo no coinciden. Token: fine-grained con SOLO
   "Contents: Read" de este repo.
+- **Nunca muestra código ni archivos, aunque se lo pidan** (regla de Agus): ni código, pseudocódigo,
+  sintaxis, consultas, rutas, nombres de archivos ni nombres internos. Está en sus instrucciones y
+  además la API filtra la respuesta (`assistant/outputGuard.ts`).
 - Su conocimiento es `funcional.md` (fuente principal) + ESTE archivo: el prompt se arma con los dos y los riesgos abiertos al correr
   `npm --workspace api run asistente:setup`. **Si cambia este archivo, hay que volver a correrlo** en
   develop y en prod (cada uno con su key y sus IDs) para que el asistente lo sepa.
 - Límites: tope de gasto por conversación (`ASSISTANT_SESSION_BUDGET_USD`, default USD 3, lo hace
   cumplir la plataforma) y preguntas por admin por día (`ASSISTANT_DAILY_QUESTIONS`, default 60).
   Cada pregunta y cada consulta queda en `assistant_log` (migr. 072).
-- Fase 2 (pendiente): investigar un bug reportado por el admin y crear un issue en GitHub con el
-  análisis funcional, con confirmación. Fase 3: acciones propuestas que el admin confirma.
+- Cada conversación queda fijada a la versión del asistente con la que nació: si el asistente se
+  actualizó, la próxima pregunta abre una conversación nueva y lo avisa en el chat. Si un turno se
+  cortó a la mitad (deploy, reinicio), la conversación se destraba sola con el mensaje siguiente.
+- **Analista funcional:** ante una falla o un pedido, investiga (datos y código) y arma un ticket con
+  `armar_ticket` (formato fijo en `assistant/ticket.ts`). El admin lo lee y decide: **"Subir a Trello"**
+  (pide confirmación) o copiarlo. No incluye datos personales de clientes. Responde corto (~120 palabras).
+- **Subir a Trello** es lo único que sale hacia afuera y lo hace el admin con el botón: el agente no
+  puede. El contenido se vuelve a leer de la conversación (no lo manda el navegador), cada ticket se
+  sube una sola vez (`assistant_tickets`, migr. 073 y 074: quién, cuándo, link e identificador).
+- Cada tarjeta recibe un **identificador** (`BUG-12`, `MEJORA-13`, `FEATURE-14`: el número que le da
+  Trello en el tablero) en su título; el admin lo ve al subirla. Los tickets son **cortos** a propósito
+  (qué pasa, por qué, qué hacer y dónde, listo cuando). Variables `TRELLO_API_KEY`,
+  `TRELLO_TOKEN`, `TRELLO_LIST_ID`; sin las tres, el botón no aparece.
+- Fase 3 (pendiente): acciones sobre la app propuestas por el asistente que el admin confirma.
 
 ## Glosario rápido
 

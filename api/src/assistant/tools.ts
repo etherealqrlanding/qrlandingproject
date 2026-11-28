@@ -11,12 +11,15 @@ import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { withReadOnly } from './readOnly.js';
 import { parseDate, parseOrderRef, sanitizePayload } from './assistantLogic.js';
+import { buildDataQuery, OPERADORES, LIMITE_MAXIMO } from './dataQuery.js';
+import { DATASETS, datasetsHelp } from './datasets.js';
+import { ticketSchema, ticketInputSchema } from './ticket.js';
 
 export interface AssistantTool {
   name: string;
   description: string;
   input_schema: { type: 'object'; properties: Record<string, unknown>; required?: string[] };
-  run: (input: unknown) => Promise<unknown>;
+  run: (input: unknown, ctx?: { role?: string }) => Promise<unknown>;
 }
 
 const ESTADOS = ['pending', 'paid', 'failed', 'cancelled', 'refunded', 'expired'] as const;
@@ -38,7 +41,69 @@ export function findRepoRoot(): string | null {
   return null;
 }
 
+const NOMBRES_DATASETS = Object.keys(DATASETS) as [string, ...string[]];
+const columnList = { type: 'array', items: { type: 'string' } };
+
 export const assistantTools: AssistantTool[] = [
+  {
+    name: 'consultar_datos',
+    description: `Consulta CUALQUIER dato del negocio: listados completos, búsquedas, conteos, totales y rankings. Usala siempre que otra herramienta no alcance. Elegí un conjunto y, si hace falta, columnas, filtros, agrupación y orden. Devuelve hasta ${LIMITE_MAXIMO} filas por vez (50 por defecto) y total_encontrado; para seguir usá "desde". Para contar o totalizar usá agrupar_por y/o sumar (devuelve cantidad y suma_<columna>). Fechas YYYY-MM-DD, en hora de Buenos Aires. Solo las columnas marcadas con # se pueden sumar (el # no es parte del nombre).\nConjuntos:\n${datasetsHelp()}`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        conjunto: { type: 'string', enum: NOMBRES_DATASETS },
+        columnas: { ...columnList, description: 'Columnas a traer. Si se omite, las principales.' },
+        filtros: {
+          type: 'array',
+          description: 'Todos se cumplen a la vez.',
+          items: {
+            type: 'object',
+            properties: {
+              columna: { type: 'string' },
+              operador: { type: 'string', enum: [...OPERADORES] },
+              valor: { type: 'string', description: 'No hace falta con vacio / no_vacio.' },
+            },
+            required: ['columna', 'operador'],
+          },
+        },
+        agrupar_por: { ...columnList, description: 'Para resumir: una fila por combinación.' },
+        sumar: { ...columnList, description: 'Columnas numéricas a totalizar.' },
+        orden: { type: 'object', properties: { columna: { type: 'string' }, descendente: { type: 'boolean' } }, required: ['columna'] },
+        limite: { type: 'number' },
+        desde: { type: 'number', description: 'Cuántas filas saltear (para ver las siguientes).' },
+      },
+      required: ['conjunto'],
+    },
+    run: async (raw, ctx) => {
+      const names = z.array(z.string()).max(60);
+      const input = z.object({
+        conjunto: z.enum(NOMBRES_DATASETS),
+        columnas: names.optional(),
+        filtros: z.array(z.object({
+          columna: z.string(), operador: z.enum(OPERADORES),
+          valor: z.union([z.string().max(200), z.number(), z.boolean()]).optional(),
+        })).max(12).optional(),
+        agrupar_por: names.optional(),
+        sumar: names.optional(),
+        orden: z.object({ columna: z.string(), descendente: z.boolean().optional() }).optional(),
+        limite: z.number().optional(),
+        desde: z.number().optional(),
+      }).parse(raw);
+      const dataset = DATASETS[input.conjunto];
+      // Mismo criterio que el panel: los usuarios admin solo los ve un super_admin.
+      if (dataset.soloSuperAdmin && ctx?.role !== 'super_admin') {
+        return { error: 'Ese dato solo lo puede ver un super_admin.' };
+      }
+      const { sql, params } = buildDataQuery(dataset, input);
+      return withReadOnly(async (db) => {
+        const { rows } = await db.query(sql, params);
+        const total = (rows[0]?._total as number | undefined) ?? 0;
+        const filas = rows.map(({ _total, ...r }) => r);
+        const hayMas = (input.desde ?? 0) + filas.length < total;
+        return { conjunto: input.conjunto, total_encontrado: total, devueltos: filas.length, hay_mas: hayMas, filas };
+      });
+    },
+  },
   {
     name: 'resumen_negocio',
     description: 'Resumen del negocio en un rango de fechas de CREACIÓN de órdenes (por defecto, hoy en Buenos Aires): cantidad de órdenes por estado y medio de pago, facturación cobrada, efectivo pendiente de cobro, reservas temporales activas y ampliaciones pendientes. Usalo para "¿cómo venimos hoy/esta semana?".',
@@ -322,5 +387,16 @@ export const assistantTools: AssistantTool[] = [
     },
   },
 ];
+
+assistantTools.push({
+  name: 'armar_ticket',
+  description: 'Muestra al admin un ticket para el tablero del equipo de desarrollo (error, mejora o función nueva). El admin lo lee y decide si lo sube a Trello con un botón o lo copia. Usalo después de investigar, cuando reporta una falla confirmada o pide un cambio. Esta herramienta no envía nada a ningún lado.',
+  input_schema: ticketInputSchema,
+  // No consulta ni escribe nada: valida los campos. La API le muestra el ticket al admin (session.ts).
+  run: async (raw) => {
+    ticketSchema.parse(raw);
+    return { ok: true, indicacion: 'El admin ya ve el ticket completo, con sus botones para subirlo o copiarlo. No lo repitas: cerrá con una o dos frases, sin decir que quedó cargado.' };
+  },
+});
 
 export const toolsByName = new Map(assistantTools.map((t) => [t.name, t]));

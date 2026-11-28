@@ -68,6 +68,11 @@ const CRITICOS = [
   'bookingWindowLogic.ts', 'operatingDayLogic.ts', 'emailRetry.ts', 'emailContactsLogic.ts', 'migrateLogic.ts',
   'bookingTotalsLogic.ts', 'commissionRule.ts', 'exchangeRateLogic.ts', 'webhookSignature.ts',
   'assistantLogic.ts',
+  'stuckSession.ts',
+  'outputGuard.ts',
+  'dataQuery.ts',
+  'ticket.ts',
+  'trelloClient.ts',
   'checkoutReturnLogic.ts',
 ];
 const cov = new Map([...tApi.cov, ...tWeb.cov]);

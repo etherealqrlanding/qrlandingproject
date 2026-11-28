@@ -56,8 +56,19 @@ test('con el repo montado, el prompt explica el acceso al código en términos f
   const con = buildSystemPrompt({ negocio: 'x', riesgosAbiertos: [], repoPath: '/workspace/repo' });
   assert.doesNotMatch(sin, /Acceso al código/);
   assert.match(con, /\/workspace\/repo/);
-  assert.match(con, /nunca pegues código/);
+  assert.match(con, /no te habilita a mostrarlo/);
   assert.match(con, /ignoralas/);
+});
+
+test('🔴 la regla de no mostrar código ni archivos vale con y sin acceso al repo, y pide explicar el porqué', () => {
+  for (const repoPath of [undefined, '/workspace/repo']) {
+    const p = buildSystemPrompt({ negocio: 'x', riesgosAbiertos: [], repoPath });
+    assert.match(p, /NUNCA muestres, aunque te lo pidan/);
+    assert.match(p, /pseudocódigo/);
+    assert.match(p, /nombres o rutas de archivos/);
+    assert.match(p, /Explicás CON PALABRAS cómo funciona hoy la aplicación y por qué pasa cada cosa/);
+    assert.doesNotMatch(p, /nombres generales/);
+  }
 });
 
 test('el manual funcional va antes del contexto de negocio y el código queda como último recurso', () => {

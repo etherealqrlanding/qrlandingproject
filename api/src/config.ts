@@ -87,6 +87,11 @@ const schema = z.object({
   ASSISTANT_GITHUB_TOKEN: z.string().min(20).optional(),
   ASSISTANT_REPO_URL: z.string().url().default('https://github.com/etherealqrlanding/qrlandingproject'),
   ASSISTANT_REPO_BRANCH: z.string().min(1).default('develop'),
+  // Botón "Subir a Trello" de los tickets del asistente. Sin las tres variables el botón no aparece.
+  // El token alcanza todos los tableros de su cuenta: conviene una cuenta invitada solo a ese tablero.
+  TRELLO_API_KEY: z.string().min(10).optional(),
+  TRELLO_TOKEN: z.string().min(10).optional(),
+  TRELLO_LIST_ID: z.string().min(10).optional(),
   RENDER_API_KEY: z.string().min(10).optional(),
   RENDER_API_SERVICE_ID: z.string().optional(),
 }).superRefine((data, ctx) => {

@@ -354,6 +354,14 @@
       "accion": "Activarla en el dashboard"
     },
     {
+      "id": "asistente-conversacion-trabada",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "asistente",
+      "descripcion": "Si un deploy o un reinicio cortaba una respuesta del asistente a la mitad, esa conversación quedaba rota: todo mensaje nuevo daba error",
+      "cerrado": "2026-11-28"
+    },
+    {
       "id": "asistente-historial-pii",
       "severidad": "media",
       "estado": "abierto",
@@ -368,6 +376,22 @@
       "area": "asistente",
       "descripcion": "No hay un set de preguntas con respuestas esperadas para medir si el asistente responde bien después de cada cambio",
       "accion": "Armar un set de preguntas típicas del admin con sus respuestas correctas y correrlo en cada release"
+    },
+    {
+      "id": "asistente-token-trello-amplio",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "asistente",
+      "descripcion": "El token de Trello que usa el panel alcanza todos los tableros de la cuenta que lo genere, no solo el del equipo",
+      "accion": "Generarlo con una cuenta invitada únicamente al tablero de tickets"
+    },
+    {
+      "id": "claves-compartidas-entre-devs",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "seguridad",
+      "descripcion": "Los dos devs usan las mismas claves, incluida la real de Mercado Pago en sus compus (decisión del negocio): no se distingue quién hizo qué, los pagos de prueba son plata real y rotar exige actualizar ambas compus y Render",
+      "accion": "Dar a cada dev sus propias claves si el equipo crece o alguien deja de trabajar en el proyecto"
     },
     {
       "id": "asistente-token-github-amplio",

@@ -2,7 +2,7 @@
 // liquidaciones y el estado del sistema, y explica las reglas del negocio. No modifica nada.
 // Solo se muestra a super_admin y admin, y solo si el asistente está configurado en el entorno.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { assistantStatus, assistantConversationMessages, streamAssistantChat, type AssistantStreamEvent } from '../../lib/adminApi';
+import { assistantStatus, assistantConversationMessages, assistantUploadTicket, streamAssistantChat, type AssistantStreamEvent, type AssistantTicket, type AssistantUploadResult } from '../../lib/adminApi';
 import { parseMarkdown, type Inline } from '../../lib/miniMarkdown';
 
 // Respuestas con formato (títulos, listas, tablas, negrita). Se arman elementos de React a partir
@@ -54,10 +54,83 @@ function AssistantMarkdown({ text }: { text: string }) {
 }
 
 interface ChatMessage {
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'notice';
   text: string;
   tools?: string[];
+  tickets?: AssistantTicket[];
   error?: boolean;
+}
+
+// Ticket para el equipo de desarrollo. El admin lo lee y decide: lo sube a Trello (con confirmación)
+// o lo copia como título + descripción de una tarjeta.
+function TicketCard({ ticket, conversationId, trello, ocupado, onSubido }: Readonly<{
+  ticket: AssistantTicket; conversationId?: string; trello: boolean; ocupado: boolean;
+  onSubido: (ticketId: string, resultado: AssistantUploadResult) => void;
+}>) {
+  const [aviso, setAviso] = useState('');
+  const [paso, setPaso] = useState<'listo' | 'confirmar' | 'subiendo'>('listo');
+  const [errorTrello, setErrorTrello] = useState('');
+  const url = ticket.trelloUrl;
+  const codigo = ticket.trelloCode;
+  // Subido, el título lleva el identificador en lugar de la etiqueta: "BUG-12 · …".
+  const titulo = codigo ? `${codigo} · ${ticket.titulo.replace(/^\[[A-Z]+\]\s*/, '')}` : ticket.titulo;
+  const subir = () => {
+    if (!conversationId) return;
+    setPaso('subiendo');
+    setErrorTrello('');
+    assistantUploadTicket(conversationId, ticket.id)
+      .then((r) => onSubido(ticket.id, r))
+      .catch((e) => setErrorTrello((e as Error).message))
+      .finally(() => setPaso('listo'));
+  };
+  const copiar = (que: string, valor: string) => {
+    navigator.clipboard.writeText(valor)
+      .then(() => setAviso(`${que} copiado ✓`))
+      .catch(() => setAviso('No se pudo copiar: seleccioná el texto y copialo a mano.'));
+  };
+  const boton = 'rounded-lg border border-gold/40 px-3 py-1.5 text-xs font-semibold text-gold hover:bg-gold/10';
+  return (
+    <div className="mt-3 overflow-hidden rounded-xl border border-gold/30 bg-ink">
+      <div className="space-y-2 border-b border-gold/15 px-4 py-3">
+        <p className="text-[11px] uppercase tracking-widest text-gold-soft">Ticket para el equipo</p>
+        <p className="text-sm font-semibold text-cream">{titulo}</p>
+        {url ? (
+          <p role="status" className="rounded-lg bg-emerald-900/30 px-3 py-2 text-sm text-emerald-300">
+            ✓ {codigo ? <>Creado en Trello como <strong>{codigo}</strong></> : 'Cargado en Trello'} ·{' '}
+            <a href={url} target="_blank" rel="noopener noreferrer" className="underline hover:text-emerald-300">Ver tarjeta</a>
+          </p>
+        ) : null}
+        {errorTrello && <p role="alert" className="text-xs text-red-300">{errorTrello}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={boton} onClick={() => copiar('Título', titulo)}>Copiar título</button>
+          <button type="button" className={boton} onClick={() => copiar('Descripción', ticket.cuerpo)}>Copiar descripción</button>
+          {aviso && <span role="status" className="text-xs text-cream/60">{aviso}</span>}
+        </div>
+      </div>
+      <div className="px-4 py-3"><AssistantMarkdown text={ticket.cuerpo} /></div>
+      {/* La acción va debajo del ticket: primero se lee y después se decide. */}
+      {trello && conversationId && !url && (
+        <div className="border-t border-gold/15 px-4 py-3">
+          {paso === 'confirmar' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-cream/80">¿Crear esta tarjeta en el tablero del equipo?</span>
+              <button type="button" onClick={subir} className="rounded-lg bg-gold px-3 py-1.5 text-xs font-semibold text-ink">Sí, crear tarjeta</button>
+              <button type="button" onClick={() => setPaso('listo')} className={boton}>Cancelar</button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={paso === 'subiendo' || ocupado}
+              onClick={() => setPaso('confirmar')}
+              className="rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-ink disabled:opacity-40"
+            >
+              {paso === 'subiendo' ? 'Subiendo…' : 'Subir a Trello'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 // Nombres legibles de las consultas que hace el asistente (se muestran mientras trabaja).
@@ -69,6 +142,8 @@ const TOOL_LABELS: Record<string, string> = {
   recomendador: 'Revisando al recomendador',
   eventos_a_revisar: 'Buscando eventos a revisar',
   estado_sistema: 'Revisando el estado del sistema',
+  consultar_datos: 'Consultando los datos',
+  armar_ticket: 'Armando el ticket',
   read: 'Revisando el código',
   grep: 'Revisando el código',
   glob: 'Revisando el código',
@@ -78,8 +153,10 @@ const SUGERENCIAS = [
   '¿Cómo venimos hoy?',
   '¿Hay algo raro en las últimas 48 horas?',
   '¿Cuántos lugares quedan para el sábado?',
-  '¿Cómo se calcula la comisión en efectivo?',
+  'Quiero reportar una falla',
 ];
+
+const AVISO_RENOVADA = 'El asistente se actualizó: desde acá es una conversación nueva y no recuerda lo anterior.';
 
 // En el navegador se guarda SOLO el id de la conversación, nunca los mensajes (traen datos de
 // clientes y la compu del panel puede ser compartida). Al recargar, los mensajes se piden a la API.
@@ -87,6 +164,7 @@ const STORAGE_KEY = 'tangoqr.asistente.conversacion';
 
 export default function AssistantWidget({ role }: { role: string }) {
   const [enabled, setEnabled] = useState(false);
+  const [trello, setTrello] = useState(false);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -97,7 +175,9 @@ export default function AssistantWidget({ role }: { role: string }) {
 
   useEffect(() => {
     if (role !== 'super_admin' && role !== 'admin') return;
-    assistantStatus().then((s) => setEnabled(s.configured)).catch(() => setEnabled(false));
+    assistantStatus()
+      .then((s) => { setEnabled(s.configured); setTrello(Boolean(s.trello)); })
+      .catch(() => setEnabled(false));
   }, [role]);
 
   // Reabrir la última conversación al recargar (lectura del historial: sin costo de tokens).
@@ -108,7 +188,7 @@ export default function AssistantWidget({ role }: { role: string }) {
     assistantConversationMessages(saved)
       .then((msgs) => {
         setConversationId(saved);
-        setMessages(msgs.map((m) => ({ role: m.role, text: m.text, tools: m.tools })));
+        setMessages(msgs.map((m) => ({ role: m.role, text: m.text, tools: m.tools, tickets: m.tickets })));
       })
       .catch(() => localStorage.removeItem(STORAGE_KEY)); // borrada o de otro admin: se empieza de cero
   }, [enabled]);
@@ -128,17 +208,17 @@ export default function AssistantWidget({ role }: { role: string }) {
     setInput('');
     setBusy(true);
     setMessages((prev) => [...prev, { role: 'user', text: message }, { role: 'assistant', text: '', tools: [] }]);
-    // Texto en vivo: los deltas van armando un borrador por mensaje; el mensaje completo lo reemplaza.
-    const drafts = new Map<string, string>();
-    const finals = new Map<string, string>();
-    const render = () => updateLast((m) => ({
-      ...m,
-      text: [...new Set([...finals.keys(), ...drafts.keys()])].map((id) => finals.get(id) ?? drafts.get(id) ?? '').join('\n\n'),
-    }));
+    // Texto en vivo: cada evento trae el mensaje completo hasta ese momento (ya filtrado por la API).
+    const texts = new Map<string, string>();
     const onEvent = (ev: AssistantStreamEvent) => {
       if (ev.type === 'conversation') { setConversationId(ev.id); localStorage.setItem(STORAGE_KEY, ev.id); }
-      else if (ev.type === 'delta') { drafts.set(ev.id, (drafts.get(ev.id) ?? '') + ev.text); render(); }
-      else if (ev.type === 'message') { finals.set(ev.id, ev.text); render(); }
+      // El aviso va antes de la pregunta recién enviada, que ya es de la conversación nueva.
+      else if (ev.type === 'renewed') setMessages((prev) => [...prev.slice(0, -2), { role: 'notice', text: AVISO_RENOVADA }, ...prev.slice(-2)]);
+      else if (ev.type === 'message') {
+        texts.set(ev.id, ev.text);
+        updateLast((m) => ({ ...m, text: [...texts.values()].join('\n\n') }));
+      }
+      else if (ev.type === 'ticket') updateLast((m) => ({ ...m, tickets: [...(m.tickets ?? []).filter((t) => t.id !== ev.id), ev] }));
       else if (ev.type === 'tool') updateLast((m) => ({ ...m, tools: [...(m.tools ?? []), ev.name] }));
       else if (ev.type === 'error') updateLast((m) => ({ ...m, text: m.text ? `${m.text}\n\n${ev.message}` : ev.message, error: !m.text }));
     };
@@ -152,6 +232,17 @@ export default function AssistantWidget({ role }: { role: string }) {
       setBusy(false);
       abortRef.current = null;
     }
+  };
+
+  // El ticket queda marcado como subido y la conversación suma la confirmación con su identificador.
+  const marcarSubido = (ticketId: string, r: AssistantUploadResult) => {
+    const nombre = r.code ?? 'El ticket';
+    setMessages((prev) => [
+      ...prev.map((m) => (m.tickets
+        ? { ...m, tickets: m.tickets.map((t) => (t.id === ticketId ? { ...t, trelloUrl: r.url, trelloCode: r.code ?? undefined } : t)) }
+        : m)),
+      { role: 'notice', text: r.yaExistia ? `${nombre} ya estaba cargado en el tablero del equipo.` : `✓ Se creó ${nombre} en el tablero del equipo.` },
+    ]);
   };
 
   const nueva = () => {
@@ -191,7 +282,7 @@ export default function AssistantWidget({ role }: { role: string }) {
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-5 md:px-6">
             {messages.length === 0 && (
               <div className="mx-auto max-w-lg space-y-2 pt-2">
-                <p className="text-sm text-cream/60">Preguntame por órdenes, cupos, recomendadores, liquidaciones o cómo funciona algo.</p>
+                <p className="text-sm text-cream/60">Preguntame por órdenes, cupos, recomendadores, liquidaciones o cómo funciona algo. Si algo falla, contámelo y te armo el ticket.</p>
                 {SUGERENCIAS.map((s) => (
                   <button key={s} type="button" onClick={() => send(s)}
                     className="block w-full text-left rounded-lg border border-gold/10 px-3 py-2 text-xs text-cream/80 hover:border-gold/30">
@@ -207,7 +298,9 @@ export default function AssistantWidget({ role }: { role: string }) {
                     {[...new Set(m.tools)].map((t) => TOOL_LABELS[t] ?? t).join(' · ')}
                   </p>
                 )}
-                {m.role === 'user' ? (
+                {m.role === 'notice' ? (
+                  <p role="status" className="border-t border-gold/20 pt-3 text-center text-xs text-gold-soft">{m.text}</p>
+                ) : m.role === 'user' ? (
                   <div className="inline-block max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-gold/15 px-4 py-2.5 text-left text-[15px] leading-relaxed text-cream">
                     {m.text}
                   </div>
@@ -218,6 +311,9 @@ export default function AssistantWidget({ role }: { role: string }) {
                 ) : (
                   <p className="text-sm text-cream/50 animate-pulse">{busy && i === messages.length - 1 ? 'Pensando…' : ''}</p>
                 )}
+                {m.tickets?.map((t) => (
+                  <TicketCard key={t.id} ticket={t} conversationId={conversationId} trello={trello} ocupado={busy} onSubido={marcarSubido} />
+                ))}
               </div>
             ))}
           </div>
