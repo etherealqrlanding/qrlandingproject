@@ -19,9 +19,11 @@
     "seed:menu-senor-tango": "tsx src/scripts/seed-menu-senor-tango.ts",
     "seed:menu-remaining": "tsx src/scripts/seed-menu-remaining-houses.ts",
     "send:test-emails": "tsx src/scripts/send-test-emails.ts",
+    "asistente:setup": "tsx src/scripts/asistente-setup.ts",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@supabase/supabase-js": "^2.105.4",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

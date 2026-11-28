@@ -14,6 +14,8 @@ src/routes/
   admin/*             panel interno (requireAdmin + requireRole)
   seller/*            portal del vendedor (requireSeller; equipo → requireTeamEnabled)
 src/repos/            acceso a datos (SQL a mano). orders.ts concentra la creación de órdenes
+src/assistant/        asistente IA del admin (Managed Agents): tools.ts (consultas de solo lectura),
+                      readOnly.ts (transacción READ ONLY), session.ts (turno + stream), assistantLogic.ts (puro)
 src/services/         lógica de negocio, integraciones y jobs
   *Logic.ts y otros puros (sin DB ni config, todos con tests en tests/):
     bookingTotalsLogic   totales de una reserva nueva (usado por checkout, portal y admin)
@@ -56,6 +58,7 @@ tests/                node:test (lógica pura de lib/)
 | Payway | respaldo de tarjeta, hoy solo en `mock` | `PAYWAY_MODE` |
 | Resend / SMTP | emails transaccionales (remitente `@tangoqr.net`: DKIM/SPF/DMARC ok, **sin MX**). El **email de admin y el reply-to se configuran en el panel** (Settings → Emails, setting `email_contacts`); las variables de entorno son solo respaldo (ver `emailContactsLogic.ts`). Reintenta fallas transitorias | `RESEND_API_KEY`, `SMTP_*`, `EMAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL`/`EMAIL_REPLY_TO` (respaldo) |
 | dolarapi.com | dólar oficial | — |
+| Anthropic (Claude Managed Agents) | asistente IA del panel (beta). Agente y entorno creados con `asistente:setup`; uno por entorno | `ANTHROPIC_API_KEY`, `ASSISTANT_AGENT_ID`, `ASSISTANT_ENVIRONMENT_ID` (opcionales: sin ellas el asistente no aparece); `ASSISTANT_GITHUB_TOKEN` + `ASSISTANT_REPO_BRANCH` para que lea el código |
 | Render | hosting de API y web, deploy desde GitHub (ver Entornos). MCP en solo lectura | — |
 
 En local, los webhooks necesitan un túnel público (ngrok, Cloudflare Tunnel u otro). Su URL va en

@@ -67,6 +67,7 @@ const CRITICOS = [
   'paymentTransitionLogic.ts', 'refundLogic.ts', 'orderIncrease.ts', 'orderReduction.ts', 'orderCommission.ts',
   'bookingWindowLogic.ts', 'operatingDayLogic.ts', 'emailRetry.ts', 'emailContactsLogic.ts', 'migrateLogic.ts',
   'bookingTotalsLogic.ts', 'commissionRule.ts', 'exchangeRateLogic.ts', 'webhookSignature.ts',
+  'assistantLogic.ts',
   'checkoutReturnLogic.ts',
 ];
 const cov = new Map([...tApi.cov, ...tWeb.cov]);

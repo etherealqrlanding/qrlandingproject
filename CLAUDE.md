@@ -6,6 +6,7 @@ guías, agencias…) reparten un QR con su código (`?ref=COD`) y cobran comisi�
 
 - Contexto de negocio (glosario, comisiones, estados, efectivo): @.claude/contexto/negocio.md
 - Mapa técnico (dónde está cada cosa, jobs, integraciones): @.claude/contexto/arquitectura.md
+- Manual funcional (qué ve y qué puede hacer cada usuario, área por área; lo usa el asistente IA): @.claude/contexto/funcional.md
 
 > El `README.md` está desactualizado (habla de Stripe y fases viejas). La fuente de verdad es este
 > archivo + `.claude/contexto/`.
@@ -48,6 +49,7 @@ Node **22** (`.node-version`); con nvm: `nvm use 22`. Postgres local: `npm run d
 | Dev | `npm run dev:api` (4000) · `npm run dev:web` (5173) |
 | Escenarios contra la base local | desde `api/`: `npx tsx scripts/escenarios/<nombre>.mts` |
 | Índice de solidez (todo lo anterior + audit) | `npm run solidez` (ver `/solidez`) |
+| Asistente IA: crear/actualizar el agente (tras cambiar `negocio.md` o sus herramientas) | `npm --workspace api run asistente:setup` |
 
 **Corré los checks de a uno, no en paralelo**: en máquinas de 8 GB el build del front + tsc + tests
 juntos hacen que el sistema mate el proceso (exit 137).
@@ -95,6 +97,10 @@ Definición de "terminado":
   riesgos y áreas críticas (`scripts/solidez/`). Cada auditoría los actualiza.
 - MCP de Render (plugin, por dev): solo lectura. Las herramientas que modifican están en el `deny`
   de `.claude/settings.json`. Sirve para seguir deploys, logs, eventos y métricas.
+- MCP de GitHub (por dev, `claude mcp add … -s user` con un token de permisos finos del repo):
+  issues y PRs (leer, crear, comentar). Mergear, escribir código directo en ramas (`push_files`,
+  `create_or_update_file`), borrar y correr workflows está en el `deny`: el código solo llega a
+  `develop`/`main` por `/subir`.
 - MCP de Supabase (por dev, `?read_only=true`). Hay dos conexiones:
   - `supabase`, a nivel cuenta: estado de los proyectos, advisors, tablas y logs. **Sin SQL**:
     `execute_sql` y todo lo que modifica está en el `deny`, para que ninguna fila de prod

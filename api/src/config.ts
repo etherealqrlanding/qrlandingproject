@@ -70,6 +70,25 @@ const schema = z.object({
   // se guarda como archivo .html en api/tmp-test-emails/ para revisar el diseño sin gastar
   // cuota de Resend/SMTP. Se ignora en producción.
   TEST_EMAIL_DRY_RUN: z.string().optional(),
+  // ── Asistente IA del admin (Claude Managed Agents). Todo opcional: sin estas variables la
+  // API arranca igual y el asistente responde "no configurado". El agente y el entorno se
+  // crean una sola vez con `npm --workspace api run asistente:setup`, que imprime sus IDs.
+  ANTHROPIC_API_KEY: z.string().min(20).optional(),
+  ASSISTANT_AGENT_ID: z.string().min(5).optional(),
+  ASSISTANT_ENVIRONMENT_ID: z.string().min(5).optional(),
+  // Tope de gasto por conversación (USD, lo hace cumplir la plataforma) y preguntas por admin por día.
+  ASSISTANT_SESSION_BUDGET_USD: z.coerce.number().positive().default(3),
+  ASSISTANT_DAILY_QUESTIONS: z.coerce.number().int().positive().default(60),
+  // Solo para la herramienta de estado del sistema (deploys y errores recientes). Se usa SOLO
+  // para lecturas: el código del asistente nunca llama a un endpoint de Render que modifique.
+  // Acceso del asistente al CÓDIGO (solo lectura): se monta el repo en cada conversación para que
+  // explique la funcionalidad real. Token fine-grained con SOLO "Contents: Read" de este repo; nunca
+  // entra al contenedor del agente (lo inyecta un proxy de Anthropic). Rama = la desplegada.
+  ASSISTANT_GITHUB_TOKEN: z.string().min(20).optional(),
+  ASSISTANT_REPO_URL: z.string().url().default('https://github.com/etherealqrlanding/qrlandingproject'),
+  ASSISTANT_REPO_BRANCH: z.string().min(1).default('develop'),
+  RENDER_API_KEY: z.string().min(10).optional(),
+  RENDER_API_SERVICE_ID: z.string().optional(),
 }).superRefine((data, ctx) => {
   // En producción, sin este secreto la verificación de firma del webhook de MP queda
   // deshabilitada para siempre y en silencio (ver checkout.ts) — mejor que el server

@@ -14,6 +14,7 @@ import { adminOrdersRouter } from './orders.js';
 import { adminSettingsRouter } from './settings.js';
 import { adminUsersRouter } from './adminUsers.js';
 import { adminHoldsRouter } from './holds.js';
+import { adminAssistantRouter } from './assistant.js';
 
 export const adminRouter = Router();
 
@@ -232,3 +233,4 @@ adminRouter.use('/orders', adminOrdersRouter);
 adminRouter.use('/settings', adminSettingsRouter);
 adminRouter.use('/admins', adminUsersRouter);
 adminRouter.use('/holds', adminHoldsRouter);
+adminRouter.use('/assistant', adminAssistantRouter);

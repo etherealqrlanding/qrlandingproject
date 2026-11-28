@@ -152,6 +152,31 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 - ⚠️ La migración `067_backfill_child_price_placeholder` cargó **precios de menor FAKE** (50 % del
   precio de adulto). Hay que revisarlos casa por casa en el admin.
 
+## Asistente IA del admin (fase 1, solo lectura)
+
+- Chat con botón flotante en el panel, **solo para `super_admin` y `admin`**. Corre en Claude Managed
+  Agents (Anthropic corre el loop; las consultas las ejecuta NUESTRA API).
+- **Solo lectura de verdad:** cada consulta corre en una transacción `READ ONLY` con timeout de 5 s
+  (`assistant/readOnly.ts`): Postgres rechaza cualquier escritura, diga lo que diga el modelo. No
+  reintegra, no modifica órdenes ni precios: si le piden una acción, explica cómo hacerla en el panel.
+- Herramientas armadas, no SQL libre (`assistant/tools.ts`): resumen del negocio, buscar órdenes,
+  detalle de una orden con su historial, cupos de una fecha, situación de un recomendador, eventos a
+  revisar y estado del sistema. Los datos que devuelven salen sin secretos (`sanitizePayload`).
+- **Lee el código real (solo lectura):** si hay `ASSISTANT_GITHUB_TOKEN`, cada conversación monta el repo
+  en la rama desplegada (`ASSISTANT_REPO_BRANCH`: `develop` en develop, `main` en prod). El agente tiene
+  solo leer, buscar archivos y buscar texto: sin bash, sin editar, sin web. El token lo inyecta un
+  proxy de Anthropic y nunca entra al contenedor. Explica la funcionalidad en términos de negocio,
+  nunca pega código, y avisa si el código y este archivo no coinciden. Token: fine-grained con SOLO
+  "Contents: Read" de este repo.
+- Su conocimiento es `funcional.md` (fuente principal) + ESTE archivo: el prompt se arma con los dos y los riesgos abiertos al correr
+  `npm --workspace api run asistente:setup`. **Si cambia este archivo, hay que volver a correrlo** en
+  develop y en prod (cada uno con su key y sus IDs) para que el asistente lo sepa.
+- Límites: tope de gasto por conversación (`ASSISTANT_SESSION_BUDGET_USD`, default USD 3, lo hace
+  cumplir la plataforma) y preguntas por admin por día (`ASSISTANT_DAILY_QUESTIONS`, default 60).
+  Cada pregunta y cada consulta queda en `assistant_log` (migr. 072).
+- Fase 2 (pendiente): investigar un bug reportado por el admin y crear un issue en GitHub con el
+  análisis funcional, con confirmación. Fase 3: acciones propuestas que el admin confirma.
+
 ## Glosario rápido
 
 - **Neto**: lo que la casa o la plataforma se queda. En efectivo es lo que el vendedor nos rinde.

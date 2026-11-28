@@ -65,7 +65,20 @@
       "mcp__supabase__rebase_branch",
       "mcp__supabase__update_storage_config",
       "mcp__supabase__submit_feedback",
-      "mcp__supabase__delete_feedback"
+      "mcp__supabase__delete_feedback",
+      "mcp__github__merge_pull_request",
+      "mcp__github__push_files",
+      "mcp__github__create_or_update_file",
+      "mcp__github__delete_file",
+      "mcp__github__delete_branch",
+      "mcp__github__update_pull_request_branch",
+      "mcp__github__create_repository",
+      "mcp__github__fork_repository",
+      "mcp__github__run_workflow",
+      "mcp__github__rerun_workflow_run",
+      "mcp__github__rerun_failed_jobs",
+      "mcp__github__cancel_workflow_run",
+      "mcp__github__delete_workflow_run_logs"
     ]
   },
   "hooks": {

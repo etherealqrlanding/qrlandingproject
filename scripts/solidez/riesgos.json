@@ -270,8 +270,8 @@
       "severidad": "alta",
       "estado": "abierto",
       "area": "seguridad",
-      "descripcion": "Claves de Supabase (secreta de prod y token de cuenta) y de Render compartidas en una sesión de chat y guardadas en un archivo local sin cifrar",
-      "accion": "Rotar las claves de Supabase y Render que se compartieron y borrar el archivo local donde quedaron"
+      "descripcion": "Claves de Supabase (secreta de prod y token de cuenta), de Render y de Anthropic compartidas en una sesión de chat, y todas (más el token de GitHub) guardadas en un archivo local sin cifrar",
+      "accion": "Rotar las claves de Supabase, Render y Anthropic que se compartieron, pasar todas a un gestor de contraseñas y borrar el archivo local"
     },
     {
       "id": "precios-menores-placeholder",
@@ -352,6 +352,30 @@
       "area": "seguridad",
       "descripcion": "Supabase Auth sin protección de contraseñas filtradas",
       "accion": "Activarla en el dashboard"
+    },
+    {
+      "id": "asistente-historial-pii",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "asistente",
+      "descripcion": "Las conversaciones del asistente del admin (con datos de clientes que devuelven sus consultas) quedan guardadas en Anthropic sin una limpieza automática",
+      "accion": "Definir cuántos días se guardan y borrar las sesiones viejas automáticamente"
+    },
+    {
+      "id": "asistente-sin-evals",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "asistente",
+      "descripcion": "No hay un set de preguntas con respuestas esperadas para medir si el asistente responde bien después de cada cambio",
+      "accion": "Armar un set de preguntas típicas del admin con sus respuestas correctas y correrlo en cada release"
+    },
+    {
+      "id": "asistente-token-github-amplio",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "asistente",
+      "descripcion": "En local y en develop (Render) el asistente lee el código con el mismo token de GitHub que usa Claude Code, que tiene permisos de escritura. El agente no puede escribir (no tiene herramientas ni ve el token), pero el permiso es más amplio que lo necesario",
+      "accion": "Crear un token fine-grained SOLO con Contents: Read para el asistente y usar ese en develop y prod"
     }
   ]
 }

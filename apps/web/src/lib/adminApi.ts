@@ -1082,3 +1082,62 @@ export const adminApi = {
       }),
   },
 };
+
+// ─── Asistente IA del panel (fase 1: solo lectura) ─────────────────────────
+export type AssistantStreamEvent =
+  | { type: 'conversation'; id: string }
+  | { type: 'delta'; id: string; text: string }
+  | { type: 'message'; id: string; text: string }
+  | { type: 'tool'; name: string }
+  | { type: 'done' }
+  | { type: 'error'; message: string };
+
+export interface AssistantConversationMessage { role: 'user' | 'assistant'; text: string; tools?: string[] }
+
+/** Mensajes de una conversación guardada (se leen de la sesión del agente: no gastan tokens). */
+export async function assistantConversationMessages(id: string): Promise<AssistantConversationMessage[]> {
+  return request<AssistantConversationMessage[]>(`/api/admin/assistant/conversations/${encodeURIComponent(id)}/messages`);
+}
+
+export async function assistantStatus(): Promise<{ configured: boolean }> {
+  return request<{ configured: boolean }>('/api/admin/assistant/status');
+}
+
+/**
+ * Manda una pregunta y va llamando a onEvent con lo que llega por SSE (texto en vivo, herramientas
+ * que consultó, fin). Se usa fetch y no EventSource porque hace falta el header Authorization.
+ */
+export async function streamAssistantChat(
+  body: { message: string; conversation_id?: string },
+  onEvent: (ev: AssistantStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const token = await getValidToken();
+  const res = await fetch(`${API_URL}/api/admin/assistant/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    let message = `Error ${res.status}`;
+    try { message = (await res.json())?.error ?? message; } catch { /* sin cuerpo */ }
+    throw new AdminApiError(res.status, message);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let sep: number;
+    while ((sep = buffer.indexOf('\n\n')) >= 0) {
+      const chunk = buffer.slice(0, sep);
+      buffer = buffer.slice(sep + 2);
+      const data = chunk.split('\n').filter((l) => l.startsWith('data: ')).map((l) => l.slice(6)).join('');
+      if (!data) continue; // heartbeat
+      try { onEvent(JSON.parse(data) as AssistantStreamEvent); } catch { /* fragmento inválido */ }
+    }
+  }
+}

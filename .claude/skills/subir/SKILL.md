@@ -134,6 +134,17 @@ Después, seguí el deploy de prod igual que en 5b: `ethereal-api` (`srv-d88538l
 Si falla, la versión anterior sigue sirviendo. Reportá el error y **no** intentes arreglarlo con
 otro push sin hablar con el dev.
 
+## 6b. Asistente IA: actualizar el agente si cambió su conocimiento
+
+Si el diff cambia cómo funciona un área (pantallas, reglas, mensajes), actualizá su sección de
+`.claude/contexto/funcional.md` en el mismo commit: es lo que el asistente le explica al admin.
+
+Si el diff toca `.claude/contexto/negocio.md`, `.claude/contexto/funcional.md`, `api/src/assistant/tools.ts` o
+`api/src/assistant/assistantLogic.ts`, el agente de Managed Agents NO se actualiza solo con el deploy:
+su prompt y sus herramientas se suben con `npm --workspace api run asistente:setup` (una vez por
+entorno, con la key y los IDs de ese entorno). Recordáselo al dev en el cierre; si querés correrlo
+vos, pedile el OK.
+
 ## 7. Cierre
 
 Reportá:

@@ -108,6 +108,12 @@
       "nombre": "Autenticación y roles (admin, vendedor, PIN del equipo)",
       "peso": 2,
       "prueba": "escenario:auth-equipo"
+    },
+    {
+      "id": "asistente-solo-lectura",
+      "nombre": "Asistente del admin: solo lectura real, herramientas y datos sin secretos",
+      "peso": 2,
+      "prueba": "escenario:asistente"
     }
   ]
 }
