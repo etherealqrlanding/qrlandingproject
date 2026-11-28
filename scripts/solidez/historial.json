@@ -1,0 +1,56 @@
+[
+  {
+    "fecha": "2026-11-28T02:15:56.477Z",
+    "commit": "e0ba032+cambios",
+    "total": 81.6,
+    "dimensiones": {
+      "checks": 15,
+      "cobertura": 14,
+      "areas": 12.6,
+      "escenarios": 15,
+      "riesgos": 19.9,
+      "higiene": 5
+    },
+    "tests": {
+      "api": 62,
+      "web": 23
+    },
+    "riesgos_abiertos": 12
+  },
+  {
+    "fecha": "2026-11-28T02:26:26.745Z",
+    "commit": "e0ba032+cambios",
+    "total": 89.9,
+    "dimensiones": {
+      "checks": 15,
+      "cobertura": 14.7,
+      "areas": 19.5,
+      "escenarios": 15,
+      "riesgos": 20.7,
+      "higiene": 5
+    },
+    "tests": {
+      "api": 109,
+      "web": 23
+    },
+    "riesgos_abiertos": 10
+  },
+  {
+    "fecha": "2026-11-28T02:33:23.563Z",
+    "commit": "e0ba032+cambios",
+    "total": 89.9,
+    "dimensiones": {
+      "checks": 15,
+      "cobertura": 14.7,
+      "areas": 19.5,
+      "escenarios": 15,
+      "riesgos": 20.7,
+      "higiene": 5
+    },
+    "tests": {
+      "api": 109,
+      "web": 23
+    },
+    "riesgos_abiertos": 10
+  }
+]

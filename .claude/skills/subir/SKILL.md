@@ -32,16 +32,24 @@ git rev-list --left-right --count origin/main...origin/develop   # tiene que dar
   compartidas.
 - Si estás en una `feature/*`, hacé `git log origin/develop..HEAD` para ver qué commits trae.
 
-## 2. Checks (de a uno, nunca en paralelo: la Mac tiene 8 GB)
+## 2. Checks + índice de solidez (de a uno: la Mac tiene 8 GB)
 
 ```bash
-cd api && npx tsc -p tsconfig.json --noEmit
-npm --workspace api test
-cd apps/web && npx tsc -b --noEmit
-npm --workspace apps/web test
+npm run solidez
 ```
 
-Si alguno falla, frená y mostrá la salida tal cual. No se sube nada con checks en rojo.
+Corre, de a uno, los 4 checks (typecheck y tests de API y web), los escenarios contra la base local
+y `npm audit`. Calcula el índice y guarda la medición en `scripts/solidez/historial.json`. Ese
+archivo **va en el mismo commit**: así cada subida queda con su número.
+
+- Si sale con error (un check o un escenario en rojo), frená y mostrá la salida tal cual. No se
+  sube nada en rojo.
+- Si el índice **bajó** respecto de la medición anterior, decilo en el resumen y explicá por qué
+  (por ejemplo, un riesgo nuevo registrado). Bajar no bloquea; subir en rojo sí.
+- Sin base local los escenarios cuentan 0 y el script lo avisa: decíselo al dev.
+- Si no hace falta guardar la medición (p. ej. un cambio solo de docs), alcanza con los 4 checks
+  sueltos: `cd api && npx tsc -p tsconfig.json --noEmit`, `npm --workspace api test`,
+  `cd apps/web && npx tsc -b --noEmit`, `npm --workspace apps/web test`.
 
 ## 3. Revisión del diff
 
@@ -65,7 +73,8 @@ Mostrale al dev:
 | Rama origen → destino | p. ej. `feature/x → develop` |
 | Archivos | lista corta, separando código / config / docs |
 | Mensaje(s) de commit | en español, estilo `feat(pagos): …` / `fix: …` / `chore(agente): …` |
-| Checks | los 4 con su resultado |
+| Checks | los 4 con su resultado, más los escenarios |
+| Índice de solidez | el total y la diferencia con la medición anterior |
 | Migraciones | sí/no, cuáles |
 | Variables de entorno nuevas | sí/no, cuáles, y si hay que cargarlas en Render |
 | Riesgos | lo que podría romper en prod, en lenguaje de negocio |

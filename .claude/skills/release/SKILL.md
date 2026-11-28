@@ -9,16 +9,15 @@ disable-model-invocation: true
 Render despliega desde GitHub, así que **lo que se mergea a la rama de deploy sale a producción**.
 Esta skill solo prepara: commit, push y PR se hacen con confirmación del dev.
 
-## 1. Checks (de a uno, en este orden)
+## 1. Checks + índice de solidez
 
 ```bash
-cd api && npx tsc -p tsconfig.json --noEmit
-npm --workspace api test
-cd apps/web && npx tsc -b --noEmit
-npm --workspace apps/web test
+npm run solidez
 ```
 
-Si alguno falla, frená y reportá la salida tal cual. No sigas con el PR.
+Corre de a uno los 4 checks, los escenarios contra la base local y `npm audit`, y guarda la
+medición (ver `/solidez`). Si sale con error, frená y reportá la salida tal cual. No sigas con el PR.
+Incluí el índice (y la diferencia con el anterior) en la descripción del PR.
 
 ## 2. Revisión del diff
 
@@ -36,6 +35,7 @@ Si alguno falla, frená y reportá la salida tal cual. No sigas con el PR.
 - Que no haya `console.log` de datos sensibles: tokens, emails de clientes o PINs.
 - Que no queden archivos de `api/tmp-test-emails/`, `.env` ni `dist/`.
 - Si cambió una regla de negocio, que `.claude/contexto/negocio.md` esté actualizado.
+- Si se encontró o se cerró un riesgo, que `scripts/solidez/riesgos.json` esté actualizado.
 
 ## 3. PR
 

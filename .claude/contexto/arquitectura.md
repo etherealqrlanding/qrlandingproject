@@ -15,15 +15,26 @@ src/routes/
   seller/*            portal del vendedor (requireSeller; equipo → requireTeamEnabled)
 src/repos/            acceso a datos (SQL a mano). orders.ts concentra la creación de órdenes
 src/services/         lógica de negocio, integraciones y jobs
-  commission.ts       % efectivo de comisión        orderCommission.ts  recálculo efectivo (puro)
-  paymentMethodsLogic.ts  interruptores (puro, en feature/medios-de-pago-globales)  mercadopago.ts / nautt.ts / payway.ts
+  *Logic.ts y otros puros (sin DB ni config, todos con tests en tests/):
+    bookingTotalsLogic   totales de una reserva nueva (usado por checkout, portal y admin)
+    commissionRule       % de comisión        orderCommission   neto en efectivo al modificar
+    exchangeRateLogic    dólar con/sin markup paymentTransitionLogic  qué evento cambia una orden
+    refundLogic          plan e idempotencia  orderIncrease / orderReduction  ampliar y reducir
+    webhookSignature     firmas MP y Nautt    operatingDayLogic / bookingWindowLogic  fechas vendibles
+    emailRetry / emailContactsLogic           paymentMethodsLogic (solo en feature/medios-de-pago-globales)
+  commission.ts       lee la base y aplica commissionRule    mercadopago.ts / nautt.ts / payway.ts
   email.ts            Resend o SMTP + modo test     voucherPdf.ts  PDF con pdfkit
   expire*/autoArchive*/exchangeRateSync  jobs con setInterval dentro del mismo proceso
   sseNotifier.ts      notificaciones en vivo a admin y vendedores (SSE, token por query)
 migrations/NNN_*.sql  aplicadas en orden alfabético por src/migrate.ts y registradas en schema_migrations
 src/scripts/          imports y seeds puntuales de casas y menús, bootstrap de admin, emails de prueba
-tests/*.test.ts       node:test vía tsx
+tests/*.test.ts       node:test vía tsx (lógica pura)
+scripts/escenarios/   escenarios de integración contra la base LOCAL (pagos, modificaciones,
+                      cupos-liquidaciones, barridos, auth-equipo): crean y borran sus datos
 ```
+
+Raíz: `scripts/solidez.mjs` + `scripts/solidez/` (índice de solidez 0–100, registros de riesgos y
+áreas críticas, historial por commit). Ver `/solidez`.
 
 ## Web (`apps/web/`) — React 18 + Vite + Tailwind + react-i18next
 
@@ -68,9 +79,9 @@ misma organización que prod, con las migraciones, el catálogo del repo
 (`sembrar-develop.sh imagenes` → `copy-images-from-prod.ts`, no toca la base de prod) y un super_admin, y se apuntaron a él las 6 variables de Supabase
 de los dos servicios de develop. Develop y prod **nunca** compartieron base.
 
-⚠️ **`MP_ACCESS_TOKEN` de develop NO es de prueba** (no empieza con `TEST-`): develop puede
-cobrar tarjetas de verdad. Hay que reemplazarlo por credenciales de prueba de Mercado Pago
-(token, public key y webhook secret).
+⚠️ **`MP_ACCESS_TOKEN` de develop es el de producción (APP_USR), a propósito**: por decisión de Agus
+(2026-11-28) en develop se prueba con tarjetas reales. Montos chicos y reintegrar después. Los cobros
+de develop son plata real y aparecen en la cuenta de MP de prod.
 
 - Los 4 servicios tienen **auto-deploy en cada commit** de su rama. Un push a `main` es un deploy a prod.
 - Build de la API: `npm install --include=dev && npm run build:api`. Build de la web: `npm install && npm run build:web`.
@@ -92,6 +103,9 @@ cobrar tarjetas de verdad. Hay que reemplazarlo por credenciales de prueba de Me
 
 ## Trampas conocidas
 
+- **El typecheck no valida SQL.** Una columna mal escrita o un `FILTER` roto recién falla al
+  ejecutarse. Si cambiaste una consulta, corré el escenario que la ejecuta (`api/scripts/escenarios/`)
+  o la consulta misma contra la base local antes de subir.
 - **Plan free: la API de prod se duerme.** Los jobs corren con `setInterval` dentro del proceso
   web, así que dormida no caduca órdenes en efectivo (24 h), no purga holds ni sincroniza el dólar.
   Medido: 18 arranques en frío en 7 días (21–27/11/2026), con huecos de hasta ~12 h. El primer

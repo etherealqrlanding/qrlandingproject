@@ -46,12 +46,18 @@ Node **22** (`.node-version`); con nvm: `nvm use 22`. Postgres local: `npm run d
 | Tests API / web | `npm --workspace api test` · `npm --workspace apps/web test` |
 | Migrar / seed local | `npm run db:migrate` · `npm run db:seed` |
 | Dev | `npm run dev:api` (4000) · `npm run dev:web` (5173) |
+| Escenarios contra la base local | desde `api/`: `npx tsx scripts/escenarios/<nombre>.mts` |
+| Índice de solidez (todo lo anterior + audit) | `npm run solidez` (ver `/solidez`) |
 
 **Corré los checks de a uno, no en paralelo**: en máquinas de 8 GB el build del front + tsc + tests
 juntos hacen que el sistema mate el proceso (exit 137).
 
-Definición de "terminado": typecheck de API y web en 0 y tests en verde. Si tocaste lógica pura
-(pagos, comisiones, precios), agregá o ajustá un test en `api/tests/` o `apps/web/tests/`.
+Definición de "terminado":
+- Typecheck de API y web en 0 y tests en verde.
+- Si tocaste lógica de pagos, comisiones, precios o cupos: un test en `api/tests/` o
+  `apps/web/tests/`. Si además cambiaste SQL, corré el escenario que corresponda
+  (`api/scripts/escenarios/`): el typecheck no valida SQL.
+- Si encontraste o cerraste un riesgo, actualizá `scripts/solidez/riesgos.json`.
 
 ## Convenciones
 
@@ -59,8 +65,11 @@ Definición de "terminado": typecheck de API y web en 0 y tests en verde. Si toc
   Commits estilo `feat(pagos): …`, `fix: …`.
 - Comentarios que explican el **porqué** de negocio (el repo ya lo hace así; mantenerlo).
 - Validación de input con `zod`; SQL parametrizado con `pg` (`$1, $2`), nunca interpolado.
-- Lógica de negocio testeable va en funciones puras sin DB (patrón `migrateLogic.ts`,
-  `orderCommission.ts`) y se testea con `node:test` vía `tsx --test`.
+- Lógica de negocio testeable va en funciones puras sin DB ni config, en un `*Logic.ts` (patrón
+  `bookingTotalsLogic.ts`, `paymentTransitionLogic.ts`), y se testea con `node:test` vía
+  `tsx --test`. El archivo que toca la base solo lee y escribe; la regla vive en el módulo puro.
+- Pruebas contra la base: escenarios en `api/scripts/escenarios/*.mts`. Crean y borran sus propios
+  datos, se niegan si `DATABASE_URL` no es localhost y terminan con `N OK, M fallas`.
 - Cambios de esquema: siempre migración nueva (skill `/nueva-migracion`), nunca editar una aplicada.
 - Textos visibles en la landing pública pasan por i18n (`apps/web/src/i18n`).
 
@@ -82,6 +91,8 @@ Definición de "terminado": typecheck de API y web en 0 y tests en verde. Si toc
 - `/release`: verificación final y armado del PR (para cuando se pase a PRs).
 - `/subir`: commit y push con checks y doble confirmación (`develop` → `main`/prod).
 - `/migrar-prod`: estado de migraciones en Supabase develop/prod y aplicación a mano en casos especiales.
+- `/solidez`: índice de solidez 0–100 (`npm run solidez`), con su historial y los registros de
+  riesgos y áreas críticas (`scripts/solidez/`). Cada auditoría los actualiza.
 - MCP de Render (plugin, por dev): solo lectura. Las herramientas que modifican están en el `deny`
   de `.claude/settings.json`. Sirve para seguir deploys, logs, eventos y métricas.
 - MCP de Supabase (por dev, `?read_only=true`). Hay dos conexiones:
