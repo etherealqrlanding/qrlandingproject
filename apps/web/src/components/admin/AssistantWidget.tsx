@@ -202,11 +202,11 @@ function AssistantMenu({ grupos, onElegir }: Readonly<{ grupos: MenuGroup[]; onE
 // El personaje de Claude en su naranja, dibujado en píxeles para el encabezado.
 const NARANJA_CLAUDE = '#D97757';
 
-function RobotClaude({ className }: Readonly<{ className?: string }>) {
+function RobotClaude({ className, cuerpo = NARANJA_CLAUDE, ojos = '#14100e' }: Readonly<{ className?: string; cuerpo?: string; ojos?: string }>) {
   return (
     <svg viewBox="0 0 18 14" className={className} shapeRendering="crispEdges" aria-hidden="true">
-      <path fill={NARANJA_CLAUDE} d="M3 0h12v4h3v4h-3v3h-1v3h-1v-3h-1v3h-1v-3H7v3H6v-3H5v3H4v-3H3V8H0V4h3z" />
-      <path fill="#14100e" d="M5 3h1v3H5zM12 3h1v3h-1z" />
+      <path fill={cuerpo} d="M3 0h12v4h3v4h-3v3h-1v3h-1v-3h-1v3h-1v-3H7v3H6v-3H5v3H4v-3H3V8H0V4h3z" />
+      <path fill={ojos} d="M5 3h1v3H5zM12 3h1v3h-1z" />
     </svg>
   );
 }
@@ -325,13 +325,16 @@ export default function AssistantWidget({ role }: { role: string }) {
   return (
     <AlNavegar.Provider value={() => setOpen(false)}>
       {!open && (
+        // z-30: por debajo de la barra inferior (z-40), para que su menú "Más" lo tape.
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-40 rounded-full bg-gold text-ink shadow-lg px-4 py-3 text-sm font-semibold hover:opacity-90"
+          className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-30 flex items-center gap-2 rounded-full bg-gold py-2.5 pl-3.5 pr-4 text-sm font-semibold text-ink shadow-lg hover:opacity-90"
           aria-label="Abrir el asistente"
         >
-          ✦ Asistente
+          {/* Sobre el amarillo, el robot va oscuro y con los ojos del color del botón. */}
+          <RobotClaude className="h-5 w-[26px] shrink-0" cuerpo="currentColor" ojos="#c8a85a" />
+          Asistente
         </button>
       )}
       {open && (
@@ -350,9 +353,19 @@ export default function AssistantWidget({ role }: { role: string }) {
                 </p>
               </div>
             </div>
-            <div className="flex gap-2">
-              <button type="button" onClick={nueva} className="text-xs text-gold-soft hover:text-gold">Nueva</button>
-              <button type="button" onClick={() => setOpen(false)} className="text-cream/60 hover:text-cream" aria-label="Cerrar">✕</button>
+            <div className="flex shrink-0 items-center">
+              <button type="button" onClick={nueva}
+                className="rounded-lg border border-gold/30 px-3 py-2 text-xs font-semibold text-gold-soft hover:bg-gold/10 hover:text-gold">
+                Nueva
+              </button>
+              {/* Separado de "Nueva" con una línea y bien grande: cerrar no tiene que empezar otra charla por error. */}
+              <span className="mx-3 h-8 w-px bg-gold/15 md:mx-4" aria-hidden="true" />
+              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" title="Cerrar (la conversación se guarda)"
+                className="-mr-1 flex h-11 w-11 items-center justify-center rounded-full bg-cream/10 text-cream hover:bg-cream/20">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
             </div>
           </div>
 
