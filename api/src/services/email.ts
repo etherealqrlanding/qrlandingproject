@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { ORDER_LINK_EXPIRY_HOURS } from './paymentWindows.js';
 import nodemailer from 'nodemailer';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -622,7 +623,9 @@ export async function sendPaymentLinkEmail(orderId: number, initPoint: string): 
     <a href="${initPoint}" style="display:inline-block;background:${payColor};color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:700;font-size:15px">Pagar con ${payLabel}</a>
   </div>
   ${reservationCard(orderData, { showContact: true })}
-  <p style="font-size:13px;color:rgba(245,239,230,0.6)">El lugar queda reservado hasta que completes el pago; si no lo hacés a tiempo, la reserva caduca. Si necesitás que te reenviemos este link, escribinos por WhatsApp con tu número de referencia.</p>
+  <p style="font-size:13px;color:rgba(245,239,230,0.6)">El lugar queda reservado hasta que completes el pago; si no lo hacés a tiempo, la reserva caduca. ${isPix
+    ? 'El código QR dura unos 30 minutos: si vence, podés generar otro desde el mismo botón.'
+    : `El link vence en ${ORDER_LINK_EXPIRY_HOURS} horas.`} Si necesitás que te reenviemos este link, escribinos por WhatsApp con tu número de referencia.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
@@ -644,15 +647,15 @@ export async function sendCriticalPaymentAlert(input: {
     return;
   }
   const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;font-size:14px;color:#111">
-  <h2 style="color:#b91c1c">⚠️ Pago aprobado que requiere revisión manual</h2>
+  <h2 style="color:#b91c1c">⚠️ Un pago requiere revisión manual</h2>
   <p>${escapeHtml(input.reason)}</p>
   <table cellpadding="6" style="border-collapse:collapse">
     <tr><td><b>Medio</b></td><td>${escapeHtml(input.gateway)}</td></tr>
     <tr><td><b>Referencia (orden/hold)</b></td><td>${escapeHtml(input.reference)}</td></tr>
     <tr><td><b>ID de pago</b></td><td>${escapeHtml(input.paymentId ?? '—')}</td></tr>
   </table>
-  <p><b>Qué hacer:</b> buscá la referencia en el admin, verificá el cupo real de esa fecha y decidí si se
-  confirma la reserva o se reintegra el pago. El cliente ya pagó.</p>
+  <p><b>Qué hacer:</b> buscá la referencia en el admin y en el panel del medio de pago, y resolvé según
+  el motivo de arriba.</p>
 </body></html>`;
   await send(adminEmail(), `[URGENTE] Pago a reconciliar — ${input.gateway} ${input.reference}`, html, 'ADMIN');
 }

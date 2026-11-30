@@ -106,7 +106,13 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   confirma en **24 h**, pasa a `expired` ("Caducada"). Lo hace un barrido cada 15 min
   (`expireOrders.ts`).
 - Las órdenes MP y PIX abandonadas también caducan, pero **antes se re-consulta el estado real del
-  pago**. Nunca se caduca un pago legítimo.
+  pago**. Nunca se caduca un pago legítimo (uno en revisión retiene la orden; solo rechazos, no).
+- El **link de tarjeta** del portal y del panel vence a las 3 h, igual que la reserva
+  (`paymentWindows.ts`). Un intento rechazado la deja **pendiente y con su cupo**: se puede reintentar.
+- Si el dinero se devuelve **desde el proveedor** (contracargo o reintegro hecho en su panel), la
+  reserva se anula, sale alerta al admin, se avisa al vendedor y una comisión ya liquidada queda
+  registrada para descontarla.
+- Una reserva temporal con un pago **en revisión** no se borra hasta 72 h.
 - El cupo se congela durante el checkout con `checkout_holds`, que se reconcilian y purgan
   (`expireHolds.ts`).
 - **Cupo ocupado** = pax de órdenes `paid`/`pending` + ampliaciones `pending` + holds vigentes

@@ -18,16 +18,20 @@ const PIX_HOLD_PURGE_GRACE_HOURS = 1;
  */
 export async function syncExpiringHolds(): Promise<void> {
   const candidates = await listExpiredHoldsForSync();
+  // Con un pago en revisión (o sin poder consultarlo) no se borra la reserva temporal: si se
+  // aprueba después, hace falta para crear la orden.
+  const keep: string[] = [];
   for (const h of candidates) {
     try {
       if (h.payment_method === 'pix') await syncOrderWithNautt(h.id);
-      else await syncOrderWithMp(h.id);
+      else if ((await syncOrderWithMp(h.id)).inProgress) keep.push(h.id);
     } catch (e) {
+      keep.push(h.id);
       console.error('[expireHolds] sync falló para hold', h.id, e);
     }
   }
 
-  const purged = await purgeStaleHolds(MP_HOLD_PURGE_GRACE_HOURS, PIX_HOLD_PURGE_GRACE_HOURS);
+  const purged = await purgeStaleHolds(MP_HOLD_PURGE_GRACE_HOURS, PIX_HOLD_PURGE_GRACE_HOURS, keep);
   for (const h of purged) {
     await logPaymentEvent(null, 'hold_purged', h.id, { payment_method: h.payment_method }).catch(() => {});
   }

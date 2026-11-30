@@ -400,6 +400,76 @@
       "area": "asistente",
       "descripcion": "En local, develop y producción (Render) el asistente lee el código con el mismo token de GitHub que usa Claude Code, que tiene permisos de escritura. El agente no puede escribir (no tiene herramientas ni ve el token), pero el permiso es más amplio que lo necesario",
       "accion": "Crear un token fine-grained SOLO con Contents: Read para el asistente y reemplazarlo en develop, prod y el archivo compartido"
+    },
+    {
+      "id": "alerta-falsa-por-avisos-simultaneos",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Webhook y pantalla de éxito a la vez: alerta URGENTE falsa de pago sin reserva (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "pix-portal-sin-regenerar-qr",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "El QR vencido de una reserva PIX del portal/panel no se podía regenerar (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "link-tarjeta-sin-vencimiento",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "El link de tarjeta del portal/panel no vencía y la reserva sí: se podía pagar sin reserva (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "rechazo-suelta-cupo-y-sobreventa",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Un rechazo en un link del portal/panel liberaba el cupo y el reintento aprobado no lo revisaba (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "pix-pendiente-no-caduca",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Consultar el estado de una orden PIX o MP pendiente la excluía de la caducidad: retenía cupo para siempre (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "texto-checkout-acepta-efectivo",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "El checkout decía que se aceptaba efectivo y transferencia con tarjeta (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "cobro-fallido-deja-cupo-tomado",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Si fallaba crear el cobro quedaba una orden o ampliación pendiente reteniendo cupo (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "devolucion-desde-proveedor-sin-aviso",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Contracargo o reintegro hecho en el proveedor sin alerta ni aviso al vendedor (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "pago-en-revision-purgado",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Un pago en revisión por horas perdía la reserva temporal (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "pix-caducada-sigue-esperando",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "La pantalla de PIX de una reserva caducada seguía esperando el pago (arreglado en fix/pagos-tanda1, falta subir)"
     }
   ]
 }

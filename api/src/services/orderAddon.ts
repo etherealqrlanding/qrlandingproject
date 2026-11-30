@@ -2,7 +2,7 @@ import { pool } from '../db.js';
 import { config } from '../config.js';
 import { createPreference } from './mercadopago.js';
 import { computeOrderIncrease, type OrderIncreaseSnapshot } from './orderIncrease.js';
-import { createOrderAddon, setAddonPreferenceId, assertNoPendingAddon, PendingAddonError, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
+import { createOrderAddon, setAddonPreferenceId, cancelAddon, assertNoPendingAddon, PendingAddonError, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
 import { logPaymentEvent, applyFreeOrderChange } from '../repos/orders.js';
 
 export type AddonLinkResult =
@@ -196,31 +196,39 @@ export async function createAddonForOrder(params: {
 
   // Link de MP por la DIFERENCIA (charge_ars). external_reference = public_id del addon,
   // así el webhook lo reconoce y lo aplica a la orden correcta.
-  const pref = await createPreference({
-    orderPublicId: addon.public_id,
-    title: `Ampliación (${calc.extraAdults + calc.extraChildren} pax) — ${row.option_name}`,
-    totalArs: calc.chargeArs,
-    quantityAdults: Math.max(1, calc.extraAdults),
-    quantityChildren: calc.extraChildren,
-    customer: {
-      name: row.customer_name,
-      email: row.customer_email,
-      phone: row.customer_phone ?? undefined,
-    },
-    metadata: {
-      order_id: String(row.order_id),
-      seller_ref: row.seller_code,
-      option_id: row.option_id,
-      product_slug: row.product_slug,
-      service_date: row.service_date,
-    },
-    webOrigin: config.WEB_ORIGIN,
-    // Sin vencimiento, el link se podía pagar después de que la ampliación caducara y
-    // liberara el cupo: el cliente pagaba y el pax nunca se sumaba.
-    expiresInMinutes: ADDON_LINK_EXPIRY_HOURS * 60,
-  });
-
-  await setAddonPreferenceId(addon.id, pref.id, pref.init_point);
+  let pref: Awaited<ReturnType<typeof createPreference>>;
+  try {
+    pref = await createPreference({
+      orderPublicId: addon.public_id,
+      title: `Ampliación (${calc.extraAdults + calc.extraChildren} pax) — ${row.option_name}`,
+      totalArs: calc.chargeArs,
+      quantityAdults: Math.max(1, calc.extraAdults),
+      quantityChildren: calc.extraChildren,
+      customer: {
+        name: row.customer_name,
+        email: row.customer_email,
+        phone: row.customer_phone ?? undefined,
+      },
+      metadata: {
+        order_id: String(row.order_id),
+        seller_ref: row.seller_code,
+        option_id: row.option_id,
+        product_slug: row.product_slug,
+        service_date: row.service_date,
+      },
+      webOrigin: config.WEB_ORIGIN,
+      // Sin vencimiento, el link se podía pagar después de que la ampliación caducara y
+      // liberara el cupo: el cliente pagaba y el pax nunca se sumaba.
+      expiresInMinutes: ADDON_LINK_EXPIRY_HOURS * 60,
+    });
+    await setAddonPreferenceId(addon.id, pref.id, pref.init_point);
+  } catch (err) {
+    // Sin link no hay nada que cobrar: se cancela para no dejar la reserva trabada (no se puede
+    // volver a modificar con una ampliación pendiente) ni el cupo tomado.
+    await cancelAddon(addon.public_id);
+    await logPaymentEvent(row.order_id, 'addon_charge_creation_failed', null, { message: (err as Error).message }).catch(() => {});
+    return { ok: false, httpStatus: 502, error: 'No se pudo generar el link de pago de la ampliación. Probá de nuevo en un momento.' };
+  }
 
   return {
     ok: true,

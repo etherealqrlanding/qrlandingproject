@@ -48,7 +48,11 @@ try {
   const aSincronizar = (await listExpiredHoldsForSync()).map((h) => h.id);
   check('3. los vencidos quedan para re-consultar al gateway antes de purgarse',
     [mpReciente, mpViejo, pixReciente, pixViejo].every((id) => aSincronizar.includes(id)) && !aSincronizar.includes(vigente));
-  await purgeStaleHolds(3, 1);
+  const enRevision = await hold('mercadopago', 200);        // vencido, con un pago todavía en revisión
+  const revisionEterna = await hold('mercadopago', 80 * 60); // lo mismo, pero hace más de 72 h
+  await purgeStaleHolds(3, 1, [enRevision, revisionEterna]);
+  check('🔴 un pago en revisión conserva su reserva temporal, con tope de 72 h',
+    await exists(enRevision) && !(await exists(revisionEterna)));
   check('4. 🔴 la purga respeta la ventana de gracia de cada medio (un pago tardío todavía encuentra su reserva)',
     await exists(mpReciente) && await exists(pixReciente) && await exists(vigente));
   check('5. pasada la gracia, el hold se purga', !(await exists(mpViejo)) && !(await exists(pixViejo)));

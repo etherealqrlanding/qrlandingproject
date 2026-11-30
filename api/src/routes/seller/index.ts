@@ -28,9 +28,10 @@ import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment,
 import { addConnection, removeConnection } from '../../services/sseNotifier.js';
 import { createPreference } from '../../services/mercadopago.js';
 import { createPixCharge } from '../../services/nautt.js';
+import { ORDER_LINK_EXPIRY_HOURS } from '../../services/paymentWindows.js';
 import { getExchangeRate, getBaseExchangeRate, getExchangeRateMode, convertUsdToArs, getModifyWindow, getCancelWindow, getSameDayCutoff, getArchiveRetentionDays, bookingWindowError, checkOperationWindow, getSellerKindBaseCommission } from '../../services/settings.js';
 import { computeEffectiveCommissionPercentForCatalog, NULL_KIND_BUCKET } from '../../services/commission.js';
-import { createPendingOrder, setOrderPreferenceId, setOrderPixCharge, logPaymentEvent, applyOrderReduction, listSellerArchive, restoreFromSellerArchive, archiveBySeller, ConcurrentModificationError, updateTransferHotel } from '../../repos/orders.js';
+import { createPendingOrder, failOrderWithoutCharge, setOrderPreferenceId, setOrderPixCharge, logPaymentEvent, applyOrderReduction, listSellerArchive, restoreFromSellerArchive, archiveBySeller, ConcurrentModificationError, updateTransferHotel } from '../../repos/orders.js';
 import { getSellerFaq } from '../../services/content.js';
 import { listNotifications, markAllRead, getUnreadCount, deleteNotification, notifyAdminsNewOrderPaid } from '../../repos/notifications.js';
 import { checkSingleDateAvailability, checkAvailabilityTxLocked } from '../../repos/availability.js';
@@ -590,34 +591,42 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
           data: { order_public_id: order.public_id, payment_method: 'pix', total_usd: subtotalUsd, total_ars: totalArs },
         });
       } catch (err) {
-        await logPaymentEvent(order.id, 'pix_charge_failed', null, { message: (err as Error).message }).catch(() => {});
+        await failOrderWithoutCharge(order.id, (err as Error).message).catch(() => {});
         return res.status(502).json({ error: 'No se pudo generar el cobro con PIX. Probá con otro medio de pago.' });
       }
     }
 
     // ── Mercado Pago ──────────────────────────────────────
-    const pref = await createPreference({
-      orderPublicId: order.public_id,
-      title: `${option.name_es} — ${option.product_name}`,
-      totalArs,
-      quantityAdults: input.adults,
-      quantityChildren: input.children,
-      customer: {
-        name: input.customer.name,
-        email: input.customer.email,
-        phone: input.customer.phone ?? undefined,
-      },
-      metadata: {
-        order_id: String(order.id),
-        seller_ref: seller.code,
-        option_id: option.id,
-        product_slug: option.product_slug,
-        service_date: input.service_date,
-      },
-      webOrigin: config.WEB_ORIGIN,
-    });
-
-    await setOrderPreferenceId(order.id, pref.id, pref.init_point);
+    let pref: Awaited<ReturnType<typeof createPreference>>;
+    try {
+      pref = await createPreference({
+        orderPublicId: order.public_id,
+        title: `${option.name_es} — ${option.product_name}`,
+        totalArs,
+        quantityAdults: input.adults,
+        quantityChildren: input.children,
+        customer: {
+          name: input.customer.name,
+          email: input.customer.email,
+          phone: input.customer.phone ?? undefined,
+        },
+        metadata: {
+          order_id: String(order.id),
+          seller_ref: seller.code,
+          option_id: option.id,
+          product_slug: option.product_slug,
+          service_date: input.service_date,
+        },
+        webOrigin: config.WEB_ORIGIN,
+        // El link vence junto con la reserva (expireOrders.ts): antes no vencía y se podía
+        // pagar una reserva ya caducada.
+        expiresInMinutes: ORDER_LINK_EXPIRY_HOURS * 60,
+      });
+      await setOrderPreferenceId(order.id, pref.id, pref.init_point);
+    } catch (err) {
+      await failOrderWithoutCharge(order.id, (err as Error).message).catch(() => {});
+      return res.status(502).json({ error: 'No se pudo generar el link de pago con tarjeta. Probá de nuevo en un momento.' });
+    }
     await logPaymentEvent(order.id, 'preference_created_by_seller', pref.id, { init_point: pref.init_point });
 
     // El vendedor no ve ni reenvía el link de MP — se lo mandamos al cliente por email.

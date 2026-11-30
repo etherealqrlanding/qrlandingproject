@@ -112,13 +112,20 @@ export async function fetchPayment(paymentId: string) {
 // Devuelve el pago aprobado si existe; sino el más reciente; null si no hay ninguno.
 export async function searchPaymentByExternalRef(externalReference: string): Promise<{
   id?: number | string; status?: string; payment_method_id?: string; external_reference?: string;
+  /** Algún intento sigue sin resolverse (en revisión, autorizado): todavía puede aprobarse. */
+  inProgress: boolean;
 } | null> {
   const res = await paymentApi.search({ options: { external_reference: externalReference } });
   const results = (res.results ?? []) as Array<{
     id?: number | string; status?: string; payment_method_id?: string; external_reference?: string;
   }>;
   if (results.length === 0) return null;
-  return results.find((p) => p.status === 'approved') ?? results[results.length - 1];
+  const inProgress = results.some((p) => isMpPaymentInProgress(p.status));
+  return { ...(results.find((p) => p.status === 'approved') ?? results[results.length - 1]), inProgress };
+}
+
+export function isMpPaymentInProgress(status: string | undefined): boolean {
+  return ['pending', 'in_process', 'authorized', 'in_mediation'].includes(status ?? '');
 }
 
 /**

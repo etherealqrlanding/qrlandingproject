@@ -209,7 +209,7 @@
     "confirm_booking": "Confirmar reserva",
     "processing": "Procesando...",
     "cash_note": "El recomendador coordinará el cobro en el momento del servicio. La reserva queda pendiente de confirmación.",
-    "mp_redirect_note": "Te llevamos a la pasarela de pago segura. Aceptamos tarjetas, transferencia y efectivo.",
+    "mp_redirect_note": "Te llevamos a la pasarela de pago segura. Aceptamos tarjetas de crédito, débito y dinero en cuenta.",
     "checking_availability": "Verificando disponibilidad...",
     "date_full": "Sin cupos para esta fecha. Elegí otro día.",
     "date_closed": "La casa no opera esa fecha. Elegí otro día.",
@@ -248,6 +248,7 @@
     "status_failed": "Fallida",
     "status_cancelled": "Cancelada",
     "status_refunded": "Reintegrada",
+    "status_expired": "Caducada",
     "order_not_found": "No pudimos encontrar la orden. Verificá tu email o contactanos.",
     "back_to_shows": "Ver otros shows",
     "back_home": "Volver al inicio"
