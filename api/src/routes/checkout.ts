@@ -1290,16 +1290,19 @@ checkoutRouter.post('/webhook', webhookLimiter, async (req: Request, res: Respon
     const eventType = (req.body?.type ?? req.query?.type) as string | undefined;
     const dataId = (req.body?.data?.id ?? req.query?.['data.id']) as string | undefined;
 
-    // Verificación de firma solo si MP envía el header x-signature (nuevo formato webhook).
-    // IPN legacy (topic=payment, sin x-signature) se acepta sin firma — MP todavía manda
-    // notificaciones en ese formato en algunos casos. Igual queda registrado quién llegó
-    // sin firmar (webhook_unsigned abajo) para poder notar si se está abusando de esto;
-    // la defensa real contra datos falsos es que el pago se re-consulta siempre a la API
-    // de MP por su id, nunca se confía en el body de la request.
+    // MP manda además cada aviso en su formato viejo (?id=…&topic=payment|merchant_order). No trae
+    // data.id, así que no hay nada que procesar ni forma de verificar su firma: se acusa recibo.
+    // Antes se respondía 401 (unas 20 veces por compra), MP reintentaba y se llenaba el historial de
+    // "firma inválida", tapando un aviso falso de verdad.
+    if (!dataId) return res.status(200).json({ received: true, note: 'aviso sin data.id' });
+
+    // Verificación de firma solo si MP envía el header x-signature. Un aviso sin firma queda
+    // registrado (webhook_unsigned); la defensa real contra datos falsos es que el pago se
+    // re-consulta siempre a la API de MP por su id, nunca se confía en el body de la request.
     const signatureHeader = req.header('x-signature');
     if (signatureHeader && config.MP_WEBHOOK_SECRET) {
       const requestId = req.header('x-request-id') ?? '';
-      const isValid = verifyMpSignature(signatureHeader, requestId, dataId ?? '', config.MP_WEBHOOK_SECRET);
+      const isValid = verifyMpSignature(signatureHeader, requestId, dataId, config.MP_WEBHOOK_SECRET);
       if (!isValid) {
         await logPaymentEvent(null, 'webhook_invalid_signature', dataId ?? null, req.body);
         return res.status(401).json({ error: 'Invalid signature' });
@@ -1311,7 +1314,7 @@ checkoutRouter.post('/webhook', webhookLimiter, async (req: Request, res: Respon
     await logPaymentEvent(null, `webhook_${eventType ?? 'unknown'}`, dataId ?? null, req.body);
 
     // Solo procesamos eventos de tipo 'payment'
-    if (eventType !== 'payment' || !dataId) {
+    if (eventType !== 'payment') {
       return res.status(200).json({ received: true });
     }
 

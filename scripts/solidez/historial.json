@@ -304,5 +304,23 @@
       "web": 46
     },
     "riesgos_abiertos": 32
+  },
+  {
+    "fecha": "2026-11-30T15:28:19.622Z",
+    "commit": "e220e4d+cambios",
+    "total": 84,
+    "dimensiones": {
+      "checks": 15,
+      "cobertura": 14.6,
+      "areas": 19.5,
+      "escenarios": 15,
+      "riesgos": 14.9,
+      "higiene": 5
+    },
+    "tests": {
+      "api": 191,
+      "web": 46
+    },
+    "riesgos_abiertos": 33
   }
 ]

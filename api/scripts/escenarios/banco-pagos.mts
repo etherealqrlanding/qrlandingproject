@@ -245,6 +245,21 @@ try {
     check('un aviso con firma inválida se rechaza', r.status === 401 && !(await orden(id)), String(r.status));
   });
 
+  await caso('aviso en formato viejo', async () => {
+    const id = (await api('POST', '/checkout/preferences', reserva(nuevaFecha()))).data.order_public_id;
+    const pago = mp.pagar(id);
+    const antes = (await pool.query(`SELECT COUNT(*)::int c FROM payment_events WHERE event_type = 'webhook_invalid_signature'`)).rows[0].c;
+    // Como lo manda MP de verdad: con cabecera de firma pero sin data.id.
+    const firma = { 'x-signature': 'ts=1,v1=abc', 'x-request-id': randomUUID() };
+    const a = await api('POST', `/checkout/webhook?id=${pago}&topic=payment`, { resource: pago, topic: 'payment' }, 'publico', firma);
+    const b = await api('POST', '/checkout/webhook?id=123&topic=merchant_order', { topic: 'merchant_order' }, 'publico', firma);
+    const despues = (await pool.query(`SELECT COUNT(*)::int c FROM payment_events WHERE event_type = 'webhook_invalid_signature'`)).rows[0].c;
+    check('el formato viejo de Mercado Pago se acusa recibo, sin error ni basura en el historial', a.status === 200 && b.status === 200 && despues === antes, `${a.status}/${b.status}, ${despues - antes} registros`);
+    check('y no confirma nada por sí solo', !(await orden(id)));
+    await avisoMp(pago);
+    check('el aviso firmado en el formato nuevo sí confirma', (await orden(id))?.status === 'paid');
+  });
+
   await caso('en revisión', async () => {
     const id = (await api('POST', '/checkout/preferences', reserva(nuevaFecha()))).data.order_public_id;
     const pago = mp.pagar(id, 'in_process');
