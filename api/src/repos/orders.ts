@@ -3,6 +3,7 @@ import { pool } from '../db.js';
 import { checkAvailabilityTxLocked } from './availability.js';
 import { getArchiveRetentionDays } from '../services/settings.js';
 import { computeEffectiveCommissionPercent } from '../services/commission.js';
+import { decidePaymentUpdate, type PaymentDecision, type OrderStatus } from '../services/paymentTransitionLogic.js';
 
 export interface CreateOrderInput {
   customer: {
@@ -348,36 +349,57 @@ export async function updateOrderFromPayment(
     mp_payment_method?: string | null;
     paid_at?: Date | null;
   },
-): Promise<{ id: number; status: string; priorStatus: string } | null> {
-  const { rows } = await pool.query<{ id: number; status: string; prior_status: string }>(
-    `WITH prior AS (
-       SELECT id, status::text AS status FROM orders WHERE public_id = $6 FOR UPDATE
-     )
-     UPDATE orders o
-        SET status = (CASE
-                        WHEN prior.status IN ('refunded','cancelled','expired') AND $1::text NOT IN ('refunded','cancelled')
-                        THEN prior.status
-                        ELSE $1::text
-                      END)::order_status,
-            mp_payment_id = COALESCE($2, o.mp_payment_id),
-            mp_payment_status = COALESCE($3, o.mp_payment_status),
-            mp_payment_method = COALESCE($4, o.mp_payment_method),
-            paid_at = COALESCE($5, o.paid_at),
-            updated_at = NOW()
-       FROM prior
-      WHERE o.id = prior.id
-      RETURNING o.id AS id, o.status::text AS status, prior.status AS prior_status`,
-    [
-      fields.status,
-      fields.mp_payment_id ?? null,
-      fields.mp_payment_status ?? null,
-      fields.mp_payment_method ?? null,
-      fields.paid_at ?? null,
-      publicId,
-    ],
-  );
-  const row = rows[0];
-  return row ? { id: row.id, status: row.status, priorStatus: row.prior_status } : null;
+): Promise<{ id: number; status: string; priorStatus: string; decision: PaymentDecision } | null> {
+  // Lock de fila + decisión + UPDATE en la misma transacción: dos webhooks simultáneos se
+  // serializan y cada uno decide sobre el estado real (ver paymentTransitionLogic.ts).
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: priorRows } = await client.query<{ id: number; status: OrderStatus; mp_payment_id: string | null }>(
+      `SELECT id, status::text AS status, mp_payment_id FROM orders WHERE public_id = $1 FOR UPDATE`,
+      [publicId],
+    );
+    const prior = priorRows[0];
+    if (!prior) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    const decision = decidePaymentUpdate(
+      { status: prior.status, paymentId: prior.mp_payment_id },
+      { status: fields.status, paymentId: fields.mp_payment_id ?? null },
+    );
+    if (decision.action === 'ignore') {
+      await client.query('COMMIT');
+      return { id: prior.id, status: prior.status, priorStatus: prior.status, decision };
+    }
+    const { rows } = await client.query<{ status: string }>(
+      `UPDATE orders
+          SET status = $1::order_status,
+              mp_payment_id     = CASE WHEN $2::boolean THEN COALESCE($3, mp_payment_id) ELSE mp_payment_id END,
+              mp_payment_status = CASE WHEN $2::boolean OR $3 IS NULL OR $3 = mp_payment_id THEN COALESCE($4, mp_payment_status) ELSE mp_payment_status END,
+              mp_payment_method = CASE WHEN $2::boolean THEN COALESCE($5, mp_payment_method) ELSE mp_payment_method END,
+              paid_at = CASE WHEN $1 = 'paid' THEN COALESCE(paid_at, $6) ELSE paid_at END,
+              updated_at = NOW()
+        WHERE id = $7
+        RETURNING status::text AS status`,
+      [
+        decision.status,
+        decision.setPaymentId,
+        fields.mp_payment_id ?? null,
+        fields.mp_payment_status ?? null,
+        fields.mp_payment_method ?? null,
+        fields.paid_at ?? new Date(),
+        prior.id,
+      ],
+    );
+    await client.query('COMMIT');
+    return { id: prior.id, status: rows[0].status, priorStatus: prior.status, decision };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export interface OrderReductionInput {
@@ -393,6 +415,9 @@ export interface OrderReductionInput {
   newInfantTransferUsd: number;
   newTransferHotel: string | null;
   newSubtotalUsd: number;
+  // orders.total_usd nuevo = lo cobrado menos este reintegro (computeOrderReduction).
+  // No es newSubtotalUsd: si hubo un reintegro parcial manual, el total ya era menor.
+  newTotalUsd: number;
   newTotalArs: number;
   refundUsd: number;
   refundArs: number;
@@ -454,19 +479,16 @@ export async function applyOrderReduction(input: OrderReductionInput, externalCl
               internal_notes = COALESCE(internal_notes || E'\\n', '') || $5,
               updated_at = NOW()
         WHERE id = $6`,
-      [input.newSubtotalUsd, input.newTotalArs, input.refundUsd, input.refundArs,
+      [input.newTotalUsd, input.newTotalArs, input.refundUsd, input.refundArs,
        input.noteLine, input.orderId],
     );
 
     if (input.newCommissionUsd != null) {
-      await client.query(
-        `UPDATE order_attributions
-            SET commission_amount_usd = $1,
-                commission_amount_ars = $2,
-                net_total_usd_snapshot = COALESCE($3, net_total_usd_snapshot)
-          WHERE order_id = $4`,
-        [input.newCommissionUsd, input.newCommissionArs ?? 0, input.newNetTotalUsd, input.orderId],
-      );
+      await updateAttributionCommission(client, input.orderId, {
+        commissionUsd: input.newCommissionUsd,
+        commissionArs: input.newCommissionArs ?? 0,
+        netTotalUsd: input.newNetTotalUsd,
+      });
     }
 
     await client.query(
@@ -492,6 +514,52 @@ export async function applyOrderReduction(input: OrderReductionInput, externalCl
   } finally {
     if (ownsTransaction) client.release();
   }
+}
+
+/**
+ * Actualiza la comisión (y el neto, si viene) de la atribución de una orden SALVO que ya se le
+ * haya liquidado al vendedor (paid_to_seller_at). Lo liquidado es plata que ya se pagó: antes
+ * un reintegro parcial, una reducción o una ampliación posterior la recalculaba y el historial
+ * del vendedor cambiaba para atrás. En ese caso no se toca y queda un evento con la diferencia,
+ * para ajustarla a mano en la próxima liquidación. Devuelve false si quedó congelada.
+ */
+export async function updateAttributionCommission(
+  db: Pick<PoolClient, 'query'>,
+  orderId: number,
+  next: { commissionUsd: number; commissionArs: number; netTotalUsd?: number | null },
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE order_attributions
+        SET commission_amount_usd = $1,
+            commission_amount_ars = $2,
+            net_total_usd_snapshot = COALESCE($3, net_total_usd_snapshot)
+      WHERE order_id = $4 AND paid_to_seller_at IS NULL`,
+    [next.commissionUsd, next.commissionArs, next.netTotalUsd ?? null, orderId],
+  );
+  if (rowCount) return true;
+  const { rows } = await db.query<{ usd: number; ars: number }>(
+    `SELECT commission_amount_usd::float AS usd, commission_amount_ars::float AS ars
+       FROM order_attributions WHERE order_id = $1 AND paid_to_seller_at IS NOT NULL`,
+    [orderId],
+  );
+  const paid = rows[0];
+  if (!paid) return true; // sin atribución: no había nada que actualizar
+  const deltaUsd = Math.round((next.commissionUsd - paid.usd) * 100) / 100;
+  if (deltaUsd !== 0) {
+    await db.query(
+      `INSERT INTO payment_events (order_id, event_type, payload) VALUES ($1, 'commission_frozen_after_payout', $2::jsonb)`,
+      [orderId, JSON.stringify({
+        liquidada_usd: paid.usd, liquidada_ars: paid.ars,
+        corresponderia_usd: next.commissionUsd, corresponderia_ars: next.commissionArs,
+        diferencia_usd: deltaUsd,
+        nota: deltaUsd < 0
+          ? 'La comisión ya se le pagó al vendedor y la orden bajó: el vendedor quedó con de más. Descontalo en la próxima liquidación.'
+          : 'La comisión ya se le pagó al vendedor y la orden subió: se le debe la diferencia en la próxima liquidación.',
+      })],
+    );
+    console.warn(`[comision] Orden ${orderId}: comisión ya liquidada, no se recalcula (diferencia USD ${deltaUsd}).`);
+  }
+  return false;
 }
 
 export interface FreeOrderChangeInput {
@@ -662,14 +730,11 @@ export async function applyOrderIncrease(input: OrderIncreaseInput): Promise<voi
     );
 
     if (input.newCommissionUsd != null) {
-      await client.query(
-        `UPDATE order_attributions
-            SET commission_amount_usd = $1,
-                commission_amount_ars = $2,
-                net_total_usd_snapshot = COALESCE($3, net_total_usd_snapshot)
-          WHERE order_id = $4`,
-        [input.newCommissionUsd, input.newCommissionArs ?? 0, input.newNetTotalUsd, input.orderId],
-      );
+      await updateAttributionCommission(client, input.orderId, {
+        commissionUsd: input.newCommissionUsd,
+        commissionArs: input.newCommissionArs ?? 0,
+        netTotalUsd: input.newNetTotalUsd,
+      });
     }
 
     await client.query(
@@ -684,6 +749,40 @@ export async function applyOrderIncrease(input: OrderIncreaseInput): Promise<voi
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Registra (una sola vez) que se avisó al admin de un pago a reconciliar. Devuelve true solo la
+ * PRIMERA vez para esa clave: los reintentos del webhook y las re-sincronizaciones vuelven a pasar
+ * por el mismo caso y no deben mandar un email cada vez. El advisory lock serializa dos webhooks
+ * simultáneos con la misma clave.
+ */
+export async function claimCriticalPaymentAlert(key: string, payload: unknown): Promise<boolean> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`critical_payment_alert:${key}`]);
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM payment_events WHERE event_type = 'critical_payment_alert' AND mp_resource_id = $1 LIMIT 1`,
+      [key],
+    );
+    if (rowCount) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    await client.query(
+      `INSERT INTO payment_events (order_id, event_type, mp_resource_id, payload)
+       VALUES (NULL, 'critical_payment_alert', $1, $2::jsonb)`,
+      [key, JSON.stringify(payload)],
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();

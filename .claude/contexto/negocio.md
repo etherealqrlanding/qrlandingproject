@@ -1,0 +1,236 @@
+# Contexto de negocio — Tango QR / Ethereal Tours
+
+Memoria compartida del negocio. Si una regla cambia, actualizá este archivo en el mismo PR que el
+código. Las fuentes están citadas para poder verificarlas.
+
+## Actores
+
+| Actor | Qué hace | Dónde vive |
+|---|---|---|
+| **Cliente** (turista) | Compra un show/cena en una casa de tango desde la landing | sin login |
+| **Vendedor** (`sellers`) | Reparte su QR `?ref=CODIGO` y gana comisión. Tiene portal propio | Supabase Auth → `requireSeller` |
+| **Sub-vendedor** (`seller_members`) | Persona del equipo de un vendedor (ej. conserje de un hotel). **No tiene login**: firma la venta con un PIN corto | migr. 044, `services/pin.ts` |
+| **Admin del vendedor** | Aprueba reclamos de atribución con su propio PIN de administrador | migr. 045, 053 |
+| **Admin interno** (`admin_users`) | Panel interno. Roles: `super_admin`, `admin`, `operator` | `requireAdmin`, `requireRole` |
+| **Casa de tango** | Producto (`products`) con tiers/servicios (`product_options`) | catálogo |
+
+**Perfil de vendedor** (`seller_kind`): `recepcion`, `choferes`, `guias`, `agencias`, `freelance`,
+`comercios`, o `sin_especificar`. Se define en `api/src/services/commission.ts` y en
+`apps/web/src/lib/sellerKinds.ts`, y **los dos tienen que coincidir**.
+
+## Atribución
+
+- La landing guarda el `ref` en la cookie `et_ref` por 30 días (`useRefCapture`). En el checkout
+  se persiste en `order_attributions`.
+- **Reclamo de atribución** (migr. 053): un sub-vendedor puede reclamar una venta online sin
+  vendedor usando su PIN. Queda `pending` hasta que el admin del vendedor la aprueba con su PIN.
+  Solo puede haber un reclamo pendiente por orden.
+- Los sub-vendedores son **trazabilidad interna**: no cambian la comisión ni la liquidación.
+  El vendedor padre cobra.
+- La función "Mi equipo" se habilita por cuenta (`sellers.team_enabled`, `requireTeamEnabled`).
+
+## Comisiones — dos modelos (migr. 016)
+
+| Medio | Comisión del vendedor | Quién le paga a quién | Marca de liquidación |
+|---|---|---|---|
+| **Online** (tarjeta MP/Payway, PIX) | `commission_percent% × total` | Nosotros cobramos y **le liquidamos** la comisión | `order_attributions.paid_to_seller_at` |
+| **Efectivo** | `total − neto` | El vendedor cobra todo y **nos rinde el neto** | `order_attributions.net_settled_at` |
+
+**Liquidaciones** (`repos/sellers.ts`, paneles del admin y del portal):
+- "Online" es **tarjeta y PIX** (`payment_method IN ('mercadopago','pix')`) en totales, pendientes y
+  `markCommissionsPaid`. Hasta el 2026-11-28 PIX quedaba afuera: su comisión no se podía liquidar.
+- **Lo liquidado no cambia para atrás**: si una orden con `paid_to_seller_at` se reduce, se amplía o
+  se reintegra, la comisión NO se recalcula (`updateAttributionCommission`). Queda un evento
+  `commission_frozen_after_payout` con la diferencia, para ajustarla a mano en la próxima liquidación.
+  El historial de liquidaciones muestra lo liquidado aunque la orden se haya reintegrado después.
+- Neto a rendir, en todos lados: `net_total_usd_snapshot` (× dólar de la orden en ARS) o, si la
+  opción no tenía neto, `total − comisión`.
+- El email y el aviso de "liquidamos / rendiste" suman solo las órdenes que esa operación marcó.
+- Cada cambio del admin sobre una venta atribuida le deja al vendedor un aviso en su portal
+  (`notifySellerOrderChangedByAdmin`), aunque el admin destilde "notificar al cliente".
+- **Efectivo y markup (política vigente, a propósito):** la comisión en ARS se calcula SIN markup,
+  pero el neto a rendir es `neto × dólar con markup`. Por eso en efectivo
+  total ≠ neto + comisión: la diferencia (markup sobre la comisión) le queda al vendedor. Cambiarlo
+  es una decisión comercial, no un bug.
+- **Pendiente:** saldo a favor/en contra automático para las diferencias de comisiones ya
+  liquidadas (hoy se ajustan a mano con el evento `commission_frozen_after_payout`).
+
+**Totales de una reserva nueva** (entradas, traslado por zona, infantes y neto): una sola función,
+`computeBookingTotals` en `bookingTotalsLogic.ts`, que usan el checkout, el portal y la carga del admin.
+
+**% efectivo** = base del perfil (setting por `seller_kind`, default 10) + ajuste del tier
+(`product_options.commission_adjustment_percent`). Si hay un override para esa combinación
+(`option_kind_commission_adjustments`), el override **reemplaza** al ajuste del tier en vez de
+sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con tests).
+
+**Congelamiento:** se calcula **una sola vez** al crear la orden y queda en
+`commission_percent_snapshot`. Lo mismo pasa con `net_total_usd_snapshot`, `exchange_rate_used` y
+`commission_exchange_rate_used`.
+- Si se amplía o se reduce una orden en efectivo, el neto se escala proporcionalmente al nuevo
+  subtotal usando solo los valores congelados (`recomputeCashCommission`).
+- El fee de Mercado Pago **no** se descuenta de la comisión. `mp_fee_pct_snapshot` quedó obsoleto.
+
+## Moneda y tipo de cambio
+
+- Los precios del catálogo están en **USD**. El cobro con tarjeta es en **ARS** y PIX cobra en
+  **BRL** vía Nautt.
+- El dólar oficial (venta) se toma de dolarapi.com cada 30 min si el modo es `auto`. El admin puede
+  sumarle un **markup %**.
+- Al cliente se le cobra con el markup incluido. La comisión se calcula **sin markup**
+  (`commission_exchange_rate_used`, migr. 064), porque el markup es ganancia de la plataforma.
+
+## Medios de pago
+
+> ⏳ Al 2026-11-27, los interruptores globales, Payway y `orders.card_provider` (migr. 070) viven
+> solo en la rama `feature/medios-de-pago-globales`: **todavía no están en develop ni en prod**. Hoy
+> en prod la tarjeta es solo Mercado Pago, más PIX. Sacá esta nota cuando esa rama llegue a `main`.
+
+- **Interruptores globales** (`paymentMethodsLogic.ts`): `mercadopago`, `pix`, `payway`.
+  - Tiene que quedar al menos uno prendido.
+  - No se puede prender un medio sin credenciales.
+  - Default: MP y PIX prendidos, Payway apagado.
+- **"Tarjeta"** se muestra como un solo botón. Primero intenta con Mercado Pago y, si falla, pasa a
+  Payway de respaldo cuando está prendido.
+  - `payment_method` sigue valiendo `'mercadopago'` para **todo** cobro con tarjeta, para no romper
+    los reportes.
+  - `orders.card_provider` indica quién cobró de verdad (migr. 070). Sirve para saber a quién pedir
+    el reembolso y qué webhook aplicar.
+- Payway hoy solo está en modo `mock` para local; la integración real está pendiente.
+- **Efectivo** no es un interruptor global: es un permiso por vendedor (`sellers.is_permanent`).
+
+## Estados de orden (`order_status`)
+
+`pending` → `paid` | `failed` | `cancelled` | `refunded` | `expired`
+
+- Una orden en efectivo creada por un vendedor queda `pending` hasta que confirma el cobro. Si no lo
+  confirma en **24 h**, pasa a `expired` ("Caducada"). Lo hace un barrido cada 15 min
+  (`expireOrders.ts`).
+- Las órdenes MP y PIX abandonadas también caducan, pero **antes se re-consulta el estado real del
+  pago**. Nunca se caduca un pago legítimo.
+- El cupo se congela durante el checkout con `checkout_holds`, que se reconcilian y purgan
+  (`expireHolds.ts`).
+- **Cupo ocupado** = pax de órdenes `paid`/`pending` + ampliaciones `pending` + holds vigentes
+  (`option_booked_pax`, migr. 036). El calendario público, el checkout y el admin usan esa misma
+  cuenta. Todo lo que **vuelve a ocupar** cupo pasa por el lock `checkAvailabilityTxLocked`: crear
+  una orden, un hold o una ampliación, reprogramar, revivir un hold vencido (`reserveExpiredHold`)
+  y que el admin reactive una orden cerrada.
+- Una fecha está abierta si opera **la casa Y el tier** (`operatingDayLogic.ts`), en el calendario,
+  en todas las vías de venta y al reprogramar.
+- **Ventana de venta** (`bookingWindowLogic.ts`, `bookingWindowError`): el horizonte de meses rige
+  para todas las vías (checkout, portal, carga del admin, reprogramación). El horario límite del
+  mismo día rige para el checkout y el portal del recomendador; el admin no lo tiene (carga tarde a
+  propósito).
+- Una orden **pagada online** no se cierra con un cambio de estado manual (409 `REFUND_REQUIRED`):
+  se reintegra. Solo se puede si el admin confirma que el dinero ya se devolvió por fuera y anota
+  el motivo (queda `sin_reintegro_confirmado` en el historial).
+- Al cerrarse una orden (cancelada, caducada o reintegrada) se cancelan sus ampliaciones pendientes.
+- Las órdenes canceladas, reintegradas, caducadas o fallidas se auto-archivan tras N días
+  (`autoArchiveOrders.ts`). El vendedor puede restaurarlas.
+- Los webhooks son **idempotentes**: un webhook que llega para una orden ya en estado terminal se
+  ignora y se registra en `logPaymentEvent`.
+- **Cada intento de pago es un pago distinto** (MP: un id por intento; PIX: un uuid de Nautt por QR),
+  todos con la misma referencia. Una orden **pagada solo cambia por eventos de SU MISMO pago**
+  (reintegro o contracargo). Un intento rechazado que llega tarde o un cupón que vence se ignoran;
+  un **segundo pago aprobado es un doble cobro**: no pisa el primero y dispara la alerta
+  [URGENTE] al admin. Regla en `paymentTransitionLogic.ts` (con tests); no la saltees con un
+  `UPDATE` directo.
+- Regenerar el link de MP o el QR de PIX **solo si el anterior venció** y no hay un pago aprobado o
+  en curso. La página de retorno re-consulta varias veces antes de ofrecer "pagar de nuevo".
+- MP **no acepta Rapipago, Pago Fácil ni cajero** (`excluded_payment_types: ticket, atm`), por
+  decisión del 2026-11-28: el cupón tarda días y la reserva temporal vence a los 30 min.
+- Los **addons** (ampliaciones) tienen sus propios estados: `pending`, `paid`, `expired` y
+  `cancelled`.
+
+## Producto
+
+- Casa → tiers/servicios (`product_options`) con precios de adulto, menor e infante, cada uno con su
+  etiqueta de edad (`accepts_children` y `*_age_label`).
+- **Traslado** opcional al hotel, con precio por zona:
+  - Palermo tiene su propio precio (`transfer_price_usd_palermo`); el resto de las zonas usa el
+    precio general.
+  - El **neto** del traslado también varía por zona (migr. 066 y 067).
+- ⚠️ La migración `067_backfill_child_price_placeholder` cargó **precios de menor FAKE** (50 % del
+  precio de adulto). Hay que revisarlos casa por casa en el admin.
+
+## Asistente IA del admin (fase 1, solo lectura)
+
+- Chat con botón flotante en el panel, **solo para `super_admin` y `admin`**. Arranca con un **menú por
+  temas** (tickets, estadísticas, órdenes, disponibilidad, recomendadores, productos, guías;
+  `apps/web/src/lib/assistantMenu.ts`),
+  que se reabre con ☰. Si cambia una pantalla o función que el menú menciona, actualizalo. Corre en Claude Managed
+  Agents (Anthropic corre el loop; las consultas las ejecuta NUESTRA API).
+- **Enlaces a las pantallas** (muy importante para Agus): cuando nombra un lugar, una orden, un
+  recomendador o una casa, deja un enlace que lleva ahí y cierra el chat. Rutas en
+  `assistant/panelRoutes.ts` (lo que conoce el agente) y `apps/web/src/lib/panelLinks.ts` (lista blanca:
+  solo eso se puede cliquear); los datos traen su `enlace`. **Si agregás o movés una pantalla, pestaña o
+  sección, actualizá las dos** (`panelLinks.test.ts` falla si no coinciden con la app).
+- **Solo lectura de verdad:** cada consulta corre en una transacción `READ ONLY` con timeout de 5 s
+  (`assistant/readOnly.ts`): Postgres rechaza cualquier escritura, diga lo que diga el modelo. No
+  reintegra, no modifica órdenes ni precios: si le piden una acción, explica cómo hacerla en el panel.
+- Herramientas armadas, no SQL libre (`assistant/tools.ts`): resumen del negocio, buscar órdenes,
+  detalle de una orden con su historial, cupos de una fecha, situación de un recomendador, eventos a
+  revisar y estado del sistema. Los datos que devuelven salen sin secretos (`sanitizePayload`).
+- **Ve todos los datos del negocio** con `consultar_datos`: el modelo elige conjunto, columnas, filtros,
+  agrupación y orden, y solo se aceptan las columnas declaradas en `assistant/datasets.ts` (lista
+  blanca; el SQL lo arma `dataQuery.ts`). Quedan afuera a propósito PINs, tokens, documentos de
+  clientes, links de pago y avisos crudos de los proveedores. Los usuarios admin, solo para
+  `super_admin`. **Si agregás una tabla o un dato que el admin ve en el panel, sumalo ahí.**
+- **Lee el código real (solo lectura):** si hay `ASSISTANT_GITHUB_TOKEN`, cada conversación monta el repo
+  en la rama desplegada (`ASSISTANT_REPO_BRANCH`: `develop` en develop, `main` en prod). El agente tiene
+  solo leer, buscar archivos y buscar texto: sin bash, sin editar, sin web. El token lo inyecta un
+  proxy de Anthropic y nunca entra al contenedor. Explica con palabras cómo funciona hoy y por qué
+  pasa cada cosa, y avisa si el código y este archivo no coinciden. Token: fine-grained con SOLO
+  "Contents: Read" de este repo.
+- **Nunca muestra código ni archivos, aunque se lo pidan** (regla de Agus): ni código, pseudocódigo,
+  sintaxis, consultas, rutas, nombres de archivos ni nombres internos. Está en sus instrucciones y
+  además la API filtra la respuesta (`assistant/outputGuard.ts`).
+- Su conocimiento es `funcional.md` (fuente principal) + ESTE archivo: el prompt se arma con los dos y los riesgos abiertos al correr
+  `npm --workspace api run asistente:setup`. **Si cambia este archivo, hay que volver a correrlo** en
+  develop y en prod (cada uno con su key y sus IDs) para que el asistente lo sepa.
+- Límites: tope de gasto por conversación (`ASSISTANT_SESSION_BUDGET_USD`, default USD 3, lo hace
+  cumplir la plataforma) y preguntas por admin por día (`ASSISTANT_DAILY_QUESTIONS`, default 60).
+  Cada pregunta y cada consulta queda en `assistant_log` (migr. 072).
+- Cada conversación queda fijada a la versión del asistente con la que nació: si el asistente se
+  actualizó, la próxima pregunta abre una conversación nueva y lo avisa en el chat. Si un turno se
+  cortó a la mitad (deploy, reinicio), la conversación se destraba sola con el mensaje siguiente.
+- **Analista funcional:** ante una falla o un pedido, investiga (datos y código) y arma un ticket con
+  `armar_ticket` (formato fijo en `assistant/ticket.ts`). El admin lo lee y decide: **"Subir a Trello"**
+  (pide confirmación) o copiarlo. No incluye datos personales de clientes. Responde corto (~120 palabras).
+- **Subir a Trello** es lo único que sale hacia afuera y lo hace el admin con el botón: el agente no
+  puede. El contenido se vuelve a leer de la conversación (no lo manda el navegador), cada ticket se
+  sube una sola vez (`assistant_tickets`, migr. 073 y 074: quién, cuándo, link e identificador).
+- Cada tarjeta recibe un **identificador** (`BUG-12`, `MEJORA-13`, `FEATURE-14`: el número que le da
+  Trello en el tablero) en su título; el admin lo ve al subirla. Los tickets son **cortos** a propósito
+  (qué pasa, por qué, qué hacer y dónde, listo cuando). Variables `TRELLO_API_KEY`,
+  `TRELLO_TOKEN`, `TRELLO_LIST_ID`; sin las tres, el botón no aparece.
+- **Consulta el tablero** (`consultar_tablero`, `assistant/trelloBoard.ts`): estado, descripción y
+  comentarios de los tickets, y antes de armar uno revisa si ya existe. Solo lecturas y solo del tablero
+  de la lista configurada; no mueve, comenta ni archiva. Los admins leen todo lo que se escriba ahí,
+  incluidos los comentarios de los devs.
+- Fase 3 (pendiente): acciones sobre la app propuestas por el asistente que el admin confirma.
+
+## Glosario rápido
+
+- **Neto**: lo que la casa o la plataforma se queda. En efectivo es lo que el vendedor nos rinde.
+- **Rendir / liquidar**: saldar la deuda entre vendedor y plataforma.
+- **Reintegro**: el total devuelve el pago original **y cada ampliación pagada por link** (otro pago
+  de MP, cada uno con su clave de idempotencia). El parcial manual sale solo del pago original:
+  su tope es el total menos las ampliaciones (`planRefund` en `refundLogic.ts`). PIX se reintegra a
+  mano desde Nautt.
+- **Ampliación / reducción**: modificar una reserva ya creada (`orderIncrease.ts`,
+  `orderReduction.ts`, `orderAddon.ts`). Son simétricas: sumar y quitar los mismos pasajeros
+  deja la orden igual (tests en `api/tests/orderModifications.test.ts`).
+  - Precios congelados de la orden. Un traslado ya activo se extiende solo a los pax nuevos, al
+    precio por pax ya cobrado, aunque la casa haya cambiado después el `transfer_mode` del tier.
+  - El total de la orden se mueve por **delta**: la ampliación suma exactamente lo cobrado y la
+    reducción resta exactamente lo reintegrado, de `orders.total_usd` (lo cobrado), no del
+    subtotal. Así un reintegro parcial manual previo no se pierde. La comisión online es el %
+    congelado sobre ese total; en efectivo, el neto escala con el subtotal.
+  - Con una **ampliación pendiente** no se puede reducir ni crear otra (`PendingAddonError`, 409).
+  - El link de MP de una ampliación vence a las 3 h, igual que su cupo. Si igual se cobra una
+    ampliación caducada, o el cargo ya no coincide con la orden, no se fusiona sola: alerta
+    [URGENTE] al admin.
+  - El reintegro de una reducción por MP sale del pago original: su tope es el total menos las
+    ampliaciones pagadas aparte. Usa la misma clave de idempotencia que el reintegro parcial.
+- **Hold**: reserva temporal de cupo mientras el cliente paga.
+- **Voucher**: PDF que recibe el cliente (`voucherPdf.ts`).

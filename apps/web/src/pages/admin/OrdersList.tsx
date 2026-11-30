@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { adminApi, type AdminOrderListItem, type AdminSeller, type AdminSellerMember } from '../../lib/adminApi';
 import type { OrderEvent } from '../../lib/orderEvents';
 import { NEW_ORDER_PAID_EVENT } from '../../components/admin/AdminLayout';
@@ -11,6 +11,7 @@ import Checkbox from '../../components/Checkbox';
 import DetailRow from '../../components/DetailRow';
 import ExpandToggle from '../../components/ExpandToggle';
 import Collapse from '../../components/Collapse';
+import { paymentLabel } from '../../lib/paymentLabels';
 
 
 
@@ -76,7 +77,6 @@ function orderTotalDisplay(o: AdminOrderListItem): string {
 // Detalle inline de la orden — solo lectura. Las acciones (reintegrar, modificar,
 // confirmar cobro, etc.) siguen viviendo únicamente en el detalle completo ("Ver →");
 // esto es para monitorear sin salir del listado.
-const PAYMENT_LABEL: Record<string, string> = { mercadopago: 'Tarjeta', cash: 'Efectivo', pix: 'PIX' };
 
 function paxLabel(adults: number, children: number, infants = 0) {
   const parts = [`${adults} adulto${adults !== 1 ? 's' : ''}`];
@@ -125,7 +125,7 @@ function OrderExtraDetails({ o, events, twoColumns }: Readonly<{ o: AdminOrderLi
         </DetailRow>
       )}
       {o.seller_member_name && <DetailRow label="Atendido por">{o.seller_member_name}</DetailRow>}
-      <DetailRow label="Medio de pago">{PAYMENT_LABEL[o.payment_method] ?? o.payment_method}</DetailRow>
+      <DetailRow label="Medio de pago">{paymentLabel(o.payment_method)}</DetailRow>
       {o.payment_method !== 'cash' && o.mp_payment_status && (
         <DetailRow label="Estado MP">{o.mp_payment_status}</DetailRow>
       )}
@@ -320,6 +320,15 @@ function SelectionBar({
   );
 }
 
+/** Filtros pedidos en la dirección (por ejemplo, desde un enlace del asistente). null si no pide ninguno. */
+function filtersFromUrl(params: URLSearchParams): typeof EMPTY_FILTERS | null {
+  const pedido = {
+    status: params.get('estado') ?? '', ref: params.get('recomendador') ?? '',
+    from: params.get('desde') ?? '', to: params.get('hasta') ?? '',
+  };
+  return Object.values(pedido).some(Boolean) ? { ...EMPTY_FILTERS, ...pedido } : null;
+}
+
 // ── Componente principal ───────────────────────────────────────────────────────
 export default function OrdersList() {
   const [searchParams] = useSearchParams();
@@ -327,7 +336,15 @@ export default function OrdersList() {
   const [orders, setOrders] = useState<AdminOrderListItem[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filters, setFilters] = useState(loadStoredFilters);
+  const { key: navKey } = useLocation();
+  const [filters, setFilters] = useState(() => filtersFromUrl(searchParams) ?? loadStoredFilters());
+  // Un enlace con otros filtros estando ya en la lista.
+  const primeraVez = useRef(true);
+  useEffect(() => {
+    if (primeraVez.current) { primeraVez.current = false; return; }
+    const pedido = filtersFromUrl(searchParams);
+    if (pedido) setFilters(pedido);
+  }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [page, setPage] = useState(0);
 
   useEffect(() => {

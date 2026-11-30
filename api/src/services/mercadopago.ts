@@ -78,6 +78,13 @@ export async function createPreference(input: CreatePreferenceInput): Promise<{ 
       statement_descriptor: 'TANGO QR',
       metadata: input.metadata,
       binary_mode: false,
+      // Sin medios en efectivo (Rapipago, Pago Fácil) ni cajero: el cupón tarda días en
+      // pagarse mientras la reserva temporal del cupo vence a los 30 min → pagos "tardíos"
+      // sobre cupos ya liberados, y un cupón que vence después puede llegar sobre una orden
+      // pagada por otro medio. Decisión del negocio (2026-11-28): solo tarjeta y dinero en cuenta.
+      payment_methods: {
+        excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }],
+      },
       ...(input.expiresInMinutes != null ? {
         expires: true,
         expiration_date_from: new Date().toISOString(),

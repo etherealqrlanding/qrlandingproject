@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "trello": {
+      "type": "http",
+      "url": "https://mcp.trello.com/v1"
+    },
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?read_only=true"
+    },
+    "render": {
+      "type": "http",
+      "url": "https://mcp.render.com/mcp",
+      "oauth": { "clientId": "claude" }
+    }
+  }
+}

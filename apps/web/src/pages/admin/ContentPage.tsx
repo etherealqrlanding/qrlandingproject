@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AboutContent, type TermsContent, type FaqItem, type SellerFaqItem } from '../../lib/adminApi';
 import Spinner from '../../components/Spinner';
+import { useTabFromUrl } from '../../lib/useUrlTarget';
 
 type Tab = 'about' | 'terms' | 'faq' | 'seller-faq';
 
 export default function ContentPage() {
   const [tab, setTab] = useState<Tab>('about');
+  useTabFromUrl<Tab>(['about', 'terms', 'faq', 'seller-faq'], setTab);
 
   return (
     <div className="p-4 md:p-8 max-w-3xl">

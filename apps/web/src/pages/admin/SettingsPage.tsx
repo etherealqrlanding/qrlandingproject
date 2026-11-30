@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { adminApi, AdminApiError, type AdminSetting } from '../../lib/adminApi';
+import { adminApi, AdminApiError, type AdminSetting, type EmailContactsResponse, type EmailContactSource } from '../../lib/adminApi';
 import { SELLER_KINDS } from '../../lib/sellerKinds';
 import PaymentMethodsSection from './sections/PaymentMethodsSection';
 
@@ -52,7 +52,7 @@ function SellerKindCommissionForm({
 
   return (
     <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 className="font-display text-2xl text-cream">Comisión base por perfil</h2>
+      <h2 id="comision-base" className="scroll-mt-24 font-display text-2xl text-cream">Comisión base por perfil</h2>
       <p className="mt-2 text-sm text-cream/60">
         Cada perfil de vendedor tiene una comisión base. Un producto puntual puede ajustarla (para arriba o para
         abajo) desde su editor -- la comisión final de cada venta es esta base más el ajuste del producto.
@@ -195,7 +195,7 @@ function WhatsAppForm({
 
   return (
     <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 className="font-display text-2xl text-cream">WhatsApp de contacto</h2>
+      <h2 id="whatsapp" className="scroll-mt-24 font-display text-2xl text-cream">WhatsApp de contacto</h2>
       <p className="mt-2 text-sm text-cream/60">
         Se usa en todo el contacto con nosotros de la app: el botón "Hablar por WhatsApp" del sitio público,
         el portal de recomendadores y el WhatsApp que se ofrece en los emails de reservas. Cambiarlo acá lo actualiza
@@ -217,6 +217,89 @@ function WhatsAppForm({
         <p className="text-xs text-cream/40">
           Sin "+" ni espacios ni guiones: código de país + código de área (sin el 0) + número (sin el 15). Ej: Buenos Aires → 5491132368312.
         </p>
+      </form>
+    </section>
+  );
+}
+
+const SOURCE_LABEL: Record<EmailContactSource, string> = {
+  panel: 'configurado acá',
+  entorno: 'valor por defecto del servidor',
+  'email de admin': 'mismo que el email de administración',
+  'sin configurar': 'sin configurar',
+};
+
+function EmailContactsForm({
+  data,
+  onSave,
+}: {
+  data: EmailContactsResponse | null;
+  onSave: (input: { admin_notification_email: string; reply_to: string }) => Promise<void>;
+}) {
+  const [admin, setAdmin] = useState('');
+  const [replyTo, setReplyTo] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAdmin(data?.stored.admin_notification_email ?? '');
+    setReplyTo(data?.stored.reply_to ?? '');
+  }, [data]);
+
+  const isEmail = (v: string) => v.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isEmail(admin) || !isEmail(replyTo)) {
+      setErr('Revisá los emails: tienen que tener el formato nombre@dominio.com (o dejá el campo vacío).');
+      return;
+    }
+    setErr(null); setMsg(null); setSaving(true);
+    try {
+      await onSave({ admin_notification_email: admin.trim(), reply_to: replyTo.trim() });
+      setMsg('✓ Guardado. Se aplica a los próximos emails.');
+      setTimeout(() => setMsg(null), 4000);
+    } catch (e) { setErr((e as Error).message); }
+    finally { setSaving(false); }
+  };
+
+  const eff = data?.effective;
+
+  return (
+    <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
+      <h2 id="emails" className="scroll-mt-24 font-display text-2xl text-cream">Emails</h2>
+      <p className="mt-2 text-sm text-cream/60">
+        A dónde llegan los avisos internos y las respuestas de los clientes. Cambiarlo acá aplica a los próximos
+        emails, sin tocar código. Si dejás un campo vacío se usa el valor por defecto del servidor.
+      </p>
+      <form onSubmit={handleSave} className="mt-5 space-y-4">
+        <label className="block max-w-md">
+          <span className="block text-sm text-cream/80 mb-1.5">Email de administración</span>
+          <input type="email" value={admin} onChange={(e) => setAdmin(e.target.value)}
+            placeholder={eff?.admin_notification_email ?? 'admin@ejemplo.com'} className="input" />
+          <span className="mt-1 block text-xs text-cream/45">
+            Recibe los avisos de ventas, cancelaciones, rendiciones y los <b>pagos a reconciliar</b> (urgentes).
+            {eff && <> En uso: <span className="text-cream/70">{eff.admin_notification_email ?? '—'}</span> ({SOURCE_LABEL[eff.admin_source]}).</>}
+          </span>
+        </label>
+        <label className="block max-w-md">
+          <span className="block text-sm text-cream/80 mb-1.5">Email para respuestas (reply-to)</span>
+          <input type="email" value={replyTo} onChange={(e) => setReplyTo(e.target.value)}
+            placeholder={eff?.reply_to ?? 'soporte@ejemplo.com'} className="input" />
+          <span className="mt-1 block text-xs text-cream/45">
+            Si un cliente o recomendador responde un email, la respuesta llega acá.
+            {eff && <> En uso: <span className="text-cream/70">{eff.reply_to ?? '—'}</span> ({SOURCE_LABEL[eff.reply_to_source]}).</>}
+          </span>
+        </label>
+        {eff?.admin_source === 'sin configurar' && (
+          <p className="text-sm text-bordeaux-light">⚠ No hay email de administración: los avisos internos no se están enviando.</p>
+        )}
+        <button type="submit" disabled={saving} className="btn-primary disabled:opacity-50">
+          {saving ? 'Guardando...' : 'Guardar'}
+        </button>
+        {msg && <p className="text-sm text-gold">{msg}</p>}
+        {err && <p className="text-sm text-bordeaux-light">{err}</p>}
       </form>
     </section>
   );
@@ -261,7 +344,7 @@ function ArchiveRetentionForm({
 
   return (
     <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 className="font-display text-2xl text-cream">Archivo automático</h2>
+      <h2 id="archivo-automatico" className="scroll-mt-24 font-display text-2xl text-cream">Archivo automático</h2>
       <p className="mt-2 text-sm text-cream/60">
         Las órdenes canceladas, reintegradas, caducadas o fallidas permanecen en la tabla principal este tiempo antes de archivarse solas.
         El botón de archivar a mano sigue disponible en cualquier momento.
@@ -314,6 +397,7 @@ export default function SettingsPage() {
   const [rateModeSaving, setRateModeSaving] = useState(false);
   const [rateModeMsg, setRateModeMsg] = useState<string | null>(null);
   const [whatsapp, setWhatsapp] = useState<string | null>(null);
+  const [emailContacts, setEmailContacts] = useState<EmailContactsResponse | null>(null);
   const [kindCommissions, setKindCommissions] = useState<Record<string, number> | null>(null);
   const [rateMarkup, setRateMarkup] = useState<string>('0');
   const [rawRate, setRawRate] = useState<number | null>(null);
@@ -355,6 +439,10 @@ export default function SettingsPage() {
   };
 
   useEffect(() => { load(); }, []);
+  // Aparte del Promise.all de load(): si falla (p. ej. API vieja sin el endpoint), no rompe el resto.
+  useEffect(() => {
+    adminApi.settings.getEmailContacts().then(setEmailContacts).catch(() => setEmailContacts(null));
+  }, []);
 
   const handleToggleMaintenance = async () => {
     setMaintenanceSaving(true);
@@ -473,9 +561,16 @@ export default function SettingsPage() {
         }}
       />
 
+      <EmailContactsForm
+        data={emailContacts}
+        onSave={async (input) => {
+          setEmailContacts(await adminApi.settings.updateEmailContacts(input));
+        }}
+      />
+
       {/* Tipo de cambio */}
       <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-        <h2 className="font-display text-2xl text-cream">Tipo de cambio USD → ARS</h2>
+        <h2 id="tipo-de-cambio" className="scroll-mt-24 font-display text-2xl text-cream">Tipo de cambio USD → ARS</h2>
         <p className="mt-2 text-sm text-cream/60">
           Se aplica al generar cada cobro con tarjeta. El precio se muestra en USD pero el cobro se procesa en pesos argentinos.
         </p>
@@ -629,7 +724,7 @@ export default function SettingsPage() {
 
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Operaciones del día</p>
-        <h2 className="mt-1 font-display text-2xl text-cream">Ventanas horarias</h2>
+        <h2 id="ventanas-horarias" className="mt-1 scroll-mt-24 font-display text-2xl text-cream">Ventanas horarias</h2>
         <p className="mt-1 text-sm text-cream/50">
           Si configurás una ventana, las reservas cuya fecha de servicio es hoy solo podrán modificarse o cancelarse dentro del horario indicado (hora Buenos Aires).
           Fuera de esa franja, los botones quedan bloqueados para el admin y el recomendador.
@@ -669,7 +764,7 @@ export default function SettingsPage() {
       {/* Modo mantenimiento */}
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Emergencias</p>
-        <h2 className="mt-1 font-display text-2xl text-cream">Modo mantenimiento</h2>
+        <h2 id="modo-mantenimiento" className="mt-1 scroll-mt-24 font-display text-2xl text-cream">Modo mantenimiento</h2>
         <p className="mt-1 text-sm text-cream/50">
           Bloquea el sitio público para pasajeros. Útil ante imprevistos operativos o fuerza mayor.
           El panel de administración y el portal de recomendadores siguen accesibles.

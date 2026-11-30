@@ -1,17 +1,16 @@
 // Cálculo puro de un AUMENTO de reserva (más pasajeros y/o traslado). Trabaja con
 // precios CONGELADOS para tickets: el pasajero que se suma paga lo mismo que los
-// originales. El traslado sigue la regla de "todo o nada" del checkout:
-//   - Si la orden YA tenía traslado (transferQty > 0), se EXTIENDE siempre a todo
-//     el grupo nuevo -- no es opcional, nunca puede quedar gente sin traslado en un
-//     grupo que sí lo tiene. Se cobra al mismo precio congelado por pax.
-//   - Si la orden NO tenía traslado y el tier lo permite ('optional'), se puede
-//     activar ahora para TODO el grupo (viejo + nuevo) vía `addTransfer` -- se cobra
-//     al precio ACTUAL de la casa (nunca existió un precio congelado que reusar).
-//   - 'included': el traslado ya está en el precio de cada ticket, no genera cargo
-//     aparte; solo se actualiza el contador para que quede coherente con los pax.
-//   - 'none': nunca hay traslado, `addTransfer` no tiene efecto.
-// Infantes nunca pagan entrada; su traslado reusa el mismo precio por pax que el
-// resto del grupo, y solo aplica si el grupo termina con traslado activo.
+// originales. Es el espejo de orderReduction.ts: sumar y después quitar los mismos
+// pasajeros tiene que dejar la orden exactamente como estaba.
+//   - Si la orden YA tenía traslado (transferQty > 0), se EXTIENDE a los pax nuevos
+//     (no es opcional) al precio por pax congelado en la orden. El precio sale de lo
+//     cobrado, no del transfer_mode actual del tier, que la casa puede haber cambiado.
+//   - Si la orden NO tenía traslado y el tier lo permite, se puede activar ahora para
+//     TODO el grupo (viejo + nuevo) vía `addTransfer`: 'optional' se cobra al precio
+//     ACTUAL de la zona (nunca existió uno congelado); 'included' no genera cargo.
+//   - 'none': `addTransfer` no tiene efecto.
+// Infantes nunca pagan entrada; su traslado se cobra al mismo precio por pax que el
+// resto del grupo y solo si el grupo tiene traslado activo.
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -24,6 +23,7 @@ export interface OrderIncreaseSnapshot {
   subtotalUsd: number;
   transferQty: number;        // pax (adultos+menores) con traslado ANTES del aumento
   infantTransferUsd: number;  // monto congelado del traslado de infantes ANTES del aumento
+  // Modo ACTUAL del tier: solo decide si se puede ACTIVAR un traslado que estaba en 0.
   transferMode: 'none' | 'optional' | 'included';
   // Precio ACTUAL por pax (ya resuelto por zona) -- solo se usa si el traslado se
   // activa por primera vez con esta operación (addTransfer=true y transferQty=0).
@@ -105,40 +105,33 @@ export function computeOrderIncrease(
 
   let newTransferQty = 0;
   let transferAdded = false;
-  let transferRatePerPax = 0; // solo relevante para transferMode === 'optional'
-  if (snap.transferMode === 'optional') {
-    if (snap.transferQty > 0) {
-      // Ya tenía traslado → se extiende siempre a todo el grupo nuevo, mismo precio.
-      newTransferQty = newAdultsChildrenPax;
-      transferRatePerPax = transferPerPaxFrozen;
-    } else if (activatesTransfer) {
-      // Se activa por primera vez → cubre TODO el grupo (viejo + nuevo) a precio actual.
-      newTransferQty = newAdultsChildrenPax;
-      transferRatePerPax = snap.transferPriceUsd;
-      transferAdded = true;
-    }
-  } else if (snap.transferMode === 'included') {
-    if (snap.transferQty > 0) {
-      // Ya estaba activo → se extiende solo, sin cargo (ya viene en el ticket).
-      newTransferQty = newAdultsChildrenPax;
-    } else if (activatesTransfer) {
-      // Estaba en 0 (el pasajero lo había rechazado) → se reactiva ahora para
-      // TODO el grupo, tampoco genera cargo, pero necesita hotel/habitación
-      // nuevos -- por eso marca transferAdded igual que en 'optional'.
-      newTransferQty = newAdultsChildrenPax;
-      transferAdded = true;
+  let newTransferPortion = 0;
+  let newInfantTransferUsd = 0;
+  if (snap.transferQty > 0) {
+    // Ya tenía traslado → se extiende a los pax NUEVOS, al precio CONGELADO de la orden.
+    // Simetría con orderReduction.ts:
+    //  - Se decide con lo que la orden pagó, NO con el transfer_mode actual del tier:
+    //    si la casa cambió el tier después ('optional' → 'none' o 'included'), usar el
+    //    modo actual borraba en silencio el traslado ya cobrado y cobraba de menos.
+    //  - Solo se suman los pax nuevos: los que ya tenían (o no) traslado quedan igual.
+    //    Antes se recalculaba todo el grupo y, si una reducción había dejado a alguien
+    //    sin traslado, el aumento se lo volvía a cobrar sin que nadie lo pidiera.
+    //  - El traslado de infantes ya cobrado queda congelado y se suma solo el de los
+    //    infantes nuevos (mismo precio por pax que un adulto, como en el booking).
+    newTransferQty = Math.min(snap.transferQty + extraAdults + extraChildren, newAdultsChildrenPax);
+    newTransferPortion = round2(oldTransferPortion + transferPerPaxFrozen * (newTransferQty - snap.transferQty));
+    newInfantTransferUsd = round2(snap.infantTransferUsd + transferPerPaxFrozen * extraInfants);
+  } else if (activatesTransfer) {
+    // Se activa por primera vez → cubre TODO el grupo (viejo + nuevo) y necesita
+    // hotel/habitación nuevos (transferAdded). 'optional' se cobra al precio ACTUAL de
+    // la zona (nunca hubo uno congelado); 'included' ya viene en el ticket, sin cargo.
+    newTransferQty = newAdultsChildrenPax;
+    transferAdded = true;
+    if (snap.transferMode === 'optional') {
+      newTransferPortion = round2(snap.transferPriceUsd * newTransferQty);
+      newInfantTransferUsd = round2(snap.transferPriceUsd * target.infants);
     }
   }
-
-  const newTransferPortion = snap.transferMode === 'optional'
-    ? round2(transferRatePerPax * newTransferQty)
-    : 0;
-
-  // El traslado de infantes reusa el mismo precio por pax que se está usando arriba
-  // (congelado si se extiende, actual si se activa recién) -- "mismo precio que un
-  // adulto", igual que en el booking original.
-  const infantTransferApplies = snap.transferMode === 'optional' && newTransferQty > 0;
-  const newInfantTransferUsd = infantTransferApplies ? round2(transferRatePerPax * target.infants) : 0;
 
   const newTickets = round2(target.adults * unitAdult + target.children * unitChild);
   const newSubtotalUsd = round2(newTickets + newTransferPortion + newInfantTransferUsd);

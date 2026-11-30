@@ -1,0 +1,272 @@
+# Manual funcional — Tango QR
+
+Cómo funciona la aplicación, área por área, en lenguaje de negocio. Lo lee el asistente IA del panel
+(es parte de su prompt) y sirve a cualquier dev para entender el sistema sin leer código. Las reglas
+de fondo (comisiones, congelamiento, estados) están en `negocio.md`; acá está el "qué ve y qué puede
+hacer cada uno". Al final de cada sección, **Dónde mirar** dice dónde validar en el código.
+
+**Mantenerlo al día:** si un cambio toca un área, se actualiza su sección en el mismo commit y se
+vuelve a correr `npm --workspace api run asistente:setup` en cada entorno.
+
+---
+
+## 1. Quién usa qué
+
+| Quién | Dónde entra | Qué hace |
+|---|---|---|
+| **Cliente (turista)** | Landing pública, sin cuenta | Elige show, fecha y pasajeros, paga con tarjeta (Mercado Pago) o PIX |
+| **Recomendador** | Portal `/seller` con usuario y contraseña | Comparte su QR, carga reservas, cobra en efectivo, ve sus ventas y liquidaciones |
+| **Persona del equipo del recomendador** | No tiene usuario: firma con un PIN en el portal del recomendador | Carga y cobra ventas a nombre del recomendador (trazabilidad interna) |
+| **Admin interno** | Panel `/admin` | Todo: catálogo, cupos, órdenes, recomendadores, liquidaciones, configuración |
+
+Roles del panel: **super_admin** (todo, incluido administrar admins y blanquear PINs), **admin** (todo
+lo operativo, incluido el asistente IA y la configuración de emails) y **operator** (operación sin
+configuración sensible).
+
+---
+
+## 2. Venta pública (landing y checkout)
+
+- Toda venta pública necesita el **código de un recomendador**: llega por el QR (`?ref=CODIGO`) y
+  queda guardado en el navegador 30 días. Sin código válido no se puede comprar.
+- El cliente elige casa → servicio (tier) → fecha en el calendario → adultos, menores e infantes →
+  traslado (si el tier lo ofrece) → datos personales (la nacionalidad es obligatoria) y acepta los
+  términos.
+- **El calendario** muestra solo fechas vendibles: que la casa Y el servicio operen ese día de la
+  semana, que no esté cerrada a mano, dentro del horizonte de venta (por defecto 3 meses) y, para hoy,
+  antes del horario límite. "Quedan pocos" aparece por debajo del umbral del servicio; el número exacto
+  solo si el admin lo habilitó. Cuenta como ocupado lo pagado, lo pendiente, las ampliaciones
+  pendientes y los **cupos en espera** (reservas temporales).
+- **Precios:** en USD. Menores con su precio (si el tier no tiene precio de menor, no se pueden sumar
+  menores). Infantes no pagan entrada ni ocupan cupo, pero sí pagan traslado si el grupo lo lleva con
+  costo. Traslado: todo o nada para el grupo; Palermo puede tener su propio precio.
+- **Tarjeta (Mercado Pago):** se cobra en ARS al dólar del día con el markup del admin. Al ir a pagar
+  se crea un **cupo en espera de 30 minutos** (el link vence junto con él). No se aceptan Rapipago,
+  Pago Fácil ni cajero. La orden recién se crea cuando el pago se confirma.
+- **PIX (Nautt):** se cobra en reales con un QR que dura unos 30 minutos. Igual que la tarjeta: cupo en
+  espera hasta que se confirma.
+- **Página de retorno:** después de pagar, la página consulta varias veces el estado real antes de
+  decidir. Solo ofrece "pagar de nuevo" si el pago falló o el link venció, y nunca si ya hay un pago en
+  curso (para no cobrar dos veces).
+- **Voucher:** el cliente recibe un PDF con su reserva y un link de verificación.
+
+**Dónde mirar:** `api/src/routes/checkout.ts`, `api/src/services/bookingTotalsLogic.ts`,
+`bookingWindowLogic.ts`, `operatingDayLogic.ts`, `apps/web/src/pages/CheckoutReturn.tsx`.
+
+---
+
+## 3. Cupos y cupos en espera
+
+- Cada servicio tiene una **capacidad por día** (editable por fecha en "Cupos" → "Cupo por fecha", y
+  en lote). Se puede **cerrar una fecha** a mano.
+- **Ocupado = pagadas + pendientes + ampliaciones pendientes + cupos en espera vigentes.** Es la misma
+  cuenta en el calendario, el checkout, el portal y el panel.
+- **Cupos en espera** (pantalla del admin): las reservas temporales de clientes pagando ahora mismo con
+  tarjeta o PIX. Duran lo que dura el link o el QR. Si vencen, liberan el lugar; si el cliente vuelve
+  a intentar pagar, se vuelve a reservar el lugar **solo si sigue libre**.
+- Si un pago se aprueba DESPUÉS de que venció su cupo en espera, la orden se crea igual (el cliente
+  pagó) pero sale una **alerta [URGENTE]** al admin: ese lugar pudo haberse vendido a otro.
+- **Nunca se sobrevende:** crear una orden, un cupo en espera, una ampliación, reprogramar o reactivar
+  una orden cerrada verifica el cupo de forma atómica (dos ventas simultáneas por el último lugar no
+  pueden pasar las dos).
+- **Horario límite** (Cupos → "Horario límite de reservas"): pasada esa hora no se vende para hoy, ni
+  en la web ni desde el portal. El admin sí puede cargar fuera de horario.
+- **Horizonte de venta** (Cupos → "Horizonte de venta"): hasta cuántos meses adelante se vende. Rige
+  para todos, incluido el admin y las reprogramaciones.
+
+**Dónde mirar:** `api/src/repos/availability.ts`, `api/src/repos/checkoutHolds.ts`,
+`api/src/services/expireHolds.ts`, `apps/web/src/pages/admin/BulkCapacityPage.tsx`, `HoldsList.tsx`.
+
+---
+
+## 4. Órdenes y sus estados
+
+| Estado | Qué significa |
+|---|---|
+| **Pendiente** | Efectivo sin cobrar todavía, o link de pago enviado sin pagar |
+| **Pagada** | Cobrada (tarjeta, PIX o efectivo confirmado) |
+| **Fallida** | El pago fue rechazado |
+| **Cancelada** | La canceló el admin o el recomendador |
+| **Reintegrada** | Se devolvió el dinero completo |
+| **Caducada** | Efectivo no cobrado en 24 h, o link/QR abandonado sin pago |
+
+- **Pantalla Órdenes:** lista con filtros por estado, medio, fecha y recomendador; el detalle muestra
+  pasajeros, montos, recomendador y su comisión/liquidación, ampliaciones e **historial de eventos**
+  (cada pago, aviso del gateway, modificación y cambio de estado, con fecha).
+- **Cambio de estado manual:** el admin puede cambiar el estado desde el detalle, con reglas:
+  - una orden **pagada online** (tarjeta o PIX) no se puede cancelar así: hay que **Reintegrar**
+    (tarjeta) o devolver desde Nautt (PIX). Solo se permite cerrarla sin reintegro si el admin confirma
+    que el dinero ya se devolvió por fuera y **escribe el motivo** (queda en el historial);
+  - **reactivar** una orden cancelada, caducada o fallida vuelve a ocupar cupo: si no hay lugar, no deja.
+- **Una orden pagada solo cambia por su propio pago.** Un intento rechazado que llega tarde o un pago
+  viejo no la tocan. Un **segundo pago aprobado** para la misma reserva es un **doble cobro**: no pisa
+  el primero y dispara una alerta [URGENTE] para devolverlo.
+- **Caducidad automática:** efectivo pendiente a las 24 h; links de tarjeta abandonados a las 3 h y
+  PIX a la hora, siempre consultando antes al proveedor (nunca se caduca un pago real). Al caducar o
+  cerrarse una orden se cancelan sus ampliaciones pendientes.
+- **Archivo:** las órdenes cerradas se archivan solas a los N días (Settings → "Archivo automático",
+  por defecto 5). Se pueden restaurar.
+
+**Dónde mirar:** `api/src/routes/admin/orders.ts`, `api/src/services/paymentTransitionLogic.ts`,
+`api/src/services/expireOrders.ts`, `apps/web/src/pages/admin/OrderDetail.tsx`.
+
+---
+
+## 5. Modificar una reserva (sumar o quitar pasajeros, traslado, fecha)
+
+- **Ventanas:** modificar y cancelar requieren cierta anticipación al servicio (Settings → "Ventanas
+  horarias": "Anticipación mínima para modificar / para cancelar"). Pasada la ventana, no deja.
+- **Quitar pasajeros o traslado:**
+  - tarjeta: el admin reduce y el sistema **reintegra la diferencia** por Mercado Pago;
+  - efectivo: lo hace el admin o el recomendador, y el recomendador le devuelve la diferencia en mano;
+  - PIX: no hay reintegro automático (se gestiona a mano desde Nautt).
+- **Sumar pasajeros (ampliación):**
+  - tarjeta: el admin genera un **link de pago por la diferencia** (vence a las 3 h);
+  - efectivo: queda una **ampliación pendiente de cobro** (vence a las 24 h) que el recomendador cobra
+    y confirma.
+  - El pasajero nuevo paga lo mismo que los originales (precios congelados). Si el grupo ya tenía
+    traslado, se suma para los nuevos al mismo precio. Si no tenía, se puede activar para todos.
+  - Infantes solos o un traslado incluido se aplican directo, sin cobro.
+- **Simetría:** sumar y después quitar los mismos pasajeros deja la orden exactamente igual. El total
+  se mueve exactamente por lo cobrado o lo devuelto.
+- **Con una ampliación pendiente no se puede volver a modificar** la reserva: hay que cobrarla o
+  cancelarla primero.
+- Esa traba es **solo para modificar**: una ampliación pendiente **no impide cancelar ni reintegrar**.
+  Al cerrarse la orden (cancelación o reintegro total), la ampliación pendiente se cancela sola.
+- **Reprogramar** (cambiar la fecha): verifica cupo en la fecha nueva, que la casa opere ese día y el
+  horizonte. El recomendador solo puede reprogramar sus ventas en efectivo; las online las reprograma
+  el admin.
+- El reintegro de una reducción por tarjeta sale del pago original: si la reserva tuvo ampliaciones
+  pagadas aparte y la devolución supera lo que queda del pago original, el sistema frena y pide hacerlo
+  con un reintegro total o a mano.
+
+**Dónde mirar:** `api/src/services/orderIncrease.ts`, `orderReduction.ts`, `orderAddon.ts`,
+`api/src/repos/addons.ts`, `apps/web/src/components/admin/ModifyReservationModal.tsx`.
+
+---
+
+## 6. Reintegros
+
+- Desde el detalle de la orden → **Reintegrar reserva** (solo tarjeta con pago confirmado).
+- **Total:** devuelve el pago original **y cada ampliación pagada por link**; la orden pasa a
+  Reintegrada y se cancelan las ampliaciones pendientes.
+- **Parcial:** un monto en USD; sale solo del pago original (tope: total menos ampliaciones). La orden
+  sigue Pagada con el total y la comisión ajustados.
+- Repetir el botón (doble clic, error de red) **nunca devuelve dos veces**: Mercado Pago reconoce el
+  mismo reintegro. Si falla a la mitad, se puede reintentar sin riesgo.
+- La plata vuelve a la tarjeta del cliente en los plazos de Mercado Pago (días hábiles).
+
+**Dónde mirar:** `api/src/routes/admin/orders.ts` (refund), `api/src/services/refundLogic.ts`.
+
+---
+
+## 7. Recomendadores
+
+- **Alta y edición** (pantalla Recomendadores): código del QR, perfil (recepción, choferes, guías,
+  agencias, freelance, comercios), contacto, y permisos:
+  - **Permanente:** puede vender en **efectivo**;
+  - **Tarjeta habilitada:** puede generar ventas con link de tarjeta o PIX desde su portal;
+  - **Mi equipo:** puede tener personas que firman con PIN; con o sin PIN obligatorio ("modo abierto");
+  - personalización de su landing y botón de WhatsApp.
+- **Comisión:** base por perfil (Settings → "Comisión base por perfil", por defecto 10 %) + ajuste del
+  servicio, salvo un ajuste especial para esa combinación, que reemplaza al del servicio. Se congela al
+  crear la venta.
+- **Portal del recomendador:** Catálogo (con su comisión por servicio), Nueva reserva, Órdenes (sus
+  ventas: confirmar cobro, cancelar, modificar efectivo, ver su ganancia), Liquidaciones, Mi equipo,
+  Notificaciones, Archivo, Configuración (ve el dólar, las ventanas y el horario límite) y Ayuda.
+- **Reclamo de atribución:** una persona del equipo puede reclamar una venta online que entró sin
+  recomendador; queda pendiente hasta que la aprueba el administrador del recomendador con su PIN.
+- **Avisos:** cada vez que el admin cambia una venta del recomendador (reintegro, modificación, fecha,
+  estado, cobro) le llega un aviso en su portal, aunque el admin no notifique al cliente.
+
+**Dónde mirar:** `api/src/routes/admin/sellers.ts`, `api/src/routes/seller/index.ts`,
+`api/src/services/commission.ts`, `commissionRule.ts`, `api/src/repos/sellerMembers.ts`.
+
+---
+
+## 8. Liquidaciones
+
+- **Online (tarjeta y PIX):** cobramos nosotros y le **liquidamos** la comisión al recomendador. En el
+  admin se marcan las ventas como liquidadas; le llega email y aviso con el total de ESA liquidación.
+- **Efectivo:** el recomendador cobra todo, se queda su comisión y nos **rinde el neto**. En el admin
+  se marca el neto como rendido. Una venta en efectivo **rendida ya no se puede modificar ni cancelar**.
+- **Lo liquidado no cambia para atrás:** si una venta ya liquidada se reduce, se amplía o se
+  reintegra, su comisión no se recalcula; queda registrada la diferencia en el historial de la orden
+  para ajustarla a mano en la próxima liquidación.
+- El historial de liquidaciones del recomendador muestra lo liquidado aunque después se haya
+  reintegrado la venta.
+- **Neto en efectivo:** neto en USD × dólar de la orden; si el servicio no tenía neto, total − comisión.
+  La comisión en ARS se calcula sin markup y el neto con markup: la diferencia le queda al recomendador
+  (política vigente).
+
+**Dónde mirar:** `api/src/repos/sellers.ts` (markCommissionsPaid, markNetSettled),
+`apps/web/src/pages/admin/sections/SellerOrdersSection.tsx`, `apps/web/src/pages/seller/SellerCommissions.tsx`.
+
+---
+
+## 9. Efectivo (ventas del recomendador)
+
+- Solo recomendadores **permanentes**. La reserva queda **Pendiente** hasta que el recomendador (o el
+  admin en su nombre) **confirma el cobro**, indicando si cobró en ARS o USD. Si no lo confirma en
+  24 h, caduca y libera el cupo.
+- El recomendador también puede confirmar o cancelar desde el **link del email** que recibe.
+- Puede cancelar sus ventas en efectivo (dentro de la ventana de cancelación y si no las rindió).
+
+**Dónde mirar:** `api/src/routes/seller/index.ts`, `api/src/routes/action.ts`, `api/src/services/expireOrders.ts`.
+
+---
+
+## 10. Emails
+
+Salen desde `@tangoqr.net`. El **email del admin** y la **dirección de respuesta** se configuran en
+Settings → "Emails". Si un envío falla por un error transitorio, se reintenta.
+
+| Cuándo | A quién |
+|---|---|
+| Pago confirmado | cliente (con voucher), recomendador, admin |
+| Reserva en efectivo creada / cobrada | cliente, recomendador, admin |
+| Link de pago (tarjeta/PIX desde portal o admin) | cliente |
+| Modificación, ampliación, reprogramación, cancelación, reintegro | cliente (si el admin lo deja tildado), recomendador, admin |
+| Liquidación de comisión / rendición de neto | recomendador (copia al admin) |
+| Alerta [URGENTE] de pago a reconciliar | admin |
+| Invitaciones y recuperación de contraseña o PIN | el usuario correspondiente |
+
+**Alertas [URGENTE]** (una sola vez por pago): pago aprobado sin reserva, doble cobro, pago sobre una
+orden ya cerrada, pago llegado después de vencer su cupo en espera, ampliación cobrada que no se pudo
+sumar, PIX pagado de un QR viejo.
+
+**Dónde mirar:** `api/src/services/email.ts`, `emailRetry.ts`, `emailContactsLogic.ts`.
+
+---
+
+## 11. Configuración (Settings) y contenido
+
+- **Tipo de cambio USD → ARS:** automático (dólar oficial cada 30 min + markup %) o manual.
+- **Comisión base por perfil**, **Ventanas horarias** (modificar/cancelar), **Archivo automático**,
+  **Emails**, **WhatsApp de contacto**, **Modo mantenimiento** (la web pública muestra un aviso y no
+  vende).
+- **Contenido:** textos de la landing y preguntas frecuentes.
+- **Casas y servicios** (Productos): fotos, descripción, menú, días de operación de la casa y de cada
+  servicio, precios de adulto/menor/infante, traslado y su precio (y el de Palermo), netos, capacidad y
+  ajuste de comisión del servicio. ⚠️ Muchos precios de menor son provisorios (50 % del adulto).
+
+**Dónde mirar:** `apps/web/src/pages/admin/SettingsPage.tsx`, `ProductForm.tsx`, `ContentPage.tsx`,
+`api/src/services/settings.ts`, `exchangeRateLogic.ts`.
+
+---
+
+## 12. Lo técnico, en una línea cada cosa
+
+- Prod y develop corren en Render; la base es Supabase. La API de prod está en plan gratuito: **se
+  duerme** si nadie la usa y tarda ~1 min en despertar (y mientras duerme no caduca nada).
+- Cada cambio pasa por tests y un **índice de solidez** (0–100) que el equipo mide en cada subida.
+- El asistente IA arranca con un menú por temas (Tickets, Estadísticas, Órdenes,
+  Disponibilidad, Recomendadores, Productos, Guías); el botón ☰ lo vuelve a abrir. Las opciones con "completar" dejan la frase
+  empezada para agregar el dato.
+- Cuando el asistente nombra una pantalla, una orden, un recomendador o una casa, deja un **enlace**:
+  con un clic se abre ahí (en la pestaña, sección o filtro que corresponde) y el chat se cierra.
+- El asistente IA es de **solo lectura**: no puede modificar nada. Si el admin reporta una falla o pide
+  un cambio, arma un **ticket**: el admin lo lee y, si quiere, lo carga en el Trello del equipo de
+  desarrollo con el botón "Subir a Trello" (con confirmación) o lo copia a mano. Al subirlo se muestra
+  su identificador (por ejemplo, BUG-12), que sirve para hablar del reporte con el equipo. El asistente
+  también puede mirar el tablero: en qué lista está un ticket, sus comentarios y qué hay pendiente.

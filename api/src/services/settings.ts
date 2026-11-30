@@ -4,6 +4,8 @@ import {
   normalizeSwitches, validateSwitchChange, isCardCheckoutEnabled,
   type ConfiguredMap, type OnlineMethod, type PaymentSwitches,
 } from './paymentMethodsLogic.js';
+import { applyMarkup, baseRateFromPayload, rateAfterMarkupChange } from './exchangeRateLogic.js';
+import { isBeyondHorizon, isPastSameDayCutoff, horizonMessage, cutoffMessage } from './bookingWindowLogic.js';
 
 const RATE_KEY = 'exchange_rate_usd_ars';
 const RATE_DESCRIPTION = 'Tipo de cambio USD→ARS aplicado al cobrar con Mercado Pago.';
@@ -63,11 +65,8 @@ export async function getExchangeRateMode(): Promise<ExchangeRateMode> {
 // también como comisión. En modo manual no existe el concepto de markup (el admin
 // ya carga el valor final a mano), así que coincide con getExchangeRate().
 export async function getBaseExchangeRate(): Promise<number> {
-  const payload = await getExchangeRatePayload();
-  if (payload?.mode === 'auto' && typeof payload.raw_rate === 'number' && payload.raw_rate > 0) {
-    return payload.raw_rate;
-  }
-  return getExchangeRate();
+  const base = baseRateFromPayload(await getExchangeRatePayload());
+  return base ?? getExchangeRate();
 }
 
 // Carga manual desde el admin: fija el valor y pasa a modo "manual" explícitamente
@@ -102,7 +101,7 @@ export async function setExchangeRateFromAuto(rawRate: number): Promise<void> {
   if (rawRate <= 0) throw new Error('Exchange rate must be positive');
   const current = await getExchangeRatePayload();
   const markupPercent = current?.markup_percent ?? 0;
-  const rate = Math.round(rawRate * (1 + markupPercent / 100) * 100) / 100;
+  const rate = applyMarkup(rawRate, markupPercent);
   await saveExchangeRatePayload({
     rate, updated_at: new Date().toISOString(), mode: 'auto', source: 'dolarapi_oficial',
     raw_rate: rawRate, markup_percent: markupPercent,
@@ -118,9 +117,7 @@ export async function getExchangeRateMarkupPercent(): Promise<number> {
 // nuevo % -- no hace falta esperar al próximo barrido de 30 minutos para que tome efecto.
 export async function setExchangeRateMarkupPercent(percent: number): Promise<void> {
   const current = await getExchangeRatePayload();
-  const rate = current?.mode === 'auto' && current.raw_rate != null
-    ? Math.round(current.raw_rate * (1 + percent / 100) * 100) / 100
-    : current?.rate ?? 0;
+  const rate = rateAfterMarkupChange(current, percent);
   await saveExchangeRatePayload({
     rate,
     updated_at: new Date().toISOString(),
@@ -158,9 +155,8 @@ export async function setSameDayCutoff(time: string | null): Promise<void> {
   );
 }
 
-export function convertUsdToArs(amountUsd: number, rate: number): number {
-  return Math.round(amountUsd * rate * 100) / 100;
-}
+// Pura, en exchangeRateLogic.ts (con tests). Se re-exporta acá por compatibilidad.
+export { convertUsdToArs } from './exchangeRateLogic.js';
 
 const MODIFY_CUTOFF_KEY = 'modify_window';
 const CANCEL_CUTOFF_KEY = 'cancel_window';
@@ -222,6 +218,28 @@ export async function getBookingHorizonMonths(): Promise<number | null> {
   return rows[0].value?.months ?? null;
 }
 
+/**
+ * Valida la ventana de venta de una fecha (ver bookingWindowLogic.ts): horizonte de meses y,
+ * si `cutoff`, el horario límite del mismo día. Devuelve el error a responder o null.
+ * El admin no pasa por el horario límite (carga reservas tarde a propósito), pero sí por el horizonte.
+ */
+export async function bookingWindowError(
+  serviceDate: string,
+  opts: { cutoff: boolean },
+): Promise<{ status: number; message: string } | null> {
+  const [months, cutoff] = await Promise.all([
+    getBookingHorizonMonths(),
+    opts.cutoff ? getSameDayCutoff() : Promise.resolve(null),
+  ]);
+  if (months != null && isBeyondHorizon(serviceDate, months)) {
+    return { status: 400, message: horizonMessage(months) };
+  }
+  if (cutoff && isPastSameDayCutoff(serviceDate, cutoff)) {
+    return { status: 409, message: cutoffMessage(cutoff) };
+  }
+  return null;
+}
+
 export async function setBookingHorizonMonths(months: number | null): Promise<void> {
   await pool.query(
     `INSERT INTO settings (key, value, description)
@@ -280,6 +298,32 @@ export async function setSupportWhatsapp(number: string): Promise<void> {
       SUPPORT_WHATSAPP_KEY,
       JSON.stringify({ number }),
       'Número de WhatsApp de contacto/soporte (solo dígitos, con código de país). Usado en el sitio público, el portal de vendedores y los emails.',
+    ],
+  );
+}
+
+const EMAIL_CONTACTS_KEY = 'email_contacts';
+
+// Casillas de los emails, editables desde el panel (ver emailContactsLogic.ts para la prioridad
+// panel → variable de entorno). null = "no configurado en el panel, usar el respaldo".
+export async function getEmailContacts(): Promise<{ admin_notification_email: string | null; reply_to: string | null }> {
+  const { rows } = await pool.query<{ value: { admin_notification_email?: string | null; reply_to?: string | null } }>(
+    `SELECT value FROM settings WHERE key = $1 LIMIT 1`,
+    [EMAIL_CONTACTS_KEY],
+  );
+  const v = rows[0]?.value ?? {};
+  return { admin_notification_email: v.admin_notification_email ?? null, reply_to: v.reply_to ?? null };
+}
+
+export async function setEmailContacts(input: { admin_notification_email: string | null; reply_to: string | null }): Promise<void> {
+  await pool.query(
+    `INSERT INTO settings (key, value, description)
+     VALUES ($1, $2::jsonb, $3)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+    [
+      EMAIL_CONTACTS_KEY,
+      JSON.stringify(input),
+      'Email de administración (avisos de ventas, cancelaciones y pagos a reconciliar) y casilla de respuesta (reply-to) de los emails.',
     ],
   );
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { pool } from '../db.js';
 import { logPaymentEvent } from '../repos/orders.js';
 import { notifyAdminsNewOrderPaid } from '../repos/notifications.js';
+import { cancelPendingAddonsForOrder } from '../repos/addons.js';
 import { sendCashCollectedNotifications, sendSellerCancelledNotifications } from '../services/email.js';
 import { getCancelWindow, checkOperationWindow } from '../services/settings.js';
 
@@ -133,6 +134,11 @@ actionRouter.post('/:token', async (req, res, next) => {
       );
 
     } else if (row.action === 'cancel') {
+      // Igual que el portal del vendedor: el vendedor solo cancela reservas en EFECTIVO
+      // (las online implican un reintegro que hace el admin).
+      if (row.payment_method !== 'cash') {
+        return res.status(400).json({ error: 'order_not_cash' });
+      }
       if (!['pending', 'paid'].includes(row.status)) {
         return res.status(409).json({ error: 'order_not_actionable', current_status: row.status });
       }
@@ -144,13 +150,20 @@ actionRouter.post('/:token', async (req, res, next) => {
         return res.status(409).json({ error: 'outside_cancel_window', message: cancelCheck.message });
       }
 
-      await pool.query(
+      // Atómico (mismo criterio que el portal): si otra vía la cambió en el medio, 409.
+      const { rowCount: cancelled } = await pool.query(
         `UPDATE orders
             SET status = 'cancelled', cancelled_by = 'seller', cancel_reason = NULL,
                 cancelled_at = NOW(), updated_at = NOW()
-          WHERE id = $1`,
+          WHERE id = $1 AND status IN ('pending', 'paid')`,
         [row.order_id],
       );
+      if (!cancelled) {
+        return res.status(409).json({ error: 'order_not_actionable' });
+      }
+      // La reserva se canceló entera: una ampliación sin cobrar no puede seguir
+      // reteniendo cupo ni cobrarse después (igual que el portal y el admin).
+      await cancelPendingAddonsForOrder(row.order_id);
       await logPaymentEvent(row.order_id, 'order_cancelled', null, {
         actor: 'seller', seller_id: row.seller_id, reason: null, via: 'email_token',
       });

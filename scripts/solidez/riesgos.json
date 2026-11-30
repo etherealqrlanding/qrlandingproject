@@ -1,0 +1,405 @@
+{
+  "_como_usarlo": "Registro de riesgos conocidos de la aplicación. Cada auditoría agrega los que encuentra (estado 'abierto') y los pasa a 'cerrado' cuando se arreglan y están en prod. El índice de solidez puntúa el peso cerrado sobre el total: descubrir un riesgo nuevo BAJA el índice (es información real), cerrarlo lo SUBE. Pesos: alta 5, media 2, baja 1.",
+  "riesgos": [
+    {
+      "id": "rls-expuesto",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "seguridad",
+      "descripcion": "Las 23 tablas de public expuestas a la clave anon por la API REST de Supabase",
+      "cerrado": "2026-11-27"
+    },
+    {
+      "id": "token-mp-en-log",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "seguridad",
+      "descripcion": "El token de MP se imprimía en los logs al arrancar",
+      "cerrado": "2026-11-27"
+    },
+    {
+      "id": "idempotencia-reintegro-parcial",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "reintegros",
+      "descripcion": "Dos reintegros parciales del mismo monto compartían clave: no se devolvía el segundo pero se descontaba",
+      "cerrado": "2026-11-27"
+    },
+    {
+      "id": "emails-sin-reintentos",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "emails",
+      "descripcion": "Una falla transitoria del proveedor de email perdía el envío",
+      "cerrado": "2026-11-27"
+    },
+    {
+      "id": "pago-a-reconciliar-sin-aviso",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Pagos aprobados sin orden o sobre orden cerrada solo quedaban en el log",
+      "cerrado": "2026-11-27"
+    },
+    {
+      "id": "rechazo-tardio-pisa-pagada",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Un intento rechazado o un cupón vencido que llegaba tarde pasaba a fallida una orden pagada",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "doble-cobro-pisa-pago",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Un segundo pago aprobado pisaba al primero sin avisar",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "regenerar-link-doble-cobro",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "La página de retorno regeneraba el link de MP aunque hubiera un pago en curso",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "pix-qr-anterior-perdido",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Regenerar el QR de PIX pisaba el anterior: si el cliente pagaba el viejo, el pago no encontraba la reserva",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "reintegro-total-sin-ampliaciones",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "reintegros",
+      "descripcion": "El reintegro total no devolvía las ampliaciones pagadas con su propio pago de MP",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "idempotencia-modify",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "modificaciones",
+      "descripcion": "La clave del reintegro por modificación se repetía (sin infantes, o al volver a una composición): no se devolvía pero se descontaba",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "descuento-perdido-en-modificacion",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "modificaciones",
+      "descripcion": "Modificar después de un reintegro parcial pisaba el total con el subtotal y el descuento desaparecía",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "traslado-borrado-por-tier",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "modificaciones",
+      "descripcion": "Si la casa cambiaba el tier, ampliar borraba el traslado ya cobrado",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "traslado-recobrado",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "modificaciones",
+      "descripcion": "Ampliar volvía a cobrar el traslado a quien lo había quitado en una reducción",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "ampliaciones-simultaneas",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "modificaciones",
+      "descripcion": "Dos ampliaciones pendientes (o reducir con una pendiente) cobraban distinto de lo que se sumaba",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "link-ampliacion-sin-vencimiento",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "modificaciones",
+      "descripcion": "El link de una ampliación se podía pagar después de caducar: se cobraba y no se sumaba el pax",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "reduccion-supera-pago-original",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "modificaciones",
+      "descripcion": "El reintegro de una reducción podía superar lo que quedaba del pago original",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "calendario-sin-holds",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "cupos",
+      "descripcion": "El calendario público no descontaba holds ni ampliaciones pendientes",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "hold-revivido-sin-lock",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "cupos",
+      "descripcion": "Revivir un hold vencido verificaba cupo sin lock: dos compras por el último lugar podían pasar",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "reactivar-sin-cupo",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "cupos",
+      "descripcion": "El admin podía reactivar una orden cerrada sin verificar cupo (sobreventa)",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "dias-de-la-casa",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "cupos",
+      "descripcion": "Los días de operación de la casa solo se respetaban en el calendario",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "caducar-sin-liberar-ampliaciones",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "cupos",
+      "descripcion": "Al caducar una orden, su ampliación pendiente seguía reteniendo cupo",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "link-cancelar-no-atomico",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "cupos",
+      "descripcion": "El link 'cancelar' del email no era atómico ni cancelaba ampliaciones",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "orden-de-locks-ampliacion",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "cupos",
+      "descripcion": "Crear una ampliación tomaba los locks al revés que el resto (riesgo de deadlock)",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "pix-fuera-de-liquidaciones",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "liquidaciones",
+      "descripcion": "La comisión de PIX no entraba en totales ni se podía liquidar",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "comision-liquidada-recalculada",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "liquidaciones",
+      "descripcion": "Modificar o reintegrar una venta ya liquidada cambiaba para atrás la comisión liquidada",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "neto-sin-snapshot",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "liquidaciones",
+      "descripcion": "Las ventas en efectivo sin neto cargado no sumaban en el neto a rendir",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "email-liquidacion-de-mas",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "liquidaciones",
+      "descripcion": "El email de liquidación sumaba órdenes ya liquidadas",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "historial-liquidaciones",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "liquidaciones",
+      "descripcion": "Lo liquidado desaparecía del historial si la orden se reintegraba después",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "avisos-admin-a-vendedor",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "vendedores",
+      "descripcion": "Los cambios del admin no le avisaban al vendedor si se destildaba 'notificar al cliente'",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "ventana-de-venta",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "cupos",
+      "descripcion": "El horario límite y el horizonte no se aplicaban en el servidor a todas las vías de venta",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "cancelar-tarjeta-sin-reintegro",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "reintegros",
+      "descripcion": "El admin podía cancelar con un clic una orden pagada online sin reintegrar",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "plan-free-api-dormida",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "infraestructura",
+      "descripcion": "La API de prod en plan free se duerme: no caduca órdenes, no purga holds ni sincroniza el dólar, y el primer cliente espera ~1 min",
+      "accion": "Pasar la API de prod (ethereal-api) a Render Starter"
+    },
+    {
+      "id": "secretos-sin-rotar",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "seguridad",
+      "descripcion": "Claves de Supabase (secreta de prod y token de cuenta), de Render y de Anthropic compartidas en una sesión de chat, y todas (más el token de GitHub) guardadas en un archivo local sin cifrar",
+      "accion": "Rotar las claves de Supabase, Render y Anthropic que se compartieron, pasar todas a un gestor de contraseñas y borrar el archivo local"
+    },
+    {
+      "id": "precios-menores-placeholder",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "57 tiers con precio de menor FAKE (50 % del adulto, migración 067)",
+      "accion": "Cargar los precios reales de menores casa por casa en el admin"
+    },
+    {
+      "id": "totales-checkout-sin-test",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "El cálculo de totales del checkout (entradas, traslado por zona, infantes, ARS con markup) vive en la ruta y no tiene tests",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "porcentaje-comision-sin-test",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "liquidaciones",
+      "descripcion": "El % de comisión por perfil + ajuste del tier + override no tiene tests",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "ipn-sin-firma",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "El webhook de MP acepta notificaciones sin firma (IPN viejo). Se re-consulta el pago a MP, así que no se puede falsear un pago, pero cualquiera puede disparar consultas",
+      "accion": "Evaluar rechazar las notificaciones sin firma cuando MP firme todas"
+    },
+    {
+      "id": "saldo-comisiones-liquidadas",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "liquidaciones",
+      "descripcion": "Las diferencias de comisiones ya liquidadas se ajustan a mano (evento commission_frozen_after_payout)",
+      "accion": "Saldo a favor/en contra automático en la próxima liquidación"
+    },
+    {
+      "id": "deps-version-mayor",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "seguridad",
+      "descripcion": "zod y nodemailer tienen avisos de seguridad que requieren cambio de versión mayor",
+      "accion": "Actualizar zod y nodemailer a su versión mayor (después del lanzamiento)"
+    },
+    {
+      "id": "sin-e2e-checkout",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "No hay prueba de punta a punta del checkout con un pago real de MP",
+      "accion": "Guion de prueba manual con un pago real en develop antes de cada release"
+    },
+    {
+      "id": "binary-mode-mp",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "binary_mode de MP sin decidir (pagos en revisión quedan pendientes)",
+      "accion": "Decidirlo"
+    },
+    {
+      "id": "web-develop-vieja",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "infraestructura",
+      "descripcion": "La web vieja ethereal-web-develop y su entrada en CORS_EXTRA_ORIGINS siguen vivas",
+      "accion": "Borrarla"
+    },
+    {
+      "id": "leaked-password-protection",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "seguridad",
+      "descripcion": "Supabase Auth sin protección de contraseñas filtradas",
+      "accion": "Activarla en el dashboard"
+    },
+    {
+      "id": "asistente-conversacion-trabada",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "asistente",
+      "descripcion": "Si un deploy o un reinicio cortaba una respuesta del asistente a la mitad, esa conversación quedaba rota: todo mensaje nuevo daba error",
+      "cerrado": "2026-11-28"
+    },
+    {
+      "id": "asistente-historial-pii",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "asistente",
+      "descripcion": "Las conversaciones del asistente del admin (con datos de clientes que devuelven sus consultas) quedan guardadas en Anthropic sin una limpieza automática (activo en producción desde el 28/11/2026, con clientes reales)",
+      "accion": "Definir cuántos días se guardan y borrar las sesiones viejas automáticamente"
+    },
+    {
+      "id": "asistente-sin-evals",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "asistente",
+      "descripcion": "No hay un set de preguntas con respuestas esperadas para medir si el asistente responde bien después de cada cambio",
+      "accion": "Armar un set de preguntas típicas del admin con sus respuestas correctas y correrlo en cada release"
+    },
+    {
+      "id": "asistente-token-trello-amplio",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "asistente",
+      "descripcion": "El token de Trello que usa el panel alcanza todos los tableros de la cuenta que lo genere, no solo el del equipo",
+      "accion": "Generarlo con una cuenta invitada únicamente al tablero de tickets"
+    },
+    {
+      "id": "claves-compartidas-entre-devs",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "seguridad",
+      "descripcion": "Los dos devs usan las mismas claves, incluida la real de Mercado Pago en sus compus (decisión del negocio): no se distingue quién hizo qué, los pagos de prueba son plata real y rotar exige actualizar ambas compus y Render",
+      "accion": "Dar a cada dev sus propias claves si el equipo crece o alguien deja de trabajar en el proyecto"
+    },
+    {
+      "id": "asistente-token-github-amplio",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "asistente",
+      "descripcion": "En local, develop y producción (Render) el asistente lee el código con el mismo token de GitHub que usa Claude Code, que tiene permisos de escritura. El agente no puede escribir (no tiene herramientas ni ve el token), pero el permiso es más amplio que lo necesario",
+      "accion": "Crear un token fine-grained SOLO con Contents: Read para el asistente y reemplazarlo en develop, prod y el archivo compartido"
+    }
+  ]
+}

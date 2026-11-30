@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm test:*)",
+      "Bash(npm --workspace api test:*)",
+      "Bash(npm --workspace apps/web test:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npm run db:up)",
+      "Bash(npm run db:migrate)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)"
+    ],
+    "ask": [
+      "Bash(npm run db:reset:*)",
+      "Bash(npm run db:seed:*)",
+      "Bash(docker compose down:*)",
+      "Bash(git push:*)",
+      "Bash(git commit:*)",
+      "Bash(gh pr create:*)",
+      "Bash(npm install:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*.local)",
+      "Read(./api/.env)",
+      "Read(./api/.env.*.local)",
+      "Read(./apps/web/.env)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "mcp__plugin_render_render__trigger_deploy",
+      "mcp__plugin_render_render__update_environment_variables",
+      "mcp__plugin_render_render__create_web_service",
+      "mcp__plugin_render_render__create_static_site",
+      "mcp__plugin_render_render__create_cron_job",
+      "mcp__plugin_render_render__create_postgres",
+      "mcp__plugin_render_render__create_key_value",
+      "mcp__plugin_render_render__run_cron_job",
+      "mcp__plugin_render_render__cancel_cron_job_run",
+      "mcp__plugin_render_render__create_blueprint",
+      "mcp__plugin_render_render__update_blueprint",
+      "mcp__plugin_render_render__approve_blueprint",
+      "mcp__plugin_render_render__create_workflow",
+      "mcp__plugin_render_render__create_workflow_version",
+      "mcp__plugin_render_render__start_flow_run",
+      "mcp__plugin_render_render__cancel_flow_run",
+      "mcp__supabase__execute_sql",
+      "mcp__supabase__run_notebook",
+      "mcp__supabase__create_notebook",
+      "mcp__supabase__delete_notebook",
+      "mcp__supabase__apply_migration",
+      "mcp__supabase__deploy_edge_function",
+      "mcp__supabase__create_edge_function_secret",
+      "mcp__supabase__create_project",
+      "mcp__supabase__pause_project",
+      "mcp__supabase__restore_project",
+      "mcp__supabase__confirm_cost",
+      "mcp__supabase__create_branch",
+      "mcp__supabase__delete_branch",
+      "mcp__supabase__merge_branch",
+      "mcp__supabase__reset_branch",
+      "mcp__supabase__rebase_branch",
+      "mcp__supabase__update_storage_config",
+      "mcp__supabase__submit_feedback",
+      "mcp__supabase__delete_feedback",
+      "mcp__github__merge_pull_request",
+      "mcp__github__push_files",
+      "mcp__github__create_or_update_file",
+      "mcp__github__delete_file",
+      "mcp__github__delete_branch",
+      "mcp__github__update_pull_request_branch",
+      "mcp__github__create_repository",
+      "mcp__github__fork_repository",
+      "mcp__github__run_workflow",
+      "mcp__github__rerun_workflow_run",
+      "mcp__github__rerun_failed_jobs",
+      "mcp__github__cancel_workflow_run",
+      "mcp__github__delete_workflow_run_logs",
+      "mcp__render__trigger_deploy",
+      "mcp__render__update_environment_variables",
+      "mcp__render__create_web_service",
+      "mcp__render__create_static_site",
+      "mcp__render__create_cron_job",
+      "mcp__render__create_postgres",
+      "mcp__render__create_key_value",
+      "mcp__render__run_cron_job",
+      "mcp__render__cancel_cron_job_run",
+      "mcp__render__create_blueprint",
+      "mcp__render__update_blueprint",
+      "mcp__render__approve_blueprint",
+      "mcp__render__create_workflow",
+      "mcp__render__create_workflow_version",
+      "mcp__render__start_flow_run",
+      "mcp__render__cancel_flow_run"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-prod-db.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../db.js';
-import { getExchangeRate, setExchangeRate, getExchangeRateMode, setExchangeRateMode, setExchangeRateFromAuto, getExchangeRateMarkupPercent, setExchangeRateMarkupPercent, getSameDayCutoff, setSameDayCutoff, getBookingHorizonMonths, setBookingHorizonMonths, getModifyWindow, setModifyWindow, getCancelWindow, setCancelWindow, getMaintenanceMode, setMaintenanceMode, getArchiveRetentionDays, setArchiveRetentionDays, getSupportWhatsapp, setSupportWhatsapp, getSellerKindBaseCommission, setSellerKindBaseCommission, getPaymentSwitches, setPaymentSwitches, getConfiguredPaymentMethods } from '../../services/settings.js';
+import { getExchangeRate, setExchangeRate, getExchangeRateMode, setExchangeRateMode, setExchangeRateFromAuto, getExchangeRateMarkupPercent, setExchangeRateMarkupPercent, getSameDayCutoff, setSameDayCutoff, getBookingHorizonMonths, setBookingHorizonMonths, getModifyWindow, setModifyWindow, getCancelWindow, setCancelWindow, getMaintenanceMode, setMaintenanceMode, getArchiveRetentionDays, setArchiveRetentionDays, getSupportWhatsapp, setSupportWhatsapp, getSellerKindBaseCommission, setSellerKindBaseCommission, getPaymentSwitches, setPaymentSwitches, getConfiguredPaymentMethods, getEmailContacts, setEmailContacts } from '../../services/settings.js';
 import { toPublicView } from '../../services/paymentMethodsLogic.js';
 import { fetchOficialVentaRate } from '../../services/exchangeRateSync.js';
+import { refreshEmailContactsCache } from '../../services/email.js';
+import { requireRole } from '../../middleware/requireAdmin.js';
 import { getAbout, setAbout, getFaq, setFaq, getSellerFaq, setSellerFaq, getTerms, setTerms } from '../../services/content.js';
 import { ALL_COMMISSION_KIND_KEYS } from '../../services/commission.js';
 
@@ -214,6 +216,48 @@ adminSettingsRouter.put('/support-whatsapp', async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
     await setSupportWhatsapp(parsed.data.number);
     res.json({ data: { number: await getSupportWhatsapp() } });
+  } catch (err) { next(err); }
+});
+
+// ─── Emails: casilla de admin y reply-to ─────────────────
+// Configurables desde el panel para poder cambiar el email de administración sin deploy
+// (ver emailContactsLogic.ts). Campo vacío = usar el respaldo (variable de entorno).
+const emailField = z.union([z.literal(''), z.string().trim().toLowerCase().email('Email inválido')]).nullable();
+const emailContactsSchema = z.object({
+  admin_notification_email: emailField,
+  reply_to: emailField,
+});
+
+async function emailContactsPayload() {
+  const stored = await getEmailContacts();
+  const effective = await refreshEmailContactsCache();
+  return {
+    stored,
+    effective: {
+      admin_notification_email: effective.adminEmail,
+      admin_source: effective.adminSource,
+      reply_to: effective.replyTo,
+      reply_to_source: effective.replyToSource,
+    },
+  };
+}
+
+adminSettingsRouter.get('/email-contacts', async (_req, res, next) => {
+  try {
+    res.json({ data: await emailContactsPayload() });
+  } catch (err) { next(err); }
+});
+
+// Define a dónde llegan los avisos de ventas y de pagos a reconciliar: no lo puede cambiar un operator.
+adminSettingsRouter.put('/email-contacts', requireRole('super_admin', 'admin'), async (req, res, next) => {
+  try {
+    const parsed = emailContactsSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Email inválido', details: parsed.error.flatten() });
+    await setEmailContacts({
+      admin_notification_email: parsed.data.admin_notification_email || null,
+      reply_to: parsed.data.reply_to || null,
+    });
+    res.json({ data: await emailContactsPayload() });
   } catch (err) { next(err); }
 });
 

@@ -86,8 +86,10 @@ async function publicRequest<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     let message = `Request failed: ${res.status}`;
-    try { const body = await res.json(); message = body?.error ?? message; } catch { /* ignore */ }
-    throw new AdminApiError(res.status, message);
+    let details: unknown;
+    try { const body = await res.json(); message = body?.error ?? message; details = body; } catch { /* ignore */ }
+    // details = el body completo, para que la UI pueda reaccionar a un `code` del servidor.
+    throw new AdminApiError(res.status, message, details);
   }
   const body = await res.json();
   return body.data;
@@ -566,6 +568,19 @@ export interface AdminProductRangeAvailabilityRow {
   remaining: number;
 }
 
+// Casillas de los emails (Settings → Emails). `stored` = lo cargado en el panel (null = vacío);
+// `effective` = lo que realmente se usa, y de dónde sale (panel / entorno / email de admin).
+export type EmailContactSource = 'panel' | 'entorno' | 'email de admin' | 'sin configurar';
+export interface EmailContactsResponse {
+  stored: { admin_notification_email: string | null; reply_to: string | null };
+  effective: {
+    admin_notification_email: string | null;
+    admin_source: EmailContactSource;
+    reply_to: string | null;
+    reply_to_source: EmailContactSource;
+  };
+}
+
 export interface AdminSetting {
   key: string;
   value: Record<string, unknown>;
@@ -870,10 +885,12 @@ export const adminApi = {
       `/api/admin/orders/${encodeURIComponent(publicId)}`,
     ),
     events: (publicId: string) => request<OrderEvent[]>(`/api/admin/orders/${encodeURIComponent(publicId)}/events`),
-    updateStatus: (publicId: string, status: string, note?: string) =>
+    // withoutRefund: confirma cerrar una orden pagada online SIN reintegro (el dinero ya se
+    // devolvió por fuera). Sin esto el servidor responde 409 con code REFUND_REQUIRED.
+    updateStatus: (publicId: string, status: string, note?: string, withoutRefund?: boolean) =>
       request<{ ok: true; status: string }>(`/api/admin/orders/${encodeURIComponent(publicId)}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ status, note }),
+        body: JSON.stringify({ status, note, ...(withoutRefund ? { without_refund: true } : {}) }),
       }),
     archive: (publicId: string) =>
       request<{ ok: true }>(`/api/admin/orders/${encodeURIComponent(publicId)}/archive`, { method: 'POST' }),
@@ -1011,6 +1028,12 @@ export const adminApi = {
       request<{ number: string | null }>('/api/admin/settings/support-whatsapp', {
         method: 'PUT', body: JSON.stringify({ number }),
       }),
+    getEmailContacts: () =>
+      request<EmailContactsResponse>('/api/admin/settings/email-contacts'),
+    updateEmailContacts: (input: { admin_notification_email: string; reply_to: string }) =>
+      request<EmailContactsResponse>('/api/admin/settings/email-contacts', {
+        method: 'PUT', body: JSON.stringify(input),
+      }),
     getModifyWindow: () =>
       request<{ hours: number | null }>('/api/admin/settings/modify-window'),
     updateModifyWindow: (hours: number | null) =>
@@ -1075,3 +1098,76 @@ export const adminApi = {
       }),
   },
 };
+
+// ─── Asistente IA del panel (fase 1: solo lectura) ─────────────────────────
+export type AssistantStreamEvent =
+  | { type: 'conversation'; id: string }
+  | { type: 'renewed' }
+  | { type: 'message'; id: string; text: string }
+  | { type: 'tool'; name: string }
+  | ({ type: 'ticket' } & AssistantTicket)
+  | { type: 'done' }
+  | { type: 'error'; message: string };
+
+export interface AssistantTicket { id: string; titulo: string; cuerpo: string; trelloUrl?: string; trelloCode?: string }
+export interface AssistantConversationMessage { role: 'user' | 'assistant'; text: string; tools?: string[]; tickets?: AssistantTicket[] }
+
+/** Mensajes de una conversación guardada (se leen de la sesión del agente: no gastan tokens). */
+export async function assistantConversationMessages(id: string): Promise<AssistantConversationMessage[]> {
+  return request<AssistantConversationMessage[]>(`/api/admin/assistant/conversations/${encodeURIComponent(id)}/messages`);
+}
+
+export interface AssistantStatus { configured: boolean; trello?: boolean; model?: string | null }
+
+export async function assistantStatus(): Promise<AssistantStatus> {
+  return request<AssistantStatus>('/api/admin/assistant/status');
+}
+
+/** Sube a Trello un ticket que el admin ya confirmó. Repetirlo devuelve la misma tarjeta. */
+export interface AssistantUploadResult { url: string; code: string | null; yaExistia: boolean }
+
+export async function assistantUploadTicket(conversationId: string, ticketId: string): Promise<AssistantUploadResult> {
+  return request<AssistantUploadResult>(
+    `/api/admin/assistant/conversations/${encodeURIComponent(conversationId)}/tickets/${encodeURIComponent(ticketId)}/trello`,
+    { method: 'POST' },
+  );
+}
+
+/**
+ * Manda una pregunta y va llamando a onEvent con lo que llega por SSE (texto en vivo, herramientas
+ * que consultó, fin). Se usa fetch y no EventSource porque hace falta el header Authorization.
+ */
+export async function streamAssistantChat(
+  body: { message: string; conversation_id?: string },
+  onEvent: (ev: AssistantStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const token = await getValidToken();
+  const res = await fetch(`${API_URL}/api/admin/assistant/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    let message = `Error ${res.status}`;
+    try { message = (await res.json())?.error ?? message; } catch { /* sin cuerpo */ }
+    throw new AdminApiError(res.status, message);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let sep: number;
+    while ((sep = buffer.indexOf('\n\n')) >= 0) {
+      const chunk = buffer.slice(0, sep);
+      buffer = buffer.slice(sep + 2);
+      const data = chunk.split('\n').filter((l) => l.startsWith('data: ')).map((l) => l.slice(6)).join('');
+      if (!data) continue; // heartbeat
+      try { onEvent(JSON.parse(data) as AssistantStreamEvent); } catch { /* fragmento inválido */ }
+    }
+  }
+}

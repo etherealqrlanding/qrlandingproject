@@ -244,6 +244,7 @@
     "failure_title": "O pagamento não foi concluído",
     "failure_subtitle": "Nenhuma cobrança foi realizada. Você pode tentar novamente ou falar conosco pelo WhatsApp.",
     "mp_expired_message": "O link de pagamento venceu. Gere um novo para continuar com a mesma reserva.",
+    "mp_confirming_message": "Estamos confirmando seu pagamento com o Mercado Pago. Pode levar alguns minutos: assim que for creditado, você recebe a confirmação por e-mail. Não é preciso pagar de novo.",
     "mp_refresh_button": "Gerar novo link de pagamento",
     "mp_refresh_error": "Não foi possível gerar um novo link. A vaga pode não estar mais disponível — tente reservar novamente.",
     "fallback_title": "Seu cartão não funcionou?",

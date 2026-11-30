@@ -175,7 +175,25 @@ export default function OrderDetail() {
       setNote('');
       await load();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      const e = err as AdminApiError;
+      // Orden pagada online: el servidor no deja cerrarla sin reintegro. Solo se ofrece seguir
+      // si el dinero YA se devolvió por fuera del sistema, y con el motivo anotado.
+      if ((e.details as { code?: string } | undefined)?.code === 'REFUND_REQUIRED') {
+        if (!note.trim()) {
+          alert(`${e.message}\n\nSi el dinero ya se devolvió por fuera del sistema, escribí el motivo en la nota y volvé a intentarlo.`);
+          return;
+        }
+        if (!confirm(`${e.message}\n\n¿Confirmás que el dinero YA se le devolvió al cliente por fuera del sistema? La orden se cierra sin reintegrar nada.`)) return;
+        try {
+          await adminApi.orders.updateStatus(publicId, newStatus, note, true);
+          setNote('');
+          await load();
+        } catch (err2) {
+          alert((err2 as AdminApiError).message);
+        }
+        return;
+      }
+      alert(e.message);
     }
   };
 
@@ -563,7 +581,7 @@ export default function OrderDetail() {
                     <Row label="Le liquidamos" highlight>{fmtArs(order.commission_amount_ars ?? 0)}</Row>
                   </div>
                   <p className="mt-3 rounded-md bg-ink/40 px-3 py-2 text-xs text-cream/70">
-                    ➜ Cobramos por tarjeta y <strong>le liquidamos su incentivo por recomendación ({fmtArs(order.commission_amount_ars ?? 0)})</strong> al recomendador.
+                    ➜ Cobramos por {order.payment_method === 'pix' ? 'PIX' : 'tarjeta'} y <strong>le liquidamos su incentivo por recomendación ({fmtArs(order.commission_amount_ars ?? 0)})</strong> al recomendador.
                   </p>
                   <div className="mt-2">
                     <Row label="Pago al recomendador">

@@ -272,24 +272,15 @@ adminSellersRouter.post('/:id/commissions/mark-paid', async (req, res, next) => 
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid id' });
     const parsed = markPaidSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
-    const updated = await markCommissionsPaid(id, parsed.data.order_ids);
+    // Los totales son SOLO de las órdenes que esta operación liquidó (ver markCommissionsPaid).
+    const result = await markCommissionsPaid(id, parsed.data.order_ids);
+    const updated = result.count;
 
     if (updated > 0) {
-      // Sumar comisiones (ARS y USD) recién marcadas para la notificación in-app y el email
-      const { rows: sumRows } = await pool.query<{ total_ars: string; total_usd: string }>(
-        `SELECT SUM(a.commission_amount_ars)::text AS total_ars,
-                SUM(a.commission_amount_usd)::text AS total_usd
-           FROM order_attributions a
-          WHERE a.seller_id = $1
-            AND a.order_id = ANY($2::int[])
-            AND a.paid_to_seller_at IS NOT NULL`,
-        [id, parsed.data.order_ids],
-      );
-      const totalArs = parseFloat(sumRows[0]?.total_ars ?? '0');
-      const totalUsd = parseFloat(sumRows[0]?.total_usd ?? '0');
+      const { totalArs, totalUsd } = result;
 
       // Notificación in-app (fire-and-forget)
-      createCommissionPaidNotification(id, parsed.data.order_ids, totalArs)
+      createCommissionPaidNotification(id, result.orderIds, totalArs)
         .catch((e) => console.error('[notif] createCommissionPaidNotification failed:', e));
 
       // Email al vendedor + copia al admin, informando que se confirmó el pago.
@@ -318,24 +309,13 @@ adminSellersRouter.post('/:id/net-settlements/mark-settled', async (req, res, ne
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid id' });
     const parsed = markPaidSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
-    const updated = await markNetSettled(id, parsed.data.order_ids);
+    // Neto SOLO de las órdenes que esta operación marcó como rendidas (ver markNetSettled).
+    const result = await markNetSettled(id, parsed.data.order_ids);
+    const updated = result.count;
 
     if (updated > 0) {
-      // Neto en ARS: usa net_total_usd_snapshot * exchange_rate si está seteado,
-      // si no cae a total_ars - commission_amount_ars (fix del bug 0.00 cuando no hay precio neto configurado)
-      const { rows: sumRows } = await pool.query<{ total: string }>(
-        `SELECT SUM(
-           COALESCE(a.net_total_usd_snapshot * o.exchange_rate_used, o.total_ars - a.commission_amount_ars)
-         )::text AS total
-           FROM order_attributions a
-           JOIN orders o ON o.id = a.order_id
-          WHERE a.seller_id = $1
-            AND a.order_id = ANY($2::int[])
-            AND a.net_settled_at IS NOT NULL`,
-        [id, parsed.data.order_ids],
-      );
-      const totalNetArs = parseFloat(sumRows[0]?.total ?? '0');
-      createNetSettledNotification(id, parsed.data.order_ids, totalNetArs)
+      const totalNetArs = result.totalArs;
+      createNetSettledNotification(id, result.orderIds, totalNetArs)
         .catch((e) => console.error('[notif] createNetSettledNotification failed:', e));
 
       // Email al vendedor + copia al admin, confirmando que la rendición en efectivo llegó.

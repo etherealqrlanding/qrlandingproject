@@ -5,6 +5,7 @@ import DetailRow from '../../components/DetailRow';
 import SimpleSelect from '../../components/SimpleSelect';
 import DateRangePicker from '../../components/DateRangePicker';
 import Collapse from '../../components/Collapse';
+import { paymentLabel } from '../../lib/paymentLabels';
 
 const STATUS_TABS = [
   { value: '', label: 'Todas' },
@@ -25,10 +26,6 @@ const STATUS_COLOR: Record<string, string> = {
   refunded: 'text-cream/60 border-cream/20',
   expired: 'text-cream/40 border-cream/15',
   failed: 'text-bordeaux-light border-bordeaux-light/30',
-};
-const PAYMENT_LABEL: Record<string, string> = {
-  mercadopago: 'Tarjeta',
-  cash: 'Efectivo',
 };
 const CANCELLED_BY_LABEL: Record<string, string> = {
   seller: 'Vos',
@@ -250,7 +247,7 @@ export default function SellerArchive() {
                         {o.adults} adulto{o.adults !== 1 ? 's' : ''}{(o.children ?? 0) > 0 ? ` · ${o.children} menor(es)` : ''}
                       </DetailRow>
                     )}
-                    <DetailRow label="Pago">{PAYMENT_LABEL[o.payment_method] ?? o.payment_method}</DetailRow>
+                    <DetailRow label="Pago">{paymentLabel(o.payment_method)}</DetailRow>
                     <DetailRow label="Total"><span className="text-cream font-mono">{fmtArs(o.total_ars)}</span></DetailRow>
                     {o.commission_amount_ars != null && o.commission_amount_ars > 0 && (
                       <DetailRow label="Tu incentivo por recomendación"><span className="text-gold font-mono">{fmtArs(o.commission_amount_ars)}</span></DetailRow>

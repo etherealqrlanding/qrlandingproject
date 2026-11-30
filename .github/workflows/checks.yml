@@ -1,0 +1,87 @@
+# Checks en cada push y PR. Es la "definición de terminado" de CLAUDE.md, pero obligatoria:
+# no depende de que el dev o el agente se acuerden de correrla.
+#
+# Por qué incluye migraciones: Render corre `migrate.js` al arrancar la API, así que un push a
+# `main` migra la base de PROD. Si una migración no aplica sobre una base vacía, tiene que fallar
+# acá y no en el arranque de prod.
+name: checks
+
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'fix/**', 'chore/**']
+  pull_request:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tangoqr
+          POSTGRES_PASSWORD: tangoqr
+          POSTGRES_DB: tangoqr
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tangoqr"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Valores de mentira: config.ts los exige para arrancar, pero nada acá habla con servicios
+    # reales. NODE_ENV=test para que no apliquen las reglas de producción de config.ts.
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://tangoqr:tangoqr@localhost:5432/tangoqr
+      COOKIE_SECRET: ci-cookie-secret
+      MP_ACCESS_TOKEN: TEST-ci-no-es-un-token
+      SUPABASE_URL: https://ci.invalid
+      SUPABASE_SERVICE_ROLE_KEY: ci-service-role-key-no-real
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Build API (mismo comando que Render)
+        run: npm run build:api
+
+      - name: Tests API
+        run: npm --workspace api test
+
+      - name: Build web (tsc -b + vite, mismo comando que Render)
+        run: npm run build:web
+
+      - name: Tests web
+        run: npm --workspace apps/web test
+
+      - name: Esquema auth mínimo (en Supabase ya existe)
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docker/initdb/00_supabase_auth_stub.sql
+
+      - name: Migraciones sobre base vacía (como el arranque de Render)
+        run: node api/dist/migrate.js
+
+      - name: Migraciones de nuevo (tiene que decir que está todo al día)
+        run: node api/dist/migrate.js | tee /tmp/migrate2.log && grep -q "up to date" /tmp/migrate2.log
+
+      # En Supabase, una tabla de public sin RLS queda expuesta por la API REST a la clave anon,
+      # que es pública (viaja en el front). Ver 071_enable_rls_public.sql.
+      - name: Toda tabla de public tiene RLS
+        run: |
+          sin_rls=$(psql "$DATABASE_URL" -tAc "SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND NOT c.relrowsecurity")
+          if [ -n "$sin_rls" ]; then
+            echo "::error::Tablas de public sin RLS (agregá ALTER TABLE … ENABLE ROW LEVEL SECURITY en la migración): $sin_rls"
+            exit 1
+          fi

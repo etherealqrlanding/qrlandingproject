@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev:web": "npm --workspace apps/web run dev",
+    "dev:auth": "node scripts/dev/mock-auth.mjs",
     "dev:api": "npm --workspace api run dev",
     "build:web": "npm --workspace apps/web run build",
     "build:api": "npm --workspace api run build",
@@ -17,7 +18,8 @@
     "db:migrate": "npm --workspace api run migrate",
     "db:seed": "npm --workspace api run seed",
     "admin:bootstrap": "npm --workspace api run admin:bootstrap --",
-    "db:reset": "docker compose down -v && docker compose up -d postgres"
+    "db:reset": "docker compose down -v && docker compose up -d postgres",
+    "solidez": "node scripts/solidez.mjs"
   },
   "engines": {
     "node": ">=20"

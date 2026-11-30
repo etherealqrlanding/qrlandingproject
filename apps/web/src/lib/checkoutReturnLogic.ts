@@ -1,0 +1,33 @@
+// Qué mostrar al volver de Mercado Pago (lógica pura, testeable).
+//
+// Por qué: al volver de MP la página consultaba una sola vez. Si MP tardaba unos segundos en
+// registrar el pago (pasa seguido), la reserva seguía como "hold" y se le ofrecía al cliente
+// "Generar nuevo link de pago" INCLUSO en la página de éxito → pagaba de nuevo → doble cobro.
+// Ahora: en éxito/pendiente se re-consulta varias veces antes de decidir, y regenerar el link solo
+// se ofrece si el pago FALLÓ o si el link realmente venció.
+
+export type ReturnVariant = 'success' | 'failure' | 'pending';
+
+export const RETURN_POLL_ATTEMPTS = 6;
+export const RETURN_POLL_INTERVAL_MS = 3000;
+
+export function shouldPollReturn(variant: ReturnVariant, isHold: boolean | undefined, attempt: number): boolean {
+  return (variant === 'success' || variant === 'pending') && isHold === true && attempt < RETURN_POLL_ATTEMPTS;
+}
+
+export function shouldOfferMpRefresh(input: {
+  variant: ReturnVariant;
+  isHold: boolean | undefined;
+  paymentMethod: string | undefined;
+  holdExpiresAt: string | null | undefined;
+  now: number;
+}): boolean {
+  if (input.isHold !== true || input.paymentMethod !== 'mercadopago') return false;
+  const expired = input.holdExpiresAt != null && new Date(input.holdExpiresAt).getTime() <= input.now;
+  return input.variant === 'failure' || expired;
+}
+
+/** Éxito/pendiente pero MP todavía no confirmó: mostrar "estamos confirmando", nunca "pagá de nuevo". */
+export function isConfirmingPayment(variant: ReturnVariant, isHold: boolean | undefined, offerRefresh: boolean): boolean {
+  return (variant === 'success' || variant === 'pending') && isHold === true && !offerRefresh;
+}

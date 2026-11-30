@@ -14,6 +14,7 @@ import { startHoldSweepJob } from './services/expireHolds.js';
 import { startAutoArchiveJob } from './services/autoArchiveOrders.js';
 import { startExchangeRateSyncJob } from './services/exchangeRateSync.js';
 import { AvailabilityError } from './repos/availability.js';
+import { PendingAddonError } from './repos/addons.js';
 
 const app = express();
 
@@ -80,6 +81,10 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
   if (err instanceof AvailabilityError) {
     return res.status(409).json({ error: err.message, reason: err.reason });
   }
+  // Ampliación pendiente de cobro: no se puede volver a modificar la reserva → 409.
+  if (err instanceof PendingAddonError) {
+    return res.status(409).json({ error: err.message });
+  }
   console.error('Unhandled error:', err);
   res.status(500).json({ error: 'Internal server error' });
 });
@@ -87,7 +92,10 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
 app.listen(config.PORT, () => {
   console.log(`🎭 Tango QR API listening on http://localhost:${config.PORT}`);
   console.log(`   Environment: ${config.NODE_ENV}`);
-  console.log(`   MP Access Token: ${config.MP_ACCESS_TOKEN.slice(0, 30)}...`);
+  // Nunca imprimir el token (ni un pedazo): los logs de Render quedan guardados y los ve cualquiera
+  // con acceso al servicio. Alcanza con saber si está cargado y si es de prueba o productivo.
+  const mpToken = config.MP_ACCESS_TOKEN;
+  console.log(`   Mercado Pago: ${mpToken ? (mpToken.startsWith('TEST-') ? 'configurado (TEST)' : 'configurado') : 'sin token'}`);
   console.log(`   Resend: ${config.RESEND_API_KEY ? 'enabled (' + config.EMAIL_FROM + ')' : 'disabled'}`);
   // Caducidad automática de reservas en efectivo no cobradas (>24h).
   startExpiryJob();

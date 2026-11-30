@@ -98,10 +98,9 @@ catalogRouter.get('/options/:optionId/capacity', async (req, res, next) => {
 
     const capacity = ov?.capacity_override ?? optRows[0].default_capacity_per_day;
 
+    // Misma cuenta que el checkout (órdenes + ampliaciones pendientes + holds vigentes).
     const { rows: bRows } = await pool.query<{ total: number }>(
-      `SELECT COALESCE(SUM(oi.adults + oi.children), 0)::int AS total
-         FROM order_items oi JOIN orders o ON o.id = oi.order_id
-        WHERE oi.option_id = $1 AND oi.service_date = $2::date AND o.status IN ('paid', 'pending')`,
+      `SELECT option_booked_pax($1, $2::date) AS total`,
       [optionId, date],
     );
     const remaining = Math.max(0, capacity - (bRows[0]?.total ?? 0));
@@ -219,16 +218,30 @@ catalogRouter.get('/options/:optionId/availability', async (req, res, next) => {
         })()
       : null;
 
-    // 2) Reservas confirmadas por fecha (sumamos adultos + menores de órdenes pagadas)
+    // 2) Cupo ocupado por fecha: la MISMA cuenta que option_booked_pax (migr. 036), que es
+    //    la que usa el checkout para aceptar o rechazar. Antes acá solo se sumaban órdenes:
+    //    las reservas temporales (holds) y las ampliaciones pendientes no se descontaban, y
+    //    el calendario mostraba "disponible" una fecha que el checkout después rechazaba.
     const { rows: bookings } = await pool.query<{ service_date: string; total_pax: number }>(
-      `SELECT to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
-              SUM(oi.adults + oi.children)::int AS total_pax
-         FROM order_items oi
-         JOIN orders o ON o.id = oi.order_id
-        WHERE oi.option_id = $1
-          AND oi.service_date BETWEEN $2 AND $3
-          AND o.status IN ('paid', 'pending')
-        GROUP BY oi.service_date`,
+      `SELECT to_char(service_date, 'YYYY-MM-DD') AS service_date, SUM(pax)::int AS total_pax
+         FROM (
+           SELECT oi.service_date, (oi.adults + oi.children) AS pax
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+            WHERE oi.option_id = $1 AND oi.service_date BETWEEN $2 AND $3
+              AND o.status IN ('paid', 'pending')
+           UNION ALL
+           SELECT ad.service_date, (ad.extra_adults + ad.extra_children)
+             FROM order_addons ad
+            WHERE ad.option_id = $1 AND ad.service_date BETWEEN $2 AND $3
+              AND ad.status = 'pending'
+           UNION ALL
+           SELECT h.service_date, h.pax
+             FROM checkout_holds h
+            WHERE h.option_id = $1 AND h.service_date BETWEEN $2 AND $3
+              AND h.expires_at > NOW()
+         ) x
+        GROUP BY service_date`,
       [optionId, parsed.data.from, parsed.data.to],
     );
     const bookedByDate = new Map(bookings.map((b) => [b.service_date, b.total_pax]));

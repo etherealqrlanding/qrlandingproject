@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../config.js';
 import { pool } from '../db.js';
-import { getSupportWhatsapp } from './settings.js';
+import { getSupportWhatsapp, getEmailContacts } from './settings.js';
+import { resolveEmailContacts, type ResolvedEmailContacts } from './emailContactsLogic.js';
 import { resolveOptionSchedule } from '../repos/catalog.js';
+import { withEmailRetry } from './emailRetry.js';
 
 // Carpeta de salida del modo dry-run (ver TEST_EMAIL_DRY_RUN más abajo). Gitignoreada.
 const DRY_RUN_DIR = path.resolve(process.cwd(), 'tmp-test-emails');
@@ -72,9 +74,14 @@ function htmlToText(html: string): string {
  */
 type Audience = 'CLIENTE' | 'VENDEDOR' | 'ADMIN';
 
-async function send(to: string | string[], subject: string, html: string, audience?: Audience): Promise<SendResult> {
+async function send(to: string | string[] | null, subject: string, html: string, audience?: Audience): Promise<SendResult> {
   const transport = activeTransport();
-  let recipients = Array.isArray(to) ? to : [to];
+  // null = destinatario no configurado (p. ej. email de admin vacío en panel y en Render).
+  let recipients = (Array.isArray(to) ? to : [to]).filter((r): r is string => !!r);
+  if (recipients.length === 0) {
+    console.warn(`[email] Sin destinatario configurado: no se envió "${subject}"`);
+    return { sent: false, transport, error: 'Sin destinatario configurado.' };
+  }
 
   // Modo test de comunicaciones (TEST_EMAIL_OVERRIDE, nunca activo en producción): redirige
   // todos los destinatarios reales a una casilla de revisión, conservando el asunto original
@@ -107,18 +114,24 @@ async function send(to: string | string[], subject: string, html: string, audien
   const text = htmlToText(html);
 
   try {
-    if (transport === 'smtp') {
-      await smtpTransport!.sendMail({ from: config.EMAIL_FROM, to: recipients, subject, html, text });
-      return { sent: true, transport };
-    }
-    const { error } = await resend!.emails.send({ from: config.EMAIL_FROM, to: recipients, subject, html, text });
-    if (error) {
-      console.error('[email] Resend error:', error);
-      return { sent: false, transport, error: error.message ?? String(error) };
-    }
+    // Reintenta solo fallas transitorias (429/5xx/red/SMTP 4xx) — ver emailRetry.ts.
+    await withEmailRetry(async () => {
+      if (transport === 'smtp') {
+        await smtpTransport!.sendMail({ from: config.EMAIL_FROM, replyTo: cachedContacts.replyTo ?? undefined, to: recipients, subject, html, text });
+        return;
+      }
+      const { error } = await resend!.emails.send({ from: config.EMAIL_FROM, replyTo: cachedContacts.replyTo ?? undefined, to: recipients, subject, html, text });
+      if (error) {
+        // Resend no lanza: devuelve { error }. Lo convertimos en excepción para poder reintentar.
+        const e = error as { message?: string; name?: string; statusCode?: number | null };
+        throw Object.assign(new Error(e.message ?? String(error)), { name: e.name, statusCode: e.statusCode });
+      }
+    }, {
+      onRetry: (n, err) => console.warn(`[email] Reintento ${n} de "${subject}": ${(err as Error).message}`),
+    });
     return { sent: true, transport };
   } catch (err) {
-    console.error('[email] Send failed:', err);
+    console.error(`[email] Send failed ("${subject}" → ${recipients.join(', ')}):`, err);
     return { sent: false, transport, error: (err as Error).message };
   }
 }
@@ -195,6 +208,27 @@ async function refreshSupportWhatsappCache(): Promise<void> {
 
 refreshSupportWhatsappCache();
 setInterval(refreshSupportWhatsappCache, 5 * 60 * 1000).unref();
+
+// Email de admin y reply-to — configurables desde el panel (Settings → Emails), con respaldo en las
+// variables de entorno. Cacheados por la misma razón que el WhatsApp (los envíos no deberían
+// consultar la base cada vez); el PUT del panel llama a refreshEmailContactsCache() para que el
+// cambio aplique al instante en esta instancia.
+let cachedContacts: ResolvedEmailContacts = resolveEmailContacts(null, config);
+
+export async function refreshEmailContactsCache(): Promise<ResolvedEmailContacts> {
+  try {
+    cachedContacts = resolveEmailContacts(await getEmailContacts(), config);
+  } catch { /* ante cualquier error dejamos el último valor conocido */ }
+  return cachedContacts;
+}
+
+refreshEmailContactsCache();
+setInterval(refreshEmailContactsCache, 5 * 60 * 1000).unref();
+
+/** Casilla que recibe los avisos internos (ventas, cancelaciones, pagos a reconciliar). */
+function adminEmail(): string | null {
+  return cachedContacts.adminEmail;
+}
 
 // Bloque de soporte con botón de WhatsApp — el pago es una operación sensible,
 // así el cliente/vendedor tiene contacto directo ante cualquier inconveniente.
@@ -595,9 +629,37 @@ export async function sendPaymentLinkEmail(orderId: number, initPoint: string): 
   await send(data.customer_email, `Completá tu pago — ${orderData.option_name}`, html, 'CLIENTE');
 }
 
+// ─── Alerta al admin: pago aprobado que requiere reconciliación manual ──
+// Por qué: cuando un pago aprobado llega tarde (la reserva ya caducó, o el hold ya se purgó y no hay
+// orden), el cliente PAGÓ pero no tiene reserva confirmada. Antes solo quedaba un console.error
+// [CRITICAL] en los logs de Render (que se borran a los 30 días) y nadie se enteraba.
+export async function sendCriticalPaymentAlert(input: {
+  gateway: string;
+  reference: string;
+  paymentId: string | null;
+  reason: string;
+}): Promise<void> {
+  if (!adminEmail()) {
+    console.warn('[email] Sin ADMIN_NOTIFICATION_EMAIL: no se pudo avisar el pago a reconciliar', input.reference);
+    return;
+  }
+  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;font-size:14px;color:#111">
+  <h2 style="color:#b91c1c">⚠️ Pago aprobado que requiere revisión manual</h2>
+  <p>${escapeHtml(input.reason)}</p>
+  <table cellpadding="6" style="border-collapse:collapse">
+    <tr><td><b>Medio</b></td><td>${escapeHtml(input.gateway)}</td></tr>
+    <tr><td><b>Referencia (orden/hold)</b></td><td>${escapeHtml(input.reference)}</td></tr>
+    <tr><td><b>ID de pago</b></td><td>${escapeHtml(input.paymentId ?? '—')}</td></tr>
+  </table>
+  <p><b>Qué hacer:</b> buscá la referencia en el admin, verificá el cupo real de esa fecha y decidí si se
+  confirma la reserva o se reintegra el pago. El cliente ya pagó.</p>
+</body></html>`;
+  await send(adminEmail(), `[URGENTE] Pago a reconciliar — ${input.gateway} ${input.reference}`, html, 'ADMIN');
+}
+
 // ─── Función principal: notifica los 3 destinatarios cuando una orden se paga ──
 export async function sendOrderPaidNotifications(orderId: number): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) {
+  if (!isEnabled() && !adminEmail()) {
     console.warn('[email] Resend not configured; skipping notifications for order', orderId);
     return;
   }
@@ -618,9 +680,9 @@ export async function sendOrderPaidNotifications(orderId: number): Promise<void>
   );
 
   // 2) Admin
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     await send(
-      config.ADMIN_NOTIFICATION_EMAIL,
+      adminEmail(),
       `Nueva venta — ${orderData.option_name} (${fmtArs(orderData.total_ars)})`,
       htmlForAdmin({
         ...orderData,
@@ -652,7 +714,7 @@ export async function sendOrderPaidNotifications(orderId: number): Promise<void>
 
 // ─── Notificaciones de reserva en efectivo (pago al vendedor) ───────────────
 export async function sendCashOrderNotifications(orderId: number): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) return;
+  if (!isEnabled() && !adminEmail()) return;
 
   const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
   const data = rows[0];
@@ -680,7 +742,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   await send(data.customer_email, `Reserva registrada — falta el pago (${baseData.option_name})`, customerHtml, 'CLIENTE');
 
   // 2) Admin
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -706,7 +768,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   <p style="color:rgba(245,239,230,0.7);">⚠ El pasajero ya recibió un aviso de que su reserva quedó pendiente de pago. El email con la <strong>confirmación</strong> se enviará automáticamente cuando el recomendador confirme el cobro desde su portal.</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[Efectivo] Nueva reserva — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Efectivo] Nueva reserva — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN');
   }
 
   // 3) Vendedor
@@ -765,7 +827,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
 // actor: 'seller' = el vendedor lo hizo desde su portal
 //        'admin'  = el admin lo hizo en nombre del vendedor
 export async function sendCashCollectedNotifications(orderId: number, actor: 'seller' | 'admin' = 'seller'): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) return;
+  if (!isEnabled() && !adminEmail()) return;
 
   const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
   const data = rows[0];
@@ -790,7 +852,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   await send(data.customer_email, `¡Reserva confirmada! — ${baseData.option_name}`, customerHtml, 'CLIENTE');
 
   // 2) Admin — indica quién confirmó el cobro
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const actorNote = actor === 'admin'
       ? '✓ El admin confirmó el cobro en nombre del recomendador. La orden fue marcada como <strong>pagada</strong>.'
       : '✓ El recomendador confirmó la recepción del dinero. La orden fue marcada como <strong>pagada</strong>.';
@@ -819,7 +881,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   <p style="color:rgba(245,239,230,0.7);">${actorNote}</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[Cobrado] ${baseData.option_name} — ${escapeHtml(data.customer_name)} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Cobrado] ${baseData.option_name} — ${escapeHtml(data.customer_name)} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN');
   }
 
   // 3) Vendedor — texto diferente según quién confirmó
@@ -1023,7 +1085,7 @@ export async function sendOrderRefundedNotifications(
   reason?: string | null,
   refundedAmountUsd?: number | null,
 ): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) {
+  if (!isEnabled() && !adminEmail()) {
     console.warn('[email] Resend not configured; skipping refund notif for order', orderId);
     return;
   }
@@ -1060,9 +1122,9 @@ export async function sendOrderRefundedNotifications(
   );
 
   // 2) Admin
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     await send(
-      config.ADMIN_NOTIFICATION_EMAIL,
+      adminEmail(),
       isPartial
         ? `[Reintegro parcial] ${orderData.customer_name} — ARS ${arsStr} (de ARS ${data.total_ars.toLocaleString('es-AR')})`
         : `[Reintegro procesado] ${orderData.customer_name} — ARS ${arsStr}`,
@@ -1113,7 +1175,7 @@ export async function sendOrderModifiedNotifications(
     origTransferQty: number; newTransferQty: number;
   } | null,
 ): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) return;
+  if (!isEnabled() && !adminEmail()) return;
 
   const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
   const data = rows[0];
@@ -1151,7 +1213,7 @@ export async function sendOrderModifiedNotifications(
   await send(data.customer_email, `Reserva actualizada — reintegro ARS ${arsStr}`, customerHtml, 'CLIENTE');
 
   // 2) Admin
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1168,7 +1230,7 @@ export async function sendOrderModifiedNotifications(
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[Modificada] ${orderData.customer_name} — reintegro ARS ${arsStr}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Modificada] ${orderData.customer_name} — reintegro ARS ${arsStr}`, adminHtml, 'ADMIN');
   }
 
   // 3) Vendedor (si hay atribución y email) — su comisión se ajustó al nuevo total
@@ -1207,7 +1269,7 @@ export async function sendCashAddonPendingNotifications(
   chargeArs: number,
   newTransferQty: number,
 ): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) return;
+  if (!isEnabled() && !adminEmail()) return;
 
   const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
   const data = rows[0];
@@ -1239,7 +1301,7 @@ export async function sendCashAddonPendingNotifications(
   await send(data.customer_email, `Ampliación pendiente de pago — ${orderData.option_name}`, customerHtml, 'CLIENTE');
 
   // 2) Admin
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const changeSummary = [
       extraAdults > 0 ? `+${extraAdults} ad` : null,
       extraChildren > 0 ? `+${extraChildren} men` : null,
@@ -1261,7 +1323,7 @@ export async function sendCashAddonPendingNotifications(
   <p style="color:rgba(245,239,230,0.7);">⚠ El pasajero ya recibió un aviso de que la ampliación está pendiente de pago. El email con la <strong>confirmación</strong> se enviará automáticamente cuando el recomendador confirme el cobro.</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[Ampliación efectivo] ${orderData.customer_name} — ARS ${arsStr}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Ampliación efectivo] ${orderData.customer_name} — ARS ${arsStr}`, adminHtml, 'ADMIN');
   }
 }
 
@@ -1271,7 +1333,7 @@ export async function sendCashAddonPendingNotifications(
 // genera ningún cargo, así que se aplica y se confirma en el momento -- la reserva
 // sigue vigente tal cual estaba, solo se le agregó lo que corresponda.
 export async function sendFreeOrderUpdateNotifications(orderId: number, transferActivated: boolean): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) return;
+  if (!isEnabled() && !adminEmail()) return;
 
   const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
   const data = rows[0];
@@ -1300,7 +1362,7 @@ export async function sendFreeOrderUpdateNotifications(orderId: number, transfer
   await send(data.customer_email, `${title} — ${orderData.option_name}`, customerHtml, 'CLIENTE');
 
   // 2) Admin
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1315,7 +1377,7 @@ export async function sendFreeOrderUpdateNotifications(orderId: number, transfer
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[${title}] ${orderData.customer_name}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[${title}] ${orderData.customer_name}`, adminHtml, 'ADMIN');
   }
 }
 
@@ -1331,7 +1393,7 @@ export async function sendOrderIncreasedNotifications(
   // (el merge ya se aplicó), así que el "antes" se deriva restando lo agregado.
   breakdown?: { extraAdults: number; extraChildren: number; extraInfants: number; origTransferQty: number; newTransferQty: number } | null,
 ): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) return;
+  if (!isEnabled() && !adminEmail()) return;
 
   const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
   const data = rows[0];
@@ -1365,7 +1427,7 @@ export async function sendOrderIncreasedNotifications(
   await send(data.customer_email, `Reserva actualizada — ${orderData.option_name}`, customerHtml, 'CLIENTE');
 
   // 2) Admin
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1381,7 +1443,7 @@ export async function sendOrderIncreasedNotifications(
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[Ampliada] ${orderData.customer_name} — +ARS ${arsStr}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Ampliada] ${orderData.customer_name} — +ARS ${arsStr}`, adminHtml, 'ADMIN');
   }
 
   // 3) Vendedor (si hay atribución) — comisión ajustada al nuevo total
@@ -1415,7 +1477,7 @@ export async function sendOrderRescheduledNotifications(
   reason?: string | null,
   actor: 'admin' | 'seller' = 'admin',
 ): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) return;
+  if (!isEnabled() && !adminEmail()) return;
 
   const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
   const data = rows[0];
@@ -1442,7 +1504,7 @@ export async function sendOrderRescheduledNotifications(
   await send(data.customer_email, `Reserva reprogramada — nueva fecha ${newDate}`, customerHtml, 'CLIENTE');
 
   // 2) Admin
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1458,7 +1520,7 @@ export async function sendOrderRescheduledNotifications(
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[Reprogramada] ${orderData.customer_name} — ${prevDate} → ${newDate}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Reprogramada] ${orderData.customer_name} — ${prevDate} → ${newDate}`, adminHtml, 'ADMIN');
   }
 
   // 3) Vendedor (si hay atribución y email) — no afecta su comisión, solo aviso operativo
@@ -1489,7 +1551,7 @@ export async function sendSellerCancelledNotifications(
   orderId: number,
   reason?: string | null,
 ): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) return;
+  if (!isEnabled() && !adminEmail()) return;
 
   const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
   const data = rows[0];
@@ -1559,7 +1621,7 @@ export async function sendSellerCancelledNotifications(
   }
 
   // 3) Admin — aviso con todos los datos para seguimiento
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1589,7 +1651,7 @@ export async function sendSellerCancelledNotifications(
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
     await send(
-      config.ADMIN_NOTIFICATION_EMAIL,
+      adminEmail(),
       `[Cancelada por recomendador] ${orderData.customer_name} — ${escapeHtml(orderData.option_name)}`,
       adminHtml,
       'ADMIN',
@@ -1602,7 +1664,7 @@ export async function sendAdminCancelledNotifications(
   orderId: number,
   reason?: string | null,
 ): Promise<void> {
-  if (!isEnabled() && !config.ADMIN_NOTIFICATION_EMAIL) return;
+  if (!isEnabled() && !adminEmail()) return;
 
   const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
   const data = rows[0];
@@ -1662,7 +1724,7 @@ export async function sendAdminCancelledNotifications(
   }
 
   // 3) Admin
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1680,7 +1742,7 @@ export async function sendAdminCancelledNotifications(
   ${reason ? `<p style="color:rgba(245,239,230,0.7)"><strong>Motivo:</strong> ${escapeHtml(reason)}</p>` : ''}
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[Cancelada admin] ${orderData.customer_name} — ${escapeHtml(orderData.option_name)}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Cancelada admin] ${orderData.customer_name} — ${escapeHtml(orderData.option_name)}`, adminHtml, 'ADMIN');
   }
 }
 
@@ -1718,7 +1780,7 @@ export async function sendSellerCommissionPaid(input: {
 </div></body></html>`;
   await send(sellerEmail, `Liquidación procesada — USD ${totalCommissionUsd.toFixed(2)} acreditados`, html, 'VENDEDOR');
 
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1732,7 +1794,7 @@ export async function sendSellerCommissionPaid(input: {
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[Liquidación MP] ${sellerName} — ${fmtArs(totalCommissionArs)}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Liquidación MP] ${sellerName} — ${fmtArs(totalCommissionArs)}`, adminHtml, 'ADMIN');
   }
 }
 
@@ -1771,7 +1833,7 @@ export async function sendNetSettledConfirmation(input: {
 </div></body></html>`;
   await send(sellerEmail, `Rendición confirmada — ${fmtArs(totalNetArs)} recibidos`, html, 'VENDEDOR');
 
-  if (config.ADMIN_NOTIFICATION_EMAIL) {
+  if (adminEmail()) {
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1785,6 +1847,6 @@ export async function sendNetSettledConfirmation(input: {
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(config.ADMIN_NOTIFICATION_EMAIL, `[Rendición efectivo] ${sellerName} — ${fmtArs(totalNetArs)}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Rendición efectivo] ${sellerName} — ${fmtArs(totalNetArs)}`, adminHtml, 'ADMIN');
   }
 }

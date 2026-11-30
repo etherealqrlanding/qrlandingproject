@@ -1,0 +1,119 @@
+{
+  "_como_usarlo": "Áreas críticas del negocio y la prueba automática que las cubre. 'prueba' es 'unit:api/tests/x.test.ts', 'unit:apps/web/tests/x.test.ts', 'escenario:nombre' (api/scripts/escenarios/nombre.mts) o null si todavía no hay. El índice suma el peso de las áreas cuya prueba existe y pasa. Para subir el número: escribir la prueba que falta y apuntarla acá.",
+  "areas": [
+    {
+      "id": "transiciones-de-pago",
+      "nombre": "Una orden pagada solo cambia por su mismo pago",
+      "peso": 3,
+      "prueba": "unit:api/tests/paymentTransitionLogic.test.ts"
+    },
+    {
+      "id": "webhooks-contra-base",
+      "nombre": "Secuencia real de webhooks sobre una orden",
+      "peso": 3,
+      "prueba": "escenario:pagos"
+    },
+    {
+      "id": "reintegros",
+      "nombre": "Reintegros: plan, tope y claves de idempotencia",
+      "peso": 3,
+      "prueba": "unit:api/tests/refundLogic.test.ts"
+    },
+    {
+      "id": "modificaciones",
+      "nombre": "Ampliar y reducir son simétricos",
+      "peso": 3,
+      "prueba": "unit:api/tests/orderModifications.test.ts"
+    },
+    {
+      "id": "ampliaciones-contra-base",
+      "nombre": "Ampliaciones en efectivo, bloqueo por pendiente y link vencido",
+      "peso": 2,
+      "prueba": "escenario:modificaciones"
+    },
+    {
+      "id": "cupos-y-liquidaciones",
+      "nombre": "Holds con lock, caducidad, liquidaciones y avisos",
+      "peso": 3,
+      "prueba": "escenario:cupos-liquidaciones"
+    },
+    {
+      "id": "ventana-de-venta",
+      "nombre": "Horario límite y horizonte",
+      "peso": 1,
+      "prueba": "unit:api/tests/bookingWindowLogic.test.ts"
+    },
+    {
+      "id": "dias-operativos",
+      "nombre": "Días de la casa y del tier",
+      "peso": 1,
+      "prueba": "unit:api/tests/operatingDayLogic.test.ts"
+    },
+    {
+      "id": "migraciones",
+      "nombre": "Migrador (orden, registro, idempotencia)",
+      "peso": 2,
+      "prueba": "unit:api/tests/migrateLogic.test.ts"
+    },
+    {
+      "id": "emails",
+      "nombre": "Reintentos de email y contactos configurables",
+      "peso": 1,
+      "prueba": "unit:api/tests/emailRetry.test.ts"
+    },
+    {
+      "id": "retorno-checkout",
+      "nombre": "Página de retorno de MP (no empuja un segundo pago)",
+      "peso": 2,
+      "prueba": "unit:apps/web/tests/checkoutReturnLogic.test.ts"
+    },
+    {
+      "id": "totales-checkout",
+      "nombre": "Totales del checkout (entradas, traslado por zona, infantes, ARS)",
+      "peso": 3,
+      "prueba": "unit:api/tests/bookingTotalsLogic.test.ts"
+    },
+    {
+      "id": "porcentaje-comision",
+      "nombre": "% de comisión por perfil, tier y override",
+      "peso": 3,
+      "prueba": "unit:api/tests/commissionRule.test.ts"
+    },
+    {
+      "id": "moneda-y-markup",
+      "nombre": "Dólar, markup y tipo de cambio de la comisión",
+      "peso": 2,
+      "prueba": "unit:api/tests/exchangeRateLogic.test.ts"
+    },
+    {
+      "id": "firma-webhooks",
+      "nombre": "Verificación de firma de MP y Nautt",
+      "peso": 2,
+      "prueba": "unit:api/tests/webhookSignature.test.ts"
+    },
+    {
+      "id": "barrido-holds-y-efectivo",
+      "nombre": "Purga de holds con gracia y caducidad de efectivo",
+      "peso": 1,
+      "prueba": "escenario:barridos"
+    },
+    {
+      "id": "caducidad-online-reconsulta",
+      "nombre": "Caducidad de MP/PIX con re-consulta al proveedor",
+      "peso": 1,
+      "prueba": null
+    },
+    {
+      "id": "auth-y-roles",
+      "nombre": "Autenticación y roles (admin, vendedor, PIN del equipo)",
+      "peso": 2,
+      "prueba": "escenario:auth-equipo"
+    },
+    {
+      "id": "asistente-solo-lectura",
+      "nombre": "Asistente del admin: solo lectura real, herramientas y datos sin secretos",
+      "peso": 2,
+      "prueba": "escenario:asistente"
+    }
+  ]
+}

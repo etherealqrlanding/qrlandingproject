@@ -3,6 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import type { OrderStatus } from '../lib/api';
+import {
+  shouldPollReturn, shouldOfferMpRefresh, isConfirmingPayment, RETURN_POLL_INTERVAL_MS, type ReturnVariant,
+} from '../lib/checkoutReturnLogic';
 
 type Variant = 'success' | 'failure' | 'pending' | 'cash';
 
@@ -20,33 +23,51 @@ export default function CheckoutReturn({ variant }: Props) {
   const [refreshError, setRefreshError] = useState(false);
   const [fallbackBusy, setFallbackBusy] = useState(false);
   const [fallbackError, setFallbackError] = useState(false);
+  const [paymentInProgress, setPaymentInProgress] = useState(false);
+  // 'cash' no es un retorno de MP: no aplica polling ni regenerar link.
+  const returnVariant: ReturnVariant | null = variant === 'cash' ? null : variant;
 
   useEffect(() => {
     if (!orderId) { setLoading(false); return; }
     let cancelled = false;
-    const load = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async (attempt: number) => {
       // En los retornos de Mercado Pago confirmamos el pago consultando MP
       // directamente (respaldo del webhook): si el cobro se aprobó, la orden
       // queda 'paid' y se dispara el email, aunque el webhook no haya llegado.
       if (variant === 'success' || variant === 'pending') {
         try { await api.checkout.syncOrder(orderId); } catch { /* seguimos igual */ }
       }
+      let o: OrderStatus | null = null;
       try {
-        const o = await api.checkout.getOrder(orderId);
+        o = await api.checkout.getOrder(orderId);
         if (!cancelled) setOrder(o);
       } catch { /* mostramos el mensaje genérico igual */ }
       if (!cancelled) setLoading(false);
+      // MP puede tardar unos segundos en registrar el pago: re-consultamos antes de decidir
+      // (ver checkoutReturnLogic.ts — evita ofrecer "pagar de nuevo" sobre un pago ya hecho).
+      if (!cancelled && returnVariant && shouldPollReturn(returnVariant, o?.is_hold, attempt + 1)) {
+        timer = setTimeout(() => { load(attempt + 1); }, RETURN_POLL_INTERVAL_MS);
+      }
     };
-    load();
-    return () => { cancelled = true; };
+    load(0);
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, [orderId, variant]);
 
   const config = VARIANTS[variant];
 
-  // El link de MP vence a los 30 min — si volvemos acá y todavía es un hold (no se
-  // pagó), le ofrecemos regenerar el link para el MISMO cupo en vez de reiniciar el
-  // checkout desde cero (mismo criterio que ya tiene PIX con su botón "regenerar QR").
-  const canRefreshMp = order?.is_hold === true && order?.payment_method === 'mercadopago';
+  // Regenerar el link de MP solo si el pago FALLÓ o si el link venció de verdad. En éxito o
+  // pendiente con el link vigente, el pago puede estar por confirmarse: ofrecer "pagar de
+  // nuevo" ahí era la vía directa a un doble cobro.
+  const offerRefreshMp = !paymentInProgress && returnVariant != null && shouldOfferMpRefresh({
+    variant: returnVariant,
+    isHold: order?.is_hold,
+    paymentMethod: order?.payment_method,
+    holdExpiresAt: order?.hold_expires_at,
+    now: Date.now(),
+  });
+  const confirmingPayment = (paymentInProgress && order?.is_hold === true)
+    || (returnVariant != null && isConfirmingPayment(returnVariant, order?.is_hold, offerRefreshMp));
 
   const handleRefreshMp = async () => {
     if (!orderId) return;
@@ -55,8 +76,15 @@ export default function CheckoutReturn({ variant }: Props) {
     try {
       const res = await api.checkout.refreshMp(orderId);
       globalThis.location.href = res.init_point;
-    } catch {
-      setRefreshError(true);
+    } catch (err) {
+      // 409 PAYMENT_IN_PROGRESS: el servidor encontró un pago aprobado o en curso para esta
+      // reserva (no genera otro link). Se re-consulta la orden en vez de mostrar un error.
+      if ((err as Error).message === 'PAYMENT_IN_PROGRESS') {
+        try { setOrder(await api.checkout.getOrder(orderId)); } catch { /* igual */ }
+        setPaymentInProgress(true);
+      } else {
+        setRefreshError(true);
+      }
       setRefreshing(false);
     }
   };
@@ -137,7 +165,13 @@ export default function CheckoutReturn({ variant }: Props) {
           </div>
         )}
 
-        {canRefreshMp && !canFallback && (
+        {confirmingPayment && (
+          <div className="mt-8 rounded-lg border border-gold-soft/30 bg-gold-soft/5 p-5">
+            <p className="text-sm text-cream/80">{t('return.mp_confirming_message')}</p>
+          </div>
+        )}
+
+        {offerRefreshMp && !canFallback && (
           <div className="mt-8 rounded-lg border border-gold-soft/30 bg-gold-soft/5 p-5">
             <p className="text-sm text-cream/80">{t('return.mp_expired_message')}</p>
             {refreshError && (
