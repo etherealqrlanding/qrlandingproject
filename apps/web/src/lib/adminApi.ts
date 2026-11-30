@@ -12,6 +12,7 @@ export interface AdminPaymentMethods {
   /** Si el servidor tiene las credenciales de cada medio (no dice si funcionan). */
   configured: PaymentSwitches;
   public: { card: boolean; pix: boolean; card_primary: 'mercadopago' | 'payway' | null; card_fallback: 'payway' | null };
+  payway_mode?: 'off' | 'mock' | 'sandbox' | 'live';
 }
 
 export class AdminApiError extends Error {
@@ -462,6 +463,8 @@ export interface AdminOrderListItem {
   payment_method: 'mercadopago' | 'cash' | 'pix';
   created_at: string;
   paid_at: string | null;
+  /** Quién cobró (o está cobrando) la tarjeta; null en PIX y efectivo. */
+  card_provider?: 'mercadopago' | 'payway' | null;
   admin_viewed_at: string | null;
   cash_collected_currency: 'ARS' | 'USD' | null;
 }

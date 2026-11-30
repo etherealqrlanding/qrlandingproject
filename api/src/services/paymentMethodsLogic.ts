@@ -20,6 +20,18 @@ export function normalizeSwitches(raw: unknown): PaymentSwitches {
   return out;
 }
 
+/**
+ * Lo que de verdad se puede usar: prendido Y con credenciales. Un medio prendido sin credenciales
+ * (cambio de entorno, clave borrada) se le mostraba igual al cliente y fallaba al pagar.
+ */
+export function effectiveSwitches(sw: PaymentSwitches, configured: ConfiguredMap): PaymentSwitches {
+  return {
+    mercadopago: sw.mercadopago && configured.mercadopago,
+    pix: sw.pix && configured.pix,
+    payway: sw.payway && configured.payway,
+  };
+}
+
 export const METHOD_LABELS: Record<OnlineMethod, string> = {
   mercadopago: 'Mercado Pago',
   pix: 'PIX',
@@ -38,7 +50,7 @@ export function validateSwitchChange(
   next: PaymentSwitches,
   configured: ConfiguredMap,
 ): string | null {
-  if (!ONLINE_METHODS.some((m) => next[m])) {
+  if (!ONLINE_METHODS.some((m) => next[m] && configured[m])) {
     return 'Tiene que quedar al menos un medio de pago online prendido (Mercado Pago, PIX o Payway).';
   }
   for (const m of ONLINE_METHODS) {
@@ -97,7 +109,9 @@ export function isCardCheckoutEnabled(sw: PaymentSwitches): boolean {
  */
 export function canOfferCardFallback(
   sw: PaymentSwitches,
-  hold: { payment_method: string; card_provider: string | null },
+  hold: { payment_method: string; card_provider: string | null; payway_link?: string | null },
 ): boolean {
-  return sw.payway && hold.payment_method === 'mercadopago' && hold.card_provider === 'mercadopago';
+  // Con un link de Payway ya emitido se puede volver a él (reintentar tras cancelar o rechazar).
+  return sw.payway && hold.payment_method === 'mercadopago'
+    && (hold.card_provider === 'mercadopago' || Boolean(hold.payway_link));
 }

@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildCheckoutBody, mapPaywayStatus, pickPayment, planPaywayRefund, paywayPaymentRef, parsePaywayPaymentRef,
+} from '../src/services/paywayLogic.ts';
+
+const base = { site: '123', templateId: 1, publicKey: 'p', totalArs: 1234.5, description: 'Cena',
+  successUrl: 's', cancelUrl: 'c', notificationsUrl: 'n' };
+
+test('el link se crea en PESOS, sin payment_description ni redirect_url (Payway los rechaza juntos)', () => {
+  const b = buildCheckoutBody(base);
+  assert.equal(b.total_price, 1234.5);
+  assert.equal(b.products[0].value, 1234.5);
+  assert.ok(!('payment_description' in b) && !('redirect_url' in b));
+});
+
+test('estados de Payway', () => {
+  assert.equal(mapPaywayStatus('approved'), 'paid');
+  assert.equal(mapPaywayStatus('annulled'), 'refunded');
+  assert.equal(mapPaywayStatus('rejected'), 'failed');
+  assert.equal(mapPaywayStatus('review'), 'pending');
+  assert.equal(mapPaywayStatus('algo nuevo'), 'pending');
+});
+
+const pago = (o: object) => ({ id: 1, status: 'approved', amount: 123450, currency: 'ars', site_id: '123', ...o });
+
+test('los pagos informan CENTAVOS: 1234,50 pesos son 123450', () => {
+  const r = pickPayment([pago({})], { totalArs: 1234.5, site: '123' });
+  assert.equal(r.amountMismatch, false);
+});
+
+test('🔴 un aprobado por otro monto, otra moneda u otro comercio no confirma la reserva', () => {
+  for (const o of [{ amount: 100 }, { currency: 'usd' }, { site_id: '999' }]) {
+    assert.equal(pickPayment([pago(o)], { totalArs: 1234.5, site: '123' }).amountMismatch, true);
+  }
+});
+
+test('entre varios intentos manda el aprobado, aunque no sea el último', () => {
+  const r = pickPayment([pago({ id: 1 }), pago({ id: 2, status: 'rejected' })], { totalArs: 1234.5, site: '123' });
+  assert.equal(r.payment?.id, 1);
+});
+
+test('un pago en revisión se informa como pendiente de resolver', () => {
+  assert.equal(pickPayment([pago({ status: 'review' })], { totalArs: 1234.5, site: '123' }).inReview, true);
+});
+
+test('el id de Payway no se confunde con uno de Mercado Pago', () => {
+  assert.equal(paywayPaymentRef(16218308), 'payway:16218308');
+  assert.equal(parsePaywayPaymentRef('payway:16218308'), '16218308');
+  assert.equal(parsePaywayPaymentRef('16218308'), null);
+});
+
+test('🔴 reintentar un reintegro parcial que ya salió no devuelve la plata dos veces', () => {
+  assert.equal(planPaywayRefund({ refundedAtPaywayCents: 0, recordedCents: 0, amountCents: 1000 }), 'refund');
+  assert.equal(planPaywayRefund({ refundedAtPaywayCents: 1000, recordedCents: 0, amountCents: 1000 }), 'already_done');
+  // Un segundo parcial legítimo del mismo monto sí sale.
+  assert.equal(planPaywayRefund({ refundedAtPaywayCents: 1000, recordedCents: 1000, amountCents: 1000 }), 'refund');
+  assert.equal(planPaywayRefund({ refundedAtPaywayCents: 5000, recordedCents: 0, amountCents: 1000 }), 'mismatch');
+});

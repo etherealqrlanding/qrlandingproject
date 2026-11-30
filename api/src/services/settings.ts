@@ -1,9 +1,10 @@
 import { pool } from '../db.js';
 import { config } from '../config.js';
 import {
-  normalizeSwitches, validateSwitchChange, isCardCheckoutEnabled,
+  normalizeSwitches, validateSwitchChange, isCardCheckoutEnabled, effectiveSwitches,
   type ConfiguredMap, type OnlineMethod, type PaymentSwitches,
 } from './paymentMethodsLogic.js';
+import { isPaywayConfigured } from './payway.js';
 import { applyMarkup, baseRateFromPayload, rateAfterMarkupChange } from './exchangeRateLogic.js';
 import { isBeyondHorizon, isPastSameDayCutoff, horizonMessage, cutoffMessage } from './bookingWindowLogic.js';
 
@@ -423,18 +424,22 @@ export function getConfiguredPaymentMethods(): ConfiguredMap {
   return {
     mercadopago: Boolean(config.MP_ACCESS_TOKEN),
     pix: Boolean(config.NAUTT_API_KEY),
-    // Payway todavía no tiene integración real: solo se puede prender en modo simulado (local).
-    payway: config.PAYWAY_MODE === 'mock',
+    payway: isPaywayConfigured(),
   };
+}
+
+/** Interruptores que de verdad rigen el checkout (prendido y con credenciales). */
+export async function getActiveSwitches(): Promise<PaymentSwitches> {
+  return effectiveSwitches(await getPaymentSwitches(), getConfiguredPaymentMethods());
 }
 
 /** Checkout con tarjeta: alcanza con que Mercado Pago o Payway estén prendidos. */
 export async function isCardCheckoutAvailable(): Promise<boolean> {
-  return isCardCheckoutEnabled(await getPaymentSwitches());
+  return isCardCheckoutEnabled(await getActiveSwitches());
 }
 
 export async function isOnlineMethodEnabled(method: OnlineMethod): Promise<boolean> {
-  return (await getPaymentSwitches())[method];
+  return (await getActiveSwitches())[method];
 }
 
 /** Guarda los interruptores validando las reglas. Devuelve el error en español o null si guardó. */

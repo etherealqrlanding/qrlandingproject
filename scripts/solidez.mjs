@@ -64,7 +64,7 @@ const ptsChecks = 15 * checks.filter(Boolean).length / checks.length;
 // Lista fija: un módulo crítico que ningún test carga cuenta 0 (la cobertura de Node solo
 // reporta lo que se cargó, y así no se infla el número dejando afuera lo que no se prueba).
 const CRITICOS = [
-  'paymentTransitionLogic.ts', 'refundLogic.ts', 'orderIncrease.ts', 'orderReduction.ts', 'orderCommission.ts',
+  'paymentTransitionLogic.ts', 'paywayLogic.ts', 'paymentMethodsLogic.ts', 'refundLogic.ts', 'orderIncrease.ts', 'orderReduction.ts', 'orderCommission.ts',
   'bookingWindowLogic.ts', 'operatingDayLogic.ts', 'emailRetry.ts', 'emailContactsLogic.ts', 'migrateLogic.ts',
   'bookingTotalsLogic.ts', 'commissionRule.ts', 'exchangeRateLogic.ts', 'webhookSignature.ts',
   'assistantLogic.ts',

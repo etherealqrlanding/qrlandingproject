@@ -36,3 +36,7 @@ test('se re-consulta solo en éxito/pendiente, mientras siga sin confirmar, hast
   assert.equal(shouldPollReturn('success', false, 0), false);
   assert.equal(shouldPollReturn('failure', true, 0), false);
 });
+
+test('con Mercado Pago apagado no se ofrece un link nuevo (el servidor lo rechazaría)', () => {
+  assert.equal(shouldOfferMpRefresh({ variant: 'failure', isHold: true, paymentMethod: 'mercadopago', holdExpiresAt: future, now, mpAvailable: false }), false);
+});

@@ -77,7 +77,7 @@ export const DATASETS: Record<string, Dataset> = {
       LEFT JOIN sellers s ON s.id = a.seller_id
       LEFT JOIN seller_members m ON m.id = a.seller_member_id`,
     columnas: {
-      codigo: ['LEFT(o.public_id::text, 8)', 'texto'], estado: ['o.status', 'texto'], medio: ['o.payment_method', 'texto'],
+      codigo: ['LEFT(o.public_id::text, 8)', 'texto'], estado: ['o.status', 'texto'], medio: ['o.payment_method', 'texto'], pasarela_tarjeta: ['o.card_provider', 'texto'],
       enlace: [`'/admin/orders/' || o.public_id`, 'texto'],
       cliente: ['o.customer_name', 'texto'], email: ['o.customer_email', 'texto'], telefono: ['o.customer_phone', 'texto'],
       nacionalidad: ['o.customer_nationality', 'texto'],
@@ -121,7 +121,7 @@ export const DATASETS: Record<string, Dataset> = {
     descripcion: 'Reservas temporales de clientes pagando con tarjeta o PIX (todavía no son órdenes). vigente = ocupa cupo ahora.',
     from: 'checkout_holds h JOIN product_options po ON po.id = h.option_id JOIN products p ON p.id = po.product_id',
     columnas: {
-      medio: ['h.payment_method', 'texto'], casa: ['p.name', 'texto'], servicio: ['po.name_es', 'texto'],
+      medio: ['h.payment_method', 'texto'], pasarela_tarjeta: ['h.card_provider', 'texto'], casa: ['p.name', 'texto'], servicio: ['po.name_es', 'texto'],
       fecha_servicio: ['h.service_date', 'fecha'], pasajeros: ['h.pax', 'numero'],
       cliente: [`h.payload->'customer'->>'name'`, 'texto'], email: [`h.payload->'customer'->>'email'`, 'texto'],
       telefono: [`h.payload->'customer'->>'phone'`, 'texto'], total_usd: [`(h.payload->>'total_usd')::numeric`, 'numero'],

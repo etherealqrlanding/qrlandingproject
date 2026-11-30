@@ -84,6 +84,7 @@ export interface OrderStatus {
   // (el pago con Mercado Pago falló y hay Payway prendido).
   card_provider?: 'mercadopago' | 'payway' | null;
   card_fallback_available?: boolean;
+  mp_refresh_available?: boolean;
 }
 
 export interface CashCheckoutResponse {

@@ -5,18 +5,20 @@ import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import { pool } from '../../db.js';
 import { RouteValidationError } from '../../errors.js';
-import { refundPayment, createPreference } from '../../services/mercadopago.js';
 import { refundIdempotencyKey, planRefund, addonRefundIdempotencyKey } from '../../services/refundLogic.js';
 import { createPixCharge } from '../../services/nautt.js';
+// Las ampliaciones pagadas por link son siempre de Mercado Pago.
+import { refundPayment } from '../../services/mercadopago.js';
+import { createOrderCardLink, refundCardPayment } from '../../services/cardCharge.js';
 import { ORDER_LINK_EXPIRY_HOURS } from '../../services/paymentWindows.js';
 import { sendOrderPaidNotifications, sendOrderRefundedNotifications, sendOrderModifiedNotifications, sendOrderIncreasedNotifications, sendCashCollectedNotifications, sendAdminCancelledNotifications, sendOrderRescheduledNotifications, sendCashOrderNotifications, sendCashAddonPendingNotifications, sendFreeOrderUpdateNotifications, sendPaymentLinkEmail } from '../../services/email.js';
-import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, failOrderWithoutCharge, setOrderPreferenceId, setOrderPixCharge, updateTransferHotel, updateAttributionCommission } from '../../repos/orders.js';
+import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, failOrderWithoutCharge, setOrderPixCharge, updateTransferHotel, updateAttributionCommission } from '../../repos/orders.js';
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
 import { recomputeCashCommission } from '../../services/orderCommission.js';
 import { createAddonForOrder, createCashAddonForOrder } from '../../services/orderAddon.js';
 import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon } from '../../repos/addons.js';
 import { syncOrderWithMp } from '../checkout.js';
-import { getModifyWindow, getCancelWindow, checkOperationWindow, getExchangeRate, getBaseExchangeRate, convertUsdToArs, isOnlineMethodEnabled, bookingWindowError } from '../../services/settings.js';
+import { getModifyWindow, getCancelWindow, checkOperationWindow, getExchangeRate, getBaseExchangeRate, convertUsdToArs, isOnlineMethodEnabled, isCardCheckoutAvailable, bookingWindowError } from '../../services/settings.js';
 import { checkAvailabilityTxLocked, checkSingleDateAvailability, AvailabilityError } from '../../repos/availability.js';
 import { createOrderReducedByAdminNotification, createCashAddonCreatedByAdminNotification, createOrderCreatedByAdminNotification, notifySellerOrderChangedByAdmin } from '../../repos/notifications.js';
 import { config } from '../../config.js';
@@ -103,7 +105,8 @@ adminOrdersRouter.post('/', async (req, res, next) => {
       });
     }
     // Interruptor global del medio (Ajustes → Medios de pago).
-    if ((input.payment_method === 'mercadopago' || input.payment_method === 'pix') && !(await isOnlineMethodEnabled(input.payment_method))) {
+    if ((input.payment_method === 'mercadopago' || input.payment_method === 'pix')
+        && !(input.payment_method === 'pix' ? await isOnlineMethodEnabled('pix') : await isCardCheckoutAvailable())) {
       return res.status(403).json({
         error: 'Ese medio de pago está desactivado en este momento (Ajustes → Medios de pago). Elegí otro para esta reserva.',
       });
@@ -279,9 +282,9 @@ adminOrdersRouter.post('/', async (req, res, next) => {
       }
     }
 
-    let pref: Awaited<ReturnType<typeof createPreference>>;
+    let link: Awaited<ReturnType<typeof createOrderCardLink>>;
     try {
-      pref = await createPreference({
+      link = await createOrderCardLink(order.id, {
         orderPublicId: order.public_id,
         title: `${option.name_es} — ${option.product_name}`,
         totalArs,
@@ -304,14 +307,13 @@ adminOrdersRouter.post('/', async (req, res, next) => {
         // pagar una reserva ya caducada.
         expiresInMinutes: ORDER_LINK_EXPIRY_HOURS * 60,
       });
-      await setOrderPreferenceId(order.id, pref.id, pref.init_point);
     } catch (err) {
       await failOrderWithoutCharge(order.id, (err as Error).message).catch(() => {});
       return res.status(502).json({ error: 'No se pudo generar el link de pago con tarjeta. Probá de nuevo en un momento.' });
     }
-    await logPaymentEvent(order.id, 'preference_created_by_admin', pref.id, { ...eventPayload, init_point: pref.init_point });
+    await logPaymentEvent(order.id, 'preference_created_by_admin', link.reference, { ...eventPayload, init_point: link.url, provider: link.provider });
 
-    sendPaymentLinkEmail(order.id, pref.init_point).catch((err) =>
+    sendPaymentLinkEmail(order.id, link.url).catch((err) =>
       console.error('[email] sendPaymentLinkEmail failed for admin-created order', order.id, err),
     );
     createOrderCreatedByAdminNotification({
@@ -554,7 +556,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
   // modificación concurrente quede pisando datos a mitad de un reintegro real (ver
   // auditoría pre-prod — antes el refund en MP se disparaba sin ningún lock).
   const client: PoolClient = await pool.connect();
-  let refundResponse: Awaited<ReturnType<typeof refundPayment>> | undefined;
+  let refundResponse: Awaited<ReturnType<typeof refundCardPayment>> | undefined;
   let refundAlreadyIssued = false;
   try {
     await client.query('BEGIN');
@@ -591,13 +593,6 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
       );
     }
 
-    // Idem Payway: su id de pago vive en mp_payment_id y Mercado Pago no puede reintegrarlo.
-    if (order.card_provider === 'payway') {
-      throw new RouteValidationError(400,
-        'Esta orden se cobró con Payway: los reintegros automáticos todavía no están disponibles. Hacé la devolución desde el panel de Payway y, si corresponde, marcá la orden como "cancelled" desde el detalle.',
-      );
-    }
-
     const cancelCheck = checkOperationWindow(await getCancelWindow(), order.service_date);
     if (cancelCheck.blocked) throw new RouteValidationError(409, cancelCheck.message ?? 'Fuera de la ventana permitida.');
 
@@ -609,7 +604,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     }
     if (!order.mp_payment_id) {
       throw new RouteValidationError(400,
-        'La orden no tiene un payment_id de Mercado Pago (el webhook no llegó a confirmarla todavía). Si el cobro fue por fuera de MP, marcala como "cancelled" desde el detalle.',
+        'La orden no tiene un pago con tarjeta confirmado. Sincronizala primero; si el cobro fue por fuera, marcala como "cancelled" desde el detalle.',
       );
     }
 
@@ -646,7 +641,9 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     const idempotencyKey = refundIdempotencyKey(order.id, order.refunded_amount_ars, isPartial ? amountArs : undefined);
     const addonRefunds: { addon_id: number; mp_payment_id: string; refund_id: string | number | null }[] = [];
     try {
-      refundResponse = await refundPayment(order.mp_payment_id, amountArs, idempotencyKey);
+      refundResponse = await refundCardPayment({
+        paymentId: order.mp_payment_id, amountArs, recordedArs: order.refunded_amount_ars, idempotencyKey,
+      });
       refundAlreadyIssued = true;
       if (plan.kind === 'full') {
         for (const addon of paidMpAddons) {
@@ -666,7 +663,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
       return res.status(502).json({
         error: refundAlreadyIssued
           ? `Se reintegró parte de la reserva pero Mercado Pago rechazó el reintegro de una ampliación: ${message}. Volvé a intentarlo: lo ya reintegrado no se repite.`
-          : `Mercado Pago rechazó el refund: ${message}`,
+          : `No se pudo reintegrar: ${message}`,
       });
     }
 
@@ -855,18 +852,13 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     if (row.status !== 'paid') {
       throw new RouteValidationError(400, `Solo se pueden modificar reservas pagadas. Estado actual: ${row.status}`);
     }
-    if (row.card_provider === 'payway') {
-      throw new RouteValidationError(400,
-        'Esta reserva se cobró con Payway: modificarla requiere un reintegro que todavía no está automatizado. Gestioná el cambio manualmente desde el panel de Payway.',
-      );
-    }
     if (row.payment_method !== 'mercadopago') {
       throw new RouteValidationError(400, row.payment_method === 'pix'
         ? 'Las reservas de PIX no se pueden modificar automáticamente (PIX no tiene reintegro ni link incremental). Gestioná el cambio manualmente y, si hay que devolver, hacé la transferencia PIX desde el panel de Nautt.'
         : 'Esta reserva es en efectivo. La devolución en efectivo se gestiona desde su vía correspondiente.');
     }
     if (!row.mp_payment_id) {
-      throw new RouteValidationError(400, 'La orden no tiene un pago de Mercado Pago confirmado. Sincronizala con MP primero.');
+      throw new RouteValidationError(400, 'La orden no tiene un pago con tarjeta confirmado. Sincronizala primero.');
     }
     // Con una ampliación pendiente, su link cobraría sobre una composición que ya no existe.
     await assertNoPendingAddon(row.order_id, client);
@@ -913,7 +905,9 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     //    repetía la clave → MP devolvía el refund viejo y la orden igual se descontaba.
     const idempotencyKey = refundIdempotencyKey(row.order_id, row.refunded_amount_ars, calc.refundArs);
     try {
-      await refundPayment(row.mp_payment_id, calc.refundArs, idempotencyKey);
+      await refundCardPayment({
+        paymentId: row.mp_payment_id, amountArs: calc.refundArs, recordedArs: row.refunded_amount_ars, idempotencyKey,
+      });
       refundAlreadyIssued = true;
       refundArsIssued = calc.refundArs;
     } catch (err) {
@@ -922,7 +916,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       await logPaymentEvent(row.order_id, 'modify_refund_failed', row.mp_payment_id, {
         error: message, target: parsed.data, refund_ars: calc.refundArs,
       });
-      return res.status(502).json({ error: `Mercado Pago rechazó el reintegro: ${message}` });
+      return res.status(502).json({ error: `No se pudo reintegrar: ${message}` });
     }
 
     // 5) Persistir la reducción en la MISMA transacción (mismo client, mismo lock) —
@@ -1386,13 +1380,13 @@ adminOrdersRouter.post('/:publicId/sync-mp', async (req, res, next) => {
     if (!result.found) {
       if (result.blockedByTerminalState) {
         return res.status(409).json({
-          error: `Mercado Pago tiene un pago para esta orden, pero quedó en estado "${result.status}" y no se puede confirmar sola (por seguridad de cupo). Revisá el historial de eventos de la orden y resolvé manualmente (confirmar si hay cupo real, o reintegrar el pago).`,
+          error: `Hay un pago con tarjeta para esta orden, pero quedó en estado "${result.status}" y no se puede confirmar sola (por seguridad de cupo). Revisá el historial de eventos de la orden y resolvé manualmente (confirmar si hay cupo real, o reintegrar el pago).`,
         });
       }
       if (result.status === 'pending') {
-        return res.status(404).json({ error: 'Mercado Pago solo tiene intentos rechazados para esta orden. El cliente puede volver a intentar con el mismo link mientras no venza.' });
+        return res.status(404).json({ error: 'Solo hay intentos rechazados para esta orden. El cliente puede volver a intentar con el mismo link mientras no venza.' });
       }
-      return res.status(404).json({ error: 'No se encontró ningún pago en Mercado Pago para esta orden. Si el cobro no se completó, la orden no debería figurar como pagada.' });
+      return res.status(404).json({ error: 'No se encontró ningún pago con tarjeta para esta orden. Si el cobro no se completó, la orden no debería figurar como pagada.' });
     }
     res.json({ data: { ok: true, status: result.status } });
   } catch (err) { next(err); }

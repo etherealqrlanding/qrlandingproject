@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../db.js';
-import { getExchangeRate, setExchangeRate, getExchangeRateMode, setExchangeRateMode, setExchangeRateFromAuto, getExchangeRateMarkupPercent, setExchangeRateMarkupPercent, getSameDayCutoff, setSameDayCutoff, getBookingHorizonMonths, setBookingHorizonMonths, getModifyWindow, setModifyWindow, getCancelWindow, setCancelWindow, getMaintenanceMode, setMaintenanceMode, getArchiveRetentionDays, setArchiveRetentionDays, getSupportWhatsapp, setSupportWhatsapp, getSellerKindBaseCommission, setSellerKindBaseCommission, getPaymentSwitches, setPaymentSwitches, getConfiguredPaymentMethods, getEmailContacts, setEmailContacts } from '../../services/settings.js';
+import { getExchangeRate, setExchangeRate, getExchangeRateMode, setExchangeRateMode, setExchangeRateFromAuto, getExchangeRateMarkupPercent, setExchangeRateMarkupPercent, getSameDayCutoff, setSameDayCutoff, getBookingHorizonMonths, setBookingHorizonMonths, getModifyWindow, setModifyWindow, getCancelWindow, setCancelWindow, getMaintenanceMode, setMaintenanceMode, getArchiveRetentionDays, setArchiveRetentionDays, getSupportWhatsapp, setSupportWhatsapp, getSellerKindBaseCommission, setSellerKindBaseCommission, getPaymentSwitches, setPaymentSwitches, getActiveSwitches, getConfiguredPaymentMethods, getEmailContacts, setEmailContacts } from '../../services/settings.js';
 import { toPublicView } from '../../services/paymentMethodsLogic.js';
+import { config } from '../../config.js';
+import { logPaymentEvent } from '../../repos/orders.js';
 import { fetchOficialVentaRate } from '../../services/exchangeRateSync.js';
 import { refreshEmailContactsCache } from '../../services/email.js';
 import { requireRole } from '../../middleware/requireAdmin.js';
@@ -27,7 +29,10 @@ const paymentSwitchesSchema = z.object({
 
 async function paymentMethodsResponse() {
   const switches = await getPaymentSwitches();
-  return { switches, configured: getConfiguredPaymentMethods(), public: toPublicView(switches) };
+  return {
+    switches, configured: getConfiguredPaymentMethods(), public: toPublicView(await getActiveSwitches()),
+    payway_mode: config.PAYWAY_MODE,
+  };
 }
 
 adminSettingsRouter.get('/payment-methods', async (_req, res, next) => {
@@ -36,12 +41,18 @@ adminSettingsRouter.get('/payment-methods', async (_req, res, next) => {
   } catch (err) { next(err); }
 });
 
-adminSettingsRouter.put('/payment-methods', async (req, res, next) => {
+// Apagar un medio de pago frena la venta: no es una tarea de operador.
+adminSettingsRouter.put('/payment-methods', requireRole('super_admin', 'admin'), async (req, res, next) => {
   try {
     const parsed = paymentSwitchesSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+    const before = await getPaymentSwitches();
     const error = await setPaymentSwitches(parsed.data);
     if (error) return res.status(400).json({ error });
+    // Queda en la base quién cambió qué (los logs del servidor se borran a los 30 días).
+    await logPaymentEvent(null, 'payment_methods_changed', null, {
+      admin_email: req.admin?.email ?? null, antes: before, despues: parsed.data,
+    });
     console.info(`[payment-methods] ${req.admin?.email ?? '?'} cambió los medios de pago: ${JSON.stringify(parsed.data)}`);
     res.json({ data: await paymentMethodsResponse() });
   } catch (err) { next(err); }

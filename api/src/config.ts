@@ -30,8 +30,16 @@ const schema = z.object({
   // Nautt Finance (PIX en reales). Opcional: sin API key el server arranca igual y el
   // checkout con PIX responde un error claro (mismo criterio que las credenciales de emails).
   // Payway (tarjetas, respaldo de Mercado Pago). 'off' = no disponible; 'mock' = simulado SOLO
-  // para desarrollo local (nunca en producción). El modo real se suma cuando se integre la API.
-  PAYWAY_MODE: z.enum(['off', 'mock']).default('off'),
+  // local; 'sandbox' = entorno de pruebas de Payway (no mueve plata); 'live' = cobros reales.
+  PAYWAY_MODE: z.enum(['off', 'mock', 'sandbox', 'live']).default('off'),
+  PAYWAY_PUBLIC_KEY: z.string().min(10).optional(),
+  PAYWAY_PRIVATE_KEY: z.string().min(10).optional(),
+  PAYWAY_SITE_ID: z.string().regex(/^\d{4,12}$/).optional(),
+  // Plantilla del formulario de pago. La 1 (genérica) es la que Payway acepta para este comercio.
+  PAYWAY_TEMPLATE_ID: z.coerce.number().int().positive().default(1),
+  // En un servidor con NODE_ENV=production, el modo sandbox exige confirmarlo con 'si': ahí un
+  // pago de prueba confirmaría reservas sin cobrar. Solo para develop; nunca en prod.
+  PAYWAY_SANDBOX_OK: z.string().optional(),
   NAUTT_API_KEY: z.string().min(10).optional(),
   NAUTT_BASE_URL: z.string().url().default('https://api.nauttfinance.com'),
   // UUIDs de la moneda BRL y del método de pago PIX (mapping conversion) en la cuenta Nautt.
@@ -114,6 +122,21 @@ const schema = z.object({
       code: z.ZodIssueCode.custom,
       path: ['PAYWAY_MODE'],
       message: 'PAYWAY_MODE=mock es solo para desarrollo local: en producción simularía pagos aprobados sin cobrar.',
+    });
+  }
+  if (data.NODE_ENV === 'production' && data.PAYWAY_MODE === 'sandbox' && data.PAYWAY_SANDBOX_OK !== 'si') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['PAYWAY_MODE'],
+      message: 'PAYWAY_MODE=sandbox en un servidor de producción confirmaría reservas con pagos de prueba. Si es el entorno develop, agregá PAYWAY_SANDBOX_OK=si.',
+    });
+  }
+  if ((data.PAYWAY_MODE === 'sandbox' || data.PAYWAY_MODE === 'live')
+      && !(data.PAYWAY_PUBLIC_KEY && data.PAYWAY_PRIVATE_KEY && data.PAYWAY_SITE_ID)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['PAYWAY_MODE'],
+      message: 'Para cobrar por Payway hacen falta PAYWAY_PUBLIC_KEY, PAYWAY_PRIVATE_KEY y PAYWAY_SITE_ID.',
     });
   }
   // Si PIX está activo (hay API key de Nautt), en producción exigimos AL MENOS un mecanismo

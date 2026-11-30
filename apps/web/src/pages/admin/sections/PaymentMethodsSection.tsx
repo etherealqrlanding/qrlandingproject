@@ -56,7 +56,7 @@ export default function PaymentMethodsSection() {
   }
   if (!data) return <div className="h-40 max-w-2xl rounded-lg bg-ink-soft/60 animate-pulse" />;
 
-  const onCount = METHODS.filter((m) => data.switches[m.key]).length;
+  const onCount = METHODS.filter((m) => data.switches[m.key] && data.configured[m.key]).length;
   const confirming = METHODS.find((m) => m.key === confirmOff);
 
   return (
@@ -75,8 +75,9 @@ export default function PaymentMethodsSection() {
 
         {METHODS.map((m) => {
           const on = data.switches[m.key];
+          // Prendido pero sin credenciales: al cliente no se le muestra.
           const configured = data.configured[m.key];
-          const isLastOn = on && onCount === 1;
+          const isLastOn = on && data.configured[m.key] && onCount === 1;
           const cannotEnable = !on && !configured;
           const disabled = saving !== null || isLastOn || cannotEnable;
           const hint = isLastOn
@@ -90,10 +91,18 @@ export default function PaymentMethodsSection() {
                   <span className={`ml-1 align-middle rounded-full px-2 py-0.5 text-[10px] font-medium ${
                     configured ? 'bg-gold/15 text-gold' : 'bg-bordeaux-deep/40 text-bordeaux-light'
                   }`}>
-                    {configured ? 'Credenciales cargadas' : m.key === 'payway' ? 'Pendiente de integrar' : 'Sin credenciales'}
+                    {configured ? 'Credenciales cargadas' : 'Sin credenciales'}
                   </span>
+                  {m.key === 'payway' && (data.payway_mode === 'sandbox' || data.payway_mode === 'mock') && (
+                    <span className="ml-1 align-middle rounded-full border border-amber-400/50 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                      Modo prueba: no cobra plata real
+                    </span>
+                  )}
                 </p>
                 <p className="mt-0.5 text-xs text-cream/50">{m.subtitle}</p>
+                {on && !configured && (
+                  <p className="mt-0.5 text-xs text-amber-300">Está prendido pero sin credenciales: el cliente no lo ve.</p>
+                )}
               </div>
               <button
                 type="button"

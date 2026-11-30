@@ -17,13 +17,16 @@ import {
   mapNauttStatusToOrderStatus,
   NauttError,
 } from '../services/nautt.js';
-import { getExchangeRate, getBaseExchangeRate, convertUsdToArs, isOnlineMethodEnabled, isCardCheckoutAvailable, getPaymentSwitches, bookingWindowError } from '../services/settings.js';
+import { getExchangeRate, getBaseExchangeRate, convertUsdToArs, isOnlineMethodEnabled, isCardCheckoutAvailable, getActiveSwitches, bookingWindowError } from '../services/settings.js';
 import { cardRouting, canOfferCardFallback } from '../services/paymentMethodsLogic.js';
-import { createPaywayCharge, PaywayError } from '../services/payway.js';
+import { createPaywayCharge, resolvePaywayOperation, PaywayError } from '../services/payway.js';
+import { mapPaywayStatus, paywayPaymentRef, PAYWAY_WATCH_HOURS } from '../services/paywayLogic.js';
 import {
   createPendingOrder,
   setOrderPixCharge,
   handleGatewayReversal,
+  findOrderPaywayRef,
+  listOrdersWithLivePaywayLink,
   confirmGatewayPayment,
   logPaymentEvent,
   claimCriticalPaymentAlert,
@@ -34,6 +37,7 @@ import {
   createCheckoutHold,
   setHoldPreference,
   setHoldCardProvider,
+  setHoldPaywayCharge,
   setHoldPixCharge,
   findHoldById,
   findHoldOrOrderRefByNauttOrderUuid,
@@ -483,6 +487,13 @@ checkoutRouter.post('/orders/:publicId/mp-refresh', checkoutLimiter, async (req,
         },
       });
     }
+    // Si pagó (o está pagando) por Payway, no se genera otro cobro.
+    if (hold.payway_operation_id && (await syncPaywayLink(publicId)).inProgress) {
+      return res.status(409).json(PAYMENT_IN_PROGRESS_BODY);
+    }
+    if (hold.payway_operation_id && await findOrderByPublicId(publicId)) {
+      return res.status(409).json(PAYMENT_IN_PROGRESS_BODY);
+    }
     // 2) Si MP ya tiene un pago aprobado o en curso para esta reserva, no se genera otro link:
     //    se sincroniza (puede materializar la orden) y se le avisa al cliente.
     const existingPayment = await searchPaymentByExternalRef(publicId).catch(() => null);
@@ -557,8 +568,8 @@ checkoutRouter.post('/orders/:publicId/mp-refresh', checkoutLimiter, async (req,
 // ─── POST /api/checkout/orders/:publicId/card-fallback ────
 // Respaldo de tarjeta: el pago con Mercado Pago falló y el cliente elige "probar con otra
 // vía" → se cobra con Payway el MISMO cupo (hold). Solo si Payway está prendido.
-// Ojo: el link de Mercado Pago ya emitido sigue vivo hasta que venza; si el cliente lo pagara
-// después de pagar con Payway, quedaría un cobro doble que hay que reintegrar a mano.
+// Ojo: los links ya emitidos siguen vivos hasta que vencen; si el cliente pagara los dos, el
+// segundo se detecta como doble cobro y llega la alerta para reintegrarlo.
 checkoutRouter.post('/orders/:publicId/card-fallback', checkoutLimiter, async (req, res, next) => {
   try {
     const publicId = req.params.publicId;
@@ -569,17 +580,30 @@ checkoutRouter.post('/orders/:publicId/card-fallback', checkoutLimiter, async (r
 
     const hold = await findHoldById(publicId);
     if (!hold) return res.status(404).json({ error: 'Not found' });
-    if (!canOfferCardFallback(await getPaymentSwitches(), hold)) {
+    if (!canOfferCardFallback(await getActiveSwitches(), hold)) {
       return res.status(403).json({ error: 'PAYMENT_METHOD_DISABLED', method: 'payway' });
     }
+
+    // Antes de ofrecer otro cobro, ver si alguno de los ya emitidos está pago o en curso:
+    // ofrecer la segunda vía ahí era un doble cobro.
+    if (await syncIfCardPaymentStarted(publicId)) return res.status(409).json(PAYMENT_IN_PROGRESS_BODY);
 
     const availCheck = await reserveHoldIfExpired(hold, MP_HOLD_TTL_MINUTES);
     if (!availCheck.ok) return res.status(409).json({ error: availCheck.message });
 
+    // Un solo link de Payway por reserva: si ya se emitió, se vuelve al mismo.
+    if (hold.payway_link) {
+      await setHoldCardProvider(publicId, 'payway');
+      return res.json({ data: { order_public_id: publicId, init_point: hold.payway_link } });
+    }
+
     try {
-      const charge = await createPaywayCharge({ holdId: publicId, webOrigin: config.WEB_ORIGIN });
-      await setHoldCardProvider(publicId, 'payway', new Date(Date.now() + MP_HOLD_TTL_MINUTES * 60_000));
-      await logPaymentEvent(null, 'payway_fallback_started', charge.paymentRef, {
+      const charge = await createPaywayCharge({
+        reference: publicId, webOrigin: config.WEB_ORIGIN, totalArs: hold.payload.total_ars,
+        description: `${hold.payload.item.option_name_snapshot} — ${hold.payload.item.product_name_snapshot}`,
+      });
+      await setHoldPaywayCharge(publicId, charge, new Date(Date.now() + MP_HOLD_TTL_MINUTES * 60_000));
+      await logPaymentEvent(null, 'payway_fallback_started', charge.operationId, {
         hold_id: publicId, previous_provider: 'mercadopago',
       });
       res.json({ data: { order_public_id: publicId, init_point: charge.redirectUrl } });
@@ -595,6 +619,20 @@ checkoutRouter.post('/orders/:publicId/card-fallback', checkoutLimiter, async (r
     next(err);
   }
 });
+
+const PAYMENT_IN_PROGRESS_BODY = {
+  error: 'PAYMENT_IN_PROGRESS',
+  message: 'Ya hay un pago registrado para esta reserva. No hace falta pagar de nuevo: te va a llegar la confirmación por email.',
+};
+
+/**
+ * ¿Algún cobro con tarjeta de esta reserva ya está aprobado o en curso? Si es así lo sincroniza.
+ * Si no se puede consultar, tira: es preferible no ofrecer otro cobro a cobrar dos veces.
+ */
+async function syncIfCardPaymentStarted(publicId: string): Promise<boolean> {
+  const r = await syncOrderWithMp(publicId);
+  return r.inProgress === true || r.status === 'paid';
+}
 
 // ─── POST /api/checkout/payway-sandbox/:publicId/resolve ──
 // SOLO desarrollo local (PAYWAY_MODE=mock; la config lo prohíbe en producción): resuelve el
@@ -612,7 +650,7 @@ checkoutRouter.post('/payway-sandbox/:publicId/resolve', checkoutLimiter, async 
     const approved = req.body?.outcome === 'approved';
     const result = await applyGatewayResolution(publicId, approved ? 'paid' : 'failed', {
       label: 'Payway (simulado)', paymentId: `mock-${publicId}`,
-      gatewayStatus: approved ? 'approved' : 'rejected', gatewayMethod: 'payway_mock',
+      gatewayStatus: approved ? 'approved' : 'rejected', gatewayMethod: 'payway_mock', cardProvider: 'payway',
     });
     res.json({ data: { outcome: approved ? 'approved' : 'rejected', applied: result.applied } });
   } catch (err) {
@@ -634,15 +672,18 @@ checkoutRouter.post('/preferences', checkoutLimiter, async (req, res, next) => {
 
     // Mercado Pago apagado y Payway prendido: la tarjeta la cobra Payway. La respuesta mantiene
     // la forma de siempre (init_point = URL donde el cliente paga), así la web no cambia.
-    if (cardRouting(await getPaymentSwitches()).primary === 'payway') {
+    if (cardRouting(await getActiveSwitches()).primary === 'payway') {
       try {
-        await setHoldCardProvider(prep.holdId, 'payway');
-        const charge = await createPaywayCharge({ holdId: prep.holdId, webOrigin: config.WEB_ORIGIN });
-        await logPaymentEvent(null, 'payway_charge_created', charge.paymentRef, { hold_id: prep.holdId });
+        const charge = await createPaywayCharge({
+          reference: prep.holdId, webOrigin: config.WEB_ORIGIN, totalArs: prep.totalArs,
+          description: `${prep.option.name_es} — ${prep.option.product_name}`,
+        });
+        await setHoldPaywayCharge(prep.holdId, charge);
+        await logPaymentEvent(null, 'payway_charge_created', charge.operationId, { hold_id: prep.holdId });
         return res.json({
           data: {
             order_public_id: prep.holdId,
-            preference_id: charge.paymentRef,
+            preference_id: charge.operationId,
             init_point: charge.redirectUrl,
             sandbox_init_point: charge.redirectUrl,
             total_usd: prep.subtotalUsd,
@@ -932,6 +973,7 @@ async function applyPaymentToOrder(
     paymentId: payment.id != null ? String(payment.id) : null,
     gatewayStatus: payment.status ?? null,
     gatewayMethod: payment.payment_method_id ?? null,
+    cardProvider: 'mercadopago',
   }, eventDataId);
 }
 
@@ -945,7 +987,10 @@ async function applyPaymentToOrder(
 async function applyGatewayResolution(
   publicId: string,
   newStatus: 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded',
-  gateway: { label: string; paymentId: string | null; gatewayStatus: string | null; gatewayMethod: string | null },
+  gateway: {
+    label: string; paymentId: string | null; gatewayStatus: string | null; gatewayMethod: string | null;
+    cardProvider?: 'mercadopago' | 'payway';
+  },
   eventDataId?: string | null,
 ): Promise<{ applied: boolean; status?: string; orderId?: number }> {
   const confirmation = await confirmGatewayPayment(publicId, {
@@ -954,6 +999,7 @@ async function applyGatewayResolution(
     mp_payment_status: gateway.gatewayStatus,
     mp_payment_method: gateway.gatewayMethod,
     paid_at: newStatus === 'paid' ? new Date() : null,
+    card_provider: gateway.cardProvider,
   });
 
   if (confirmation.kind !== 'order') {
@@ -1111,19 +1157,87 @@ export async function syncOrderWithNautt(publicId: string): Promise<{ found: boo
   return { found: result.applied, status: result.status, blockedByTerminalState };
 }
 
-// Respaldo del webhook: consulta MP por la referencia (public_id) de la orden y la
-// sincroniza. Se usa desde el retorno del checkout y desde el admin.
-export async function syncOrderWithMp(publicId: string): Promise<{ found: boolean; status?: string; blockedByTerminalState?: boolean; inProgress?: boolean }> {
-  const payment = await searchPaymentByExternalRef(publicId);
+type CardSync = { found: boolean; status?: string; blockedByTerminalState?: boolean; inProgress?: boolean };
+
+// Consulta qué pasó con el link de Payway de una reserva y lo aplica. Es la ÚNICA forma de
+// enterarse: Payway no manda un aviso de pago confiable.
+export async function syncPaywayLink(publicId: string): Promise<CardSync> {
+  const order = await findOrderPaywayRef(publicId);
+  const hold = order ? null : await findHoldById(publicId);
+  const operationId = order?.operationId ?? hold?.payway_operation_id;
+  if (!operationId) return { found: false, inProgress: false };
+  const totalArs = order?.totalArs ?? hold!.payload.total_ars;
+
+  const { payment, amountMismatch, inReview } = await resolvePaywayOperation(operationId, totalArs);
   if (!payment) return { found: false, inProgress: false };
-  const result = await applyPaymentToOrder({ ...payment, external_reference: publicId });
-  // MP sí tiene un pago para esta orden, pero la guarda de estado terminal
-  // (updateOrderFromPayment) bloqueó aplicarlo — ej. la orden ya está 'expired' y el pago
-  // llegó tarde. Distinto de "MP no tiene ningún pago": acá el caller (admin/orders.ts)
-  // necesita poder distinguirlo para no decirle al admin "no hay nada" cuando sí lo hay.
-  const blockedByTerminalState = !result.applied && result.status != null && result.status !== 'pending';
-  return { found: result.applied, status: result.status, blockedByTerminalState, inProgress: payment.inProgress };
+  const paymentId = paywayPaymentRef(payment.id);
+  if (amountMismatch) {
+    alertCriticalPaymentOnce({
+      gateway: 'Payway', reference: publicId, paymentId,
+      reason: `Payway informa un pago APROBADO que no coincide con la reserva (monto, moneda o comercio). No se confirmó sola: revisalo en el portal de Payway. Total esperado: ARS ${totalArs}.`,
+    });
+    return { found: false, inProgress: true };
+  }
+  const status = mapPaywayStatus(payment.status);
+  // Un rechazo no cambia nada: el link se puede volver a intentar.
+  if (status !== 'paid' && status !== 'refunded') return { found: false, inProgress: inReview };
+  const result = await applyGatewayResolution(publicId, status, {
+    label: 'Payway', paymentId, gatewayStatus: payment.status ?? null, gatewayMethod: 'payway', cardProvider: 'payway',
+  });
+  return {
+    found: result.applied, status: result.status, inProgress: false,
+    blockedByTerminalState: !result.applied && result.status != null && result.status !== 'pending',
+  };
 }
+
+// Respaldo del webhook: consulta a los proveedores de tarjeta por la reserva y la sincroniza.
+// Se usa desde el retorno del checkout, los barridos y el admin.
+export async function syncOrderWithMp(publicId: string): Promise<CardSync> {
+  // Una caída de Mercado Pago no puede impedir confirmar un pago de Payway: el error se guarda
+  // y se relanza al final, salvo que Payway haya resuelto la reserva.
+  let mpError: unknown = null;
+  const payment = await searchPaymentByExternalRef(publicId).catch((e) => { mpError = e; return null; });
+  let mp: CardSync = { found: false, inProgress: false };
+  if (payment) {
+    const result = await applyPaymentToOrder({ ...payment, external_reference: publicId });
+    // MP sí tiene un pago para esta orden, pero la guarda de estado terminal
+    // (updateOrderFromPayment) bloqueó aplicarlo — ej. la orden ya está 'expired' y el pago
+    // llegó tarde. Distinto de "MP no tiene ningún pago": el admin necesita distinguirlo.
+    const blockedByTerminalState = !result.applied && result.status != null && result.status !== 'pending';
+    mp = { found: result.applied, status: result.status, blockedByTerminalState, inProgress: payment.inProgress };
+  }
+  const payway = await syncPaywayLink(publicId);
+  if (mpError && !payway.found) throw mpError;
+  const applied = payway.found ? payway : mp;
+  return {
+    found: mp.found || payway.found,
+    status: applied.status ?? payway.status ?? mp.status,
+    blockedByTerminalState: Boolean(mp.blockedByTerminalState || payway.blockedByTerminalState),
+    inProgress: Boolean(mp.inProgress || payway.inProgress),
+  };
+}
+
+/** Barrido: órdenes con un link de Payway todavía pagable (ver listOrdersWithLivePaywayLink). */
+export async function syncLivePaywayLinks(): Promise<void> {
+  for (const publicId of await listOrdersWithLivePaywayLink(PAYWAY_WATCH_HOURS)) {
+    await syncPaywayLink(publicId).catch((e) => console.error('[payway] no se pudo consultar', publicId, e.message));
+  }
+}
+
+// ─── Aviso de Payway ───
+// Se usa solo como "andá a mirar": el cuerpo no se lee y el estado se consulta a Payway.
+checkoutRouter.all('/payway-webhook', webhookLimiter, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ref = typeof req.query.ref === 'string' ? req.query.ref : '';
+    if (/^[0-9a-f-]{36}$/i.test(ref)) {
+      await logPaymentEvent(null, 'payway_webhook', ref, { method: req.method });
+      await syncPaywayLink(ref);
+    }
+    res.status(200).json({ received: true });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Aplica el pago aprobado de un addon a su orden y notifica (solo en la primera aplicación).
 async function applyAddonAndNotify(publicId: string, mpPaymentId: string | null): Promise<void> {
@@ -1342,7 +1456,9 @@ checkoutRouter.get('/orders/:publicId', async (req, res, next) => {
             payment_method: hold.payment_method,
             card_provider: hold.card_provider,
             // El cliente puede reintentar con otra vía de tarjeta (Mercado Pago falló y hay Payway).
-            card_fallback_available: canOfferCardFallback(await getPaymentSwitches(), hold),
+            card_fallback_available: canOfferCardFallback(await getActiveSwitches(), hold),
+            // "Generar nuevo link" solo tiene sentido si Mercado Pago está disponible.
+            mp_refresh_available: Boolean(hold.mp_init_point) && (await getActiveSwitches()).mercadopago,
             pix_qrcode: hold.pix_qrcode,
             pix_expires_at: hold.expires_at,
             pix_fiat_amount_brl: hold.pix_fiat_amount_brl,

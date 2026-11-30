@@ -470,6 +470,55 @@
       "estado": "abierto",
       "area": "pagos",
       "descripcion": "La pantalla de PIX de una reserva caducada seguía esperando el pago (arreglado en fix/pagos-tanda1, falta subir)"
+    },
+    {
+      "id": "payway-proveedor-mal-registrado",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Tras usar el respaldo y pagar por MP quedaba anotado Payway y no se podía reintegrar (arreglado, falta subir)"
+    },
+    {
+      "id": "payway-respaldo-doble-cobro",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "El respaldo no revisaba si MP ya tenía un pago en curso (arreglado, falta subir)"
+    },
+    {
+      "id": "medios-pago-sin-credenciales-visibles",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Un medio prendido sin credenciales se mostraba; con MP apagado el portal daba error (arreglado, falta subir)"
+    },
+    {
+      "id": "medios-pago-sin-rol-ni-historial",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Un operator podía apagar medios de pago y no quedaba historial (arreglado, falta subir)"
+    },
+    {
+      "id": "payway-sin-aviso-con-api-dormida",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Payway no avisa los pagos: con la API en plan free dormida, la confirmación espera a que alguien la despierte"
+    },
+    {
+      "id": "payway-devolucion-externa-no-detectada",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Un reintegro o contracargo hecho en el portal de Payway no se detecta"
+    },
+    {
+      "id": "payway-sin-prueba-real",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Falta probar en pantalla de punta a punta, tarjeta rechazada, cuotas y un cobro real chico"
     }
   ]
 }

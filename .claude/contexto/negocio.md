@@ -86,16 +86,30 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 > en prod la tarjeta es solo Mercado Pago, más PIX. Sacá esta nota cuando esa rama llegue a `main`.
 
 - **Interruptores globales** (`paymentMethodsLogic.ts`): `mercadopago`, `pix`, `payway`.
-  - Tiene que quedar al menos uno prendido.
-  - No se puede prender un medio sin credenciales.
+  - Tiene que quedar al menos uno prendido **y con credenciales**.
+  - No se puede prender un medio sin credenciales; si queda prendido y las pierde, el cliente no lo ve.
+  - Solo `super_admin` y `admin` pueden cambiarlos; cada cambio queda en `payment_events`.
   - Default: MP y PIX prendidos, Payway apagado.
 - **"Tarjeta"** se muestra como un solo botón. Primero intenta con Mercado Pago y, si falla, pasa a
   Payway de respaldo cuando está prendido.
   - `payment_method` sigue valiendo `'mercadopago'` para **todo** cobro con tarjeta, para no romper
     los reportes.
-  - `orders.card_provider` indica quién cobró de verdad (migr. 070). Sirve para saber a quién pedir
-    el reembolso y qué webhook aplicar.
-- Payway hoy solo está en modo `mock` para local; la integración real está pendiente.
+  - `orders.card_provider` indica quién cobró de verdad (migr. 070), no cuál fue el último link
+    generado. El reintegro se pide a quien cobró (`cardCharge.ts`).
+  - Con Mercado Pago apagado, Payway cobra también las ventas del portal y del panel. Las
+    **ampliaciones** se cobran solo con Mercado Pago.
+- **Payway** (checkout propio de Payway, integrado y probado en su entorno de pruebas el 2026-11-29):
+  - `PAYWAY_MODE`: `off`, `mock` (local), `sandbox` (pruebas; en develop con `PAYWAY_SANDBOX_OK=si`),
+    `live` (cobros reales). Plantilla 1.
+  - **No manda aviso de pago confiable**: se confirma consultando (retorno del cliente, barrido de
+    holds cada 2 min y de órdenes cada 15 min). Con la API dormida (plan free) la confirmación espera.
+  - Se une pago y reserva por `payway_operation_id` (migr. 075). El link se crea en pesos y los pagos
+    informan centavos; un aprobado por otro monto no confirma y alerta al admin.
+  - El link vive **24 h**: el cupo se guarda 30 min como con MP; un pago posterior crea la reserva y
+    alerta para verificar el lugar (decisión del 2026-11-29). Se vigila ~26 h.
+  - Un reintegro o contracargo hecho en el portal de Payway sobre una orden ya cobrada **no se
+    detecta**: hay que reflejarlo a mano.
+  - Sin probar: tarjeta rechazada, cuotas, reintegro al día siguiente y un pago real.
 - **Efectivo** no es un interruptor global: es un permiso por vendedor (`sellers.is_permanent`).
 
 ## Estados de orden (`order_status`)

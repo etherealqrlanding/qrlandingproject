@@ -2,7 +2,7 @@ import { pool } from '../db.js';
 import { logPaymentEvent } from '../repos/orders.js';
 import { ORDER_LINK_EXPIRY_HOURS } from './paymentWindows.js';
 import { createOrderExpiredNotification } from '../repos/notifications.js';
-import { syncOrderWithMp, syncOrderWithNautt, syncAddonWithMp } from '../routes/checkout.js';
+import { syncOrderWithMp, syncOrderWithNautt, syncAddonWithMp, syncLivePaywayLinks } from '../routes/checkout.js';
 import { listStalePendingAddons, expireAddon, expireStaleCashAddons, cancelPendingAddonsForOrder, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
 
 const EXPIRY_HOURS = 24;
@@ -208,6 +208,8 @@ export async function expireStaleCashAddonsJob(): Promise<number> {
 }
 
 async function runSweep(): Promise<void> {
+  // Primero Payway: confirma lo pagado antes de que algún barrido lo dé por abandonado.
+  await syncLivePaywayLinks().catch((e) => console.error('[expire] sweep Payway falló:', e));
   await expireStaleCashOrders().catch((e) => console.error('[expire] sweep efectivo falló:', e));
   await expireStaleMpOrders().catch((e) => console.error('[expire] sweep MP falló:', e));
   await expireStalePixOrders().catch((e) => console.error('[expire] sweep PIX falló:', e));

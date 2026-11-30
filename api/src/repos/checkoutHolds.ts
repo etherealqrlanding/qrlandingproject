@@ -1,6 +1,7 @@
 import { pool } from '../db.js';
 import { checkAvailabilityTxLocked } from './availability.js';
 import { IN_REVIEW_HOLD_MAX_HOURS } from '../services/paymentWindows.js';
+import { PAYWAY_WATCH_HOURS } from '../services/paywayLogic.js';
 import type { CreateOrderInput } from './orders.js';
 
 export interface CreateHoldInput {
@@ -28,6 +29,9 @@ export interface HoldRow {
   nautt_order_uuid: string | null;
   pix_qrcode: string | null;
   pix_fiat_amount_brl: number | null;
+  /** Cobro de Payway emitido para esta reserva (migr. 075). */
+  payway_operation_id: string | null;
+  payway_link: string | null;
   created_at: string;
 }
 
@@ -117,6 +121,18 @@ export async function setHoldCardProvider(
   );
 }
 
+/** Guarda el cobro de Payway del hold: sin el operation_id después no hay cómo encontrar el pago. */
+export async function setHoldPaywayCharge(
+  holdId: string, charge: { operationId: string; redirectUrl: string }, expiresAt?: Date,
+): Promise<void> {
+  await pool.query(
+    `UPDATE checkout_holds
+        SET card_provider = 'payway', payway_operation_id = $2, payway_link = $3, expires_at = COALESCE($4, expires_at)
+      WHERE id = $1`,
+    [holdId, charge.operationId, charge.redirectUrl, expiresAt ?? null],
+  );
+}
+
 export async function setHoldPreference(
   holdId: string, preferenceId: string, initPoint: string, expiresAt?: Date,
 ): Promise<void> {
@@ -155,7 +171,8 @@ export async function findHoldById(id: string): Promise<HoldRow | null> {
   const { rows } = await pool.query<HoldRow>(
     `SELECT id, payment_method, card_provider, option_id, to_char(service_date, 'YYYY-MM-DD') AS service_date,
             pax, expires_at, payload, mp_preference_id, mp_init_point,
-            nautt_order_uuid, pix_qrcode, pix_fiat_amount_brl::float AS pix_fiat_amount_brl, created_at
+            nautt_order_uuid, pix_qrcode, pix_fiat_amount_brl::float AS pix_fiat_amount_brl,
+            payway_operation_id, payway_link, created_at
        FROM checkout_holds WHERE id = $1 LIMIT 1`,
     [id],
   );
@@ -181,10 +198,10 @@ export async function findHoldOrOrderRefByNauttOrderUuid(nauttOrderUuid: string)
   return holdRows[0] ? { publicId: holdRows[0].id } : null;
 }
 
-/** Holds vencidos que todavía existen como fila — candidatos a re-sincronizar contra el gateway. */
+/** Holds a re-consultar: los vencidos, y los de Payway siempre (no manda un aviso de pago confiable). Estos — candidatos a re-sincronizar contra el gateway. */
 export async function listExpiredHoldsForSync(): Promise<{ id: string; payment_method: 'mercadopago' | 'pix' }[]> {
   const { rows } = await pool.query<{ id: string; payment_method: 'mercadopago' | 'pix' }>(
-    `SELECT id, payment_method FROM checkout_holds WHERE expires_at < NOW()`,
+    `SELECT id, payment_method FROM checkout_holds WHERE expires_at < NOW() OR payway_operation_id IS NOT NULL`,
   );
   return rows;
 }
@@ -207,8 +224,11 @@ export async function purgeStaleHolds(
       WHERE ((payment_method = 'mercadopago' AND expires_at < NOW() - make_interval(hours => $1))
           OR (payment_method = 'pix'         AND expires_at < NOW() - make_interval(hours => $2)))
         AND NOT (id::text = ANY($3::text[]) AND expires_at > NOW() - make_interval(hours => $4))
+        -- El link de Payway sigue pagable 24 h: hace falta la reserva para crear la orden.
+        AND NOT (payway_operation_id IS NOT NULL AND payway_operation_id NOT LIKE 'mock-%'
+                 AND created_at > NOW() - make_interval(hours => $5))
       RETURNING id, payment_method`,
-    [mpGraceHours, pixGraceHours, keepIds, IN_REVIEW_HOLD_MAX_HOURS],
+    [mpGraceHours, pixGraceHours, keepIds, IN_REVIEW_HOLD_MAX_HOURS, PAYWAY_WATCH_HOURS],
   );
   return rows;
 }

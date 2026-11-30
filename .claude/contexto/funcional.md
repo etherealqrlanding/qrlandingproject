@@ -154,14 +154,15 @@ configuración sensible).
 
 ## 6. Reintegros
 
-- Desde el detalle de la orden → **Reintegrar reserva** (solo tarjeta con pago confirmado).
+- Desde el detalle de la orden → **Reintegrar reserva** (solo tarjeta con pago confirmado). El detalle
+  dice qué pasarela cobró (Mercado Pago o Payway) y el dinero se devuelve por esa.
 - **Total:** devuelve el pago original **y cada ampliación pagada por link**; la orden pasa a
   Reintegrada y se cancelan las ampliaciones pendientes.
 - **Parcial:** un monto en USD; sale solo del pago original (tope: total menos ampliaciones). La orden
   sigue Pagada con el total y la comisión ajustados.
 - Repetir el botón (doble clic, error de red) **nunca devuelve dos veces**: Mercado Pago reconoce el
   mismo reintegro. Si falla a la mitad, se puede reintentar sin riesgo.
-- La plata vuelve a la tarjeta del cliente en los plazos de Mercado Pago (días hábiles).
+- La plata vuelve a la tarjeta del cliente en los plazos de la pasarela (días hábiles).
 
 **Dónde mirar:** `api/src/routes/admin/orders.ts` (refund), `api/src/services/refundLogic.ts`.
 
@@ -248,6 +249,10 @@ sumar, PIX pagado de un QR viejo.
 
 ## 11. Configuración (Settings) y contenido
 
+- **Medios de pago** (solo super_admin y admin): prender o apagar Mercado Pago, Payway y PIX para
+  todo el sitio. El cliente ve un solo botón "Tarjeta": cobra Mercado Pago y, si falla, puede probar
+  con Payway; con Mercado Pago apagado cobra Payway. "Modo prueba" significa que Payway no mueve plata
+  real. Payway puede tardar unos minutos en confirmar un pago si el cliente cierra la página.
 - **Tipo de cambio USD → ARS:** automático (dólar oficial cada 30 min + markup %) o manual.
 - **Comisión base por perfil**, **Ventanas horarias** (modificar/cancelar), **Archivo automático**,
   **Emails**, **WhatsApp de contacto**, **Modo mantenimiento** (la web pública muestra un aviso y no

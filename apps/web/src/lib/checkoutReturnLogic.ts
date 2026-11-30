@@ -21,8 +21,10 @@ export function shouldOfferMpRefresh(input: {
   paymentMethod: string | undefined;
   holdExpiresAt: string | null | undefined;
   now: number;
+  /** false cuando Mercado Pago está apagado o la reserva nunca tuvo link suyo. */
+  mpAvailable?: boolean;
 }): boolean {
-  if (input.isHold !== true || input.paymentMethod !== 'mercadopago') return false;
+  if (input.isHold !== true || input.paymentMethod !== 'mercadopago' || input.mpAvailable === false) return false;
   const expired = input.holdExpiresAt != null && new Date(input.holdExpiresAt).getTime() <= input.now;
   return input.variant === 'failure' || expired;
 }

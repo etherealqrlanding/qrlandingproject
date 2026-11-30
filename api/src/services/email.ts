@@ -625,7 +625,7 @@ export async function sendPaymentLinkEmail(orderId: number, initPoint: string): 
   ${reservationCard(orderData, { showContact: true })}
   <p style="font-size:13px;color:rgba(245,239,230,0.6)">El lugar queda reservado hasta que completes el pago; si no lo hacés a tiempo, la reserva caduca. ${isPix
     ? 'El código QR dura unos 30 minutos: si vence, podés generar otro desde el mismo botón.'
-    : `El link vence en ${ORDER_LINK_EXPIRY_HOURS} horas.`} Si necesitás que te reenviemos este link, escribinos por WhatsApp con tu número de referencia.</p>
+    : `Tenés ${ORDER_LINK_EXPIRY_HOURS} horas para pagarlo.`} Si necesitás que te reenviemos este link, escribinos por WhatsApp con tu número de referencia.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;

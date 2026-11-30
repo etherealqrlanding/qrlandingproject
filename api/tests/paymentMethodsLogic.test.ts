@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_SWITCHES, normalizeSwitches, validateSwitchChange, cardRouting, toPublicView, isMethodEnabled,
-  isCardCheckoutEnabled, canOfferCardFallback,
+  isCardCheckoutEnabled, canOfferCardFallback, effectiveSwitches,
 } from '../src/services/paymentMethodsLogic.ts';
 
 const allConfigured = { mercadopago: true, pix: true, payway: true };
@@ -69,4 +69,19 @@ test('respaldo: solo si Payway está prendido y el intento fue con Mercado Pago'
   assert.equal(canOfferCardFallback(both, { payment_method: 'mercadopago', card_provider: 'payway' }), false);
   assert.equal(canOfferCardFallback(both, { payment_method: 'pix', card_provider: null }), false);
   assert.equal(canOfferCardFallback({ mercadopago: true, pix: true, payway: false }, { payment_method: 'mercadopago', card_provider: 'mercadopago' }), false);
+});
+
+test('🔴 un medio prendido sin credenciales no se le ofrece al cliente', () => {
+  const sw = effectiveSwitches({ mercadopago: true, pix: true, payway: true }, { mercadopago: true, pix: false, payway: false });
+  assert.deepEqual(sw, { mercadopago: true, pix: false, payway: false });
+});
+
+test('no se puede dejar prendido solo un medio que no funciona', () => {
+  const prev = { mercadopago: true, pix: false, payway: true };
+  assert.notEqual(validateSwitchChange(prev, { mercadopago: false, pix: false, payway: true }, { mercadopago: true, pix: true, payway: false }), null);
+});
+
+test('con un link de Payway ya emitido se puede volver a él', () => {
+  const sw = { mercadopago: false, pix: true, payway: true };
+  assert.equal(canOfferCardFallback(sw, { payment_method: 'mercadopago', card_provider: 'payway', payway_link: 'https://x' }), true);
 });

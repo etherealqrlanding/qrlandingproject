@@ -212,7 +212,11 @@ export async function createPendingOrder(input: CreateOrderInput): Promise<Creat
  */
 export async function createOrderFromHold(
   holdId: string,
-  gateway: { mp_payment_id: string | null; mp_payment_status: string | null; mp_payment_method: string | null },
+  gateway: {
+    mp_payment_id: string | null; mp_payment_status: string | null; mp_payment_method: string | null;
+    /** Quién cobró DE VERDAD. El hold solo sabe cuál fue el último link que se generó. */
+    card_provider?: 'mercadopago' | 'payway' | null;
+  },
 ): Promise<{ id: number; public_id: string; holdExpiredBeforePayment: boolean } | null> {
   const client = await pool.connect();
   try {
@@ -221,8 +225,9 @@ export async function createOrderFromHold(
 
     const { rows: holdRows } = await client.query<{
       id: string; payment_method: string; card_provider: string | null; expires_at: string; payload: CreateOrderInput;
+      payway_operation_id: string | null;
     }>(
-      `SELECT id, payment_method, card_provider, expires_at, payload FROM checkout_holds WHERE id = $1 FOR UPDATE`,
+      `SELECT id, payment_method, card_provider, expires_at, payload, payway_operation_id FROM checkout_holds WHERE id = $1 FOR UPDATE`,
       [holdId],
     );
     const hold = holdRows[0];
@@ -243,10 +248,10 @@ export async function createOrderFromHold(
          total_usd, total_ars, exchange_rate_used, commission_exchange_rate_used, currency,
          ref_code, payment_method, utm_source, utm_medium, utm_campaign,
          mp_payment_id, mp_payment_status, mp_payment_method, paid_at,
-         hold_expired_before_payment, card_provider
+         hold_expired_before_payment, card_provider, payway_operation_id
        ) VALUES (
          $1::uuid, 'paid', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ARS', $11, $12, $13, $14, $15,
-         $16, $17, $18, NOW(), $19, $20
+         $16, $17, $18, NOW(), $19, $20, $21
        )
        RETURNING id, public_id`,
       [
@@ -259,7 +264,8 @@ export async function createOrderFromHold(
         gateway.mp_payment_id, gateway.mp_payment_status, gateway.mp_payment_method,
         holdExpiredBeforePayment,
         // Quién cobró la tarjeta (Mercado Pago o Payway); null para PIX.
-        hold.payment_method === 'mercadopago' ? (hold.card_provider ?? 'mercadopago') : null,
+        hold.payment_method === 'mercadopago' ? (gateway.card_provider ?? hold.card_provider ?? 'mercadopago') : null,
+        hold.payway_operation_id,
       ],
     );
     const order = orderRows[0];
@@ -326,6 +332,39 @@ export async function failOrderWithoutCharge(orderId: number, message: string): 
   await logPaymentEvent(orderId, 'charge_creation_failed', null, { message });
 }
 
+/** Cobro de Payway de una orden ya creada (portal / panel). */
+export async function setOrderPaywayCharge(orderId: number, charge: { operationId: string; redirectUrl: string }): Promise<void> {
+  await pool.query(
+    `UPDATE orders SET payway_operation_id = $2, mp_init_point = $3, card_provider = 'payway', updated_at = NOW() WHERE id = $1`,
+    [orderId, charge.operationId, charge.redirectUrl],
+  );
+}
+
+/** Referencia de Payway de una orden, para consultar qué pasó con su link. */
+export async function findOrderPaywayRef(publicId: string): Promise<{ operationId: string; totalArs: number } | null> {
+  const { rows } = await pool.query<{ operationId: string; totalArs: number }>(
+    `SELECT payway_operation_id AS "operationId", total_ars::float AS "totalArs"
+       FROM orders WHERE public_id = $1 AND payway_operation_id IS NOT NULL`,
+    [publicId],
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Órdenes cuyo link de Payway todavía puede cobrarse y nadie las confirmaría solas: pendientes,
+ * caducadas o canceladas (un pago tardío tiene que avisar) y pagadas por Mercado Pago (doble cobro).
+ */
+export async function listOrdersWithLivePaywayLink(hours: number): Promise<string[]> {
+  const { rows } = await pool.query<{ public_id: string }>(
+    `SELECT public_id FROM orders
+      WHERE payway_operation_id IS NOT NULL AND payway_operation_id NOT LIKE 'mock-%'
+        AND created_at > NOW() - make_interval(hours => $1)
+        AND NOT (card_provider = 'payway' AND status IN ('paid', 'refunded'))`,
+    [hours],
+  );
+  return rows.map((r) => r.public_id);
+}
+
 /** Mapeo inverso para el webhook de Nautt: de la orden Nautt a nuestra orden. */
 export async function findOrderByNauttOrderUuid(nauttOrderUuid: string): Promise<{ id: number; public_id: string; status: string } | null> {
   const { rows } = await pool.query<{ id: number; public_id: string; status: string }>(
@@ -360,6 +399,7 @@ export async function updateOrderFromPayment(
     mp_payment_status?: string | null;
     mp_payment_method?: string | null;
     paid_at?: Date | null;
+    card_provider?: 'mercadopago' | 'payway' | null;
   },
 ): Promise<{ id: number; status: string; priorStatus: string; decision: PaymentDecision } | null> {
   // Lock de fila + decisión + UPDATE en la misma transacción: dos webhooks simultáneos se
@@ -391,6 +431,7 @@ export async function updateOrderFromPayment(
               mp_payment_status = CASE WHEN $2::boolean OR $3 IS NULL OR $3 = mp_payment_id THEN COALESCE($4, mp_payment_status) ELSE mp_payment_status END,
               mp_payment_method = CASE WHEN $2::boolean THEN COALESCE($5, mp_payment_method) ELSE mp_payment_method END,
               paid_at = CASE WHEN $1 = 'paid' THEN COALESCE(paid_at, $6) ELSE paid_at END,
+              card_provider = CASE WHEN $2::boolean AND $1 = 'paid' THEN COALESCE($8, card_provider) ELSE card_provider END,
               updated_at = NOW()
         WHERE id = $7
         RETURNING status::text AS status`,
@@ -402,6 +443,7 @@ export async function updateOrderFromPayment(
         fields.mp_payment_method ?? null,
         fields.paid_at ?? new Date(),
         prior.id,
+        fields.card_provider ?? null,
       ],
     );
     await client.query('COMMIT');
@@ -804,6 +846,7 @@ export async function confirmGatewayPayment(
     mp_payment_id: fields.mp_payment_id ?? null,
     mp_payment_status: fields.mp_payment_status ?? null,
     mp_payment_method: fields.mp_payment_method ?? null,
+    card_provider: fields.card_provider,
   });
   if (materialized) return { kind: 'materialized', materialized };
   const createdMeanwhile = await updateOrderFromPayment(publicId, fields);

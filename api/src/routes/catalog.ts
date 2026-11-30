@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getProductBySlug, listCategories, listProducts } from '../repos/catalog.js';
 import { pool } from '../db.js';
-import { getSameDayCutoff, getExchangeRate, getSupportWhatsapp, getBookingHorizonMonths, getPaymentSwitches } from '../services/settings.js';
+import { getSameDayCutoff, getExchangeRate, getSupportWhatsapp, getBookingHorizonMonths, getActiveSwitches } from '../services/settings.js';
 import { toPublicView } from '../services/paymentMethodsLogic.js';
 import { getAbout, getFaq, getTerms } from '../services/content.js';
 
@@ -144,7 +144,7 @@ catalogRouter.get('/settings/whatsapp', async (_req, res, next) => {
 // los textos con esto; el servidor igual lo vuelve a validar al cobrar.
 catalogRouter.get('/settings/payment-methods', async (_req, res, next) => {
   try {
-    res.json({ data: toPublicView(await getPaymentSwitches()) });
+    res.json({ data: toPublicView(await getActiveSwitches()) });
   } catch (err) { next(err); }
 });
 

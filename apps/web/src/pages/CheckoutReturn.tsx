@@ -64,6 +64,7 @@ export default function CheckoutReturn({ variant }: Props) {
     isHold: order?.is_hold,
     paymentMethod: order?.payment_method,
     holdExpiresAt: order?.hold_expires_at,
+    mpAvailable: order?.mp_refresh_available,
     now: Date.now(),
   });
   const confirmingPayment = (paymentInProgress && order?.is_hold === true)
@@ -91,7 +92,7 @@ export default function CheckoutReturn({ variant }: Props) {
 
   // Tarjeta rechazada (típico en tarjetas internacionales con Mercado Pago): si hay otra vía
   // de tarjeta prendida, se ofrece reintentar el MISMO cupo sin empezar de nuevo.
-  const canFallback = variant === 'failure' && order?.card_fallback_available === true;
+  const canFallback = !paymentInProgress && variant === 'failure' && order?.card_fallback_available === true;
 
   const handleFallback = async () => {
     if (!orderId) return;
@@ -100,8 +101,14 @@ export default function CheckoutReturn({ variant }: Props) {
     try {
       const res = await api.checkout.cardFallback(orderId);
       globalThis.location.href = res.init_point;
-    } catch {
-      setFallbackError(true);
+    } catch (err) {
+      // Ya hay un pago aprobado o en curso: no se ofrece otro cobro.
+      if ((err as Error).message === 'PAYMENT_IN_PROGRESS') {
+        try { setOrder(await api.checkout.getOrder(orderId)); } catch { /* igual */ }
+        setPaymentInProgress(true);
+      } else {
+        setFallbackError(true);
+      }
       setFallbackBusy(false);
     }
   };

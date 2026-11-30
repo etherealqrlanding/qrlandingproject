@@ -26,12 +26,12 @@ import { recomputeCashCommission } from '../../services/orderCommission.js';
 import { createCashAddonForOrder } from '../../services/orderAddon.js';
 import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon } from '../../repos/addons.js';
 import { addConnection, removeConnection } from '../../services/sseNotifier.js';
-import { createPreference } from '../../services/mercadopago.js';
 import { createPixCharge } from '../../services/nautt.js';
+import { createOrderCardLink } from '../../services/cardCharge.js';
 import { ORDER_LINK_EXPIRY_HOURS } from '../../services/paymentWindows.js';
-import { getExchangeRate, getBaseExchangeRate, getExchangeRateMode, convertUsdToArs, getModifyWindow, getCancelWindow, getSameDayCutoff, getArchiveRetentionDays, checkOperationWindow, getSellerKindBaseCommission, isOnlineMethodEnabled, bookingWindowError } from '../../services/settings.js';
+import { getExchangeRate, getBaseExchangeRate, getExchangeRateMode, convertUsdToArs, getModifyWindow, getCancelWindow, getSameDayCutoff, getArchiveRetentionDays, checkOperationWindow, getSellerKindBaseCommission, isOnlineMethodEnabled, isCardCheckoutAvailable, bookingWindowError } from '../../services/settings.js';
 import { computeEffectiveCommissionPercentForCatalog, NULL_KIND_BUCKET } from '../../services/commission.js';
-import { createPendingOrder, failOrderWithoutCharge, setOrderPreferenceId, setOrderPixCharge, logPaymentEvent, applyOrderReduction, listSellerArchive, restoreFromSellerArchive, archiveBySeller, ConcurrentModificationError, updateTransferHotel } from '../../repos/orders.js';
+import { createPendingOrder, failOrderWithoutCharge, setOrderPixCharge, logPaymentEvent, applyOrderReduction, listSellerArchive, restoreFromSellerArchive, archiveBySeller, ConcurrentModificationError, updateTransferHotel } from '../../repos/orders.js';
 import { getSellerFaq } from '../../services/content.js';
 import { listNotifications, markAllRead, getUnreadCount, deleteNotification, notifyAdminsNewOrderPaid } from '../../repos/notifications.js';
 import { checkSingleDateAvailability, checkAvailabilityTxLocked } from '../../repos/availability.js';
@@ -444,7 +444,8 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
       });
     }
     // Interruptor global del medio, que maneja el admin de la plataforma.
-    if ((input.payment_method === 'mercadopago' || input.payment_method === 'pix') && !(await isOnlineMethodEnabled(input.payment_method))) {
+    if ((input.payment_method === 'mercadopago' || input.payment_method === 'pix')
+        && !(input.payment_method === 'pix' ? await isOnlineMethodEnabled('pix') : await isCardCheckoutAvailable())) {
       return res.status(403).json({
         error: 'Ese medio de pago está desactivado en este momento. Elegí otro para procesar la reserva.',
       });
@@ -603,9 +604,9 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
     }
 
     // ── Mercado Pago ──────────────────────────────────────
-    let pref: Awaited<ReturnType<typeof createPreference>>;
+    let link: Awaited<ReturnType<typeof createOrderCardLink>>;
     try {
-      pref = await createPreference({
+      link = await createOrderCardLink(order.id, {
         orderPublicId: order.public_id,
         title: `${option.name_es} — ${option.product_name}`,
         totalArs,
@@ -628,15 +629,14 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
         // pagar una reserva ya caducada.
         expiresInMinutes: ORDER_LINK_EXPIRY_HOURS * 60,
       });
-      await setOrderPreferenceId(order.id, pref.id, pref.init_point);
     } catch (err) {
       await failOrderWithoutCharge(order.id, (err as Error).message).catch(() => {});
       return res.status(502).json({ error: 'No se pudo generar el link de pago con tarjeta. Probá de nuevo en un momento.' });
     }
-    await logPaymentEvent(order.id, 'preference_created_by_seller', pref.id, { init_point: pref.init_point });
+    await logPaymentEvent(order.id, 'preference_created_by_seller', link.reference, { init_point: link.url, provider: link.provider });
 
     // El vendedor no ve ni reenvía el link de MP — se lo mandamos al cliente por email.
-    sendPaymentLinkEmail(order.id, pref.init_point).catch((err) =>
+    sendPaymentLinkEmail(order.id, link.url).catch((err) =>
       console.error('[email] sendPaymentLinkEmail failed for seller order', order.id, err),
     );
 

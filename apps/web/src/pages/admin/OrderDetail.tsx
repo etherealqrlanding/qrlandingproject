@@ -20,6 +20,8 @@ import OrderHistory from '../../components/OrderHistory';
 import Checkbox from '../../components/Checkbox';
 
 interface OrderFull {
+  /** Quién cobró (o está cobrando) la tarjeta; null en PIX y efectivo. */
+  card_provider?: 'mercadopago' | 'payway' | null;
   id: number;
   public_id: string;
   status: string;
@@ -197,13 +199,16 @@ export default function OrderDetail() {
     }
   };
 
+  // Quién cobró la tarjeta: define a qué proveedor se le pide el reintegro.
+  const gatewayName = order?.card_provider === 'payway' ? 'Payway' : 'Mercado Pago';
+
   const handleSyncMp = async () => {
     if (!publicId) return;
     try {
       setSyncing(true);
       const r = await adminApi.orders.syncMp(publicId);
       await load();
-      alert(`✓ Sincronizado con Mercado Pago.\nEstado de la orden: ${r.status}.`);
+      alert(`✓ Sincronizado.\nEstado de la orden: ${r.status}.`);
     } catch (err) {
       alert(`No se pudo sincronizar: ${(err as AdminApiError).message}`);
     } finally {
@@ -273,8 +278,8 @@ export default function OrderDetail() {
         amount_usd,
       });
       const msg = result.is_partial
-        ? `✓ Reintegro PARCIAL procesado en Mercado Pago.\nMonto: USD ${result.amount_usd}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden sigue como "Pagada".\nEl cliente verá el crédito en 2-5 días hábiles.`
-        : `✓ Reintegro TOTAL procesado en Mercado Pago.\nMonto: USD ${result.amount_usd}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden pasó a "Reintegrada".\nEl cliente verá el crédito en 2-5 días hábiles.`;
+        ? `✓ Reintegro PARCIAL procesado en ${gatewayName}.\nMonto: USD ${result.amount_usd}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden sigue como "Pagada".\nEl cliente verá el crédito en 2-5 días hábiles.`
+        : `✓ Reintegro TOTAL procesado en ${gatewayName}.\nMonto: USD ${result.amount_usd}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden pasó a "Reintegrada".\nEl cliente verá el crédito en 2-5 días hábiles.`;
       alert(msg + (refundNotify ? '\n\nSe enviaron emails de notificación.' : ''));
       setRefundOpen(false);
       setRefundMode('total');
@@ -429,7 +434,7 @@ export default function OrderDetail() {
             </Section>
           ))}
 
-          <Section title={order.payment_method === 'pix' ? 'PIX (Nautt)' : 'Tarjeta'} twoColumn>
+          <Section title={order.payment_method === 'pix' ? 'PIX (Nautt)' : order.payment_method === 'mercadopago' ? `Tarjeta · ${gatewayName}` : 'Tarjeta'} twoColumn>
             <Row label={order.payment_method === 'pix' ? 'Orden Nautt' : 'Payment ID'}>{order.mp_payment_id ?? '—'}</Row>
             <Row label="Estado">{order.mp_payment_status ?? '—'}</Row>
             <Row label="Método">{order.mp_payment_method ?? '—'}</Row>
@@ -537,7 +542,7 @@ export default function OrderDetail() {
               <p className="text-xs text-gold-soft font-mono">{order.seller_code}</p>
 
               <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-cream/15 px-2.5 py-0.5 text-[11px] text-cream/70">
-                {order.payment_method === 'cash' ? 'Pago en efectivo' : order.payment_method === 'pix' ? 'Pago por PIX (reales)' : 'Pago con tarjeta'}
+                {order.payment_method === 'cash' ? 'Pago en efectivo' : order.payment_method === 'pix' ? 'Pago por PIX (reales)' : `Pago con tarjeta · ${gatewayName}`}
               </div>
 
               {order.payment_method === 'cash' ? (
@@ -627,23 +632,23 @@ export default function OrderDetail() {
 
           {order.payment_method === 'mercadopago' && (order.status === 'pending' || (order.status === 'paid' && !order.mp_payment_id)) && (
             <div className="rounded-lg border border-gold/25 bg-gold/5 p-5">
-              <p className="text-xs uppercase tracking-widest text-gold-soft">Sincronizar con Mercado Pago</p>
+              <p className="text-xs uppercase tracking-widest text-gold-soft">Sincronizar el pago con tarjeta</p>
               <p className="mt-2 text-sm text-cream/70">
                 {order.status === 'pending'
-                  ? 'Consultá el estado real del pago en MP (por si el webhook no llegó). Si el cobro se aprobó, la orden pasa a Pagada y se envía el email al cliente.'
-                  : 'Esta orden figura pagada pero sin ID de pago de MP. Sincronizá para recuperar el pago y poder reintegrar.'}
+                  ? 'Consultá el estado real del pago en el proveedor (por si todavía no se confirmó). Si el cobro se aprobó, la orden pasa a Pagada y se envía el email al cliente.'
+                  : 'Esta orden figura pagada pero sin ID de pago. Sincronizá para recuperar el pago y poder reintegrar.'}
               </p>
               <button type="button" onClick={handleSyncMp} disabled={syncing}
                 className="btn-primary w-full text-sm mt-4 disabled:opacity-50"
               >
-                {syncing ? 'Sincronizando...' : '↻ Sincronizar con Mercado Pago'}
+                {syncing ? 'Sincronizando...' : '↻ Sincronizar pago'}
               </button>
             </div>
           )}
 
           <div className="rounded-lg border border-gold/10 bg-ink-soft/40 p-5">
             <p className="text-xs uppercase tracking-widest text-gold-soft mb-3">Cambiar estado manual</p>
-            <p className="text-xs text-cream/40 mb-3">Para casos especiales (cancelaciones sin reintegro, marcar como pagada fuera de MP, etc.)</p>
+            <p className="text-xs text-cream/40 mb-3">Para casos especiales (cancelaciones sin reintegro, marcar como pagada fuera del sistema, etc.)</p>
             <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)} className="input mb-2">
               <option value="pending">Pendiente</option>
               <option value="paid">Pagada</option>
@@ -651,7 +656,7 @@ export default function OrderDetail() {
               <option value="cancelled">Cancelada</option>
             </select>
             <p className="text-[10px] text-cream/40 mb-2">
-              Para "Reintegrada" usá el botón <strong>"Cancelar y reintegrar"</strong>: solo así se procesa el refund real en Mercado Pago.
+              Para "Reintegrada" usá el botón <strong>"Cancelar y reintegrar"</strong>: solo así se procesa el reintegro real.
             </p>
             <input type="text" placeholder="Nota interna (opcional)" maxLength={500}
               value={note} onChange={(e) => setNote(e.target.value)}
@@ -732,7 +737,7 @@ export default function OrderDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
           <div className="w-full max-w-lg rounded-2xl bg-ink-soft border border-bordeaux-light/40 my-8 animate-modal-panel">
             <header className="p-6 border-b border-gold/10">
-              <p className="text-xs uppercase tracking-[0.3em] text-bordeaux-light">Reintegro vía Mercado Pago</p>
+              <p className="text-xs uppercase tracking-[0.3em] text-bordeaux-light">Reintegro vía {gatewayName}</p>
               <h2 className="mt-2 font-display text-2xl text-cream">Reintegrar reserva</h2>
               <p className="mt-2 text-sm text-cream/60">
                 Total de la orden: <strong className="text-cream">USD {order.total_usd}</strong> · <span className="text-cream/40">ARS {order.total_ars.toLocaleString('es-AR')}</span>
