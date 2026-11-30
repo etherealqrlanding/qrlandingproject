@@ -81,3 +81,15 @@ export function decidePaymentUpdate(
       return { action: 'ignore', reason: 'estado_terminal', alert: false };
   }
 }
+
+/**
+ * Hora en que el cliente pagó según el proveedor, solo si es creíble (después de crear la reserva
+ * y no en el futuro). Ante la duda, null: se usa la hora de confirmación, que alerta de más.
+ */
+export function plausiblePaidAt(raw: string | Date | null | undefined, createdAt: Date, now: Date = new Date()): Date | null {
+  if (!raw) return null;
+  const d = new Date(raw);
+  const margin = 5 * 60_000;
+  if (Number.isNaN(d.getTime()) || d.getTime() < createdAt.getTime() - margin || d.getTime() > now.getTime() + margin) return null;
+  return d;
+}

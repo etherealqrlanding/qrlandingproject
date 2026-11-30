@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildCheckoutBody, mapPaywayStatus, pickPayment, planPaywayRefund, paywayPaymentRef, parsePaywayPaymentRef,
+  buildCheckoutBody, mapPaywayStatus, pickPayment, planPaywayRefund, paywayPaymentRef, parsePaywayPaymentRef, paywayDate,
 } from '../src/services/paywayLogic.ts';
 
 const base = { site: '123', templateId: 1, publicKey: 'p', totalArs: 1234.5, description: 'Cena',
@@ -56,4 +56,8 @@ test('🔴 reintentar un reintegro parcial que ya salió no devuelve la plata do
   // Un segundo parcial legítimo del mismo monto sí sale.
   assert.equal(planPaywayRefund({ refundedAtPaywayCents: 1000, recordedCents: 1000, amountCents: 1000 }), 'refund');
   assert.equal(planPaywayRefund({ refundedAtPaywayCents: 5000, recordedCents: 0, amountCents: 1000 }), 'mismatch');
+});
+
+test('Payway rotula como UTC la hora de Argentina', () => {
+  assert.equal(new Date(paywayDate('2026-11-29T22:32Z')!).toISOString(), '2026-11-30T01:32:00.000Z');
 });

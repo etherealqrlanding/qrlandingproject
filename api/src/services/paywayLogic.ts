@@ -59,7 +59,10 @@ export function isPaywayInReview(status: string | null | undefined): boolean {
   return ['review', 'pre_approved', 'challenge pending', 'fingerprint pending'].includes((status ?? '').toLowerCase());
 }
 
-export interface PaywayPayment { id: number | string; status?: string; amount?: number; currency?: string; site_id?: string }
+export interface PaywayPayment { id: number | string; status?: string; amount?: number; currency?: string; site_id?: string; date?: string }
+
+/** Payway informa la hora de Argentina pero la rotula como UTC ("…22:32Z" fue a las 01:32 UTC). */
+export const paywayDate = (date: string | undefined): string | undefined => date?.replace(/Z$/, '-03:00');
 
 /**
  * De los pagos hechos con un link, cuál manda: uno aprobado sobre cualquier otro; si no, uno en

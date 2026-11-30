@@ -96,6 +96,10 @@ try {
   await reserveExpiredHold(A.id, 30, opt.default_capacity_per_day);
   const alive = (await pool.query(`SELECT expires_at > NOW() AS v FROM checkout_holds WHERE id = $1`, [A.id])).rows[0].v;
   check('9. con lugar libre, el hold vencido se vuelve a reservar', alive === true);
+} catch (e) {
+  // Sin esto, el process.exit del final escondía el error y el escenario daba verde.
+  bad++;
+  console.log('✗ el escenario terminó sin errores', (e as Error).message);
 } finally {
   await pool.query(`DELETE FROM option_availability WHERE option_id = $1 AND date = $2`, [opt.id, date]).catch(() => {});
   for (const h of holdIds) await pool.query(`DELETE FROM checkout_holds WHERE id = $1`, [h]).catch(() => {});

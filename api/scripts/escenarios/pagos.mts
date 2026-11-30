@@ -92,6 +92,10 @@ try {
   await set('pending', null);
   await failOrderWithoutCharge(o.id, 'prueba');
   result('10. si no se pudo generar el cobro, la orden no queda reteniendo cupo', (await read()).status === 'failed');
+} catch (e) {
+  // Sin esto, el process.exit del final escondía el error y el escenario daba verde.
+  bad++;
+  console.log('✗ el escenario terminó sin errores', (e as Error).message);
 } finally {
   if (holdId) {
     const extra = (await pool.query(`SELECT id FROM orders WHERE public_id = $1`, [holdId])).rows[0];

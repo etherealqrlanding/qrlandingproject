@@ -3,7 +3,7 @@ import { pool } from '../db.js';
 import { checkAvailabilityTxLocked } from './availability.js';
 import { getArchiveRetentionDays } from '../services/settings.js';
 import { computeEffectiveCommissionPercent } from '../services/commission.js';
-import { decidePaymentUpdate, type PaymentDecision, type OrderStatus } from '../services/paymentTransitionLogic.js';
+import { decidePaymentUpdate, plausiblePaidAt, type PaymentDecision, type OrderStatus } from '../services/paymentTransitionLogic.js';
 
 export interface CreateOrderInput {
   customer: {
@@ -216,8 +216,10 @@ export async function createOrderFromHold(
     mp_payment_id: string | null; mp_payment_status: string | null; mp_payment_method: string | null;
     /** Quién cobró DE VERDAD. El hold solo sabe cuál fue el último link que se generó. */
     card_provider?: 'mercadopago' | 'payway' | null;
+    /** Hora del pago según el proveedor: puede confirmarse mucho después (API dormida). */
+    provider_paid_at?: string | null;
   },
-): Promise<{ id: number; public_id: string; holdExpiredBeforePayment: boolean } | null> {
+): Promise<{ id: number; public_id: string; holdExpiredBeforePayment: boolean; oversold: boolean } | null> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -225,9 +227,9 @@ export async function createOrderFromHold(
 
     const { rows: holdRows } = await client.query<{
       id: string; payment_method: string; card_provider: string | null; expires_at: string; payload: CreateOrderInput;
-      payway_operation_id: string | null;
+      payway_operation_id: string | null; created_at: string;
     }>(
-      `SELECT id, payment_method, card_provider, expires_at, payload, payway_operation_id FROM checkout_holds WHERE id = $1 FOR UPDATE`,
+      `SELECT id, payment_method, card_provider, expires_at, created_at, payload, payway_operation_id FROM checkout_holds WHERE id = $1 FOR UPDATE`,
       [holdId],
     );
     const hold = holdRows[0];
@@ -236,7 +238,10 @@ export async function createOrderFromHold(
       return null;
     }
     const payload = hold.payload;
-    const holdExpiredBeforePayment = new Date(hold.expires_at).getTime() < Date.now();
+    // Importa cuándo PAGÓ, no cuándo nos enteramos.
+    const confirmedLate = new Date(hold.expires_at).getTime() < Date.now();
+    const paidAt = plausiblePaidAt(gateway.provider_paid_at, new Date(hold.created_at));
+    const holdExpiredBeforePayment = paidAt ? paidAt.getTime() > new Date(hold.expires_at).getTime() : confirmedLate;
 
     // Fallback defensivo: un hold creado justo antes de este deploy no tendría el
     // campo todavía. No debería pasar en la práctica (los holds duran minutos).
@@ -281,7 +286,21 @@ export async function createOrderFromHold(
     await client.query(`DELETE FROM checkout_holds WHERE id = $1`, [holdId]);
 
     await client.query('COMMIT');
-    return { id: order.id, public_id: order.public_id, holdExpiredBeforePayment };
+    // Pagó a tiempo pero se confirmó tarde: el lugar estuvo libre en el medio. Solo es un problema
+    // si de verdad se vendió de más (o la fecha se cerró).
+    let oversold = false;
+    if (confirmedLate) {
+      const { rows } = await pool.query<{ oversold: boolean }>(
+        `SELECT COALESCE(oa.is_closed, FALSE)
+                OR option_booked_pax(po.id, $2::date) > COALESCE(oa.capacity_override, po.default_capacity_per_day) AS oversold
+           FROM product_options po
+           LEFT JOIN option_availability oa ON oa.option_id = po.id AND oa.date = $2::date
+          WHERE po.id = $1`,
+        [payload.item.option_id, payload.item.service_date],
+      );
+      oversold = rows[0]?.oversold ?? false;
+    }
+    return { id: order.id, public_id: order.public_id, holdExpiredBeforePayment, oversold };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -400,6 +419,7 @@ export async function updateOrderFromPayment(
     mp_payment_method?: string | null;
     paid_at?: Date | null;
     card_provider?: 'mercadopago' | 'payway' | null;
+    provider_paid_at?: string | null;
   },
 ): Promise<{ id: number; status: string; priorStatus: string; decision: PaymentDecision } | null> {
   // Lock de fila + decisión + UPDATE en la misma transacción: dos webhooks simultáneos se
@@ -847,6 +867,7 @@ export async function confirmGatewayPayment(
     mp_payment_status: fields.mp_payment_status ?? null,
     mp_payment_method: fields.mp_payment_method ?? null,
     card_provider: fields.card_provider,
+    provider_paid_at: fields.provider_paid_at,
   });
   if (materialized) return { kind: 'materialized', materialized };
   const createdMeanwhile = await updateOrderFromPayment(publicId, fields);

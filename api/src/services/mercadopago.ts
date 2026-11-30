@@ -111,7 +111,7 @@ export async function fetchPayment(paymentId: string) {
 // Sirve de respaldo cuando el webhook no llegó: consultamos MP directamente.
 // Devuelve el pago aprobado si existe; sino el más reciente; null si no hay ninguno.
 export async function searchPaymentByExternalRef(externalReference: string): Promise<{
-  id?: number | string; status?: string; payment_method_id?: string; external_reference?: string;
+  id?: number | string; status?: string; payment_method_id?: string; external_reference?: string; date_approved?: string;
   /** Algún intento sigue sin resolverse (en revisión, autorizado): todavía puede aprobarse. */
   inProgress: boolean;
 } | null> {

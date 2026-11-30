@@ -92,6 +92,10 @@ try {
   await expireStaleCashAddons(24);
   const adSt = (await pool.query(`SELECT status FROM order_addons WHERE id = $1`, [ad.id])).rows[0].status;
   check('8. una ampliación en efectivo no cobrada en 24 h caduca y libera su cupo', adSt === 'expired' && (await booked()) === antes - 1);
+} catch (e) {
+  // Sin esto, el process.exit del final escondía el error y el escenario daba verde.
+  bad++;
+  console.log('✗ el escenario terminó sin errores', (e as Error).message);
 } finally {
   for (const h of holdIds) await pool.query(`DELETE FROM checkout_holds WHERE id = $1`, [h]).catch(() => {});
   for (const id of orderIds) {

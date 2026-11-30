@@ -20,7 +20,7 @@ import {
 import { getExchangeRate, getBaseExchangeRate, convertUsdToArs, isOnlineMethodEnabled, isCardCheckoutAvailable, getActiveSwitches, bookingWindowError } from '../services/settings.js';
 import { cardRouting, canOfferCardFallback } from '../services/paymentMethodsLogic.js';
 import { createPaywayCharge, resolvePaywayOperation, PaywayError } from '../services/payway.js';
-import { mapPaywayStatus, paywayPaymentRef, PAYWAY_WATCH_HOURS } from '../services/paywayLogic.js';
+import { mapPaywayStatus, paywayPaymentRef, paywayDate, PAYWAY_WATCH_HOURS } from '../services/paywayLogic.js';
 import {
   createPendingOrder,
   setOrderPixCharge,
@@ -962,7 +962,7 @@ function alertCriticalPaymentOnce(input: {
 // en un solo UPDATE, así dos entregas del webhook (o un webhook tardío que llega
 // después de un refund manual) nunca pisan un estado ya resuelto.
 async function applyPaymentToOrder(
-  payment: { id?: number | string; status?: string; payment_method_id?: string; external_reference?: string | null },
+  payment: { id?: number | string; status?: string; payment_method_id?: string; external_reference?: string | null; date_approved?: string | null },
   eventDataId?: string | null,
 ): Promise<{ applied: boolean; status?: string; orderId?: number }> {
   const externalRef = payment.external_reference;
@@ -974,6 +974,7 @@ async function applyPaymentToOrder(
     gatewayStatus: payment.status ?? null,
     gatewayMethod: payment.payment_method_id ?? null,
     cardProvider: 'mercadopago',
+    paidAt: payment.date_approved,
   }, eventDataId);
 }
 
@@ -990,6 +991,7 @@ async function applyGatewayResolution(
   gateway: {
     label: string; paymentId: string | null; gatewayStatus: string | null; gatewayMethod: string | null;
     cardProvider?: 'mercadopago' | 'payway';
+    paidAt?: string | null;
   },
   eventDataId?: string | null,
 ): Promise<{ applied: boolean; status?: string; orderId?: number }> {
@@ -1000,6 +1002,7 @@ async function applyGatewayResolution(
     mp_payment_method: gateway.gatewayMethod,
     paid_at: newStatus === 'paid' ? new Date() : null,
     card_provider: gateway.cardProvider,
+    provider_paid_at: gateway.paidAt,
   });
 
   if (confirmation.kind !== 'order') {
@@ -1035,7 +1038,7 @@ async function applyGatewayResolution(
       hold_id: publicId, payment_id: gateway.paymentId, status: gateway.gatewayStatus,
       hold_expired_before_payment: materialized.holdExpiredBeforePayment,
     });
-    if (materialized.holdExpiredBeforePayment) {
+    if (materialized.holdExpiredBeforePayment || materialized.oversold) {
       // El pago llegó después de que el cupo ya se había dado por liberado (pudo
       // revenderse). La orden se crea igual — el cliente sí pagó — pero queda marcada
       // para que el admin verifique el cupo real.
@@ -1045,7 +1048,9 @@ async function applyGatewayResolution(
       );
       alertCriticalPaymentOnce({
         gateway: gateway.label, reference: materialized.public_id, paymentId: gateway.paymentId,
-        reason: 'El pago se aprobó DESPUÉS de que venció la reserva temporal del cupo. La orden se creó igual (el cliente pagó), pero ese cupo pudo haberse vendido a otra persona: verificá la disponibilidad real.',
+        reason: materialized.oversold
+          ? 'La reserva se confirmó tarde y esa fecha quedó SOBREVENDIDA (o cerrada). El cliente pagó y tiene su orden: resolvé el lugar con la casa o reprogramá.'
+          : 'El pago se aprobó DESPUÉS de que venció la reserva temporal del cupo. La orden se creó igual (el cliente pagó), pero ese cupo pudo haberse vendido a otra persona: verificá la disponibilidad real.',
       });
     }
 
@@ -1183,6 +1188,7 @@ export async function syncPaywayLink(publicId: string): Promise<CardSync> {
   if (status !== 'paid' && status !== 'refunded') return { found: false, inProgress: inReview };
   const result = await applyGatewayResolution(publicId, status, {
     label: 'Payway', paymentId, gatewayStatus: payment.status ?? null, gatewayMethod: 'payway', cardProvider: 'payway',
+    paidAt: paywayDate(payment.date),
   });
   return {
     found: result.applied, status: result.status, inProgress: false,
@@ -1347,6 +1353,7 @@ checkoutRouter.post('/webhook', webhookLimiter, async (req: Request, res: Respon
         status: payment.status,
         payment_method_id: payment.payment_method_id,
         external_reference: externalRef,
+        date_approved: payment.date_approved,
       },
       dataId,
     );

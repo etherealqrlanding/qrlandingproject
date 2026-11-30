@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decidePaymentUpdate } from '../src/services/paymentTransitionLogic.ts';
+import { decidePaymentUpdate, plausiblePaidAt } from '../src/services/paymentTransitionLogic.ts';
 
 const paid = { status: 'paid' as const, paymentId: 'P2' };
 
@@ -94,4 +94,13 @@ test('link de tarjeta: el reintento aprobado confirma la orden con SU id', () =>
 test('PIX: un rechazo sí es final (ese QR ya no sirve)', () => {
   const d = decidePaymentUpdate({ status: 'pending', paymentId: null }, { status: 'failed', paymentId: 'N1' });
   assert.equal(d.action, 'apply');
+});
+
+test('la hora del pago del proveedor solo se usa si es creíble', () => {
+  const created = new Date('2026-11-29T22:00:00Z');
+  const now = new Date('2026-11-30T10:00:00Z');
+  assert.equal(plausiblePaidAt('2026-11-29T22:10:00Z', created, now)?.toISOString(), '2026-11-29T22:10:00.000Z');
+  for (const raw of [null, 'basura', '2026-11-29T18:00:00Z', '2026-12-01T00:00:00Z']) {
+    assert.equal(plausiblePaidAt(raw, created, now), null);
+  }
 });

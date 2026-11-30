@@ -74,6 +74,10 @@ try {
 
   await pool.query(`UPDATE sellers SET team_pin_required = FALSE WHERE id = $1`, [sellerId]);
   check('14. en modo abierto no se pide PIN', (await requireMemberIfTeamExists(sellerId, {})).ok);
+} catch (e) {
+  // Sin esto, el process.exit del final escondía el error y el escenario daba verde.
+  bad++;
+  console.log('✗ el escenario terminó sin errores', (e as Error).message);
 } finally {
   if (sellerId) {
     await pool.query(`DELETE FROM seller_members WHERE seller_id = $1`, [sellerId]).catch(() => {});

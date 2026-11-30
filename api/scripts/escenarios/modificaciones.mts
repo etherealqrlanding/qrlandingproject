@@ -72,6 +72,10 @@ try {
   const late = await applyAddonPayment(mp.public_id, 'PAGO-TARDE');
   const s = await state();
   check('7. 🔴 link de ampliación pagado después de caducar → aviso, sin sumar pax', !!late.needsReview && s.adults === 4, late.needsReview ?? 'sin aviso');
+} catch (e) {
+  // Sin esto, el process.exit del final escondía el error y el escenario daba verde.
+  bad++;
+  console.log('✗ el escenario terminó sin errores', (e as Error).message);
 } finally {
   for (const t of ['order_addons', 'payment_events', 'order_attributions', 'order_items']) {
     await pool.query(`DELETE FROM ${t} WHERE order_id = $1`, [orderId]).catch((e) => console.error(t, e.message));

@@ -26,6 +26,7 @@ const mk = async (op: string) => {
   return h.id;
 };
 let ok = 0, bad = 0;
+let closedDate = false;
 const check = (n: string, pasa: boolean, d = '') => { pasa ? ok++ : bad++; console.log(`${pasa ? '✓' : '✗'} ${n}${d ? `  (${d})` : ''}`); };
 const order = async (id: string) => (await pool.query(`SELECT status::text AS status, card_provider, payway_operation_id, mp_payment_id FROM orders WHERE public_id = $1`, [id])).rows[0];
 
@@ -54,7 +55,35 @@ try {
   await purgeStaleHolds(3, 1);
   check('7. 🔴 mientras el link de Payway se puede pagar (24 h) no se borra la reserva; después sí',
     (await findHoldById(c)) != null && (await findHoldById(d)) == null);
+
+  // Confirmación tardía (API dormida): el hold venció hace 2 h.
+  const confirmarTarde = async (op: string, pagoHaceMin: number, enElMedio?: () => Promise<unknown>) => {
+    const id = await mk(op);
+    await pool.query(`UPDATE checkout_holds SET created_at = NOW() - INTERVAL '150 minutes', expires_at = NOW() - INTERVAL '2 hours' WHERE id = $1`, [id]);
+    await enElMedio?.();
+    const r = await confirmGatewayPayment(id, {
+      status: 'paid', mp_payment_id: `payway:${op}`, mp_payment_status: 'approved', mp_payment_method: 'payway', card_provider: 'payway',
+      provider_paid_at: new Date(Date.now() - pagoHaceMin * 60_000).toISOString(),
+    });
+    return r.kind === 'materialized' ? r.materialized : null;
+  };
+  const aTiempo = await confirmarTarde('OP-E', 140);
+  check('8. 🔴 pagó a tiempo, se confirmó tarde y hay lugar: sin alerta', aTiempo?.holdExpiredBeforePayment === false && aTiempo.oversold === false);
+  const tarde = await confirmarTarde('OP-F', 5);
+  check('9. 🔴 pagó después de vencido el cupo: sigue alertando', tarde?.holdExpiredBeforePayment === true);
+  // La fecha se llena (cupo 1) entre que el cliente pagó y que nos enteramos.
+  const sinLugar = await confirmarTarde('OP-G', 140, async () => {
+    await pool.query(
+      `INSERT INTO option_availability (option_id, date, capacity_override) VALUES ($1, $2::date, 1)
+       ON CONFLICT (option_id, date) DO UPDATE SET capacity_override = 1`, [opt.id, date]);
+    closedDate = true;
+  });
+  check('10. 🔴 pagó a tiempo pero en el medio se llenó la fecha: alerta de sobreventa', sinLugar?.oversold === true);
+} catch (e) {
+  // Sin esto, el process.exit del final escondía el error y el escenario daba verde.
+  check('el escenario terminó sin errores', false, (e as Error).message);
 } finally {
+  if (closedDate) await pool.query(`DELETE FROM option_availability WHERE option_id = $1 AND date = $2::date`, [opt.id, date]);
   for (const id of ids) {
     const o = (await pool.query(`SELECT id FROM orders WHERE public_id = $1`, [id])).rows[0];
     if (o) {
