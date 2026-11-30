@@ -15,6 +15,14 @@ export function payKey(base: string, { cardOn, pixOn }: OnlineFlags): string {
   return `${base}_cash_only`;
 }
 
+/**
+ * "Dinero en cuenta" es propio de Mercado Pago: cuando la tarjeta la cobra Payway se usa la
+ * variante del texto que no lo promete.
+ */
+export function cardTextKey(key: string, cardPrimary: string | null | undefined): string {
+  return cardPrimary === 'payway' ? `${key}_noaccount` : key;
+}
+
 type Translate = (key: string, opts?: Record<string, unknown>) => string;
 
 /** Paso 3 de "Cómo reservar": nombra solo los medios que de verdad se van a poder usar. */

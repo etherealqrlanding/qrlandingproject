@@ -21,6 +21,7 @@
     "send:test-emails": "tsx src/scripts/send-test-emails.ts",
     "asistente:setup": "tsx src/scripts/asistente-setup.ts",
     "banco": "tsx scripts/escenarios/banco-pagos.mts",
+    "banco:navegador": "tsx scripts/banco/navegador.mts",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {

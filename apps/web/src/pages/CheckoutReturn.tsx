@@ -94,6 +94,10 @@ export default function CheckoutReturn({ variant }: Props) {
   // de tarjeta prendida, se ofrece reintentar el MISMO cupo sin empezar de nuevo.
   const canFallback = !paymentInProgress && variant === 'failure' && order?.card_fallback_available === true;
 
+  // Si no hay link de Mercado Pago al que volver, no es "otra vía": es volver a intentar.
+  const retrySameWay = order?.mp_refresh_available === false;
+  const fallbackText = (k: string) => t(`return.${retrySameWay ? 'retry' : 'fallback'}_${k}`);
+
   const handleFallback = async () => {
     if (!orderId) return;
     setFallbackBusy(true);
@@ -156,8 +160,8 @@ export default function CheckoutReturn({ variant }: Props) {
 
         {canFallback && (
           <div className="mt-8 rounded-lg border border-gold/40 bg-gold/10 p-5">
-            <p className="font-medium text-cream">{t('return.fallback_title')}</p>
-            <p className="mt-1 text-sm text-cream/70">{t('return.fallback_message')}</p>
+            <p className="font-medium text-cream">{fallbackText('title')}</p>
+            <p className="mt-1 text-sm text-cream/70">{fallbackText('message')}</p>
             {fallbackError && (
               <p className="mt-2 text-sm text-bordeaux-light">{t('return.fallback_error')}</p>
             )}
@@ -167,7 +171,7 @@ export default function CheckoutReturn({ variant }: Props) {
               disabled={fallbackBusy}
               className="btn-primary mt-3 disabled:opacity-50"
             >
-              {fallbackBusy ? '…' : t('return.fallback_button')}
+              {fallbackBusy ? '…' : fallbackText('button')}
             </button>
           </div>
         )}

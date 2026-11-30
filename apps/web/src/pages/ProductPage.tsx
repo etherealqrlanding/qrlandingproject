@@ -19,7 +19,7 @@ import { computeBookingTotals, round2, transferPriceRange } from '../lib/pricing
 import { buildHouseScheduleSummary } from '../lib/schedule';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
-import { payKey, howToBookStep3 } from '../lib/paymentCopy';
+import { payKey, howToBookStep3, cardTextKey } from '../lib/paymentCopy';
 
 // Convierte un link normal de YouTube (watch?v=, youtu.be/, shorts/) a su URL de embed.
 // Devuelve null si no se pudo reconocer el formato (el video simplemente no se muestra).
@@ -958,7 +958,7 @@ function BookingSummary({
   }, [option?.id]);
 
   // Hook antes del return temprano. Combina la cuenta del vendedor con los interruptores globales.
-  const { cardOn, pixOn, anyOnline } = useOnlinePayments(sellerInfo?.card_enabled);
+  const { cardOn, pixOn, anyOnline, cardPrimary } = useOnlinePayments(sellerInfo?.card_enabled);
 
   if (!option) return null;
 
@@ -1077,7 +1077,9 @@ function BookingSummary({
             {t('checkout.pay_with_seller')}
           </button>
         )}
-        <p className="mt-1 text-xs text-cream/40 text-center">{t(payKey('product.secure_payment', { cardOn, pixOn }))}</p>
+        <p className="mt-1 text-xs text-cream/40 text-center">{t(cardOn
+          ? cardTextKey(payKey('product.secure_payment', { cardOn, pixOn }), cardPrimary)
+          : payKey('product.secure_payment', { cardOn, pixOn }))}</p>
       </div>
     </div>
   );

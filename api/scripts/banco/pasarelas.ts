@@ -185,11 +185,15 @@ function responderNautt(method: string, url: URL, body: Json): Response {
   return json(404, { message: 'not found' });
 }
 
-export function instalarPasarelas(): void {
+/** Entorno de PRUEBAS de Payway: el único destino externo que el nivel 2 deja pasar. */
+const PAYWAY_PRUEBAS = 'developers.decidir.com';
+
+export function instalarPasarelas(opciones: { paywayReal?: boolean } = {}): void {
+  const permitidos = new Set(opciones.paywayReal ? [...LOCAL, PAYWAY_PRUEBAS] : LOCAL);
   const real = globalThis.fetch;
   const falso = async (input: any, init: any = {}): Promise<Response> => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url);
-    if (LOCAL.has(url.hostname)) return real(input, init);
+    if (permitidos.has(url.hostname)) return real(input, init);
     const method = String(init.method ?? input?.method ?? 'GET').toUpperCase();
     const headers = new Headers(init.headers ?? input?.headers ?? {});
     const body: Json = typeof init.body === 'string' && init.body ? JSON.parse(init.body) : {};
@@ -216,7 +220,7 @@ export function instalarPasarelas(): void {
   net.Socket.prototype.connect = function (this: net.Socket, ...args: any[]) {
     const o = Array.isArray(args[0]) ? args[0][0] : args[0];
     const host = typeof o === 'object' ? (o.path ? 'localhost' : o.host ?? 'localhost') : typeof args[1] === 'string' ? args[1] : 'localhost';
-    if (!LOCAL.has(host)) {
+    if (!permitidos.has(host)) {
       bloqueados.push(`conexión a ${host}`);
       throw new Error(`Banco de pruebas: conexión bloqueada a ${host}`);
     }

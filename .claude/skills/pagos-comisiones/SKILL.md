@@ -92,6 +92,8 @@ comisiones, medios de pago y estados.
    valida SQL. Si la regla nueva toca la base, agregá un caso al escenario que corresponda.
 3b. **Banco de pruebas de pagos** (`npm run banco`): verde. Si cambiaste un comportamiento o hay
    un caso nuevo, agregalo ahí (`api/scripts/escenarios/banco-pagos.mts`).
+3c. Si cambiaste pantallas de compra, retorno o reintegro, o algo de Payway: `npm run banco:navegador`
+   y mirá las capturas.
 4. Recorré a mano el flujo afectado:
    - **Efectivo:** crear la orden desde el portal del vendedor, confirmar el cobro y ver la comisión
      y el neto en el admin.

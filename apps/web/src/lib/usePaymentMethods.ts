@@ -6,6 +6,8 @@ export interface PaymentMethodsState {
   /** Hay un proveedor de tarjeta prendido (se muestra como un único botón "Tarjeta"). */
   card: boolean;
   pix: boolean;
+  /** Quién cobra la tarjeta primero; define qué se promete en los textos. */
+  cardPrimary?: string | null;
 }
 
 // Antes de que llegue la respuesta (o si falla) se asume el comportamiento histórico, para
@@ -21,7 +23,7 @@ function load(force = false): Promise<PaymentMethodsState> {
   if (!inflight) {
     inflight = api.settings.paymentMethods()
       .then((d) => {
-        const value = { card: d.card, pix: d.pix };
+        const value = { card: d.card, pix: d.pix, cardPrimary: d.card_primary };
         cached = { value, at: Date.now() };
         return value;
       })
@@ -58,5 +60,5 @@ export function useOnlinePayments(sellerCardEnabled: boolean | undefined) {
   const accountAllows = sellerCardEnabled !== false;
   const cardOn = accountAllows && pm.card;
   const pixOn = accountAllows && pm.pix;
-  return { cardOn, pixOn, anyOnline: cardOn || pixOn, refresh: pm.refresh };
+  return { cardOn, pixOn, anyOnline: cardOn || pixOn, cardPrimary: pm.cardPrimary, refresh: pm.refresh };
 }

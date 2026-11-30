@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { payKey } from '../lib/paymentCopy';
+import { payKey, cardTextKey } from '../lib/paymentCopy';
+import { usePaymentMethods } from '../lib/usePaymentMethods';
 
 function PixIcon({ className }: { className?: string }) {
   return (
@@ -60,6 +61,7 @@ interface PaymentMethodsProps {
  */
 export default function PaymentMethods({ variant = 'compact', className = '', showCash = false, showCard = true, showPix }: PaymentMethodsProps) {
   const { t } = useTranslation();
+  const { cardPrimary } = usePaymentMethods();
   const pix = showPix ?? showCard;
   const noteKey = payKey('payment_methods.currency_note', { cardOn: showCard, pixOn: pix });
 
@@ -116,7 +118,7 @@ export default function PaymentMethods({ variant = 'compact', className = '', sh
             <span className="inline-flex items-center gap-2">
               <CreditCardIcon className="h-6 w-6 text-gold shrink-0" />
               <b className="font-medium text-cream/80">{t('payment_methods.card_label')}</b>
-              <span className="hidden sm:inline text-cream/40">· {t('payment_methods.mp_types_short')}</span>
+              <span className="hidden sm:inline text-cream/40">· {t(cardTextKey('payment_methods.mp_types_short', cardPrimary))}</span>
             </span>
           </>
         )}

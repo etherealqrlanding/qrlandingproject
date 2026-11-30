@@ -1,0 +1,8 @@
+{
+  "name": "tangoqr-pruebas-navegador",
+  "private": true,
+  "description": "Herramientas del banco de pruebas con navegador. Fuera de los workspaces a propósito: Render no la instala.",
+  "dependencies": {
+    "playwright-core": "~1.52.0"
+  }
+}

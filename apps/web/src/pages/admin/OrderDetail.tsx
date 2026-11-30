@@ -545,7 +545,16 @@ export default function OrderDetail() {
                 {order.payment_method === 'cash' ? 'Pago en efectivo' : order.payment_method === 'pix' ? 'Pago por PIX (reales)' : `Pago con tarjeta · ${gatewayName}`}
               </div>
 
-              {order.payment_method === 'cash' ? (
+              {['refunded', 'cancelled', 'expired', 'failed'].includes(order.status) ? (
+                // Venta anulada: antes seguía diciendo "le liquidamos … pendiente" y se podía pagar de más.
+                <p className="mt-3 rounded-md bg-ink/40 px-3 py-2 text-xs text-cream/70">
+                  {order.paid_to_seller_at
+                    ? <>➜ Venta anulada, pero <strong>ya se le había liquidado el incentivo</strong> el {new Date(order.paid_to_seller_at).toLocaleDateString()}: descontalo en la próxima liquidación (el monto está en el historial).</>
+                    : order.net_settled_at
+                      ? <>➜ Venta anulada, pero <strong>el neto ya se había cobrado</strong> el {new Date(order.net_settled_at).toLocaleDateString()}: revisá la devolución con el recomendador.</>
+                      : <>➜ Venta anulada: <strong>no hay nada que liquidar</strong> con el recomendador.</>}
+                </p>
+              ) : order.payment_method === 'cash' ? (
                 <>
                   {/* Efectivo: no trazamos cuánto cobró el vendedor; solo nos rinde el neto */}
                   <div className="mt-3 space-y-1.5">

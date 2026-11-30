@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { payKey, howToBookStep3 } from '../src/lib/paymentCopy.ts';
+import { payKey, howToBookStep3, cardTextKey } from '../src/lib/paymentCopy.ts';
 
 test('payKey elige la variante según los medios disponibles', () => {
   assert.equal(payKey('product.secure_payment', { cardOn: true, pixOn: true }), 'product.secure_payment_card');
@@ -31,4 +31,9 @@ test('paso 3 en inglés y portugués usa el conector del idioma', () => {
     key === 'payment_methods.name_card' ? 'cartão' : key === 'payment_methods.name_cash' ? 'dinheiro'
       : `Pague com ${opts?.methods}`;
   assert.equal(howToBookStep3(tp, 'pt', { cardOn: true, pixOn: true }, true), 'Pague com cartão, PIX ou dinheiro');
+});
+
+test('con Payway cobrando la tarjeta no se promete "dinero en cuenta" (es de Mercado Pago)', () => {
+  assert.equal(cardTextKey('checkout.mp_redirect_note', 'payway'), 'checkout.mp_redirect_note_noaccount');
+  assert.equal(cardTextKey('checkout.mp_redirect_note', 'mercadopago'), 'checkout.mp_redirect_note');
 });

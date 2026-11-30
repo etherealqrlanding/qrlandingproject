@@ -14,7 +14,7 @@ import SimpleSelect from './SimpleSelect';
 import { computeBookingTotals, transferPriceRange, transferUnitPrice, round2 } from '../lib/pricing';
 import { zoneForHotel } from '../lib/hotels';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
-import { payKey } from '../lib/paymentCopy';
+import { payKey, cardTextKey } from '../lib/paymentCopy';
 
 interface Props {
   product: ProductDetail;
@@ -65,7 +65,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
   const exchangeRate = useExchangeRate();
   // `showCard` es lo que permite la cuenta del vendedor; acá se cruza con los interruptores
   // globales del admin (Medios de pago) para saber qué botones mostrar de verdad.
-  const { cardOn, pixOn, refresh: refreshPayments } = useOnlinePayments(showCard);
+  const { cardOn, pixOn, cardPrimary, refresh: refreshPayments } = useOnlinePayments(showCard);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const storedRef = getStoredRef();
@@ -613,7 +613,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
           </button>
 
           {paymentMethod === 'mercadopago' && (
-            <p className="text-xs text-cream/40 text-center">{t('checkout.mp_redirect_note')}</p>
+            <p className="text-xs text-cream/40 text-center">{t(cardTextKey('checkout.mp_redirect_note', cardPrimary))}</p>
           )}
         </form>
       </div>
