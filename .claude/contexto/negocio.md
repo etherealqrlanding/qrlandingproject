@@ -81,10 +81,6 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 
 ## Medios de pago
 
-> ⏳ Al 2026-11-27, los interruptores globales, Payway y `orders.card_provider` (migr. 070) viven
-> solo en la rama `feature/medios-de-pago-globales`: **todavía no están en develop ni en prod**. Hoy
-> en prod la tarjeta es solo Mercado Pago, más PIX. Sacá esta nota cuando esa rama llegue a `main`.
-
 - **Interruptores globales** (`paymentMethodsLogic.ts`): `mercadopago`, `pix`, `payway`.
   - Tiene que quedar al menos uno prendido **y con credenciales**.
   - No se puede prender un medio sin credenciales; si queda prendido y las pierde, el cliente no lo ve.
@@ -109,7 +105,9 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
     alerta para verificar el lugar (decisión del 2026-11-29). Se vigila ~26 h.
   - Un reintegro o contracargo hecho en el portal de Payway sobre una orden ya cobrada **no se
     detecta**: hay que reflejarlo a mano.
-  - Sin probar: tarjeta rechazada, cuotas, reintegro al día siguiente y un pago real.
+  - En producción desde el 2026-11-30 (`PAYWAY_MODE=live`), probado con una compra real como respaldo
+    y su reintegro total. Sin cuotas (solo 1 pago). Sin probar con plata real: rechazo, reintegro
+    parcial o de otro día, y tarjeta extranjera.
 - **Efectivo** no es un interruptor global: es un permiso por vendedor (`sellers.is_permanent`).
 
 ## Estados de orden (`order_status`)

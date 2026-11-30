@@ -324,10 +324,11 @@
     {
       "id": "sin-e2e-checkout",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
       "descripcion": "No hay prueba de punta a punta del checkout con un pago real de MP",
-      "accion": "Guion de prueba manual con un pago real en develop antes de cada release"
+      "accion": "Guion de prueba manual con un pago real en develop antes de cada release",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "binary-mode-mp",
@@ -404,100 +405,114 @@
     {
       "id": "alerta-falsa-por-avisos-simultaneos",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Webhook y pantalla de éxito a la vez: alerta URGENTE falsa de pago sin reserva (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "Webhook y pantalla de éxito a la vez: alerta URGENTE falsa de pago sin reserva",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "pix-portal-sin-regenerar-qr",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "El QR vencido de una reserva PIX del portal/panel no se podía regenerar (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "El QR vencido de una reserva PIX del portal/panel no se podía regenerar",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "link-tarjeta-sin-vencimiento",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "El link de tarjeta del portal/panel no vencía y la reserva sí: se podía pagar sin reserva (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "El link de tarjeta del portal/panel no vencía y la reserva sí: se podía pagar sin reserva",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "rechazo-suelta-cupo-y-sobreventa",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Un rechazo en un link del portal/panel liberaba el cupo y el reintento aprobado no lo revisaba (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "Un rechazo en un link del portal/panel liberaba el cupo y el reintento aprobado no lo revisaba",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "pix-pendiente-no-caduca",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Consultar el estado de una orden PIX o MP pendiente la excluía de la caducidad: retenía cupo para siempre (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "Consultar el estado de una orden PIX o MP pendiente la excluía de la caducidad: retenía cupo para siempre",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "texto-checkout-acepta-efectivo",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "El checkout decía que se aceptaba efectivo y transferencia con tarjeta (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "El checkout decía que se aceptaba efectivo y transferencia con tarjeta",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "cobro-fallido-deja-cupo-tomado",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Si fallaba crear el cobro quedaba una orden o ampliación pendiente reteniendo cupo (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "Si fallaba crear el cobro quedaba una orden o ampliación pendiente reteniendo cupo",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "devolucion-desde-proveedor-sin-aviso",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Contracargo o reintegro hecho en el proveedor sin alerta ni aviso al vendedor (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "Contracargo o reintegro hecho en el proveedor sin alerta ni aviso al vendedor",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "pago-en-revision-purgado",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Un pago en revisión por horas perdía la reserva temporal (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "Un pago en revisión por horas perdía la reserva temporal",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "pix-caducada-sigue-esperando",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "La pantalla de PIX de una reserva caducada seguía esperando el pago (arreglado en fix/pagos-tanda1, falta subir)"
+      "descripcion": "La pantalla de PIX de una reserva caducada seguía esperando el pago",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "payway-proveedor-mal-registrado",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Tras usar el respaldo y pagar por MP quedaba anotado Payway y no se podía reintegrar (arreglado, falta subir)"
+      "descripcion": "Tras usar el respaldo y pagar por MP quedaba anotado Payway y no se podía reintegrar",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "payway-respaldo-doble-cobro",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "El respaldo no revisaba si MP ya tenía un pago en curso (arreglado, falta subir)"
+      "descripcion": "El respaldo no revisaba si MP ya tenía un pago en curso",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "medios-pago-sin-credenciales-visibles",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Un medio prendido sin credenciales se mostraba; con MP apagado el portal daba error (arreglado, falta subir)"
+      "descripcion": "Un medio prendido sin credenciales se mostraba; con MP apagado el portal daba error",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "medios-pago-sin-rol-ni-historial",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Un operator podía apagar medios de pago y no quedaba historial (arreglado, falta subir)"
+      "descripcion": "Un operator podía apagar medios de pago y no quedaba historial",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "payway-sin-aviso-con-api-dormida",
@@ -516,16 +531,25 @@
     {
       "id": "payway-sin-prueba-real",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Falta probar en pantalla de punta a punta, tarjeta rechazada, cuotas y un cobro real chico"
+      "descripcion": "Falta probar en pantalla de punta a punta, tarjeta rechazada, cuotas y un cobro real chico",
+      "cerrado": "2026-11-30"
     },
     {
       "id": "avisos-mp-formato-viejo-rechazados",
       "severidad": "baja",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Los avisos de MP en formato viejo se rechazaban con 401 (~20 por compra) y llenaban el historial",
+      "cerrado": "2026-11-30"
+    },
+    {
+      "id": "payway-casos-sin-prueba-real",
+      "severidad": "baja",
       "estado": "abierto",
       "area": "pagos",
-      "descripcion": "Los avisos de MP en formato viejo se rechazaban con 401 (~20 por compra) y llenaban el historial (arreglado, falta subir a prod)"
+      "descripcion": "Payway en producción probado con una compra y su reintegro total; falta ver con plata real un rechazo, un reintegro parcial, uno de otro día y una tarjeta extranjera"
     }
   ]
 }
