@@ -360,9 +360,11 @@ export async function setOrderPaywayCharge(orderId: number, charge: { operationI
 }
 
 /** Referencia de Payway de una orden, para consultar qué pasó con su link. */
-export async function findOrderPaywayRef(publicId: string): Promise<{ operationId: string; totalArs: number } | null> {
-  const { rows } = await pool.query<{ operationId: string; totalArs: number }>(
-    `SELECT payway_operation_id AS "operationId", total_ars::float AS "totalArs"
+export async function findOrderPaywayRef(
+  publicId: string,
+): Promise<{ operationId: string; totalArs: number; paymentId: string | null } | null> {
+  const { rows } = await pool.query<{ operationId: string; totalArs: number; paymentId: string | null }>(
+    `SELECT payway_operation_id AS "operationId", total_ars::float AS "totalArs", mp_payment_id AS "paymentId"
        FROM orders WHERE public_id = $1 AND payway_operation_id IS NOT NULL`,
     [publicId],
   );

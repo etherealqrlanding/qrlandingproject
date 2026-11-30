@@ -42,7 +42,8 @@ try {
   check('3. 🔴 queda anotado quién cobró de verdad, y se conserva el link de Payway para vigilarlo',
     oa.card_provider === 'mercadopago' && oa.payway_operation_id === 'OP-A', `${oa.card_provider}`);
   check('4. 🔴 una pagada por Mercado Pago con link de Payway vivo se sigue mirando (doble cobro)', (await listOrdersWithLivePaywayLink(26)).includes(a));
-  check('5. la referencia para consultar trae el total en pesos', (await findOrderPaywayRef(a))?.totalArs === 123450);
+  const ref = await findOrderPaywayRef(a);
+  check('5. la referencia para consultar trae el total en pesos y el pago ya confirmado', ref?.totalArs === 123450 && ref.paymentId === 'MP-9');
 
   const b = await mk('OP-B');
   await confirmGatewayPayment(b, { status: 'paid', mp_payment_id: 'payway:1', mp_payment_status: 'approved', mp_payment_method: 'payway', card_provider: 'payway' });

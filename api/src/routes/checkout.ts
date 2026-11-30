@@ -1176,7 +1176,9 @@ export async function syncPaywayLink(publicId: string): Promise<CardSync> {
   const { payment, amountMismatch, inReview } = await resolvePaywayOperation(operationId, totalArs);
   if (!payment) return { found: false, inProgress: false };
   const paymentId = paywayPaymentRef(payment.id);
-  if (amountMismatch) {
+  // El monto se controla al CONFIRMAR. Después de un reintegro parcial o una reducción, tanto el
+  // pago en Payway como el total de la orden bajan: compararlos daría una alerta falsa.
+  if (amountMismatch && order?.paymentId !== paymentId) {
     alertCriticalPaymentOnce({
       gateway: 'Payway', reference: publicId, paymentId,
       reason: `Payway informa un pago APROBADO que no coincide con la reserva (monto, moneda o comercio). No se confirmó sola: revisalo en el portal de Payway. Total esperado: ARS ${totalArs}.`,

@@ -685,6 +685,9 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
           SET status = $1::order_status,
               internal_notes = COALESCE(internal_notes || E'\\n', '') || $2,
               refunded_at = CASE WHEN $1::order_status = 'refunded' THEN NOW() ELSE refunded_at END,
+              -- Mercado Pago actualiza este dato con su aviso; Payway no avisa y quedaba "approved".
+              mp_payment_status = CASE WHEN $1::order_status = 'refunded' AND mp_payment_id LIKE 'payway:%'
+                                       THEN 'annulled' ELSE mp_payment_status END,
               total_usd = COALESCE($4, total_usd),
               total_ars = COALESCE($5, total_ars),
               refunded_amount_usd = refunded_amount_usd + COALESCE($6, 0),
