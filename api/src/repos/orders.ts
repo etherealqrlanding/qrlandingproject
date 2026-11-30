@@ -314,6 +314,18 @@ export async function setOrderPixCharge(orderId: number, pix: {
   );
 }
 
+/**
+ * No se pudo generar el cobro de una orden recién creada (MP o Nautt caídos): se marca fallida para
+ * que no quede reteniendo cupo ni aparezca como pendiente de pago un cobro que nunca existió.
+ */
+export async function failOrderWithoutCharge(orderId: number, message: string): Promise<void> {
+  await pool.query(
+    `UPDATE orders SET status = 'failed', updated_at = NOW() WHERE id = $1 AND status = 'pending'`,
+    [orderId],
+  );
+  await logPaymentEvent(orderId, 'charge_creation_failed', null, { message });
+}
+
 /** Mapeo inverso para el webhook de Nautt: de la orden Nautt a nuestra orden. */
 export async function findOrderByNauttOrderUuid(nauttOrderUuid: string): Promise<{ id: number; public_id: string; status: string } | null> {
   const { rows } = await pool.query<{ id: number; public_id: string; status: string }>(
@@ -355,8 +367,8 @@ export async function updateOrderFromPayment(
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows: priorRows } = await client.query<{ id: number; status: OrderStatus; mp_payment_id: string | null }>(
-      `SELECT id, status::text AS status, mp_payment_id FROM orders WHERE public_id = $1 FOR UPDATE`,
+    const { rows: priorRows } = await client.query<{ id: number; status: OrderStatus; mp_payment_id: string | null; payment_method: string }>(
+      `SELECT id, status::text AS status, mp_payment_id, payment_method FROM orders WHERE public_id = $1 FOR UPDATE`,
       [publicId],
     );
     const prior = priorRows[0];
@@ -365,7 +377,7 @@ export async function updateOrderFromPayment(
       return null;
     }
     const decision = decidePaymentUpdate(
-      { status: prior.status, paymentId: prior.mp_payment_id },
+      { status: prior.status, paymentId: prior.mp_payment_id, linkRetryable: prior.payment_method === 'mercadopago' },
       { status: fields.status, paymentId: fields.mp_payment_id ?? null },
     );
     if (decision.action === 'ignore') {
@@ -753,6 +765,49 @@ export async function applyOrderIncrease(input: OrderIncreaseInput): Promise<voi
   } finally {
     client.release();
   }
+}
+
+/**
+ * El dinero de una orden pagada se devolvió desde el proveedor. Si al vendedor ya se le liquidó la
+ * comisión, no se toca lo liquidado pero queda registrada la diferencia para descontarla.
+ */
+export async function handleGatewayReversal(orderId: number): Promise<void> {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM order_attributions WHERE order_id = $1 AND paid_to_seller_at IS NOT NULL`,
+    [orderId],
+  );
+  if (rows.length > 0) await updateAttributionCommission(pool, orderId, { commissionUsd: 0, commissionArs: 0 });
+}
+
+export type GatewayConfirmation =
+  | { kind: 'order'; updated: NonNullable<Awaited<ReturnType<typeof updateOrderFromPayment>>> }
+  | { kind: 'materialized'; materialized: NonNullable<Awaited<ReturnType<typeof createOrderFromHold>>> }
+  | { kind: 'hold_pending' } // todavía no hay orden y el pago no está aprobado
+  | { kind: 'orphan' };      // pago aprobado sin orden ni reserva temporal
+
+/**
+ * Lleva un estado de pago a su orden, creándola desde la reserva temporal si el pago se aprobó.
+ *
+ * El webhook y la pantalla de éxito suelen llegar a la vez: los dos ven que no hay orden, uno la
+ * crea y el otro ya no encuentra la reserva temporal. Antes ese segundo mandaba la alerta
+ * [URGENTE] "pagó y no tiene reserva" sobre una venta que estaba bien; ahora vuelve a buscar la
+ * orden antes de darlo por huérfano.
+ */
+export async function confirmGatewayPayment(
+  publicId: string,
+  fields: Parameters<typeof updateOrderFromPayment>[1],
+): Promise<GatewayConfirmation> {
+  const updated = await updateOrderFromPayment(publicId, fields);
+  if (updated) return { kind: 'order', updated };
+  if (fields.status !== 'paid') return { kind: 'hold_pending' };
+  const materialized = await createOrderFromHold(publicId, {
+    mp_payment_id: fields.mp_payment_id ?? null,
+    mp_payment_status: fields.mp_payment_status ?? null,
+    mp_payment_method: fields.mp_payment_method ?? null,
+  });
+  if (materialized) return { kind: 'materialized', materialized };
+  const createdMeanwhile = await updateOrderFromPayment(publicId, fields);
+  return createdMeanwhile ? { kind: 'order', updated: createdMeanwhile } : { kind: 'orphan' };
 }
 
 /**

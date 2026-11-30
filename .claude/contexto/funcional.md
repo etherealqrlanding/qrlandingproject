@@ -101,8 +101,15 @@ configuración sensible).
 - **Una orden pagada solo cambia por su propio pago.** Un intento rechazado que llega tarde o un pago
   viejo no la tocan. Un **segundo pago aprobado** para la misma reserva es un **doble cobro**: no pisa
   el primero y dispara una alerta [URGENTE] para devolverlo.
+- **Links del portal y del panel:** el de tarjeta vence a las 3 horas, igual que la reserva. Si la
+  tarjeta es rechazada, la reserva sigue pendiente con su lugar y el cliente puede reintentar. El QR de
+  PIX dura unos 30 minutos y el cliente puede generar otro desde el mismo link.
+- **Devoluciones hechas fuera del panel** (contracargo o reintegro desde Mercado Pago): la reserva se
+  anula, llega una alerta al admin y un aviso al recomendador.
+- Si no se puede generar el link o el QR, la reserva queda **Fallida** y no ocupa lugar.
 - **Caducidad automática:** efectivo pendiente a las 24 h; links de tarjeta abandonados a las 3 h y
-  PIX a la hora, siempre consultando antes al proveedor (nunca se caduca un pago real). Al caducar o
+  PIX a la hora (o cuando venza el último QR), siempre consultando antes al proveedor (nunca se caduca
+  un pago real). Al caducar o
   cerrarse una orden se cancelan sus ampliaciones pendientes.
 - **Archivo:** las órdenes cerradas se archivan solas a los N días (Settings → "Archivo automático",
   por defecto 5). Se pueden restaurar.

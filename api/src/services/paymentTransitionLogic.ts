@@ -22,10 +22,12 @@ export type IgnoreReason =
   | 'pago_duplicado' // un SEGUNDO pago aprobado sobre una orden ya pagada → doble cobro
   | 'sin_cambio_en_orden_pagada' // el mismo pago reporta pending/failed (p. ej. in_mediation) → sigue pagada
   | 'estado_terminal' // orden cancelada/reintegrada/caducada: no se reabre sola
+  | 'intento_rechazado_link_vigente' // rechazo en un link de tarjeta que se puede volver a intentar
   | 'pago_aprobado_sobre_orden_cerrada'; // pagó una orden cancelada/reintegrada/caducada → revisar
 
 export function decidePaymentUpdate(
-  current: { status: OrderStatus; paymentId: string | null },
+  // linkRetryable: orden con link de tarjeta (portal/panel), donde un intento rechazado no es final.
+  current: { status: OrderStatus; paymentId: string | null; linkRetryable?: boolean },
   incoming: { status: GatewayStatus; paymentId: string | null },
 ): PaymentDecision {
   const samePayment = current.paymentId == null || incoming.paymentId == null || current.paymentId === incoming.paymentId;
@@ -33,6 +35,12 @@ export function decidePaymentUpdate(
   switch (current.status) {
     case 'pending':
     case 'failed':
+      // El link sigue sirviendo y el cliente puede reintentar. Antes la orden pasaba a 'failed',
+      // soltaba el cupo y, si el reintento se aprobaba, quedaba pagada sin volver a mirarlo.
+      // Tampoco se guarda el id del intento rechazado.
+      if (current.status === 'pending' && current.linkRetryable && (incoming.status === 'failed' || incoming.status === 'cancelled')) {
+        return { action: 'ignore', reason: 'intento_rechazado_link_vigente', alert: false };
+      }
       // Todavía no hay un pago confirmado: el evento manda (un rechazo seguido de un aprobado, un
       // cupón pendiente, etc.). Solo se guarda el id si este evento es del pago que la confirma o
       // si todavía no había ninguno, para no perder la referencia a un pago aprobado.

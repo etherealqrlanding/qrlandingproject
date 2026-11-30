@@ -28,7 +28,7 @@ export default function PixCheckoutPage() {
 
   const status = order?.status ?? 'pending';
   const isPaid = status === 'paid';
-  const isTerminal = status === 'failed' || status === 'cancelled' || status === 'refunded';
+  const isTerminal = status === 'failed' || status === 'cancelled' || status === 'refunded' || status === 'expired';
   const expired = secondsLeft != null && secondsLeft <= 0;
 
   // Genera la imagen del QR a partir del "copia e cola" (BR Code EMV estándar).

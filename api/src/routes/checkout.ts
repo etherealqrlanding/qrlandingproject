@@ -22,8 +22,9 @@ import { cardRouting, canOfferCardFallback } from '../services/paymentMethodsLog
 import { createPaywayCharge, PaywayError } from '../services/payway.js';
 import {
   createPendingOrder,
-  createOrderFromHold,
-  updateOrderFromPayment,
+  setOrderPixCharge,
+  handleGatewayReversal,
+  confirmGatewayPayment,
   logPaymentEvent,
   claimCriticalPaymentAlert,
   findOrderByPublicId,
@@ -41,9 +42,9 @@ import {
   type HoldRow,
 } from '../repos/checkoutHolds.js';
 import { sendOrderPaidNotifications, sendCashOrderNotifications, sendOrderIncreasedNotifications, sendCriticalPaymentAlert } from '../services/email.js';
-import { createOrderPaidNotification, createCashBookingNotification, notifyAdminsNewOrderPaid } from '../repos/notifications.js';
+import { createOrderPaidNotification, createCashBookingNotification, notifyAdminsNewOrderPaid, notifySellerOrderChangedByAdmin } from '../repos/notifications.js';
 import { checkSingleDateAvailability, AvailabilityError } from '../repos/availability.js';
-import { findAddonByPublicId, applyAddonPayment, cancelPendingAddonsForOrder } from '../repos/addons.js';
+import { findAddonByPublicId, applyAddonPayment, cancelPendingAddonsForOrder, isAddonReversedOutsidePanel } from '../repos/addons.js';
 import { checkoutLimiter, webhookLimiter } from '../middleware/rateLimit.js';
 import { generateVoucherPdf } from '../services/voucherPdf.js';
 
@@ -327,6 +328,47 @@ async function reserveHoldIfExpired(hold: HoldRow, ttlMinutes: number): Promise<
   }
 }
 
+// Regenera el QR de una orden PIX pendiente (cargada por el recomendador o el admin). Antes se
+// respondía "ya está pagada" y el cliente no tenía forma de pagar una vez vencido el primer QR.
+async function refreshOrderPix(
+  publicId: string,
+  order: NonNullable<Awaited<ReturnType<typeof findOrderByPublicId>>>,
+  res: Response,
+) {
+  if (order.status === 'paid') return res.status(409).json({ error: 'La orden ya está pagada' });
+  if (order.payment_method !== 'pix') return res.status(400).json({ error: 'La orden no es de PIX' });
+  if (order.status !== 'pending') return res.status(409).json({ error: 'La reserva ya no está activa.' });
+
+  const data = (nauttOrderUuid: string, qrcode: string, expiresAt: unknown, fiatBrl: number | null) => ({
+    data: {
+      order_public_id: publicId, nautt_order_uuid: nauttOrderUuid, pix_qrcode: qrcode,
+      pix_expires_at: expiresAt, fiat_brl: fiatBrl, total_usd: order.total_usd,
+    },
+  });
+  if (order.nautt_order_uuid && order.pix_qrcode && order.pix_expires_at
+      && new Date(order.pix_expires_at).getTime() > Date.now()) {
+    return res.json(data(order.nautt_order_uuid, order.pix_qrcode, order.pix_expires_at, order.pix_fiat_amount_brl));
+  }
+  if (order.nautt_order_uuid) {
+    const prev = await getNauttOrder(order.nautt_order_uuid).catch(() => null);
+    if (prev && mapNauttStatusToOrderStatus(prev.status) === 'paid') {
+      await syncOrderWithNautt(publicId).catch(() => {});
+      return res.status(409).json({ error: 'PAYMENT_IN_PROGRESS', message: 'Ese PIX ya se pagó. No hace falta pagar de nuevo.' });
+    }
+  }
+  try {
+    const charge = await createPixCharge({
+      amountUsd: order.total_usd, orderRef: publicId, description: `Reserva ${publicId.slice(0, 8)}`,
+    });
+    await setOrderPixCharge(order.id, charge);
+    await logPaymentEvent(order.id, 'pix_charge_refreshed', charge.nauttOrderUuid, { fiat_brl: charge.fiatAmountBrl });
+    return res.json(data(charge.nauttOrderUuid, charge.pixQrcode, charge.pixExpiresAt, charge.fiatAmountBrl));
+  } catch (err) {
+    const status = err instanceof NauttError ? (err.status && err.status >= 500 ? 502 : 400) : 502;
+    return res.status(status).json({ error: 'No se pudo regenerar el QR de PIX.' });
+  }
+}
+
 checkoutRouter.post('/orders/:publicId/pix-refresh', checkoutLimiter, async (req, res, next) => {
   try {
     const publicId = req.params.publicId;
@@ -334,8 +376,10 @@ checkoutRouter.post('/orders/:publicId/pix-refresh', checkoutLimiter, async (req
 
     // Si ya hay una orden con este id, el pago ya se confirmó (el checkout público de
     // PIX solo crea la orden al materializarse desde el hold) — no hay nada que refrescar.
+    // Las reservas del portal y del panel ya existen como orden (pendiente) antes de pagarse.
+    // Las del checkout público recién se crean al pagar.
     const existingOrder = await findOrderByPublicId(publicId);
-    if (existingOrder) return res.status(409).json({ error: 'La orden ya está pagada' });
+    if (existingOrder) return refreshOrderPix(publicId, existingOrder, res);
 
     const hold = await findHoldById(publicId);
     if (!hold) return res.status(404).json({ error: 'Not found' });
@@ -860,8 +904,12 @@ checkoutRouter.post('/cash', checkoutLimiter, async (req, res, next) => {
 // Avisa al admin por email de un pago aprobado que requiere reconciliación manual, UNA sola vez
 // por (referencia, pago): los reintentos del webhook y las re-sincronizaciones vuelven a pasar por
 // acá. Fire-and-forget: nunca debe romper el procesamiento del webhook.
-function alertCriticalPaymentOnce(input: { gateway: string; reference: string; paymentId: string | null; reason: string }): void {
-  const key = `${input.reference}:${input.paymentId ?? 'sin-pago'}`;
+function alertCriticalPaymentOnce(input: {
+  gateway: string; reference: string; paymentId: string | null; reason: string;
+  /** 'devolucion': el dinero salió desde el proveedor (contracargo o reintegro hecho allá). */
+  kind?: 'devolucion';
+}): void {
+  const key = `${input.reference}:${input.paymentId ?? 'sin-pago'}${input.kind ? `:${input.kind}` : ''}`;
   claimCriticalPaymentAlert(key, { gateway: input.gateway, reason: input.reason })
     .then((first) => (first ? sendCriticalPaymentAlert(input) : undefined))
     .catch((err) => console.error('[email] alerta de pago a reconciliar falló', input.reference, err));
@@ -900,7 +948,7 @@ async function applyGatewayResolution(
   gateway: { label: string; paymentId: string | null; gatewayStatus: string | null; gatewayMethod: string | null },
   eventDataId?: string | null,
 ): Promise<{ applied: boolean; status?: string; orderId?: number }> {
-  const updated = await updateOrderFromPayment(publicId, {
+  const confirmation = await confirmGatewayPayment(publicId, {
     status: newStatus,
     mp_payment_id: gateway.paymentId,
     mp_payment_status: gateway.gatewayStatus,
@@ -908,23 +956,16 @@ async function applyGatewayResolution(
     paid_at: newStatus === 'paid' ? new Date() : null,
   });
 
-  if (!updated) {
-    // No hay orden con este id — puede ser un checkout_hold del checkout público (MP/PIX)
-    // todavía sin pago confirmado, en vez de una orden ya materializada.
-    if (newStatus !== 'paid') {
-      // Pago no aprobado (pending/failed/etc.) sobre un hold: nada que materializar
-      // todavía — el hold sigue vivo hasta que venza o llegue una confirmación real.
+  if (confirmation.kind !== 'order') {
+    // Todavía no había orden: reserva temporal del checkout público (MP/PIX).
+    if (confirmation.kind === 'hold_pending') {
+      // Pago no aprobado: nada que materializar, la reserva temporal sigue hasta vencer.
       await logPaymentEvent(null, `hold_gateway_${newStatus}`, eventDataId ?? gateway.paymentId, {
         hold_id: publicId, status: gateway.gatewayStatus,
       }).catch(() => {});
       return { applied: false };
     }
-
-    const materialized = await createOrderFromHold(publicId, {
-      mp_payment_id: gateway.paymentId,
-      mp_payment_status: gateway.gatewayStatus,
-      mp_payment_method: gateway.gatewayMethod,
-    });
+    const materialized = confirmation.kind === 'materialized' ? confirmation.materialized : null;
 
     if (!materialized) {
       // Ni orden ni hold: el pago llegó cuando el hold ya se había purgado (o el id
@@ -974,6 +1015,7 @@ async function applyGatewayResolution(
     return { applied: true, status: 'paid', orderId: materialized.id };
   }
 
+  const { updated } = confirmation;
   if (updated.decision.action === 'ignore') {
     const { reason } = updated.decision;
     // El mismo pago aprobado reportado de nuevo (reintento del webhook, sync del retorno): no es
@@ -1015,6 +1057,20 @@ async function applyGatewayResolution(
       cancelPendingAddonsForOrder(updated.id).catch((err) =>
         console.error('[addons] cancelPendingAddonsForOrder failed for order', updated.id, err),
       );
+      // Si estaba pagada, el dinero salió desde el proveedor y no desde el panel (el reintegro
+      // del panel ya la deja "reintegrada" antes de que llegue el aviso): hay que enterarse.
+      if (updated.priorStatus === 'paid') {
+        handleGatewayReversal(updated.id).catch((err) =>
+          console.error('[pagos] handleGatewayReversal failed for order', updated.id, err),
+        );
+        notifySellerOrderChangedByAdmin(updated.id, 'el pago se devolvió desde el medio de pago. La venta queda anulada.').catch((err) =>
+          console.error('[notif] aviso de devolución al vendedor falló', updated.id, err),
+        );
+        alertCriticalPaymentOnce({
+          gateway: gateway.label, reference: publicId, paymentId: gateway.paymentId, kind: 'devolucion',
+          reason: 'Se DEVOLVIÓ el pago de una reserva desde el medio de pago (contracargo o reintegro hecho fuera del panel). La reserva quedó anulada: avisá a la casa y, si la comisión ya estaba liquidada, descontala.',
+        });
+      }
     }
   }
   // Notificar solo en la transición a 'paid' (primera vez) → nunca duplica emails.
@@ -1057,16 +1113,16 @@ export async function syncOrderWithNautt(publicId: string): Promise<{ found: boo
 
 // Respaldo del webhook: consulta MP por la referencia (public_id) de la orden y la
 // sincroniza. Se usa desde el retorno del checkout y desde el admin.
-export async function syncOrderWithMp(publicId: string): Promise<{ found: boolean; status?: string; blockedByTerminalState?: boolean }> {
+export async function syncOrderWithMp(publicId: string): Promise<{ found: boolean; status?: string; blockedByTerminalState?: boolean; inProgress?: boolean }> {
   const payment = await searchPaymentByExternalRef(publicId);
-  if (!payment) return { found: false };
+  if (!payment) return { found: false, inProgress: false };
   const result = await applyPaymentToOrder({ ...payment, external_reference: publicId });
   // MP sí tiene un pago para esta orden, pero la guarda de estado terminal
   // (updateOrderFromPayment) bloqueó aplicarlo — ej. la orden ya está 'expired' y el pago
   // llegó tarde. Distinto de "MP no tiene ningún pago": acá el caller (admin/orders.ts)
   // necesita poder distinguirlo para no decirle al admin "no hay nada" cuando sí lo hay.
-  const blockedByTerminalState = !result.applied && result.status != null;
-  return { found: result.applied, status: result.status, blockedByTerminalState };
+  const blockedByTerminalState = !result.applied && result.status != null && result.status !== 'pending';
+  return { found: result.applied, status: result.status, blockedByTerminalState, inProgress: payment.inProgress };
 }
 
 // Aplica el pago aprobado de un addon a su orden y notifica (solo en la primera aplicación).
@@ -1162,6 +1218,11 @@ checkoutRouter.post('/webhook', webhookLimiter, async (req: Request, res: Respon
       });
       if (mapMpStatusToOrderStatus(payment.status) === 'paid') {
         await applyAddonAndNotify(externalRef, payment.id != null ? String(payment.id) : null);
+      } else if (mapMpStatusToOrderStatus(payment.status) === 'refunded' && await isAddonReversedOutsidePanel(addon.id)) {
+        alertCriticalPaymentOnce({
+          gateway: 'Mercado Pago (ampliación)', reference: externalRef, paymentId: dataId, kind: 'devolucion',
+          reason: 'Se DEVOLVIÓ el pago de una ampliación desde Mercado Pago. Los pasajeros agregados siguen en la reserva: ajustala a mano.',
+        });
       }
       return res.status(200).json({ received: true, addon: true });
     }

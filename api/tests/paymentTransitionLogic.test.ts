@@ -74,3 +74,24 @@ test('orden cancelada a mano: si después MP reporta el reintegro del mismo pago
     { action: 'apply', status: 'refunded', setPaymentId: false },
   );
 });
+
+test('🔴 link de tarjeta (portal/panel): un rechazo no saca la orden de pendiente ni suelta el cupo', () => {
+  for (const status of ['failed', 'cancelled'] as const) {
+    assert.deepEqual(
+      decidePaymentUpdate({ status: 'pending', paymentId: null, linkRetryable: true }, { status, paymentId: 'P1' }),
+      { action: 'ignore', reason: 'intento_rechazado_link_vigente', alert: false },
+    );
+  }
+});
+
+test('link de tarjeta: el reintento aprobado confirma la orden con SU id', () => {
+  assert.deepEqual(
+    decidePaymentUpdate({ status: 'pending', paymentId: null, linkRetryable: true }, { status: 'paid', paymentId: 'P2' }),
+    { action: 'apply', status: 'paid', setPaymentId: true },
+  );
+});
+
+test('PIX: un rechazo sí es final (ese QR ya no sirve)', () => {
+  const d = decidePaymentUpdate({ status: 'pending', paymentId: null }, { status: 'failed', paymentId: 'N1' });
+  assert.equal(d.action, 'apply');
+});

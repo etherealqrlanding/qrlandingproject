@@ -8,8 +8,9 @@ import { RouteValidationError } from '../../errors.js';
 import { refundPayment, createPreference } from '../../services/mercadopago.js';
 import { refundIdempotencyKey, planRefund, addonRefundIdempotencyKey } from '../../services/refundLogic.js';
 import { createPixCharge } from '../../services/nautt.js';
+import { ORDER_LINK_EXPIRY_HOURS } from '../../services/paymentWindows.js';
 import { sendOrderPaidNotifications, sendOrderRefundedNotifications, sendOrderModifiedNotifications, sendOrderIncreasedNotifications, sendCashCollectedNotifications, sendAdminCancelledNotifications, sendOrderRescheduledNotifications, sendCashOrderNotifications, sendCashAddonPendingNotifications, sendFreeOrderUpdateNotifications, sendPaymentLinkEmail } from '../../services/email.js';
-import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, setOrderPreferenceId, setOrderPixCharge, updateTransferHotel, updateAttributionCommission } from '../../repos/orders.js';
+import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, failOrderWithoutCharge, setOrderPreferenceId, setOrderPixCharge, updateTransferHotel, updateAttributionCommission } from '../../repos/orders.js';
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
 import { recomputeCashCommission } from '../../services/orderCommission.js';
 import { createAddonForOrder, createCashAddonForOrder } from '../../services/orderAddon.js';
@@ -273,33 +274,41 @@ adminOrdersRouter.post('/', async (req, res, next) => {
           },
         });
       } catch (err) {
-        await logPaymentEvent(order.id, 'pix_charge_failed', null, { message: (err as Error).message }).catch(() => {});
+        await failOrderWithoutCharge(order.id, (err as Error).message).catch(() => {});
         return res.status(502).json({ error: 'No se pudo generar el cobro con PIX. Probá con otro medio de pago.' });
       }
     }
 
-    const pref = await createPreference({
-      orderPublicId: order.public_id,
-      title: `${option.name_es} — ${option.product_name}`,
-      totalArs,
-      quantityAdults: input.adults,
-      quantityChildren: input.children,
-      customer: {
-        name: input.customer.name,
-        email: input.customer.email,
-        phone: input.customer.phone ?? undefined,
-      },
-      metadata: {
-        order_id: String(order.id),
-        seller_ref: seller.code,
-        option_id: option.id,
-        product_slug: option.product_slug,
-        service_date: input.service_date,
-      },
-      webOrigin: config.WEB_ORIGIN,
-    });
-
-    await setOrderPreferenceId(order.id, pref.id, pref.init_point);
+    let pref: Awaited<ReturnType<typeof createPreference>>;
+    try {
+      pref = await createPreference({
+        orderPublicId: order.public_id,
+        title: `${option.name_es} — ${option.product_name}`,
+        totalArs,
+        quantityAdults: input.adults,
+        quantityChildren: input.children,
+        customer: {
+          name: input.customer.name,
+          email: input.customer.email,
+          phone: input.customer.phone ?? undefined,
+        },
+        metadata: {
+          order_id: String(order.id),
+          seller_ref: seller.code,
+          option_id: option.id,
+          product_slug: option.product_slug,
+          service_date: input.service_date,
+        },
+        webOrigin: config.WEB_ORIGIN,
+        // El link vence junto con la reserva (expireOrders.ts): antes no vencía y se podía
+        // pagar una reserva ya caducada.
+        expiresInMinutes: ORDER_LINK_EXPIRY_HOURS * 60,
+      });
+      await setOrderPreferenceId(order.id, pref.id, pref.init_point);
+    } catch (err) {
+      await failOrderWithoutCharge(order.id, (err as Error).message).catch(() => {});
+      return res.status(502).json({ error: 'No se pudo generar el link de pago con tarjeta. Probá de nuevo en un momento.' });
+    }
     await logPaymentEvent(order.id, 'preference_created_by_admin', pref.id, { ...eventPayload, init_point: pref.init_point });
 
     sendPaymentLinkEmail(order.id, pref.init_point).catch((err) =>
@@ -1379,6 +1388,9 @@ adminOrdersRouter.post('/:publicId/sync-mp', async (req, res, next) => {
         return res.status(409).json({
           error: `Mercado Pago tiene un pago para esta orden, pero quedó en estado "${result.status}" y no se puede confirmar sola (por seguridad de cupo). Revisá el historial de eventos de la orden y resolvé manualmente (confirmar si hay cupo real, o reintegrar el pago).`,
         });
+      }
+      if (result.status === 'pending') {
+        return res.status(404).json({ error: 'Mercado Pago solo tiene intentos rechazados para esta orden. El cliente puede volver a intentar con el mismo link mientras no venza.' });
       }
       return res.status(404).json({ error: 'No se encontró ningún pago en Mercado Pago para esta orden. Si el cobro no se completó, la orden no debería figurar como pagada.' });
     }

@@ -213,7 +213,7 @@
     "confirm_booking": "Confirm booking",
     "processing": "Processing...",
     "cash_note": "The recommender will coordinate payment at the time of the service. Booking is pending confirmation.",
-    "mp_redirect_note": "We take you to our secure payment checkout. Cards, transfers and cash accepted.",
+    "mp_redirect_note": "We take you to our secure payment checkout. Credit cards, debit cards and account balance accepted.",
     "checking_availability": "Checking availability...",
     "date_full": "No seats left for this date. Pick another day.",
     "date_closed": "The venue does not operate on that date. Pick another day.",
@@ -259,6 +259,7 @@
     "status_failed": "Failed",
     "status_cancelled": "Cancelled",
     "status_refunded": "Refunded",
+    "status_expired": "Expired",
     "order_not_found": "We couldn't find the order. Check your email or contact us.",
     "back_to_shows": "Browse more shows",
     "back_home": "Back home"

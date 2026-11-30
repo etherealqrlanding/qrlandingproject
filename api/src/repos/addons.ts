@@ -147,6 +147,21 @@ export async function findAddonByPublicId(publicId: string): Promise<AddonLookup
   return rows[0] ?? null;
 }
 
+/**
+ * Ampliación cobrada cuyo pago se devolvió y NO fue por el reintegro del panel (ese deja la orden
+ * "reintegrada"). El FOR SHARE espera a que termine un reintegro en curso antes de mirar.
+ */
+export async function isAddonReversedOutsidePanel(addonId: number): Promise<boolean> {
+  const { rows } = await pool.query<{ status: string }>(
+    `SELECT o.status::text AS status
+       FROM order_addons ad JOIN orders o ON o.id = ad.order_id
+      WHERE ad.id = $1 AND ad.status = 'paid'
+        FOR SHARE OF o`,
+    [addonId],
+  );
+  return rows[0]?.status === 'paid';
+}
+
 export interface ApplyAddonResult {
   applied: boolean;
   alreadyApplied?: boolean;

@@ -1,5 +1,6 @@
 import { pool } from '../db.js';
 import { logPaymentEvent } from '../repos/orders.js';
+import { ORDER_LINK_EXPIRY_HOURS } from './paymentWindows.js';
 import { createOrderExpiredNotification } from '../repos/notifications.js';
 import { syncOrderWithMp, syncOrderWithNautt, syncAddonWithMp } from '../routes/checkout.js';
 import { listStalePendingAddons, expireAddon, expireStaleCashAddons, cancelPendingAddonsForOrder, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
@@ -7,7 +8,7 @@ import { listStalePendingAddons, expireAddon, expireStaleCashAddons, cancelPendi
 const EXPIRY_HOURS = 24;
 // MP: abandonos de checkout. Se caducan antes que el efectivo porque el link de pago
 // ya venció y la orden pendiente estaría reteniendo cupos sin un pago real detrás.
-const MP_EXPIRY_HOURS = 3;
+const MP_EXPIRY_HOURS = ORDER_LINK_EXPIRY_HOURS;
 // PIX (Nautt): el "copia e cola" vive ~30 min (verificado en vivo, puede cambiar del
 // lado de Nautt). Damos 1 hora de gracia (por si el pasajero tarda o regenera el QR)
 // antes de liberar el cupo del abandono. Esto solo aplica a PIX creado por el portal
@@ -79,10 +80,10 @@ export async function expireStaleCashOrders(): Promise<number> {
 }
 
 /**
- * Caduca reservas de Mercado Pago abandonadas: 'pending', sin payment_id confirmado y
- * con más de MP_EXPIRY_HOURS de antigüedad. Antes de caducar, consulta MP por la
- * referencia: si allí existe algún pago (aunque esté pendiente, ej. cupón Rapipago),
- * NO la caduca y deja que el pago se resuelva; solo caduca las que MP no conoce.
+ * Caduca reservas de Mercado Pago abandonadas: 'pending' con más de MP_EXPIRY_HOURS de
+ * antigüedad. Antes de caducar consulta MP por la referencia: si hay un pago aprobado lo
+ * aplica y si hay uno todavía en revisión no la toca; solo caduca las que MP no conoce o
+ * donde todos los intentos fueron rechazados.
  * Así se liberan los cupos retenidos por abandonos sin arriesgar pagos legítimos en curso.
  */
 export async function expireStaleMpOrders(): Promise<number> {
@@ -91,7 +92,6 @@ export async function expireStaleMpOrders(): Promise<number> {
        FROM orders
       WHERE payment_method = 'mercadopago'
         AND status = 'pending'
-        AND mp_payment_id IS NULL
         AND created_at < NOW() - make_interval(hours => $1)`,
     [MP_EXPIRY_HOURS],
   );
@@ -101,8 +101,13 @@ export async function expireStaleMpOrders(): Promise<number> {
     try {
       // syncOrderWithMp consulta MP y, si hay pago, actualiza la orden a su estado real.
       const result = await syncOrderWithMp(public_id);
-      if (!result.found) {
-        // MP no tiene ningún pago para esta orden → abandono real, se libera el cupo.
+      const { rows: fresh } = await pool.query<{ status: string }>(
+        `SELECT status::text AS status FROM orders WHERE id = $1`,
+        [id],
+      );
+      // Sin ningún intento, o solo rechazados → abandono real, se libera el cupo. Con un pago
+      // todavía en revisión se retiene: puede aprobarse.
+      if (fresh[0]?.status === 'pending' && !result.inProgress) {
         await expireOrder(id, `Checkout de Mercado Pago abandonado (>${MP_EXPIRY_HOURS} hs sin pago)`);
         expired += 1;
       }
@@ -120,8 +125,8 @@ export async function expireStaleMpOrders(): Promise<number> {
 }
 
 /**
- * Caduca reservas de PIX abandonadas: 'pending', sin confirmación (mp_payment_id NULL) y con
- * más de PIX_EXPIRY_HOURS de antigüedad. Antes de caducar, re-consulta Nautt por el uuid de
+ * Caduca reservas de PIX abandonadas: 'pending', con el último QR vencido y más de
+ * PIX_EXPIRY_HOURS de antigüedad. Antes de caducar, re-consulta Nautt por el uuid de
  * la orden: si el PIX se pagó, syncOrderWithNautt la confirma; solo caduca las que siguen
  * 'pending' después de sincronizar. Libera cupos de abandonos sin arriesgar pagos legítimos.
  */
@@ -131,7 +136,7 @@ export async function expireStalePixOrders(): Promise<number> {
        FROM orders
       WHERE payment_method = 'pix'
         AND status = 'pending'
-        AND mp_payment_id IS NULL
+        AND (pix_expires_at IS NULL OR pix_expires_at < NOW())
         AND created_at < NOW() - make_interval(hours => $1)`,
     [PIX_EXPIRY_HOURS],
   );

@@ -1,5 +1,6 @@
 import { pool } from '../db.js';
 import { checkAvailabilityTxLocked } from './availability.js';
+import { IN_REVIEW_HOLD_MAX_HOURS } from '../services/paymentWindows.js';
 import type { CreateOrderInput } from './orders.js';
 
 export interface CreateHoldInput {
@@ -195,13 +196,19 @@ export async function listExpiredHoldsForSync(): Promise<{ id: string; payment_m
  * payload para reconstruir la orden — cae en el camino de reconciliación manual (mismo
  * criterio que ya existe hoy para órdenes 'expired').
  */
-export async function purgeStaleHolds(mpGraceHours: number, pixGraceHours: number): Promise<{ id: string; payment_method: string }[]> {
+export async function purgeStaleHolds(
+  mpGraceHours: number,
+  pixGraceHours: number,
+  // Holds con un pago en revisión (o que no se pudieron consultar): se conservan hasta el tope.
+  keepIds: string[] = [],
+): Promise<{ id: string; payment_method: string }[]> {
   const { rows } = await pool.query<{ id: string; payment_method: string }>(
     `DELETE FROM checkout_holds
-      WHERE (payment_method = 'mercadopago' AND expires_at < NOW() - make_interval(hours => $1))
-         OR (payment_method = 'pix'         AND expires_at < NOW() - make_interval(hours => $2))
+      WHERE ((payment_method = 'mercadopago' AND expires_at < NOW() - make_interval(hours => $1))
+          OR (payment_method = 'pix'         AND expires_at < NOW() - make_interval(hours => $2)))
+        AND NOT (id::text = ANY($3::text[]) AND expires_at > NOW() - make_interval(hours => $4))
       RETURNING id, payment_method`,
-    [mpGraceHours, pixGraceHours],
+    [mpGraceHours, pixGraceHours, keepIds, IN_REVIEW_HOLD_MAX_HOURS],
   );
   return rows;
 }
