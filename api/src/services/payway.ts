@@ -43,6 +43,8 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   const text = await res.text();
   if (!res.ok) {
     // El cuerpo de error de Payway no trae datos del titular ni claves; se recorta igual.
+    // Va también al registro del servidor: sin esto el motivo solo quedaba en la base.
+    console.error(`[payway] ${method} ${path.split('?')[0]} → ${res.status}: ${text.slice(0, 300)}`);
     throw new PaywayError(`Payway respondió ${res.status}: ${text.slice(0, 300)}`);
   }
   try {
@@ -76,7 +78,7 @@ export async function createPaywayCharge(input: {
       totalArs: input.totalArs, description: input.description,
       successUrl: `${input.webOrigin}/checkout/success?order=${ref}`,
       cancelUrl: `${input.webOrigin}/checkout/failure?order=${ref}`,
-      notificationsUrl: `${config.WEBHOOK_PUBLIC_URL ?? input.webOrigin}/api/checkout/payway-webhook?ref=${ref}`,
+      notificationsUrl: `${config.WEBHOOK_PUBLIC_URL ?? input.webOrigin}/api/checkout/pw?ref=${ref}`,
     }),
   );
   if (!data.operation_id || !data.payment_link) throw new PaywayError('Payway no devolvió el link de pago.');

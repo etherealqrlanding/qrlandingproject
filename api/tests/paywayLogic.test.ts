@@ -61,3 +61,20 @@ test('🔴 reintentar un reintegro parcial que ya salió no devuelve la plata do
 test('Payway rotula como UTC la hora de Argentina', () => {
   assert.equal(new Date(paywayDate('2026-11-29T22:32Z')!).toISOString(), '2026-11-30T01:32:00.000Z');
 });
+
+test('🔴 el nombre largo de un show se recorta: Payway rechaza descripciones de más de 50', () => {
+  const b = buildCheckoutBody({ ...base, description: 'Cena Show VIP con Traslado — Casa de Tango Señor Tango, función única' });
+  assert.ok(b.products[0].description.length <= 50);
+  assert.ok(b.products[0].description.startsWith('Cena Show VIP'));
+});
+
+test('🔴 las direcciones de aviso y cancelación entran en los 100 caracteres de Payway', () => {
+  const ref = '123e4567-e89b-12d3-a456-426614174000';
+  const b = buildCheckoutBody({ ...base,
+    cancelUrl: `https://tangoqr-dev.onrender.com/checkout/failure?order=${ref}`,
+    notificationsUrl: `https://ethereal-api-develop.onrender.com/api/checkout/pw?ref=${ref}` });
+  assert.ok(b.cancel_url.includes(ref) && b.notifications_url.includes(ref));
+  assert.ok(b.cancel_url.length <= 100 && b.notifications_url.length <= 100);
+  const largo = buildCheckoutBody({ ...base, notificationsUrl: `https://${'x'.repeat(60)}.com/api/checkout/pw?ref=${ref}` });
+  assert.ok(!largo.notifications_url.includes('?'));
+});

@@ -1232,7 +1232,8 @@ export async function syncLivePaywayLinks(): Promise<void> {
 
 // ─── Aviso de Payway ───
 // Se usa solo como "andá a mirar": el cuerpo no se lee y el estado se consulta a Payway.
-checkoutRouter.all('/payway-webhook', webhookLimiter, async (req: Request, res: Response, next: NextFunction) => {
+// Ruta corta a propósito: Payway no acepta direcciones de aviso de más de 100 caracteres.
+checkoutRouter.all('/pw', webhookLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ref = typeof req.query.ref === 'string' ? req.query.ref : '';
     if (/^[0-9a-f-]{36}$/i.test(ref)) {

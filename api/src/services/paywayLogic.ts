@@ -7,6 +7,15 @@ export const PAYWAY_LINK_HOURS = 24;
 /** Margen para seguir consultando después de que el link venció. */
 export const PAYWAY_WATCH_HOURS = PAYWAY_LINK_HOURS + 2;
 
+/** Payway rechaza la descripción del producto si pasa de 50 caracteres ("param_required"). */
+export const PAYWAY_DESCRIPTION_MAX = 50;
+
+/** Tope de Payway para cancel_url y notifications_url. */
+export const PAYWAY_URL_MAX = 100;
+
+/** Si la dirección no entra, va sin parámetros: se pierde la referencia pero el cobro se crea. */
+const fitUrl = (url: string): string => (url.length > PAYWAY_URL_MAX ? url.split('?')[0] : url);
+
 export const toCents = (amountArs: number): number => Math.round(amountArs * 100);
 
 export function buildCheckoutBody(input: {
@@ -19,7 +28,7 @@ export function buildCheckoutBody(input: {
   return {
     origin_platform: 'SDK-Node',
     currency: 'ARS',
-    products: [{ id: 1, value: total, description: input.description.slice(0, 200), quantity: 1 }],
+    products: [{ id: 1, value: total, description: Array.from(input.description).slice(0, PAYWAY_DESCRIPTION_MAX).join('').trim(), quantity: 1 }],
     total_price: total,
     site: input.site,
     template_id: input.templateId,
@@ -27,8 +36,8 @@ export function buildCheckoutBody(input: {
     installments: [1],
     plan_gobierno: false,
     success_url: input.successUrl,
-    cancel_url: input.cancelUrl,
-    notifications_url: input.notificationsUrl,
+    cancel_url: fitUrl(input.cancelUrl),
+    notifications_url: fitUrl(input.notificationsUrl),
   };
 }
 
