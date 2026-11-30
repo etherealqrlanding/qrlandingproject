@@ -22,6 +22,7 @@
     "asistente:setup": "tsx src/scripts/asistente-setup.ts",
     "banco": "tsx scripts/escenarios/banco-pagos.mts",
     "banco:navegador": "tsx scripts/banco/navegador.mts",
+    "banco:flujos": "tsx scripts/banco/navegador-flujos.mts",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {

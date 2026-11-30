@@ -477,16 +477,26 @@ export async function listPendingAddonsByOrderPublicId(orderPublicId: string, se
 
 /** Datos mínimos de un addon para validar cobro/cancelación (con ownership del vendedor). */
 export async function getAddonForAction(publicId: string): Promise<{
-  order_id: number; seller_id: number | null; payment_method: string; status: string;
+  order_id: number; seller_id: number | null; payment_method: string; status: string; service_date: string | null;
 } | null> {
   const { rows } = await pool.query(
-    `SELECT ad.order_id, ad.payment_method, ad.status, a.seller_id
+    `SELECT ad.order_id, ad.payment_method, ad.status, a.seller_id,
+            (SELECT to_char(oi.service_date, 'YYYY-MM-DD') FROM order_items oi WHERE oi.order_id = ad.order_id ORDER BY oi.id LIMIT 1) AS service_date
        FROM order_addons ad
        LEFT JOIN order_attributions a ON a.order_id = ad.order_id
       WHERE ad.public_id = $1 LIMIT 1`,
     [publicId],
   );
   return rows[0] ?? null;
+}
+
+/** USD ya cobrados con ampliaciones de la orden (para saber cuánto hay para devolver). */
+export async function paidAddonsUsd(orderId: number): Promise<number> {
+  const { rows } = await pool.query<{ usd: number }>(
+    `SELECT COALESCE(SUM(charge_usd), 0)::float AS usd FROM order_addons WHERE order_id = $1 AND status = 'paid'`,
+    [orderId],
+  );
+  return rows[0]?.usd ?? 0;
 }
 
 /** Cancela un addon pendiente (libera el cupo). Devuelve order_id si lo canceló. */

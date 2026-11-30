@@ -1,3 +1,5 @@
+import { todayInBuenosAires } from '../../services/bookingWindowLogic.js';
+import { missingTransferHotel, cashToReturn, TRANSFER_HOTEL_MESSAGE } from '../../services/orderChangeLogic.js';
 import { Router } from 'express';
 import { computeBookingTotals } from '../../services/bookingTotalsLogic.js';
 import { isOperatingDay } from '../../services/operatingDayLogic.js';
@@ -16,7 +18,7 @@ import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
 import { recomputeCashCommission } from '../../services/orderCommission.js';
 import { createAddonForOrder, createCashAddonForOrder } from '../../services/orderAddon.js';
-import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon } from '../../repos/addons.js';
+import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon, paidAddonsUsd } from '../../repos/addons.js';
 import { syncOrderWithMp } from '../checkout.js';
 import { getModifyWindow, getCancelWindow, checkOperationWindow, getExchangeRate, getBaseExchangeRate, convertUsdToArs, isOnlineMethodEnabled, isCardCheckoutAvailable, bookingWindowError } from '../../services/settings.js';
 import { checkAvailabilityTxLocked, checkSingleDateAvailability, AvailabilityError } from '../../repos/availability.js';
@@ -159,7 +161,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
 
     const date = new Date(`${input.service_date}T00:00:00`);
     if (Number.isNaN(date.getTime())) return res.status(400).json({ error: 'Fecha inválida' });
-    if (date.getTime() < Date.now() - 86_400_000) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
+    if (input.service_date < todayInBuenosAires()) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
     // Días de la casa Y del tier (operatingDayLogic.ts).
     if (!isOperatingDay(input.service_date, option.available_days, option.product_available_days)) {
       return res.status(400).json({ error: 'La opción no opera ese día', available_days: option.available_days });
@@ -181,6 +183,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
     if (!totals.ok) return res.status(400).json({ error: 'Esta opción no tiene precio para menores' });
     const { priceAdult, priceChild, subtotalUsd } = totals;
     const transferQty = totals.transferQty;
+    if (missingTransferHotel(transferQty, input.transfer_hotel)) return res.status(400).json({ error: TRANSFER_HOTEL_MESSAGE });
     const infants = totals.infants;
     const infantTransferUsd = totals.infantTransferUsd;
     const netTotalUsd = totals.netTotalUsd;
@@ -908,11 +911,14 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     //    repetía la clave → MP devolvía el refund viejo y la orden igual se descontaba.
     const idempotencyKey = refundIdempotencyKey(row.order_id, row.refunded_amount_ars, calc.refundArs);
     try {
-      await refundCardPayment({
-        paymentId: row.mp_payment_id, amountArs: calc.refundArs, recordedArs: row.refunded_amount_ars, idempotencyKey,
-      });
-      refundAlreadyIssued = true;
-      refundArsIssued = calc.refundArs;
+      // Sin plata para devolver (un infante, un traslado incluido) no se llama a la pasarela.
+      if (calc.refundArs > 0) {
+        await refundCardPayment({
+          paymentId: row.mp_payment_id, amountArs: calc.refundArs, recordedArs: row.refunded_amount_ars, idempotencyKey,
+        });
+        refundAlreadyIssued = true;
+        refundArsIssued = calc.refundArs;
+      }
     } catch (err) {
       await client.query('ROLLBACK');
       const message = (err as Error).message ?? 'Refund failed';
@@ -952,7 +958,9 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
 
     await client.query('COMMIT');
 
-    tellSeller(row.order_id, `la redujimos a ${parsed.data.adults + parsed.data.children} pax y le reintegramos USD ${calc.refundUsd} al pasajero por tarjeta. Tu comisión se ajustó al nuevo total.`);
+    tellSeller(row.order_id, calc.refundUsd > 0
+      ? `la redujimos a ${parsed.data.adults + parsed.data.children} pax y le reintegramos USD ${calc.refundUsd} al pasajero por tarjeta. Tu comisión se ajustó al nuevo total.`
+      : 'actualizamos la reserva sin cambios en el importe.');
 
     // 6) Notificar (fire-and-forget)
     if (parsed.data.notify_customer !== false) {
@@ -1147,7 +1155,12 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
     const newCommissionArs = newCommissionUsd != null ? Math.round(newCommissionUsd * row.commission_exchange_rate_used * 100) / 100 : null;
 
     const newTransferQty = calc.newTransferQty;
-    const noteLine = `[${new Date().toISOString()}] Reducción efectivo: ${row.adults}→${parsed.data.adults} ad, ${row.children}→${parsed.data.children} men${newTransferQty !== row.transfer_qty ? `, traslado ${row.transfer_qty}→${newTransferQty}` : ''}. Devolución en efectivo USD ${calc.refundUsd}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
+    // Sin cobrar todavía no hay devolución: la reducción solo achica lo que falta cobrar.
+    const back = cashToReturn({
+      status: row.status, totalUsd: row.total_usd, paidAddonsUsd: await paidAddonsUsd(row.order_id),
+      reductionUsd: calc.refundUsd, reductionArs: calc.refundArs,
+    });
+    const noteLine = `[${new Date().toISOString()}] Reducción efectivo: ${row.adults}→${parsed.data.adults} ad, ${row.children}→${parsed.data.children} men${newTransferQty !== row.transfer_qty ? `, traslado ${row.transfer_qty}→${newTransferQty}` : ''}. ${back.usd > 0 ? `Devolución en efectivo USD ${back.usd}` : 'Sin devolución'}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
     await applyOrderReduction({
       orderId: row.order_id,
       itemId: row.item_id,
@@ -1163,8 +1176,8 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
       newSubtotalUsd: calc.newSubtotalUsd,
       newTotalUsd: calc.newTotalUsd,
       newTotalArs: calc.newTotalArs,
-      refundUsd: calc.refundUsd,
-      refundArs: calc.refundArs,
+      refundUsd: back.usd,
+      refundArs: back.ars,
       newCommissionUsd,
       newCommissionArs,
       newNetTotalUsd: hasAttribution ? cash.newNetTotalUsd : null,
@@ -1184,7 +1197,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
         serviceDate: row.service_date_fmt,
         newAdults: parsed.data.adults,
         newChildren: parsed.data.children,
-        refundArs: calc.refundArs,
+        refundArs: back.ars,
       }).catch((e) => console.error('[notif] createOrderReducedByAdminNotification failed:', e));
     }
 
@@ -1192,7 +1205,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
       const dateChange = parsed.data.reschedule_from && parsed.data.reschedule_to
         ? { prevDate: parsed.data.reschedule_from, newDate: parsed.data.reschedule_to }
         : null;
-      sendOrderModifiedNotifications(row.order_id, calc.refundUsd, calc.refundArs, parsed.data.reason, true, dateChange, {
+      sendOrderModifiedNotifications(row.order_id, back.usd, back.ars, parsed.data.reason, true, dateChange, {
         origAdults: row.adults, newAdults: parsed.data.adults,
         origChildren: row.children, newChildren: parsed.data.children,
         origInfants: row.infants, newInfants: calc.newInfants,
@@ -1205,8 +1218,8 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
     res.json({
       data: {
         ok: true,
-        refund_usd: calc.refundUsd,
-        refund_ars: calc.refundArs,
+        refund_usd: back.usd,
+        refund_ars: back.ars,
         new_total_usd: calc.newTotalUsd,
         new_adults: parsed.data.adults,
         new_children: parsed.data.children,
@@ -1400,6 +1413,7 @@ adminOrdersRouter.post('/:publicId/sync-mp', async (req, res, next) => {
 const transferHotelSchema = z.object({
   hotel: z.string().min(1).max(200),
   room: z.string().max(80).optional().nullable(),
+  confirm_price_difference: z.boolean().optional(),
 });
 
 adminOrdersRouter.post('/:publicId/transfer-hotel', async (req, res, next) => {
@@ -1409,7 +1423,7 @@ adminOrdersRouter.post('/:publicId/transfer-hotel', async (req, res, next) => {
     const parsed = transferHotelSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
 
-    const result = await updateTransferHotel({ orderPublicId: publicId, hotel: parsed.data.hotel, room: parsed.data.room, actor: 'admin' });
+    const result = await updateTransferHotel({ orderPublicId: publicId, hotel: parsed.data.hotel, room: parsed.data.room, actor: 'admin', confirmPriceDifference: parsed.data.confirm_price_difference });
     if (!result.ok) return res.status(result.httpStatus).json({ error: result.error });
     res.json({ data: { ok: true, transfer_hotel: result.hotel, transfer_room: result.room } });
   } catch (err) { next(err); }
@@ -1431,7 +1445,7 @@ adminOrdersRouter.post('/:publicId/reschedule', async (req, res, next) => {
   const { new_date, reason, notify_customer } = parsed.data;
   const newDateObj = new Date(`${new_date}T00:00:00`);
   if (Number.isNaN(newDateObj.getTime())) return res.status(400).json({ error: 'Fecha inválida' });
-  if (newDateObj.getTime() < Date.now() - 86_400_000) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
+  if (new_date < todayInBuenosAires()) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
 
   // Se resuelve ANTES de abrir la transacción: es una config global que no depende de la
   // orden, y no tiene sentido retener el lock de la fila mientras se espera esta consulta.

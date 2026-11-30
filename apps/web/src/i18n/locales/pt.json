@@ -195,6 +195,7 @@
     "nationality": "Nacionalidade",
     "nationality_required": "Selecione sua nacionalidade.",
     "terms_prefix": "Aceito os",
+    "transfer_hotel_required": "Escolha o hotel onde vamos buscar você, ou indique que não precisa de transporte.",
     "terms_required": "Você precisa aceitar os Termos e Condições para continuar.",
     "service_date": "Data do serviço",
     "adults": "Adultos",
@@ -400,5 +401,31 @@
         "step3": "Pague online com 100% de segurança"
       }
     }
+  },
+  "transfer_ui": {
+    "included_on": "✓ Seu transporte está incluído",
+    "included_off": "🚐 Transporte incluído disponível",
+    "ask": "🚐 Quer adicionar transporte?",
+    "included_note": "Já está incluído no preço, sem custo adicional. Ida e volta do seu hotel no centro, Recoleta, Puerto Madero, San Telmo, Palermo ou Retiro. Se não precisar, pode não usar.",
+    "route": "Ida e volta do seu hotel no centro, Recoleta, Puerto Madero, San Telmo, Palermo ou Retiro",
+    "priced_one": "Calculado para o único passageiro da reserva.",
+    "priced_other": "Calculado para os {{count}} passageiros da reserva (inclui bebês).",
+    "using_included": "✓ Você vai usar o transporte incluído",
+    "added": "✓ Transporte adicionado para todo o grupo",
+    "none": "Sem transporte",
+    "yes": "Sim",
+    "no": "Não",
+    "search_label": "Busque seu hotel para combinarmos o embarque:",
+    "palermo_before": "Seu hotel fica em",
+    "palermo_after": "aplica-se a tarifa de transporte dessa zona{{price}}, diferente da zona central.",
+    "only_listed": "O transporte busca somente nos hotéis desta lista. Se você não estiver hospedado em nenhum deles, vá até o mais próximo e use-o como ponto de encontro.",
+    "change": "Alterar",
+    "placeholder": "Nome do hotel ou bairro...",
+    "not_found": "Não encontramos esse hotel. Escolha o mais próximo como ponto de encontro.",
+    "results_one": "{{count}} resultado",
+    "results_other": "{{count}} resultados",
+    "room": "Número do quarto",
+    "room_placeholder": "Ex.: 305, Suíte 12...",
+    "room_help": "Usamos para que o motorista avise quando estiver chegando."
   }
 }

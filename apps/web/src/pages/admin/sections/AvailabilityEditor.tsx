@@ -1,3 +1,4 @@
+import { hoyBuenosAires } from '../../../lib/fechas';
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminOption } from '../../../lib/adminApi';
 import { LoadingBlock } from '../../../components/Spinner';
@@ -15,7 +16,7 @@ interface Props {
   onClose: () => void;
 }
 
-const today = new Date().toISOString().slice(0, 10);
+const today = hoyBuenosAires();
 
 export default function AvailabilityEditor({ option, onClose }: Props) {
   const [entries, setEntries] = useState<AvailabilityEntry[] | null>(null);

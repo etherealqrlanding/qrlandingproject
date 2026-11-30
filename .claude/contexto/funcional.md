@@ -39,7 +39,9 @@ configuración sensible).
   pendientes y los **cupos en espera** (reservas temporales).
 - **Precios:** en USD. Menores con su precio (si el tier no tiene precio de menor, no se pueden sumar
   menores). Infantes no pagan entrada ni ocupan cupo, pero sí pagan traslado si el grupo lo lleva con
-  costo. Traslado: todo o nada para el grupo; Palermo puede tener su propio precio.
+  costo. Traslado: todo o nada para el grupo; Palermo puede tener su propio precio. Si se lleva
+  traslado (también el incluido en el precio) **hay que elegir el hotel** para poder reservar; quien
+  no lo necesita lo indica. Vale igual en la web, el portal y la carga del admin.
 - **Tarjeta (Mercado Pago):** se cobra en ARS al dólar del día con el markup del admin. Al ir a pagar
   se crea un **cupo en espera de 30 minutos** (el link vence junto con él). No se aceptan Rapipago,
   Pago Fácil ni cajero. La orden recién se crea cuando el pago se confirma.
@@ -122,7 +124,19 @@ configuración sensible).
 ## 5. Modificar una reserva (sumar o quitar pasajeros, traslado, fecha)
 
 - **Ventanas:** modificar y cancelar requieren cierta anticipación al servicio (Settings → "Ventanas
-  horarias": "Anticipación mínima para modificar / para cancelar"). Pasada la ventana, no deja.
+  horarias": "Anticipación mínima para modificar / para cancelar"). Pasada la ventana, no deja:
+  ni reducir ni ampliar, al admin tampoco.
+- **Shows que ya pasaron:** terminado el día del show, el recomendador ya no puede modificar,
+  cancelar, reprogramar ni cambiar el hotel (sí confirmar un cobro). Cualquier corrección la hace el
+  admin.
+- **Reserva en efectivo sin cobrar:** al reducirla no hay devolución; solo baja el monto a cobrar, y
+  el email al cliente lo dice así.
+- **Cambios sin plata:** se puede quitar un infante o dar de baja un traslado incluido; se guarda sin
+  reintegro.
+- **Cambiar el hotel** de un traslado no cambia el importe. Si el hotel nuevo es de otra zona (otra
+  tarifa), el recomendador no puede hacerlo y se lo pide al admin; al admin se le muestra la
+  diferencia y confirma con "Cambiar igual". Para cobrarla o devolverla, quita el traslado y lo
+  vuelve a sumar con el hotel nuevo.
 - **Quitar pasajeros o traslado:**
   - tarjeta: el admin reduce y el sistema **reintegra la diferencia** por Mercado Pago;
   - efectivo: lo hace el admin o el recomendador, y el recomendador le devuelve la diferencia en mano;

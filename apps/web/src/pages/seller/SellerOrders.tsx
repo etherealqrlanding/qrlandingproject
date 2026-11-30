@@ -1,3 +1,4 @@
+import { hoyBuenosAires } from '../../lib/fechas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { sellerApi, SellerApiError, SELLER_NOTIFICATION_EVENT, type SellerOrder, type SellerPendingAddon, type SellerMember } from '../../lib/sellerApi';
@@ -18,6 +19,13 @@ function isWindowBlocked(hours: number | null, serviceDate: string): boolean {
   const hoursUntilService = (serviceMidnightUtcMs - Date.now()) / (60 * 60 * 1000);
   return hoursUntilService < hours;
 }
+
+// Mismo criterio que el servidor (orderChangeLogic.ts): terminado el día del show en Buenos
+// Aires, la reserva solo la corrige el administrador.
+function showPassed(serviceDate: string): boolean {
+  return serviceDate.slice(0, 10) < hoyBuenosAires();
+}
+const SHOW_PASSED_MSG = 'El show ya pasó: cualquier corrección la hace el administrador.';
 
 function windowBlockMsg(hours: number | null): string {
   return `Se requieren al menos ${hours} hs de anticipación al servicio.`;
@@ -563,6 +571,7 @@ export default function SellerOrders() {
         order={{
           public_id: modifyOrder.public_id,
           payment_method: modifyOrder.payment_method === 'cash' ? 'cash' : 'mercadopago',
+          status: modifyOrder.status,
           customer_name: modifyOrder.customer_name,
           customer_phone: modifyOrder.customer_phone,
           total_usd: modifyOrder.total_usd,
@@ -1056,10 +1065,11 @@ export default function SellerOrders() {
                         </p>
                       )}
                       {o.payment_method === 'cash' && !o.net_settled_at && (o.status === 'pending' || o.status === 'paid') && (() => {
-                        const modBlocked = isWindowBlocked(modifyWindow, o.service_date);
+                        const passed = showPassed(o.service_date);
+                        const modBlocked = passed || isWindowBlocked(modifyWindow, o.service_date);
                         return (
                           <div className="mt-3 pt-3 border-t border-gold/10 space-y-2">
-                            {modBlocked && <p className="text-[10px] text-amber-400">{windowBlockMsg(modifyWindow)}</p>}
+                            {modBlocked && <p className="text-[10px] text-amber-400">{passed ? SHOW_PASSED_MSG : windowBlockMsg(modifyWindow)}</p>}
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); setModifyOrder(o); }}
@@ -1072,10 +1082,11 @@ export default function SellerOrders() {
                         );
                       })()}
                       {o.payment_method === 'cash' && !o.net_settled_at && (o.status === 'pending' || o.status === 'paid') && (() => {
-                        const cancelBlocked = isWindowBlocked(cancelWindow, o.service_date);
+                        const passed = showPassed(o.service_date);
+                        const cancelBlocked = passed || isWindowBlocked(cancelWindow, o.service_date);
                         return (
                           <div className="mt-2">
-                            {cancelBlocked && <p className="text-[10px] text-amber-400 mb-1">{windowBlockMsg(cancelWindow)}</p>}
+                            {cancelBlocked && <p className="text-[10px] text-amber-400 mb-1">{passed ? SHOW_PASSED_MSG : windowBlockMsg(cancelWindow)}</p>}
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); handleCancelOrder(o); }}
@@ -1326,10 +1337,11 @@ export default function SellerOrders() {
                               </p>
                             )}
                             {o.payment_method === 'cash' && !o.net_settled_at && (o.status === 'pending' || o.status === 'paid') && (() => {
-                              const modBlocked = isWindowBlocked(modifyWindow, o.service_date);
+                              const passed = showPassed(o.service_date);
+                        const modBlocked = passed || isWindowBlocked(modifyWindow, o.service_date);
                               return (
                                 <div className="mt-4 pt-4 border-t border-gold/10">
-                                  {modBlocked && <p className="text-xs text-amber-400 mb-2">{windowBlockMsg(modifyWindow)}</p>}
+                                  {modBlocked && <p className="text-xs text-amber-400 mb-2">{passed ? SHOW_PASSED_MSG : windowBlockMsg(modifyWindow)}</p>}
                                   <button
                                     type="button"
                                     onClick={(e) => { e.stopPropagation(); setModifyOrder(o); }}
@@ -1345,10 +1357,11 @@ export default function SellerOrders() {
                               );
                             })()}
                             {o.payment_method === 'cash' && !o.net_settled_at && (o.status === 'pending' || o.status === 'paid') && (() => {
-                              const cancelBlocked = isWindowBlocked(cancelWindow, o.service_date);
+                              const passed = showPassed(o.service_date);
+                        const cancelBlocked = passed || isWindowBlocked(cancelWindow, o.service_date);
                               return (
                                 <div className="mt-3 pt-3 border-t border-gold/10">
-                                  {cancelBlocked && <p className="text-xs text-amber-400 mb-2">{windowBlockMsg(cancelWindow)}</p>}
+                                  {cancelBlocked && <p className="text-xs text-amber-400 mb-2">{passed ? SHOW_PASSED_MSG : windowBlockMsg(cancelWindow)}</p>}
                                   <button
                                     type="button"
                                     onClick={(e) => { e.stopPropagation(); handleCancelOrder(o); }}

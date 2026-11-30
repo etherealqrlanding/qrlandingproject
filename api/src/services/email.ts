@@ -1187,7 +1187,13 @@ export async function sendOrderModifiedNotifications(
   const orderData = toOrderData(data);
   const arsStr = refundedArs.toLocaleString('es-AR');
   const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
-  const refundLine = viaCash
+  // Sin cobrar, o un cambio que no mueve el importe: no se habla de devolución.
+  const nothingToReturn = refundedArs <= 0;
+  const refundLine = nothingToReturn
+    ? (viaCash && data.cash_collected_at == null
+        ? `<p>Como todavía no habías pagado, no hay nada que devolver: abonás el nuevo total.</p>`
+        : `<p>Este cambio no modifica el importe, así que no hay nada que devolver.</p>`)
+    : viaCash
     ? `<p>Acercate a <strong style="color:#e0c787">${sellerLabel}</strong> para que te devuelva <strong style="color:#c8a85a">ARS ${arsStr}</strong> en efectivo.</p>`
     : `<p><strong style="color:#c8a85a">Te reintegramos ARS ${arsStr}</strong> al mismo medio de pago. El reintegro puede tardar entre 2 y 5 días hábiles en aparecer.</p>`;
   const dateChangeLine = dateChange
@@ -1213,7 +1219,7 @@ export async function sendOrderModifiedNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
-  await send(data.customer_email, `Reserva actualizada — reintegro ARS ${arsStr}`, customerHtml, 'CLIENTE');
+  await send(data.customer_email, nothingToReturn ? 'Reserva actualizada' : `Reserva actualizada — reintegro ARS ${arsStr}`, customerHtml, 'CLIENTE');
 
   // 2) Admin
   if (adminEmail()) {
@@ -1227,13 +1233,13 @@ export async function sendOrderModifiedNotifications(
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${orderData.adults} ad · ${orderData.children} men${orderData.infants != null && orderData.infants > 0 ? ` · ${orderData.infants} inf` : ''}${orderData.transfer_qty != null && orderData.transfer_qty > 0 ? ` · traslado ${orderData.transfer_qty}/${orderData.adults + orderData.children}` : ''}</strong></div>
     ${dateChange ? `<div style="${baseStyles.row}"><span>Fecha reprogramada</span><strong>${dateChange.prevDate} → ${dateChange.newDate}</strong></div>` : ''}
-    <div style="${baseStyles.row}"><span>Reintegrado</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
+    <div style="${baseStyles.row}"><span>Reintegrado</span><strong style="color:#c8a85a">${nothingToReturn ? 'Nada' : `ARS ${arsStr}`}</strong></div>
     <div style="${baseStyles.row}"><span>Nuevo total</span><strong>${fmtArs(orderData.total_ars)}</strong></div>
     <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Modificada] ${orderData.customer_name} — reintegro ARS ${arsStr}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Modificada] ${orderData.customer_name} — ${nothingToReturn ? 'sin devolución' : `reintegro ARS ${arsStr}`}`, adminHtml, 'ADMIN');
   }
 
   // 3) Vendedor (si hay atribución y email) — su comisión se ajustó al nuevo total

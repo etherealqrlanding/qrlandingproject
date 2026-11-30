@@ -23,7 +23,9 @@ src/services/         lógica de negocio, integraciones y jobs
     exchangeRateLogic    dólar con/sin markup paymentTransitionLogic  qué evento cambia una orden
     refundLogic          plan e idempotencia  orderIncrease / orderReduction  ampliar y reducir
     webhookSignature     firmas MP y Nautt    operatingDayLogic / bookingWindowLogic  fechas vendibles
-    emailRetry / emailContactsLogic           paymentMethodsLogic (solo en feature/medios-de-pago-globales)
+    emailRetry / emailContactsLogic           paymentMethodsLogic  interruptores de medios de pago
+    orderChangeLogic     show ya pasado, hotel obligatorio, devolución en efectivo al reducir
+    transferZoneLogic    zona según el hotel (hotelsList.ts = copia de la lista de la web)
   commission.ts       lee la base y aplica commissionRule    mercadopago.ts / nautt.ts / payway.ts
   email.ts            Resend o SMTP + modo test     voucherPdf.ts  PDF con pdfkit
   expire*/autoArchive*/exchangeRateSync  jobs con setInterval dentro del mismo proceso
@@ -32,8 +34,10 @@ migrations/NNN_*.sql  aplicadas en orden alfabético por src/migrate.ts y regist
 src/scripts/          imports y seeds puntuales de casas y menús, bootstrap de admin, emails de prueba
 tests/*.test.ts       node:test vía tsx (lógica pura)
 scripts/banco/        pasarelas imitadas (MP, Payway, PIX, login) y bloqueo de red del banco de pagos
+                      navegador-flujos.mts: reservas y modificaciones en navegador, todo imitado
 scripts/escenarios/   escenarios de integración contra la base LOCAL (pagos, modificaciones,
-                      cupos-liquidaciones, barridos, auth-equipo): crean y borran sus datos
+                      cupos-liquidaciones, barridos, auth-equipo, auditoria-congruencia: que web,
+                      servidor y modificaciones den lo mismo): crean y borran sus datos
 ```
 
 Raíz: `scripts/solidez.mjs` + `scripts/solidez/` (índice de solidez 0–100, registros de riesgos y

@@ -1,3 +1,4 @@
+import { hoyBuenosAires, sumarDias } from '../lib/fechas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -430,7 +431,7 @@ function OptionCard({
   // el mismo calendario del checkout, y al elegir un día habilitado (el propio calendario
   // ya deshabilita los sin cupo) se cierra solo y el trigger queda mostrando la fecha con
   // el semáforo de disponibilidad en verde/ámbar.
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const today = useMemo(() => hoyBuenosAires(), []);
   const [dateOpen, setDateOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined);
   const dateFieldRef = useRef<HTMLDivElement>(null);
@@ -940,13 +941,11 @@ function BookingSummary({
   useEffect(() => {
     if (!option) { setUrgentDay(null); return; }
     let cancelled = false;
-    const today = new Date();
-    const horizon = new Date();
-    horizon.setDate(horizon.getDate() + 14);
+    const today = hoyBuenosAires();
     api.availability.forOption(
       option.id,
-      today.toISOString().slice(0, 10),
-      horizon.toISOString().slice(0, 10),
+      today,
+      sumarDias(today, 14),
     )
       .then((days) => {
         if (cancelled) return;

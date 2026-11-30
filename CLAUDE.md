@@ -53,6 +53,7 @@ Node **22** (`.node-version`); con nvm: `nvm use 22`. Postgres local: `npm run d
 | Dev | `npm run dev:api` (4000) · `npm run dev:web` (5173) |
 | Banco de pruebas de pagos (API real, pasarelas imitadas, red bloqueada; no mueve plata) | `npm run banco` |
 | Banco con navegador (Chrome visible + Payway de PRUEBA; capturas). Una vez: `npm install` en `e2e/` y claves de prueba en `~/.tangoqr-pruebas.env` | `npm run banco:navegador` |
+| Reservas y modificaciones en navegador sin ventana (todo imitado, ninguna clave, sin internet; capturas) | `npm run banco:flujos` |
 | Escenarios contra la base local | desde `api/`: `npx tsx scripts/escenarios/<nombre>.mts` |
 | Índice de solidez (todo lo anterior + audit) | `npm run solidez` (ver `/solidez`) |
 | Asistente IA: crear/actualizar el agente (tras cambiar `negocio.md` o sus herramientas) | `npm --workspace api run asistente:setup` |

@@ -722,12 +722,14 @@ export default function OrderDetail() {
           order={{
             public_id: order.public_id,
             payment_method: order.payment_method,
+            status: order.status,
             customer_name: order.customer_name,
             customer_phone: order.customer_phone,
             total_usd: order.total_usd,
             total_ars: order.total_ars,
           }}
           item={order.items[0]}
+          isAdmin
           handlers={{
             reduceMp: (body) => adminApi.orders.modifyMp(order.public_id, body),
             reduceCash: (body) => adminApi.orders.reduceCash(order.public_id, body),

@@ -195,6 +195,7 @@
     "nationality": "Nacionalidad",
     "nationality_required": "Seleccioná tu nacionalidad.",
     "terms_prefix": "Acepto los",
+    "transfer_hotel_required": "Elegí el hotel donde te pasamos a buscar, o indicá que no necesitás traslado.",
     "terms_required": "Tenés que aceptar los Términos y Condiciones para continuar.",
     "service_date": "Fecha del servicio",
     "adults": "Adultos",
@@ -400,5 +401,31 @@
         "step3": "Pagá online de forma 100% segura"
       }
     }
+  },
+  "transfer_ui": {
+    "included_on": "✓ Tu traslado está incluido",
+    "included_off": "🚐 Traslado incluido disponible",
+    "ask": "🚐 ¿Querés agregar traslado?",
+    "included_note": "Ya está incluido en el precio, sin costo adicional. Ida y vuelta desde tu hotel en el centro, Recoleta, Puerto Madero, San Telmo, Palermo o Retiro. Si no lo necesitás, podés no usarlo.",
+    "route": "Ida y vuelta desde tu hotel en el centro, Recoleta, Puerto Madero, San Telmo, Palermo o Retiro",
+    "priced_one": "Se cotiza para el único pasajero de la reserva.",
+    "priced_other": "Se cotiza para los {{count}} pasajeros de la reserva (incluye infantes).",
+    "using_included": "✓ Vas a usar el traslado incluido",
+    "added": "✓ Traslado agregado para todo el grupo",
+    "none": "Sin traslado",
+    "yes": "Sí",
+    "no": "No",
+    "search_label": "Buscá tu hotel para que coordinemos el pickup:",
+    "palermo_before": "Tu hotel está en",
+    "palermo_after": "se aplica la tarifa de traslado de esa zona{{price}}, distinta de la de zona céntrica.",
+    "only_listed": "El traslado pasa a buscar únicamente por los hoteles de este listado. Si no estás hospedado en ninguno de ellos, acercate al más cercano y usalo como punto de encuentro.",
+    "change": "Cambiar",
+    "placeholder": "Nombre del hotel o barrio...",
+    "not_found": "No encontramos ese hotel. Elegí el más cercano como punto de encuentro.",
+    "results_one": "{{count}} resultado",
+    "results_other": "{{count}} resultados",
+    "room": "Número de habitación",
+    "room_placeholder": "Ej: 305, Suite 12...",
+    "room_help": "Lo usamos para que el transporte te avise cuando esté llegando."
   }
 }

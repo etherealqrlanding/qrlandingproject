@@ -1,0 +1,470 @@
+// Recorrido en NAVEGADOR de reservas y modificaciones (traslado, hotel, menores, infantes, fechas):
+// como turista, recomendador y admin. TODO es imitado: no usa NINGUNA credencial real ni de prueba,
+// la base es la local, la API no puede salir a internet y el navegador tampoco. No cobra nada.
+//
+// Desde api/: `npx tsx scripts/banco/navegador-flujos.mts` (capturas en BANCO_CAPTURAS o en /tmp).
+import { readFileSync, existsSync, mkdirSync, rmSync, readdirSync, unlinkSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { homedir, tmpdir } from 'node:os';
+import { join, resolve, extname } from 'node:path';
+import { instalarPasarelas, mp, usuarios, bloqueados, SUPABASE_URL, NAUTT_URL } from './pasarelas.ts';
+
+const RAIZ = resolve(import.meta.dirname, '..', '..', '..');
+const SITIO = 'https://tangoqr.example.com'; // dirección ficticia: solo este navegador la conoce
+const PUERTO = 4996;
+const LOGIN = SUPABASE_URL.replace('http:', 'https:');
+const CAPTURAS = process.env.BANCO_CAPTURAS ?? join(tmpdir(), 'tangoqr-flujos');
+
+Object.assign(process.env, {
+  NODE_ENV: 'test', PORT: String(PUERTO), WEB_ORIGIN: SITIO, API_PUBLIC_URL: SITIO, WEBHOOK_PUBLIC_URL: SITIO,
+  MP_ACCESS_TOKEN: 'TEST-banco-de-pruebas', MP_WEBHOOK_SECRET: 'secreto-del-banco-de-pruebas',
+  NAUTT_API_KEY: 'ntt_banco_de_pruebas', NAUTT_BASE_URL: NAUTT_URL, NAUTT_WEBHOOK_TOKEN: 'token-del-banco',
+  PAYWAY_MODE: 'off', PAYWAY_PUBLIC_KEY: 'publica-falsa-000', PAYWAY_PRIVATE_KEY: 'privada-falsa-000', PAYWAY_SITE_ID: '11111111',
+  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: 'clave-de-servicio-del-banco-de-pruebas',
+  RESEND_API_KEY: 're_banco_de_pruebas', TEST_EMAIL_OVERRIDE: 'banco@ejemplo.com', TEST_EMAIL_DRY_RUN: 'true',
+  ADMIN_NOTIFICATION_EMAIL: 'admin-banco@ejemplo.com',
+});
+instalarPasarelas(); // sin excepciones: ninguna salida a internet
+
+const { config } = await import('../../src/config.ts');
+if (!/localhost|127\.0\.0\.1/.test(config.DATABASE_URL)) throw new Error('solo local');
+if (!config.MP_ACCESS_TOKEN.startsWith('TEST-') || config.PAYWAY_MODE !== 'off') throw new Error('credenciales reales: no corre');
+
+const decir = console.log.bind(console);
+const registro: string[] = [];
+for (const k of ['log', 'info', 'warn', 'error'] as const) console[k] = (...a: unknown[]) => { registro.push(a.map(String).join(' ')); };
+
+rmSync(CAPTURAS, { recursive: true, force: true });
+mkdirSync(CAPTURAS, { recursive: true });
+const dist = join(tmpdir(), 'tangoqr-web-flujos');
+decir('Compilando la web…');
+execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error'], {
+  cwd: join(RAIZ, 'apps', 'web'), stdio: 'pipe',
+  env: { PATH: process.env.PATH!, HOME: homedir(), VITE_API_URL: SITIO, VITE_SUPABASE_URL: LOGIN, VITE_SUPABASE_ANON_KEY: 'clave-publica-del-banco' },
+});
+
+const express = (await import('express')).default as any;
+const iniciar = express.application.init;
+express.application.init = function (this: any) { iniciar.call(this); this.set('trust proxy', 1); };
+const { pool } = await import('../../src/db.ts');
+const dirEmails = join(process.cwd(), 'tmp-test-emails');
+const emailsPrevios = new Set(existsSync(dirEmails) ? readdirSync(dirEmails) : []);
+await import('../../src/index.ts');
+const settings = await import('../../src/services/settings.ts');
+const { HOTELS } = await import('../../src/services/hotelsList.ts');
+const { chromium } = createRequire(join(RAIZ, 'e2e', 'package.json'))('playwright-core');
+const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
+await dormir(1200);
+
+const PALERMO = HOTELS.find(([, z]) => z === 'palermo')![0].split(' – ')[0];
+const CENTRO_LABEL = HOTELS.find(([, z]) => z === 'centro')![0];
+const CENTRO = CENTRO_LABEL.split(' – ')[0];
+
+// ─── Datos de prueba ─────────────────────────────────────
+const CODIGO = 'FLUJOSNAV';
+const idAdmin = randomUUID(), idVend = randomUUID();
+const guardados = new Map((await pool.query(`SELECT key, value FROM settings WHERE key IN ('payment_methods','same_day_booking_cutoff')`)).rows.map((r) => [r.key, r.value]));
+const horizonte = await settings.getBookingHorizonMonths();
+const ventana = await settings.getModifyWindow();
+
+async function limpiar() {
+  const ids = (await pool.query(`SELECT oi.order_id AS id FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE p.slug LIKE 'flujos-%'`)).rows.map((r) => r.id);
+  await dormir(600);
+  for (const t of ['payment_events', 'order_addons', 'order_attributions', 'order_items', 'seller_notifications']) {
+    await pool.query(`DELETE FROM ${t} WHERE order_id = ANY($1)`, [ids]).catch(() => {});
+  }
+  await pool.query(`DELETE FROM orders WHERE id = ANY($1)`, [ids]);
+  await pool.query(`DELETE FROM checkout_holds WHERE option_id IN (SELECT o.id FROM product_options o JOIN products p ON p.id=o.product_id WHERE p.slug LIKE 'flujos-%')`).catch(() => {});
+  await pool.query(`DELETE FROM product_options WHERE product_id IN (SELECT id FROM products WHERE slug LIKE 'flujos-%')`);
+  await pool.query(`DELETE FROM products WHERE slug LIKE 'flujos-%'`);
+  await pool.query(`DELETE FROM seller_notifications WHERE seller_id IN (SELECT id FROM sellers WHERE code = $1)`, [CODIGO]).catch(() => {});
+  await pool.query(`DELETE FROM sellers WHERE code = $1`, [CODIGO]);
+  await pool.query(`DELETE FROM admin_users WHERE email = 'admin-flujos@ejemplo.com'`);
+}
+await limpiar();
+await settings.setBookingHorizonMonths(6);
+await settings.setModifyWindow(null);
+await pool.query(`DELETE FROM settings WHERE key = 'same_day_booking_cutoff'`);
+await pool.query(`INSERT INTO settings (key, value) VALUES ('payment_methods', '{"mercadopago":true,"payway":false,"pix":true}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+await pool.query(`INSERT INTO auth.users (id) VALUES ($1)`, [idVend]);
+await pool.query(`INSERT INTO admin_users (id, email, role, is_active) VALUES ($1,'admin-flujos@ejemplo.com','super_admin',TRUE)`, [idAdmin]);
+await pool.query(`INSERT INTO sellers (code, name, contact_email, is_active, is_permanent, card_enabled, supabase_user_id)
+  VALUES ($1,'Vendedor de prueba','vendedor-flujos@ejemplo.com',TRUE,TRUE,TRUE,$2)`, [CODIGO, idVend]);
+
+async function casa(slug: string, modo: 'optional' | 'included') {
+  const p = (await pool.query(
+    `INSERT INTO products (slug, category_id, name, venue_name, is_active, available_days)
+     VALUES ($1, (SELECT id FROM categories ORDER BY id LIMIT 1), $2, $2, TRUE, '{1,2,3,4,5,6,7}') RETURNING id`,
+    [slug, `Casa de prueba ${modo === 'optional' ? 'opcional' : 'incluido'}`])).rows[0];
+  const o = (await pool.query(
+    `INSERT INTO product_options (product_id, code, name_es, name_en, price_adult_usd, price_child_usd, transfer_mode, transfer_price_usd, transfer_price_usd_palermo,
+       net_price_currency, net_price_adult_usd, net_price_child_usd, net_transfer_price_usd, net_transfer_price_usd_palermo, available_days, default_capacity_per_day, is_active)
+     VALUES ($1,'UNICO','Cena de prueba','Test dinner',100,50,$2,$3,$4,'USD',60,30,8,12,'{1,2,3,4,5,6,7}',200,TRUE) RETURNING id`,
+    [p.id, modo, modo === 'optional' ? 10 : 0, modo === 'optional' ? 15 : null])).rows[0];
+  return o.id as number;
+}
+const opcional = await casa('flujos-opcional', 'optional');
+await casa('flujos-incluido', 'included');
+
+// ─── Navegador (sin ventana y sin salida a internet) ─────
+const TIPOS: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2' };
+const sesion = (id: string, email: string) => {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const b = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const token = `${b({ alg: 'HS256', typ: 'JWT' })}.${b({ sub: id, email, exp, role: 'authenticated', aud: 'authenticated' })}.banco`;
+  usuarios.set(token, { id, email });
+  return { access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'banco', user: { id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } };
+};
+async function enrutar(route: any) {
+  const req = route.request();
+  const url = new URL(req.url());
+  if (url.origin === SITIO) {
+    if (url.pathname.startsWith('/api/')) {
+      if (url.pathname.includes('stream')) return route.fulfill({ status: 204 });
+      const headers = { ...req.headers() };
+      for (const h of ['host', 'content-length', 'accept-encoding']) delete headers[h];
+      const r = await fetch(`http://localhost:${PUERTO}${url.pathname}${url.search}`, { method: req.method(), headers, body: req.postDataBuffer() ?? undefined, redirect: 'manual' });
+      const h: Record<string, string> = {};
+      r.headers.forEach((v, k) => { if (!['content-encoding', 'transfer-encoding', 'content-length'].includes(k)) h[k] = v; });
+      return route.fulfill({ status: r.status, headers: h, body: Buffer.from(await r.arrayBuffer()) });
+    }
+    const archivo = join(dist, url.pathname);
+    const sirve = extname(url.pathname) && existsSync(archivo) ? archivo : join(dist, 'index.html');
+    return route.fulfill({ status: 200, contentType: TIPOS[extname(sirve)] ?? 'text/html; charset=utf-8', body: readFileSync(sirve) });
+  }
+  if (url.origin === new URL(LOGIN).origin) {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const quien = (email: string) => (email?.startsWith('admin') ? sesion(idAdmin, 'admin-flujos@ejemplo.com') : sesion(idVend, 'vendedor-flujos@ejemplo.com'));
+    if (url.pathname.endsWith('/token')) return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(quien(req.postDataJSON()?.email)) });
+    const u = usuarios.get((req.headers().authorization ?? '').replace(/^Bearer /, ''));
+    return route.fulfill({ status: u ? 200 : 204, headers: cors, contentType: 'application/json', body: u ? JSON.stringify({ ...u, aud: 'authenticated' }) : '' });
+  }
+  if (url.hostname === 'mp.banco.invalid') {
+    const pref = mp.preferencias.find((p) => url.pathname.includes(p.id));
+    if (url.searchParams.get('resultado') && pref) {
+      mp.pagar(pref.ref, 'approved');
+      return route.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.href=${JSON.stringify(`${SITIO}/checkout/success?order=${pref.ref}`)}</script>` });
+    }
+    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: `<body style="font-family:sans-serif;text-align:center;padding:60px"><h2>PAGO IMITADO (no mueve dinero)</h2><p>ARS ${pref?.monto}</p><a href="?resultado=aprobar">Aprobar pago</a></body>` });
+  }
+  return route.abort(); // todo lo demás queda cortado
+}
+
+const navegador = await chromium.launch({ channel: 'chrome', headless: true });
+let ok = 0, mal = 0, foto = 0;
+const hallazgos: string[] = [];
+const erroresPagina: string[] = [];
+const check = (n: string, pasa: boolean, d = '') => { if (pasa) ok++; else { mal++; hallazgos.push(`${n} ${d}`); } decir(`${pasa ? '✓' : '✗'} ${n}${!pasa && d ? `  → ${d}` : ''}`); };
+const captura = (page: any, nombre: string) => page.screenshot({ path: join(CAPTURAS, `${String(++foto).padStart(2, '0')}-${nombre}.png`), animations: 'disabled' }).catch(() => {});
+const texto = async (page: any) => (await page.innerText('body')).replace(/\s+/g, ' ');
+
+async function escenario(nombre: string, fn: (page: any) => Promise<void>, opts: { celular?: boolean; hora?: Date } = {}) {
+  decir(`\n── ${nombre}`);
+  const ctx = await navegador.newContext({ viewport: opts.celular ? { width: 390, height: 844 } : { width: 1280, height: 900 }, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
+  await ctx.route('**/*', enrutar);
+  const page = await ctx.newPage();
+  if (opts.hora) await page.clock.setFixedTime(opts.hora);
+  page.setDefaultTimeout(15_000);
+  page.on('pageerror', (e: Error) => erroresPagina.push(e.message));
+  try { await fn(page); }
+  catch (e) {
+    await captura(page, 'ERROR');
+    check(`${nombre}: se pudo recorrer`, false, (e as Error).message.split('\n').slice(0, 4).join(' ').slice(0, 300));
+  } finally { await ctx.close(); }
+}
+
+const diaBA = (mas: number) => new Date(Date.now() - 3 * 3600_000 + mas * 86_400_000).toISOString().slice(0, 10);
+const ordenPorCliente = async (nombre: string) => (await pool.query(
+  `SELECT o.public_id, o.status::text AS status, o.total_usd::float AS total, o.refunded_amount_usd::float AS devuelto,
+          oi.adults, oi.children, oi.infants, oi.transfer_qty AS qty, oi.transfer_hotel AS hotel, to_char(oi.service_date,'YYYY-MM-DD') AS fecha
+     FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.customer_name = $1 ORDER BY o.id DESC LIMIT 1`, [nombre])).rows[0];
+
+async function abrirCompra(page: any, slug: string) {
+  await page.goto(`${SITIO}/shows/${slug}?ref=${CODIGO}`);
+  await page.waitForLoadState('networkidle');
+  // Cartel de bienvenida del recomendador: aparece con un instante de demora.
+  const explorar = page.getByRole('button', { name: /Explorar experiencias/ });
+  await explorar.waitFor({ state: 'visible', timeout: 4000 }).then(() => explorar.click()).catch(() => {});
+  await page.getByRole('button', { name: 'Pagar con Tarjeta' }).first().click();
+  return page.locator('form').filter({ has: page.locator('#checkout-terms') });
+}
+async function completarDatos(page: any, form: any, nombre: string) {
+  await form.locator('input[type=text]').first().fill(nombre);
+  await form.locator('input[type=tel]').fill('5491133334444');
+  const mails = form.locator('input[type=email]');
+  for (let i = 0; i < await mails.count(); i++) await mails.nth(i).fill('cliente-flujos@ejemplo.com');
+  await form.locator('button[aria-haspopup="listbox"]').last().click();
+  await page.getByRole('option', { name: 'Brasil' }).click();
+  await form.locator('label:has(#checkout-terms)').click();
+}
+async function elegirHotel(page: any, ambito: any, nombre: string, ayuda = 'Nombre del hotel o barrio...') {
+  const buscador = ambito.getByPlaceholder(ayuda);
+  await buscador.click();
+  await buscador.fill(nombre);
+  await page.locator('button', { hasText: nombre }).last().dispatchEvent('mousedown');
+}
+const mas = (ambito: any, etiqueta: string) => ambito.locator(`span:text-matches("^${etiqueta}") + div button[aria-label="más"], span:text-matches("^${etiqueta}") + div button[aria-label="increment"]`).first();
+const menos = (ambito: any, etiqueta: string) => ambito.locator(`span:text-matches("^${etiqueta}") + div button[aria-label="menos"], span:text-matches("^${etiqueta}") + div button[aria-label="decrement"]`).first();
+
+async function entrar(page: any, quien: 'admin' | 'seller') {
+  await page.goto(`${SITIO}/${quien}/login`);
+  await page.fill('input[type=email]', quien === 'admin' ? 'admin-flujos@ejemplo.com' : 'vendedor-flujos@ejemplo.com');
+  await page.fill('input[type=password]', 'cualquiera-en-la-prueba');
+  await page.locator('form button[type=submit]').click();
+  await page.waitForURL((u: URL) => !u.pathname.endsWith('/login'));
+}
+
+/** Crea una reserva en efectivo por la API del portal (para tener qué modificar). */
+async function reservaPortal(nombre: string, extra: object = {}) {
+  const s = sesion(idVend, 'vendedor-flujos@ejemplo.com');
+  const r = await fetch(`http://localhost:${PUERTO}/api/seller/me/checkout`, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${s.access_token}`, 'x-forwarded-for': `10.5.0.${++foto % 250}` },
+    body: JSON.stringify({
+      option_id: opcional, service_date: diaBA(20), adults: 2, children: 0, infants: 1, payment_method: 'cash',
+      customer: { name: nombre, email: 'cliente-flujos@ejemplo.com', nationality: 'Brasil' },
+      transfer_qty: 2, transfer_hotel: CENTRO_LABEL, ...extra,
+    }),
+  });
+  if (!r.ok) throw new Error(`alta ${r.status} ${await r.text()}`);
+  return (await ordenPorCliente(nombre))!.public_id as string;
+}
+
+try {
+  await escenario('Turista (celular): traslado opcional, hotel obligatorio, menor e infante, Palermo', async (page) => {
+    const form = await abrirCompra(page, 'flujos-opcional');
+    await completarDatos(page, form, 'Turista Palermo');
+    await mas(form, 'Adultos').click(); // la página arranca con 1 adulto
+    await mas(form, 'Menores').click();
+    await mas(form, 'Infantes').click();
+    await form.getByRole('button', { name: 'Sí', exact: true }).click();
+    await form.locator('button[type=submit]').click();
+    await page.waitForTimeout(800);
+    check('sin hotel no deja pagar y lo explica', /Elegí el hotel donde te pasamos a buscar/.test(await texto(page)) && !page.url().includes('mp.banco'));
+    await captura(page, 'turista-sin-hotel');
+    await elegirHotel(page, form, PALERMO);
+    await page.waitForTimeout(500);
+    // 2 adultos (200) + 1 menor (50) + traslado Palermo para 3 y el infante (4 × 15 = 60)
+    check('con hotel de Palermo la pantalla muestra USD 310', /USD 310(?!\d)/.test(await form.innerText()), (await form.innerText()).match(/Total[^≈]{0,40}/)?.[0]);
+    check('al elegir el hotel, el aviso desaparece', !/Elegí el hotel donde te pasamos a buscar/.test(await form.innerText()));
+    await captura(page, 'turista-total');
+    await form.locator('button[type=submit]').click();
+    await page.waitForURL(/mp\.banco\.invalid/);
+    await page.getByText('Aprobar pago').click();
+    await page.waitForURL(/checkout\/success/);
+    await page.waitForTimeout(2500);
+    await captura(page, 'turista-exito');
+    const o = await ordenPorCliente('Turista Palermo');
+    check('queda guardado lo mismo que vio: USD 310, 2+1+1, traslado 3, hotel de Palermo', o?.total === 310 && o.adults === 2 && o.children === 1 && o.infants === 1 && o.qty === 3 && o.hotel.startsWith(PALERMO), JSON.stringify(o));
+  }, { celular: true });
+
+  await escenario('Turista: traslado incluido, puede decir que no lo necesita', async (page) => {
+    const form = await abrirCompra(page, 'flujos-incluido');
+    await completarDatos(page, form, 'Turista Incluido');
+    await form.locator('button[type=submit]').click();
+    await page.waitForTimeout(800);
+    check('con traslado incluido también pide el hotel', /Elegí el hotel/.test(await texto(page)) && !page.url().includes('mp.banco'));
+    await form.getByRole('button', { name: 'No', exact: true }).click();
+    await form.locator('button[type=submit]').click();
+    await page.waitForURL(/mp\.banco\.invalid/);
+    await page.getByText('Aprobar pago').click();
+    await page.waitForURL(/checkout\/success/);
+    await page.waitForTimeout(2000);
+    const o = await ordenPorCliente('Turista Incluido');
+    check('indicando "No" reserva sin traslado', o?.qty === 0 && o.adults === 1 && o.total === 100, JSON.stringify(o));
+  });
+
+  const noche = new Date(`${diaBA(0)}T22:30:00-03:00`);
+  await escenario('A las 22:30 la web sigue tomando hoy como hoy', async (page) => {
+    const form = await abrirCompra(page, 'flujos-opcional');
+    await completarDatos(page, form, 'Turista Nocturno');
+    const dia = Number(diaBA(0).slice(8));
+    await captura(page, 'noche-formulario');
+    await form.locator('button[type=submit]').click();
+    await page.waitForURL(/mp\.banco\.invalid/);
+    await page.getByText('Aprobar pago').click();
+    await page.waitForURL(/checkout\/success/);
+    await page.waitForTimeout(1500);
+    const o = await ordenPorCliente('Turista Nocturno');
+    check(`la fecha propuesta es hoy (día ${dia}), no mañana`, o?.fecha === diaBA(0), JSON.stringify(o));
+  }, { hora: noche });
+
+  const pasada = await reservaPortal('Cliente Ayer');
+  await pool.query(`UPDATE order_items SET service_date = $2 WHERE order_id = (SELECT id FROM orders WHERE public_id = $1)`, [pasada, diaBA(-1)]);
+  await reservaPortal('Cliente Sin Cobrar', { adults: 3, transfer_qty: 3 });
+
+  await escenario('Recomendador: show pasado bloqueado, reducir sin cobrar, infante y cambio de zona', async (page) => {
+    await entrar(page, 'seller');
+    await page.goto(`${SITIO}/seller/ventas`);
+    await page.waitForLoadState('networkidle');
+    await page.locator('tr', { hasText: 'Cliente Ayer' }).first().click();
+    await page.waitForTimeout(800);
+    const modificar = page.getByRole('button', { name: /Modificar pasajeros/ }).filter({ visible: true }).first();
+    const cancelar = page.getByRole('button', { name: /Cancelar reserva/ }).filter({ visible: true }).first();
+    check('en un show pasado, "Modificar" y "Cancelar" están deshabilitados', await modificar.isDisabled() && await cancelar.isDisabled());
+    check('y explica que lo corrige el administrador', /El show ya pasó/.test(await texto(page)));
+    await captura(page, 'portal-show-pasado');
+    await page.locator('tr', { hasText: 'Cliente Ayer' }).first().click();
+
+    await page.locator('tr', { hasText: 'Cliente Sin Cobrar' }).first().click();
+    await page.waitForTimeout(800);
+    const abrir = () => page.getByRole('button', { name: /Modificar pasajeros/ }).filter({ visible: true }).first().click();
+    await abrir();
+    const modal = page.locator('div.fixed').filter({ hasText: 'Infantes' }).last();
+    await menos(modal, 'Infantes').click();
+    check('quitar solo el infante habilita guardar', await page.getByRole('button', { name: 'Guardar cambios' }).isEnabled().catch(() => false));
+    await menos(modal, 'Adultos').click();
+    await page.waitForTimeout(300);
+    check('reducir sin cobrar dice que no hay nada que devolver', /Todavía no está cobrada: no hay nada que devolver/.test(await texto(page)));
+    await captura(page, 'portal-reducir-sin-cobrar');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await page.waitForTimeout(2500);
+    const o = await ordenPorCliente('Cliente Sin Cobrar');
+    check('se guarda la reducción sin anotar devolución', o.adults === 2 && o.infants === 0 && o.devuelto === 0 && o.total === 220, JSON.stringify(o));
+
+    await page.reload(); await page.waitForLoadState('networkidle');
+    await page.locator('tr', { hasText: 'Cliente Sin Cobrar' }).first().click();
+    await abrir();
+    await page.getByRole('button', { name: 'Cambiar hotel' }).click();
+    await page.getByRole('button', { name: 'Cambiar', exact: true }).click();
+    await elegirHotel(page, page, PALERMO);
+    await page.waitForTimeout(400);
+    check('al elegir un hotel de otra zona avisa la diferencia y no deja guardar', /traslado saldría USD 10 más/.test(await texto(page)) && await page.getByRole('button', { name: 'Guardar hotel' }).isDisabled());
+    await captura(page, 'portal-cambio-zona');
+  });
+
+  await escenario('Admin: quitar un infante y cambiar de zona en una reserva cobrada', async (page) => {
+    const id = await reservaPortal('Cliente Del Admin');
+    await pool.query(`UPDATE orders SET status = 'paid', paid_at = NOW(), cash_collected_at = NOW() WHERE public_id = $1`, [id]);
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/orders/${id}`);
+    await page.getByRole('button', { name: /Modificar pasajeros/ }).click();
+    await page.getByRole('button', { name: 'Cambiar hotel' }).click();
+    await page.getByRole('button', { name: 'Cambiar', exact: true }).click();
+    await elegirHotel(page, page, PALERMO);
+    await page.waitForTimeout(400);
+    check('al admin le avisa la diferencia y ofrece "Cambiar igual"', /traslado saldría USD 15 más/.test(await texto(page)) && await page.getByRole('button', { name: 'Cambiar igual' }).isEnabled());
+    await captura(page, 'admin-cambio-zona');
+    await page.getByRole('button', { name: 'Cambiar igual' }).click();
+    await page.waitForTimeout(2500);
+    let o = await ordenPorCliente('Cliente Del Admin');
+    check('cambia el hotel y no toca el importe', o.hotel.startsWith(PALERMO) && o.total === 230, JSON.stringify(o));
+
+    await page.reload(); await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: /Modificar pasajeros/ }).click();
+    const modal = page.locator('div.fixed').filter({ hasText: 'Infantes' }).last();
+    await menos(modal, 'Infantes').click();
+    await page.waitForTimeout(300);
+    await captura(page, 'admin-quitar-infante');
+    await page.getByRole('button', { name: /Guardar cambios|Reintegrar ARS/ }).click();
+    await page.waitForTimeout(2500);
+    o = await ordenPorCliente('Cliente Del Admin');
+    check('quitar el infante devuelve su traslado', o.infants === 0 && o.total === 220 && o.devuelto === 10, JSON.stringify(o));
+  });
+
+  /** Completa el formulario de carga (portal y admin comparten BookingForm) y elige efectivo. */
+  async function completarCarga(page: any, nombre: string) {
+    await page.locator('#bf-name').fill(nombre);
+    await page.locator('#bf-email').fill('cliente-flujos@ejemplo.com');
+    await page.locator('#bf-email-confirm').fill('cliente-flujos@ejemplo.com');
+    await page.locator('#bf-nationality button[aria-haspopup="listbox"], button#bf-nationality').first().click();
+    await page.getByRole('option', { name: 'Brasil' }).click();
+    await page.getByRole('button', { name: 'Sí', exact: true }).click();
+  }
+  const formulario = (page: any) => page.locator('form').filter({ has: page.locator('#bf-name') });
+
+  await escenario('Recomendador: carga una reserva nueva con traslado', async (page) => {
+    await entrar(page, 'seller');
+    await page.goto(`${SITIO}/seller/nueva-reserva`);
+    await page.getByRole('button', { name: /Casa de prueba opcional/ }).first().click();
+    await page.getByRole('button', { name: /Reservar esta opción/ }).click();
+    await completarCarga(page, 'Carga Del Portal');
+    const enviar = formulario(page).locator('button[type=submit]');
+    await enviar.click();
+    await page.waitForTimeout(800);
+    check('el portal pide el hotel antes de cargar', /Elegí el hotel de retiro/.test(await texto(page)) && !(await ordenPorCliente('Carga Del Portal')));
+    await elegirHotel(page, page, PALERMO);
+    await page.waitForTimeout(300);
+    check('al elegirlo, el aviso desaparece', !/Elegí el hotel de retiro/.test(await texto(page)));
+    await captura(page, 'portal-carga');
+    await enviar.click();
+    await page.waitForTimeout(2500);
+    const o = await ordenPorCliente('Carga Del Portal');
+    // 2 adultos (200) + traslado Palermo 2 × 15
+    check('carga la reserva con la tarifa de Palermo: USD 230', o?.total === 230 && o.qty === 2 && o.hotel.startsWith(PALERMO), JSON.stringify(o));
+  });
+
+  await escenario('Admin: carga una reserva nueva con traslado', async (page) => {
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/orders`);
+    await page.getByRole('button', { name: /Nueva reserva/ }).click();
+    await page.getByRole('button', { name: new RegExp(CODIGO) }).click();
+    await page.getByRole('button', { name: /Casa de prueba opcional/ }).first().click();
+    await page.getByRole('button', { name: /Reservar esta opción/ }).click();
+    await completarCarga(page, 'Carga Del Admin');
+    const enviar = formulario(page).locator('button[type=submit]');
+    await enviar.click();
+    await page.waitForTimeout(800);
+    check('el admin también tiene que elegir hotel', /Elegí el hotel de retiro/.test(await texto(page)));
+    await elegirHotel(page, page, CENTRO);
+    await page.waitForTimeout(300);
+    await enviar.click();
+    await page.waitForTimeout(800);
+    check('el resumen antes de confirmar muestra USD 220', /Total ?USD 220/.test(await texto(page)));
+    await captura(page, 'admin-carga-resumen');
+    await page.getByRole('button', { name: /^Confirmar/ }).click();
+    await page.waitForTimeout(2500);
+    const o = await ordenPorCliente('Carga Del Admin');
+    check('guarda lo que mostró el resumen', o?.total === 220 && o.qty === 2, JSON.stringify(o));
+  });
+
+  await escenario('Turista en portugués: PIX imitado y aviso de hotel', async (page) => {
+    await page.goto(`${SITIO}/shows/flujos-opcional?ref=${CODIGO}`);
+    await page.waitForLoadState('networkidle');
+    const cerrar = page.getByRole('button', { name: /Explorar/ });
+    await cerrar.waitFor({ state: 'visible', timeout: 4000 }).then(() => cerrar.click()).catch(() => {});
+    await page.getByRole('button', { name: 'Cambiar idioma a PT' }).first().click();
+    await page.waitForTimeout(800);
+    await page.getByRole('button', { name: /PIX/ }).first().click();
+    const form = page.locator('form').filter({ has: page.locator('#checkout-terms') });
+    await completarDatos(page, form, 'Turista Pix');
+    await form.getByRole('button', { name: 'Sim', exact: true }).click();
+    await form.locator('button[type=submit]').click();
+    await page.waitForTimeout(800);
+    check('el aviso de hotel sale en portugués', /Escolha o hotel onde vamos buscar você/.test(await texto(page)));
+    const enPt = await form.innerText();
+    check('la sección de traslado y el buscador de hotel están en portugués',
+      /Quer adicionar transporte/.test(enPt) && /Busque seu hotel/.test(enPt) && /Número do quarto/i.test(enPt)
+      && !/Buscá tu hotel|Querés agregar|Número de habitación/i.test(enPt), enPt.slice(enPt.indexOf('transporte') - 80, enPt.indexOf('transporte') + 200));
+    await captura(page, 'portugues-sin-hotel');
+    await elegirHotel(page, form, CENTRO, 'Nome do hotel ou bairro...');
+    await form.locator('button[type=submit]').click();
+    await page.waitForURL(/checkout\/pix/);
+    await page.waitForTimeout(2000);
+    await captura(page, 'portugues-pix');
+    const h = (await pool.query(`SELECT payload FROM checkout_holds WHERE payload->'customer'->>'name' = 'Turista Pix'`)).rows[0];
+    check('PIX queda esperando el pago con USD 110 y el hotel', h?.payload.total_usd === 110 && String(h.payload.item.transfer_hotel).startsWith(CENTRO), JSON.stringify(h?.payload?.item));
+  }, { celular: false });
+
+  check('ninguna pantalla tiró errores', erroresPagina.length === 0, erroresPagina.slice(0, 3).join(' | '));
+  // La consulta del dólar oficial corre sola cada 30 min: queda cortada. Cualquier otro intento es falla.
+  const otros = bloqueados.filter((b) => !b.includes('dolarapi.com'));
+  check('nada salió a internet (la API no intentó hablar con ningún servicio)', otros.length === 0, otros.slice(0, 3).join(' | '));
+} catch (e) {
+  check('el recorrido terminó sin errores', false, (e as Error).message);
+} finally {
+  await navegador.close();
+  await limpiar().catch((e) => hallazgos.push(`no se pudo limpiar: ${(e as Error).message}`));
+  await pool.query(`DELETE FROM auth.users WHERE id = $1`, [idVend]).catch(() => {});
+  await settings.setBookingHorizonMonths(horizonte);
+  await settings.setModifyWindow(ventana);
+  for (const [k, v] of guardados) await pool.query(`INSERT INTO settings (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [k, JSON.stringify(v)]);
+  if (existsSync(dirEmails)) for (const f of readdirSync(dirEmails)) if (!emailsPrevios.has(f)) unlinkSync(join(dirEmails, f));
+  decir(`\nCapturas en ${CAPTURAS}`);
+  for (const h of hallazgos) decir(` • ${h}`);
+  decir(`${ok} OK, ${mal} fallas`);
+  await pool.end().catch(() => {});
+  process.exit(mal ? 1 : 0);
+}

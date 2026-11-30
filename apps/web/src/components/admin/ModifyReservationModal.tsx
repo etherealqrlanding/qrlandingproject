@@ -25,7 +25,7 @@ type AddMpBody = {
   add_transfer?: boolean; transfer_zone?: 'centro' | 'palermo'; transfer_hotel?: string; transfer_room?: string;
 };
 type RescheduleBody = MemberFields & { new_date: string; reason?: string; notify_customer?: boolean };
-type UpdateHotelBody = MemberFields & { hotel: string; room?: string | null };
+type UpdateHotelBody = MemberFields & { hotel: string; room?: string | null; confirm_price_difference?: boolean };
 
 // Handlers de API — el admin y el vendedor pasan los suyos. Los que falten deshabilitan
 // esa operación (ej. el vendedor NO puede reintegrar por MP → reduceMp ausente).
@@ -48,6 +48,7 @@ interface Props {
     // 'pix' nunca llega acá (el detalle de orden veda modificar reservas PIX), pero el
     // tipo lo acepta para cuadrar con el tipo de la orden en OrderDetail.
     payment_method: 'mercadopago' | 'cash' | 'pix';
+    status?: string;
     customer_name: string;
     customer_phone: string | null;
     total_usd: number;
@@ -90,12 +91,14 @@ interface Props {
   // Modo abierto (sellers.team_pin_required = false): no se pide identificarse para
   // confirmar el cambio. Default true para no romper al admin (nunca lo pasa).
   pinRequired?: boolean;
+  // Solo el admin puede confirmar un cambio de hotel que cambia la tarifa del traslado.
+  isAdmin?: boolean;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const fmtArs = (n: number) => `ARS ${Math.round(n).toLocaleString('es-AR')}`;
 
-export default function ModifyReservationModal({ order, item, handlers, onClose, onDone, members, unlockedMember, onMemberValidated, unlockedAdminPin, onAdminValidated, pinRequired = true }: Props) {
+export default function ModifyReservationModal({ order, item, handlers, onClose, onDone, members, unlockedMember, onMemberValidated, unlockedAdminPin, onAdminValidated, pinRequired = true, isAdmin = false }: Props) {
   const origAdults = item.adults;
   const origChildren = item.children;
   const unitAdult = Number(item.unit_price_adult_usd);
@@ -298,7 +301,9 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
 
     return {
       newSubtotal, newSubtotalArs, delta, deltaArs, lines,
-      direction: delta < -0.005 ? ('reduce' as const) : ('none' as const),
+      // También es una reducción quitar algo que no cuesta (un infante, un traslado incluido).
+      direction: delta < -0.005 || adults < origAdults || children < origChildren || infants < origInfants || effectiveTransferQty < origTransferQty
+        ? ('reduce' as const) : ('none' as const),
       transferAdded: false,
     };
   }, [
@@ -309,6 +314,8 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
   ]);
 
   const isMp = order.payment_method === 'mercadopago';
+  // Efectivo todavía sin cobrar: reducir solo achica lo que falta cobrar.
+  const notCollected = !isMp && order.status === 'pending';
   const phoneDigits = (order.customer_phone ?? '').replace(/\D/g, '');
 
   // El vendedor no tiene operaciones sobre órdenes de Mercado Pago (lo hace el admin)
@@ -321,7 +328,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
     const hasPax = preview.direction !== 'none';
     if (!hasPax && !hasDateChange) return 'Sin cambios';
     if (!hasPax && hasDateChange) return rescheduleBlocked ? 'No disponible' : 'Reprogramar fecha';
-    if (preview.direction === 'reduce') return hasDateChange ? 'Guardar cambios' : `Reintegrar ${fmtArs(preview.deltaArs)}`;
+    if (preview.direction === 'reduce') return hasDateChange || notCollected || preview.deltaArs === 0 ? 'Guardar cambios' : `Reintegrar ${fmtArs(preview.deltaArs)}`;
     // Infantes solos y/o traslado incluido activado: no genera cobro, se aplica
     // directo (nada que pagar, ni link que generar).
     if (preview.direction === 'increase' && preview.deltaArs === 0) {
@@ -405,7 +412,10 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
     setHotelSaving(true);
     setHotelSaveError(null);
     try {
-      await handlers.updateTransferHotel({ hotel: editHotel.trim(), room: editRoom.trim() || undefined, ...memberFields });
+      await handlers.updateTransferHotel({
+        hotel: editHotel.trim(), room: editRoom.trim() || undefined, ...memberFields,
+        ...(isAdmin && zoneDifference !== 0 ? { confirm_price_difference: true } : {}),
+      });
       setEditingHotel(false);
       onDone();
     } catch (err) {
@@ -414,6 +424,13 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
       setHotelSaving(false);
     }
   };
+
+  // Mismo cálculo que el servidor (transferZoneLogic.ts), para avisar antes de guardar.
+  const zonePrice = (hotel: string | null) => (zoneForHotel(hotel) === 'palermo' && item.transfer_price_usd_palermo != null
+    ? item.transfer_price_usd_palermo : item.transfer_price_usd);
+  const zoneDifference = transferMode === 'optional' && item.transfer_price_usd_palermo != null && editHotel
+    ? round2((zonePrice(editHotel) - zonePrice(item.transfer_hotel ?? null)) * (origTransferQty + origInfants))
+    : 0;
 
   const copyLink = async () => {
     if (!mpLink) return;
@@ -572,15 +589,23 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
               {editingHotel && (
                 <div className="space-y-3">
                   <HotelPicker hotel={editHotel} room={editRoom} onHotelChange={setEditHotel} onRoomChange={setEditRoom} />
+                  {zoneDifference !== 0 && (
+                    <p className="text-xs text-amber-400">
+                      Ese hotel es de otra zona: el traslado saldría USD {Math.abs(zoneDifference)} {zoneDifference > 0 ? 'más' : 'menos'}.{' '}
+                      {isAdmin
+                        ? 'El importe no se ajusta solo: para cobrar o devolver la diferencia, quitá el traslado y volvé a sumarlo.'
+                        : 'Pedile al administrador que haga el cambio.'}
+                    </p>
+                  )}
                   {hotelSaveError && <p className="text-xs text-bordeaux-light">{hotelSaveError}</p>}
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      disabled={!editHotel.trim() || hotelSaving}
+                      disabled={!editHotel.trim() || hotelSaving || (!isAdmin && zoneDifference !== 0)}
                       onClick={saveHotel}
                       className="btn-primary text-xs px-3 py-1.5 disabled:opacity-40"
                     >
-                      {hotelSaving ? 'Guardando...' : 'Guardar hotel'}
+                      {hotelSaving ? 'Guardando...' : isAdmin && zoneDifference !== 0 ? 'Cambiar igual' : 'Guardar hotel'}
                     </button>
                     <button type="button" onClick={() => setEditingHotel(false)} disabled={hotelSaving} className="btn-ghost text-xs px-3 py-1.5 disabled:opacity-40">
                       Cancelar
@@ -635,8 +660,16 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
             )}
             {preview.direction === 'reduce' && !reduceBlocked && (
               <p className="text-sm text-cream/80">
-                {isMp ? 'Se reintegrará al cliente ' : 'El recomendador devuelve en efectivo '}
-                <strong className="text-cream">{fmtArs(preview.deltaArs)}</strong>.
+                {preview.deltaArs === 0 ? (
+                  <>Este cambio no modifica el importe. </>
+                ) : notCollected ? (
+                  <>Todavía no está cobrada: no hay nada que devolver. </>
+                ) : (
+                  <>
+                    {isMp ? 'Se reintegrará al cliente ' : 'El recomendador devuelve en efectivo '}
+                    <strong className="text-cream">{fmtArs(preview.deltaArs)}</strong>.{' '}
+                  </>
+                )}
                 Nuevo total: <strong className="text-cream">{fmtArs(preview.newSubtotalArs)}</strong>.
               </p>
             )}

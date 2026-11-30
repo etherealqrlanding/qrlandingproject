@@ -1,3 +1,6 @@
+import { zoneOfHotel, UNLISTED_HOTEL_MESSAGE } from '../services/transferZoneLogic.js';
+import { todayInBuenosAires } from '../services/bookingWindowLogic.js';
+import { missingTransferHotel, TRANSFER_HOTEL_MESSAGE } from '../services/orderChangeLogic.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { verifyMpSignature, verifyStandardWebhookSignature as verifyStandardSig } from '../services/webhookSignature.js';
 import { computeBookingTotals } from '../services/bookingTotalsLogic.js';
@@ -187,7 +190,7 @@ async function prepareCheckoutHold(
   // 2) Validar día de operación
   const date = new Date(`${input.service_date}T00:00:00`);
   if (Number.isNaN(date.getTime())) return { ok: false, status: 400, body: { error: 'Invalid service_date' } };
-  if (date.getTime() < Date.now() - 86_400_000) return { ok: false, status: 400, body: { error: 'service_date cannot be in the past' } };
+  if (input.service_date < todayInBuenosAires()) return { ok: false, status: 400, body: { error: 'service_date cannot be in the past' } };
   // Horizonte de meses + horario límite del mismo día (bookingWindowLogic.ts).
   const windowErr = await bookingWindowError(input.service_date, { cutoff: true });
   if (windowErr) return { ok: false, status: windowErr.status, body: { error: windowErr.message } };
@@ -209,6 +212,8 @@ async function prepareCheckoutHold(
   if (!totals.ok) return { ok: false, status: 400, body: { error: 'This option does not allow children pricing' } };
   const { priceAdult, priceChild, subtotalUsd } = totals;
   const transferQty = totals.transferQty;
+  if (missingTransferHotel(transferQty, input.transfer_hotel)) return { ok: false, status: 400, body: { error: TRANSFER_HOTEL_MESSAGE } };
+  if (transferQty > 0 && !zoneOfHotel(input.transfer_hotel)) return { ok: false, status: 400, body: { error: UNLISTED_HOTEL_MESSAGE } };
   const infants = totals.infants;
   const infantTransferUsd = totals.infantTransferUsd;
   const netTotalUsd = totals.netTotalUsd;
@@ -853,7 +858,7 @@ checkoutRouter.post('/cash', checkoutLimiter, async (req, res, next) => {
     // Validar día de operación
     const date = new Date(`${input.service_date}T00:00:00`);
     if (Number.isNaN(date.getTime())) return res.status(400).json({ error: 'Invalid service_date' });
-    if (date.getTime() < Date.now() - 86_400_000) return res.status(400).json({ error: 'service_date cannot be in the past' });
+    if (input.service_date < todayInBuenosAires()) return res.status(400).json({ error: 'service_date cannot be in the past' });
     // Días de la casa Y del tier (operatingDayLogic.ts).
     if (!isOperatingDay(input.service_date, option.available_days, option.product_available_days)) {
       return res.status(400).json({ error: 'This option does not operate on the selected day', available_days: option.available_days });
@@ -877,6 +882,8 @@ checkoutRouter.post('/cash', checkoutLimiter, async (req, res, next) => {
     if (!totals.ok) return res.status(400).json({ error: 'This option does not allow children pricing' });
     const { priceAdult, priceChild, subtotalUsd } = totals;
     const transferQtyCash = totals.transferQty;
+    if (missingTransferHotel(transferQtyCash, input.transfer_hotel)) return res.status(400).json({ error: TRANSFER_HOTEL_MESSAGE });
+    if (transferQtyCash > 0 && !zoneOfHotel(input.transfer_hotel)) return res.status(400).json({ error: UNLISTED_HOTEL_MESSAGE });
     const infantsCash = totals.infants;
     const infantTransferUsdCash = totals.infantTransferUsd;
     const netTotalUsdCash = totals.netTotalUsd;

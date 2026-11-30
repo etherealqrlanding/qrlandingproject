@@ -115,8 +115,12 @@ export function computeOrderReduction(
   const newSubtotalUsd = round2(newTickets + newTransferPortion + newInfantTransferUsd);
 
   const refundUsd = round2(snap.subtotalUsd - newSubtotalUsd);
-  if (refundUsd <= 0) {
-    return fail('La nueva composición no genera ningún reintegro (no hay cambios que reduzcan el total).');
+  // Quitar un infante o dar de baja un traslado incluido no devuelve plata, pero es un cambio real
+  // (libera el lugar en el vehículo y corrige lo que figura en el voucher).
+  const removesSomething = target.adults < snap.origAdults || target.children < snap.origChildren
+    || target.infants < snap.origInfants || clampedTransferQty < snap.transferQty;
+  if (refundUsd < 0 || (refundUsd === 0 && !removesSomething)) {
+    return fail('No hay cambios que reduzcan la reserva.');
   }
 
   // El reintegro es lo que vale lo que se quita (a precio congelado) y se descuenta de

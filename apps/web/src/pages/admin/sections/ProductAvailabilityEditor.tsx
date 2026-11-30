@@ -1,3 +1,4 @@
+import { hoyBuenosAires } from '../../../lib/fechas';
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminProductDetail } from '../../../lib/adminApi';
 import { LoadingBlock } from '../../../components/Spinner';
@@ -13,7 +14,7 @@ interface Props {
   product: AdminProductDetail;
 }
 
-const today = new Date().toISOString().slice(0, 10);
+const today = hoyBuenosAires();
 
 export default function ProductAvailabilityEditor({ product }: Props) {
   const [overrides, setOverrides] = useState<DateOverride[] | null>(null);

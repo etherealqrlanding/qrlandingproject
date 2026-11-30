@@ -550,6 +550,78 @@
       "estado": "abierto",
       "area": "pagos",
       "descripcion": "Payway en producción probado con una compra y su reintegro total; falta ver con plata real un rechazo, un reintegro parcial, uno de otro día y una tarjeta extranjera"
+    },
+    {
+      "id": "recomendador-modifica-show-pasado",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "modificaciones",
+      "descripcion": "El recomendador podía bajar o cancelar una reserva de un show ya pasado y achicar lo que rinde",
+      "accion": "Corregido en local el 2026-11-30: cerrar cuando esté en producción"
+    },
+    {
+      "id": "devolucion-de-efectivo-no-cobrado",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "modificaciones",
+      "descripcion": "Reducir una reserva sin cobrar la anotaba como devolución y le pedía al cliente reclamar plata que no pagó",
+      "accion": "Corregido en local el 2026-11-30: cerrar cuando esté en producción"
+    },
+    {
+      "id": "traslado-sin-hotel",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "modificaciones",
+      "descripcion": "Se podía reservar con traslado sin indicar hotel de retiro",
+      "accion": "Corregido en local el 2026-11-30: cerrar cuando esté en producción"
+    },
+    {
+      "id": "ampliacion-sin-ventana",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "modificaciones",
+      "descripcion": "La ventana de modificación no frenaba las ampliaciones en el servidor",
+      "accion": "Corregido en local el 2026-11-30: cerrar cuando esté en producción"
+    },
+    {
+      "id": "fecha-de-hoy-en-utc",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "cupos",
+      "descripcion": "Después de las 21 h de Buenos Aires la web y el servidor toman el día siguiente como hoy: el admin no puede cargar una reserva para esa noche",
+      "accion": "Corregido en local el 2026-11-30: cerrar cuando esté en producción"
+    },
+    {
+      "id": "infante-o-traslado-sin-costo-no-se-quita",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "modificaciones",
+      "descripcion": "No se puede quitar un infante ni dar de baja un traslado incluido porque no hay nada que devolver",
+      "accion": "Corregido en local el 2026-11-30: cerrar cuando esté en producción"
+    },
+    {
+      "id": "cambio-de-hotel-a-otra-zona",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "modificaciones",
+      "descripcion": "Cambiar a un hotel de otra zona no ajusta el precio ni avisa",
+      "accion": "Corregido en local el 2026-11-30: cerrar cuando esté en producción"
+    },
+    {
+      "id": "zona-de-traslado-la-decide-el-navegador",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Con un pedido manipulado se puede pagar tarifa Centro con hotel de Palermo",
+      "accion": "Corregido en local el 2026-11-30: cerrar cuando esté en producción"
+    },
+    {
+      "id": "traslado-en-espanol-para-portugues",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "La sección de traslado y el buscador de hotel salen en español para quien navega en portugués",
+      "accion": "Corregido en local el 2026-11-30: cerrar cuando esté en producción"
     }
   ]
 }

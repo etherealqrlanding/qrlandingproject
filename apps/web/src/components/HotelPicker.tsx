@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { HOTELS_BY_NEIGHBORHOOD, ALL_HOTELS } from '../lib/hotels';
 
 interface Props {
@@ -7,7 +8,7 @@ interface Props {
   room: string;
   onHotelChange: (v: string) => void;
   onRoomChange: (v: string) => void;
-  lang?: 'es' | 'en';
+  lang?: 'es' | 'en' | 'pt';
 }
 
 // Buscador de hotel + habitación, con la lista de hoteles habilitados para pickup.
@@ -71,7 +72,8 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
     setOpen(false);
   };
 
-  const isEs = lang === 'es';
+  const { i18n } = useTranslation();
+  const t = i18n.getFixedT(lang);
 
   return (
     <div className="space-y-2">
@@ -79,9 +81,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
         <div className="rounded-md border border-gold/20 bg-ink/40 px-3 py-2 flex items-start gap-2">
           <span aria-hidden className="shrink-0">ℹ️</span>
           <p className="text-xs text-cream/70">
-            {isEs
-              ? 'El traslado pasa a buscar únicamente por los hoteles de este listado. Si no estás hospedado en ninguno de ellos, acercate al más cercano y usalo como punto de encuentro.'
-              : 'The transfer only picks up at the hotels on this list. If you\'re not staying at one of them, walk to the nearest one and use it as your meeting point.'}
+            {t('transfer_ui.only_listed')}
           </p>
         </div>
       )}
@@ -97,7 +97,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
             onClick={() => { onHotelChange(''); setQuery(''); inputRef.current?.focus(); }}
             className="text-xs text-cream/40 hover:text-cream ml-3"
           >
-            {isEs ? 'Cambiar' : 'Change'}
+            {t('transfer_ui.change')}
           </button>
         </div>
       ) : (
@@ -109,7 +109,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
             onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
             onFocus={() => setOpen(true)}
             onBlur={() => setTimeout(() => setOpen(false), 150)}
-            placeholder={isEs ? 'Nombre del hotel o barrio...' : 'Hotel name or neighborhood...'}
+            placeholder={t('transfer_ui.placeholder')}
             className="input w-full text-sm"
             autoComplete="off"
           />
@@ -121,9 +121,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
               {filtered.length === 0 ? (
                 <div className="px-4 py-8 text-center">
                   <p className="text-sm text-cream/50">
-                    {isEs
-                      ? 'No encontramos ese hotel. Elegí el más cercano como punto de encuentro.'
-                      : 'Hotel not found. Choose the nearest one as a meeting point.'}
+                    {t('transfer_ui.not_found')}
                   </p>
                 </div>
               ) : (
@@ -148,7 +146,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
               )}
               {allFiltered.length > 0 && query && (
                 <p className="px-4 py-2 text-xs text-cream/30 border-t border-gold/10">
-                  {allFiltered.length} resultado{allFiltered.length !== 1 ? 's' : ''}
+                  {t('transfer_ui.results', { count: allFiltered.length })}
                 </p>
               )}
             </div>,
@@ -159,21 +157,19 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
 
       <label className="block">
         <span className="block text-xs text-cream/60 mb-1">
-          {isEs ? 'Número de habitación' : 'Room number'}
+          {t('transfer_ui.room')}
         </span>
         <input
           type="text"
           value={room}
           onChange={(e) => onRoomChange(e.target.value)}
           maxLength={80}
-          placeholder={isEs ? 'Ej: 305, Suite 12...' : 'e.g. 305, Suite 12...'}
+          placeholder={t('transfer_ui.room_placeholder')}
           className="input w-full text-sm"
           autoComplete="off"
         />
         <p className="mt-1 text-xs text-cream/40">
-          {isEs
-            ? 'Lo usamos para que el transporte te avise cuando esté llegando.'
-            : 'We use this to let the driver notify you on arrival.'}
+          {t('transfer_ui.room_help')}
         </p>
       </label>
     </div>

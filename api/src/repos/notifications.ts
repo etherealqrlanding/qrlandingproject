@@ -260,7 +260,7 @@ export async function createOrderReducedByAdminNotification(input: {
     seller_id: input.sellerId,
     type: 'order_modified_by_admin',
     title: '✎ El equipo modificó una reserva tuya',
-    body: `Redujimos pasajeros en la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). Devolvimos ${fmtArs(input.refundArs)} al pasajero en tu nombre. Ahora queda en ${input.newAdults + input.newChildren} pax.`,
+    body: `Redujimos pasajeros en la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). ${input.refundArs > 0 ? `Devolvimos ${fmtArs(input.refundArs)} al pasajero en tu nombre.` : 'No hay nada que devolver.'} Ahora queda en ${input.newAdults + input.newChildren} pax.`,
     metadata: {
       order_id: input.orderId, order_public_id: input.orderPublicId,
       refund_ars: input.refundArs, new_adults: input.newAdults, new_children: input.newChildren,

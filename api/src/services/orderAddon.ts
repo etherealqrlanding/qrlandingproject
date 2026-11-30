@@ -1,7 +1,9 @@
+import { zoneOfHotel } from './transferZoneLogic.js';
 import { pool } from '../db.js';
 import { config } from '../config.js';
 import { createPreference } from './mercadopago.js';
-import { isOnlineMethodEnabled } from './settings.js';
+import { isOnlineMethodEnabled, getModifyWindow, checkOperationWindow } from './settings.js';
+import { showAlreadyPassed, missingTransferHotel, SHOW_PASSED_MESSAGE, TRANSFER_HOTEL_MESSAGE } from './orderChangeLogic.js';
 import { computeOrderIncrease, type OrderIncreaseSnapshot } from './orderIncrease.js';
 import { createOrderAddon, setAddonPreferenceId, cancelAddon, assertNoPendingAddon, PendingAddonError, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
 import { logPaymentEvent, applyFreeOrderChange } from '../repos/orders.js';
@@ -43,6 +45,14 @@ async function pendingAddonError(orderId: number): Promise<{ ok: false; httpStat
     if (err instanceof PendingAddonError) return { ok: false, httpStatus: err.status, error: err.message };
     throw err;
   }
+}
+
+// Ampliar es modificar: rige la misma anticipación que para reducir (antes solo lo frenaba el
+// botón de la pantalla), y el recomendador no toca reservas de shows que ya pasaron.
+async function changeWindowError(serviceDate: string, sellerId: number | undefined): Promise<{ ok: false; httpStatus: number; error: string } | null> {
+  if (sellerId != null && showAlreadyPassed(serviceDate)) return { ok: false, httpStatus: 409, error: SHOW_PASSED_MESSAGE };
+  const check = checkOperationWindow(await getModifyWindow(), serviceDate);
+  return check.blocked ? { ok: false, httpStatus: 409, error: check.message ?? 'Fuera de la ventana permitida.' } : null;
 }
 
 /**
@@ -120,14 +130,17 @@ export async function createAddonForOrder(params: {
   if (!(await isOnlineMethodEnabled('mercadopago'))) {
     return { ok: false, httpStatus: 403, error: 'El cobro con tarjeta está desactivado en este momento. Probá de nuevo más tarde o coordiná el pago de la ampliación con el administrador.' };
   }
+  const windowErr = await changeWindowError(row.service_date, params.restrictSellerId);
+  if (windowErr) return windowErr;
   const pendingErr = await pendingAddonError(row.order_id);
   if (pendingErr) return pendingErr;
 
   const addTransfer = Boolean(params.addTransfer) && row.transfer_qty === 0;
+  const zone = zoneOfHotel(params.transferHotel) ?? params.transferZone;
   // Precio ACTUAL por pax para la zona elegida -- solo se usa si se activa el
   // traslado recién ahora (si ya existía, se extiende al precio ya congelado).
   const transferPriceUsd = addTransfer
-    ? (params.transferZone === 'palermo' && row.transfer_price_usd_palermo != null
+    ? (zone === 'palermo' && row.transfer_price_usd_palermo != null
         ? row.transfer_price_usd_palermo
         : row.transfer_price_usd)
     : 0;
@@ -149,6 +162,9 @@ export async function createAddonForOrder(params: {
     adults: params.adults, children: params.children, infants: params.infants ?? row.infants, addTransfer,
   });
   if (!calc.ok) return { ok: false, httpStatus: 400, error: calc.error ?? 'No se puede ampliar' };
+  if (calc.transferAdded && missingTransferHotel(calc.newTransferQty, params.transferHotel)) {
+    return { ok: false, httpStatus: 400, error: TRANSFER_HOTEL_MESSAGE };
+  }
 
   // Infantes solos y/o traslado incluido activado sin costo → no hay nada que
   // cobrar, no tiene sentido generar un link de MP por $0. Se aplica directo.
@@ -193,7 +209,7 @@ export async function createAddonForOrder(params: {
     exchangeRateUsed: row.exchange_rate_used,
     paymentMethod: 'mercadopago',
     addTransfer: calc.transferAdded,
-    transferZone: calc.transferAdded ? (params.transferZone ?? null) : null,
+    transferZone: calc.transferAdded ? (zone ?? null) : null,
     transferHotel: calc.transferAdded ? (params.transferHotel ?? null) : null,
     transferRoom: calc.transferAdded ? (params.transferRoom ?? null) : null,
     transferUnitPriceUsd: calc.transferAdded ? transferPriceUsd : null,
@@ -351,12 +367,15 @@ export async function createCashAddonForOrder(params: {
   if (row.net_settled_at) {
     return { ok: false, httpStatus: 409, error: 'Esta orden ya fue rendida al operador. No se puede modificar una vez liquidada.' };
   }
+  const windowErr = await changeWindowError(row.service_date, params.restrictSellerId);
+  if (windowErr) return windowErr;
   const pendingErr = await pendingAddonError(row.order_id);
   if (pendingErr) return pendingErr;
 
   const addTransfer = Boolean(params.addTransfer) && row.transfer_qty === 0;
+  const zone = zoneOfHotel(params.transferHotel) ?? params.transferZone;
   const transferPriceUsd = addTransfer
-    ? (params.transferZone === 'palermo' && row.transfer_price_usd_palermo != null
+    ? (zone === 'palermo' && row.transfer_price_usd_palermo != null
         ? row.transfer_price_usd_palermo
         : row.transfer_price_usd)
     : 0;
@@ -378,6 +397,9 @@ export async function createCashAddonForOrder(params: {
     adults: params.adults, children: params.children, infants: params.infants ?? row.infants, addTransfer,
   });
   if (!calc.ok) return { ok: false, httpStatus: 400, error: calc.error ?? 'No se puede ampliar' };
+  if (calc.transferAdded && missingTransferHotel(calc.newTransferQty, params.transferHotel)) {
+    return { ok: false, httpStatus: 400, error: TRANSFER_HOTEL_MESSAGE };
+  }
 
   // Infantes solos y/o traslado incluido activado sin costo → no hay nada que
   // cobrar en efectivo, no tiene sentido crear una ampliación pendiente para $0.
@@ -422,7 +444,7 @@ export async function createCashAddonForOrder(params: {
     exchangeRateUsed: row.exchange_rate_used,
     paymentMethod: 'cash',
     addTransfer: calc.transferAdded,
-    transferZone: calc.transferAdded ? (params.transferZone ?? null) : null,
+    transferZone: calc.transferAdded ? (zone ?? null) : null,
     transferHotel: calc.transferAdded ? (params.transferHotel ?? null) : null,
     transferRoom: calc.transferAdded ? (params.transferRoom ?? null) : null,
     transferUnitPriceUsd: calc.transferAdded ? transferPriceUsd : null,

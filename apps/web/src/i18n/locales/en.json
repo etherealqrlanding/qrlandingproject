@@ -195,6 +195,7 @@
     "nationality": "Nationality",
     "nationality_required": "Select your nationality.",
     "terms_prefix": "I accept the",
+    "transfer_hotel_required": "Choose the hotel where we should pick you up, or say you don't need the transfer.",
     "terms_required": "You need to accept the Terms and Conditions to continue.",
     "service_date": "Service date",
     "adults": "Adults",
@@ -400,5 +401,31 @@
         "step3": "Pay 100% securely online"
       }
     }
+  },
+  "transfer_ui": {
+    "included_on": "✓ Your transfer is included",
+    "included_off": "🚐 Included transfer available",
+    "ask": "🚐 Want to add transfer?",
+    "included_note": "Already included in the price, at no extra cost. Round trip from your hotel in downtown, Recoleta, Puerto Madero, San Telmo, Palermo or Retiro. If you don't need it, you can skip it.",
+    "route": "Round trip from your hotel in downtown, Recoleta, Puerto Madero, San Telmo, Palermo or Retiro",
+    "priced_one": "Priced for the single passenger in the booking.",
+    "priced_other": "Priced for all {{count}} passengers in the booking (infants included).",
+    "using_included": "✓ You'll use the included transfer",
+    "added": "✓ Transfer added for the whole group",
+    "none": "No transfer",
+    "yes": "Yes",
+    "no": "No",
+    "search_label": "Search your hotel so we can coordinate pickup:",
+    "palermo_before": "Your hotel is in",
+    "palermo_after": "the transfer rate for that zone applies{{price}}, different from the downtown zone.",
+    "only_listed": "The transfer only picks up at the hotels on this list. If you're not staying at one of them, walk to the nearest one and use it as your meeting point.",
+    "change": "Change",
+    "placeholder": "Hotel name or neighborhood...",
+    "not_found": "Hotel not found. Choose the nearest one as a meeting point.",
+    "results_one": "{{count}} result",
+    "results_other": "{{count}} results",
+    "room": "Room number",
+    "room_placeholder": "e.g. 305, Suite 12...",
+    "room_help": "We use this to let the driver notify you on arrival."
   }
 }

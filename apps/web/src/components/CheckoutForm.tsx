@@ -1,3 +1,4 @@
+import { hoyBuenosAires, sumarMeses } from '../lib/fechas';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, type AvailabilityDay } from '../lib/api';
@@ -94,17 +95,15 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
   });
   const markTouched = (field: keyof typeof touched) => setTouched((prev) => ({ ...prev, [field]: true }));
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hoyBuenosAires();
   // 3 = fallback mientras carga el valor real configurado en el admin.
   const [horizonMonths, setHorizonMonths] = useState<number | null>(3);
   useEffect(() => {
     api.settings.bookingHorizon().then((d) => setHorizonMonths(d.months)).catch(() => {});
   }, []);
   const horizonDate = useMemo(() => {
-    const d = new Date();
-    if (horizonMonths == null) d.setFullYear(d.getFullYear() + 5); // "sin tope" → ventana amplia, el server manda la disponibilidad real
-    else d.setMonth(d.getMonth() + horizonMonths);
-    return d.toISOString().slice(0, 10);
+    // "sin tope" → ventana amplia, el server manda la disponibilidad real
+    return sumarMeses(hoyBuenosAires(), horizonMonths ?? 60);
   }, [horizonMonths]);
   const horizonDateLabel = useMemo(() => {
     if (horizonMonths == null) return null;
@@ -202,6 +201,9 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
 
   const totalArs = exchangeRate != null ? Math.round(totalUsd * exchangeRate) : null;
 
+  // El aviso de "elegí el hotel" no puede quedar en rojo después de elegirlo.
+  useEffect(() => { setError(null); }, [transferHotel, transferWanted]);
+
   const updateField = <K extends keyof typeof form>(field: K, value: typeof form[K]) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
@@ -256,6 +258,8 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
     if (emailError) return emailError;
     if (form.email.trim().toLowerCase() !== form.emailConfirm.trim().toLowerCase()) return t('checkout.email_mismatch');
     if (nationalityError) return nationalityError;
+    // Con traslado hay que saber dónde buscar al pasajero (el servidor también lo exige).
+    if (transferQty > 0 && !transferHotel) return t('checkout.transfer_hotel_required');
     if (!termsAccepted) return t('checkout.terms_required');
     if (form.service_date < today) return t('checkout.date_past');
     if (isDateBlocked) {
@@ -513,8 +517,8 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
               room={transferRoom}
               onHotelChange={setTransferHotel}
               onRoomChange={setTransferRoom}
-              pickupWindow={option.pickup_window_es}
-              lang={lang === 'en' ? 'en' : 'es'}
+              pickupWindow={localized(option, 'pickup_window', lang)}
+              lang={lang === 'en' || lang === 'pt' ? lang : 'es'}
               included={option.transfer_mode === 'included'}
               wanted={transferWanted}
               onWantedChange={(v) => { setTransferWanted(v); if (!v) { setTransferHotel(''); setTransferRoom(''); } }}

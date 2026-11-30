@@ -1,3 +1,5 @@
+import { todayInBuenosAires } from '../../services/bookingWindowLogic.js';
+import { showAlreadyPassed, missingTransferHotel, cashToReturn, SHOW_PASSED_MESSAGE, TRANSFER_HOTEL_MESSAGE } from '../../services/orderChangeLogic.js';
 import { Router } from 'express';
 import { computeBookingTotals } from '../../services/bookingTotalsLogic.js';
 import { isOperatingDay } from '../../services/operatingDayLogic.js';
@@ -24,7 +26,7 @@ import { sendSellerPasswordReset, sendCashOrderNotifications, sendCashCollectedN
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
 import { recomputeCashCommission } from '../../services/orderCommission.js';
 import { createCashAddonForOrder } from '../../services/orderAddon.js';
-import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon } from '../../repos/addons.js';
+import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon, paidAddonsUsd } from '../../repos/addons.js';
 import { addConnection, removeConnection } from '../../services/sseNotifier.js';
 import { createPixCharge } from '../../services/nautt.js';
 import { createOrderCardLink } from '../../services/cardCharge.js';
@@ -500,7 +502,7 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
     // Validar día de operación
     const date = new Date(`${input.service_date}T00:00:00`);
     if (Number.isNaN(date.getTime())) return res.status(400).json({ error: 'Fecha inválida' });
-    if (date.getTime() < Date.now() - 86_400_000) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
+    if (input.service_date < todayInBuenosAires()) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
     // Días de la casa Y del tier (operatingDayLogic.ts).
     if (!isOperatingDay(input.service_date, option.available_days, option.product_available_days)) {
       return res.status(400).json({ error: 'La opción no opera ese día', available_days: option.available_days });
@@ -525,6 +527,7 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
     if (!totals.ok) return res.status(400).json({ error: 'Esta opción no tiene precio para menores' });
     const { priceAdult, priceChild, subtotalUsd } = totals;
     const transferQty = totals.transferQty;
+    if (missingTransferHotel(transferQty, input.transfer_hotel)) return res.status(400).json({ error: TRANSFER_HOTEL_MESSAGE });
     const infants = totals.infants;
     const infantTransferUsd = totals.infantTransferUsd;
     const netTotalUsd = totals.netTotalUsd;
@@ -1118,6 +1121,7 @@ sellerRouter.post('/me/addons/:addonPublicId/cancel', async (req, res, next) => 
 
     const addon = await getAddonForAction(addonPublicId);
     if (!addon || addon.seller_id !== req.seller!.sellerId) return res.status(404).json({ error: 'Ampliación no encontrada' });
+    if (addon.service_date && showAlreadyPassed(addon.service_date)) return res.status(409).json({ error: SHOW_PASSED_MESSAGE });
     const orderId = await cancelAddon(addonPublicId);
     if (orderId == null) return res.status(409).json({ error: 'La ampliación no está pendiente.' });
     await logPaymentEvent(orderId, 'addon_cancelled', null, {
@@ -1195,6 +1199,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
     if (row.net_settled_at) {
       return res.status(409).json({ error: 'Esta orden ya fue rendida al operador. No se puede modificar una vez liquidada.' });
     }
+    if (showAlreadyPassed(row.service_date)) return res.status(409).json({ error: SHOW_PASSED_MESSAGE });
     const sellerReduceCheck = checkOperationWindow(await getModifyWindow(), row.service_date);
     if (sellerReduceCheck.blocked) return res.status(409).json({ error: sellerReduceCheck.message });
     await assertNoPendingAddon(row.order_id);
@@ -1226,7 +1231,12 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
     const newCommissionArs = Math.round(cash.newCommissionUsd * row.commission_exchange_rate_used * 100) / 100;
 
     const newTransferQty = calc.newTransferQty;
-    const noteLine = `[${new Date().toISOString()}] Reducción efectivo (vendedor): ${row.adults}→${parsed.data.adults} ad, ${row.children}→${parsed.data.children} men${newTransferQty !== row.transfer_qty ? `, traslado ${row.transfer_qty}→${newTransferQty}` : ''}. Devolución en efectivo USD ${calc.refundUsd}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
+    // Sin cobrar todavía no hay devolución: la reducción solo achica lo que falta cobrar.
+    const back = cashToReturn({
+      status: row.status, totalUsd: row.total_usd, paidAddonsUsd: await paidAddonsUsd(row.order_id),
+      reductionUsd: calc.refundUsd, reductionArs: calc.refundArs,
+    });
+    const noteLine = `[${new Date().toISOString()}] Reducción efectivo (vendedor): ${row.adults}→${parsed.data.adults} ad, ${row.children}→${parsed.data.children} men${newTransferQty !== row.transfer_qty ? `, traslado ${row.transfer_qty}→${newTransferQty}` : ''}. ${back.usd > 0 ? `Devolución en efectivo USD ${back.usd}` : 'Sin devolución'}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
     await applyOrderReduction({
       orderId: row.order_id,
       itemId: row.item_id,
@@ -1242,8 +1252,8 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
       newSubtotalUsd: calc.newSubtotalUsd,
       newTotalUsd: calc.newTotalUsd,
       newTotalArs: calc.newTotalArs,
-      refundUsd: calc.refundUsd,
-      refundArs: calc.refundArs,
+      refundUsd: back.usd,
+      refundArs: back.ars,
       newCommissionUsd: cash.newCommissionUsd,
       newCommissionArs,
       newNetTotalUsd: cash.newNetTotalUsd,
@@ -1257,7 +1267,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
       const dateChange = parsed.data.reschedule_from && parsed.data.reschedule_to
         ? { prevDate: parsed.data.reschedule_from, newDate: parsed.data.reschedule_to }
         : null;
-      sendOrderModifiedNotifications(row.order_id, calc.refundUsd, calc.refundArs, parsed.data.reason ?? null, true, dateChange, {
+      sendOrderModifiedNotifications(row.order_id, back.usd, back.ars, parsed.data.reason ?? null, true, dateChange, {
         origAdults: row.adults, newAdults: parsed.data.adults,
         origChildren: row.children, newChildren: parsed.data.children,
         origInfants: row.infants, newInfants: calc.newInfants,
@@ -1267,7 +1277,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
       );
     }
 
-    res.json({ data: { ok: true, refund_usd: calc.refundUsd, refund_ars: calc.refundArs, new_total_usd: calc.newTotalUsd } });
+    res.json({ data: { ok: true, refund_usd: back.usd, refund_ars: back.ars, new_total_usd: calc.newTotalUsd } });
   } catch (err) {
     if (err instanceof ConcurrentModificationError) return res.status(409).json({ error: err.message });
     next(err);
@@ -1347,6 +1357,7 @@ sellerRouter.post('/me/orders/:publicId/cancel', async (req, res, next) => {
     if (row.net_settled_at) {
       return res.status(409).json({ error: 'Esta orden ya fue rendida al operador. No se puede cancelar una vez liquidada.' });
     }
+    if (showAlreadyPassed(row.service_date)) return res.status(409).json({ error: SHOW_PASSED_MESSAGE });
     const cancelCheck = checkOperationWindow(await getCancelWindow(), row.service_date);
     if (cancelCheck.blocked) return res.status(409).json({ error: cancelCheck.message });
 
@@ -1405,7 +1416,7 @@ sellerRouter.post('/me/orders/:publicId/reschedule', async (req, res, next) => {
   const { new_date, reason, notify_customer } = parsed.data;
   const newDateObj = new Date(`${new_date}T00:00:00`);
   if (Number.isNaN(newDateObj.getTime())) return res.status(400).json({ error: 'Fecha inválida' });
-  if (newDateObj.getTime() < Date.now() - 86_400_000) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
+  if (new_date < todayInBuenosAires()) return res.status(400).json({ error: 'La fecha no puede ser pasada' });
 
   // Se resuelve ANTES de abrir la transacción: es una config global que no depende de la
   // orden, y no tiene sentido retener el lock de la fila mientras se espera esta consulta.
@@ -1453,6 +1464,7 @@ sellerRouter.post('/me/orders/:publicId/reschedule', async (req, res, next) => {
       throw new RouteValidationError(400, 'La nueva fecha es igual a la fecha actual.');
     }
 
+    if (showAlreadyPassed(row.service_date)) throw new RouteValidationError(409, SHOW_PASSED_MESSAGE);
     const windowCheck = checkOperationWindow(modifyWindowHours, row.service_date);
     if (windowCheck.blocked) throw new RouteValidationError(409, windowCheck.message ?? 'Fuera de la ventana permitida.');
 

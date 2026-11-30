@@ -969,7 +969,7 @@ export const adminApi = {
         `/api/admin/orders/${encodeURIComponent(publicId)}/reschedule`,
         { method: 'POST', body: JSON.stringify(body) },
       ),
-    updateTransferHotel: (publicId: string, body: { hotel: string; room?: string | null }) =>
+    updateTransferHotel: (publicId: string, body: { hotel: string; room?: string | null; confirm_price_difference?: boolean }) =>
       request<{ ok: true; transfer_hotel: string; transfer_room: string | null }>(
         `/api/admin/orders/${encodeURIComponent(publicId)}/transfer-hotel`,
         { method: 'POST', body: JSON.stringify(body) },

@@ -138,6 +138,17 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   para todas las vías (checkout, portal, carga del admin, reprogramación). El horario límite del
   mismo día rige para el checkout y el portal del recomendador; el admin no lo tiene (carga tarde a
   propósito).
+- **Show ya pasado** (terminado el día en Buenos Aires, `orderChangeLogic.ts`): el recomendador no
+  puede reducir, ampliar, cancelar (ni por el link del email), reprogramar, cambiar el hotel ni
+  cancelar ampliaciones de esa reserva; sí confirmar cobros. El admin sí puede corregirla.
+- La **ventana de modificación** (anticipación mínima) rige también para las ampliaciones, del admin
+  y del recomendador, y la aplica el servidor.
+- Reducir una reserva en efectivo **todavía no cobrada** no anota devolución ni le pide al cliente
+  que reclame plata: solo baja lo que falta cobrar (si hubo ampliaciones ya cobradas, se devuelve
+  únicamente lo que exceda).
+- **"Hoy" es el día de Buenos Aires** en la web y en el servidor (también después de las 21 h).
+- Se puede reducir **sin devolución**: quitar un infante o dar de baja un traslado incluido. No se
+  llama a la pasarela ni se habla de reintegro.
 - Una orden **pagada online** no se cierra con un cambio de estado manual (409 `REFUND_REQUIRED`):
   se reintegra. Solo se puede si el admin confirma que el dinero ya se devolvió por fuera y anota
   el motivo (queda `sin_reintegro_confirmado` en el historial).
@@ -167,6 +178,14 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   - Palermo tiene su propio precio (`transfer_price_usd_palermo`); el resto de las zonas usa el
     precio general.
   - El **neto** del traslado también varía por zona (migr. 066 y 067).
+  - Con traslado (también el incluido) el **hotel de retiro es obligatorio**, en todas las vías de
+    venta y al activarlo en una ampliación. Si no lo necesita, se indica "sin traslado".
+  - La **zona la decide el hotel**, no el navegador (`transferZoneLogic.ts`; la lista de hoteles del
+    servidor es copia de la de la web y un test exige que coincidan). La web pública solo acepta
+    hoteles de la lista.
+  - **Cambiar el hotel no toca el precio.** Si el nuevo es de otra zona con otra tarifa, el
+    recomendador no puede (se lo pide al admin) y el admin lo confirma viendo la diferencia; para
+    cobrarla o devolverla, quita el traslado y lo vuelve a sumar.
 - ⚠️ La migración `067_backfill_child_price_placeholder` cargó **precios de menor FAKE** (50 % del
   precio de adulto). Hay que revisarlos casa por casa en el admin.
 

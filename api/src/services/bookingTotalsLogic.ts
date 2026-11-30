@@ -15,6 +15,8 @@
 // - Neto (lo que se queda la casa): en USD, o en ARS convertido con el dólar del día. Si el tier no
 //   tiene neto de adulto, queda null (la comisión se deriva del %; ver repos/orders.ts).
 
+import { zoneOfHotel } from './transferZoneLogic.js';
+
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 const num = (v: string | number | null | undefined): number | null =>
   v == null ? null : typeof v === 'number' ? v : Number.parseFloat(v);
@@ -42,6 +44,7 @@ export interface BookingRequest {
   infants?: number;
   transfer_qty?: number | null;
   transfer_zone?: 'centro' | 'palermo';
+  transfer_hotel?: string | null; // si está en la lista, manda sobre transfer_zone
 }
 
 export type BookingTotals =
@@ -66,7 +69,7 @@ export function computeBookingTotals(option: PricedOption, req: BookingRequest, 
   if (req.children > 0 && childPrice == null) return { ok: false, error: 'children_not_allowed' };
   const priceChild = childPrice ?? 0;
 
-  const palermo = req.transfer_zone === 'palermo';
+  const palermo = (zoneOfHotel(req.transfer_hotel) ?? req.transfer_zone) === 'palermo';
   const transferPriceUsd = option.transfer_mode === 'optional'
     ? (palermo && num(option.transfer_price_usd_palermo) != null
         ? num(option.transfer_price_usd_palermo)!

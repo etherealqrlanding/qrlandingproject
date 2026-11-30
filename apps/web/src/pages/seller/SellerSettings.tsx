@@ -1,3 +1,4 @@
+import { hoyBuenosAires } from '../../lib/fechas';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
 import { fmtArs } from '../../lib/useExchangeRate';
@@ -30,7 +31,7 @@ export default function SellerSettings() {
   const [productDetail, setProductDetail] = useState<ProductDetail | null>(null);
   const [optionId, setOptionId] = useState<number | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const today = useMemo(() => hoyBuenosAires(), []);
   const [viewDate, setViewDate] = useState(today);
 
   useEffect(() => {

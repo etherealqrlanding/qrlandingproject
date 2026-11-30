@@ -1,3 +1,4 @@
+import { hoyBuenosAires } from '../lib/fechas';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type AvailabilityDay } from '../lib/api';
 import AvailabilityCalendar from './AvailabilityCalendar';
@@ -80,7 +81,7 @@ export default function AvailabilityCheckModal({ productSlug, productName, onClo
   const [error, setError] = useState<string | null>(null);
   const [optionId, setOptionId] = useState<number | null>(null);
   const [dayInfo, setDayInfo] = useState<AvailabilityDay | undefined>(undefined);
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const today = useMemo(() => hoyBuenosAires(), []);
   const [viewDate, setViewDate] = useState(today);
   // Adultos + menores comparten un único pool de cupo (ver settings.ts) — filtrar por la
   // suma es exactamente lo mismo que ya usa el checkout. 0/0 = sin filtrar (comportamiento

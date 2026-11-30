@@ -1,3 +1,4 @@
+import { showAlreadyPassed, SHOW_PASSED_MESSAGE } from '../services/orderChangeLogic.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db.js';
@@ -144,6 +145,9 @@ actionRouter.post('/:token', async (req, res, next) => {
       }
       if (row.net_settled_at) {
         return res.status(409).json({ error: 'order_settled' });
+      }
+      if (showAlreadyPassed(row.service_date)) {
+        return res.status(409).json({ error: 'outside_cancel_window', message: SHOW_PASSED_MESSAGE });
       }
       const cancelCheck = checkOperationWindow(await getCancelWindow(), row.service_date);
       if (cancelCheck.blocked) {

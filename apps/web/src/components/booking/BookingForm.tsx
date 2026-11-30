@@ -1,3 +1,4 @@
+import { hoyBuenosAires, sumarMeses } from '../../lib/fechas';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type AvailabilityDay } from '../../lib/api';
 import type { SellerBookingInput } from '../../lib/sellerApi';
@@ -77,17 +78,15 @@ export default function BookingForm({
   // momento del cobro: no se envía al backend ni se guarda en ningún lado.
   const [chargedAmount, setChargedAmount] = useState('');
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hoyBuenosAires();
   // 3 = fallback mientras carga el valor real configurado en el admin.
   const [horizonMonths, setHorizonMonths] = useState<number | null>(3);
   useEffect(() => {
     api.settings.bookingHorizon().then((d) => setHorizonMonths(d.months)).catch(() => {});
   }, []);
   const horizonDate = useMemo(() => {
-    const d = new Date();
-    if (horizonMonths == null) d.setFullYear(d.getFullYear() + 5); // "sin tope" → ventana amplia, el server manda la disponibilidad real
-    else d.setMonth(d.getMonth() + horizonMonths);
-    return d.toISOString().slice(0, 10);
+    // "sin tope" → ventana amplia, el server manda la disponibilidad real
+    return sumarMeses(hoyBuenosAires(), horizonMonths ?? 60);
   }, [horizonMonths]);
 
   const [form, setForm] = useState({
@@ -168,6 +167,9 @@ export default function BookingForm({
     [option, form.adults, form.children, transferQty, supportsChildren, form.infants, transferZone],
   );
 
+  // El aviso de "elegí el hotel" no puede quedar en rojo después de elegirlo.
+  useEffect(() => { setLocalError(null); }, [transferHotel, transferWanted]);
+
   const updateField = <K extends keyof typeof form>(field: K, value: typeof form[K]) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
@@ -186,6 +188,9 @@ export default function BookingForm({
       return { message: 'El teléfono debe tener solo números, sin "+", espacios ni guiones (ej: 5491132368312).', fieldId: 'bf-phone' };
     }
     if (!form.nationality) return { message: 'Seleccioná la nacionalidad del pasajero.', fieldId: 'bf-nationality' };
+    if (transferQty > 0 && !transferHotel) {
+      return { message: 'Elegí el hotel de retiro, o indicá que no necesita traslado.', fieldId: 'bf-transfer' };
+    }
     if (isDateBlocked) {
       if (selectedDateStatus === 'closed') {
         return {
@@ -425,6 +430,7 @@ export default function BookingForm({
         {/* Traslado — cuando es opcional, quien reserva decide con Sí/No; siempre
             todo o nada para el grupo entero. */}
         {option.transfer_mode !== 'none' && (
+          <div id="bf-transfer">
           <TransferSection
             totalPax={totalPax + form.infants}
             hotel={transferHotel}
@@ -440,6 +446,7 @@ export default function BookingForm({
             hasZonePricing={zoneRange.hasZonePricing}
             zone={transferZone}
           />
+          </div>
         )}
 
         {/* Método de pago */}

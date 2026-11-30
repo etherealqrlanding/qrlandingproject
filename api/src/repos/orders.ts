@@ -1,5 +1,7 @@
+import { zoneChangeDifference } from '../services/transferZoneLogic.js';
 import type { PoolClient } from 'pg';
 import { pool } from '../db.js';
+import { showAlreadyPassed, SHOW_PASSED_MESSAGE } from '../services/orderChangeLogic.js';
 import { checkAvailabilityTxLocked } from './availability.js';
 import { getArchiveRetentionDays } from '../services/settings.js';
 import { computeEffectiveCommissionPercent } from '../services/commission.js';
@@ -712,15 +714,22 @@ export async function updateTransferHotel(params: {
   actor?: 'admin' | 'seller';
   actorMemberId?: number | null;
   actorMemberName?: string | null;
+  // Solo el admin: confirma que cambia de zona sabiendo que el importe no se ajusta solo.
+  confirmPriceDifference?: boolean;
 }): Promise<UpdateTransferHotelResult> {
   const { rows } = await pool.query<{
     order_id: number; status: string; item_id: number; transfer_qty: number; seller_id: number | null;
-    transfer_hotel: string | null; transfer_room: string | null;
+    transfer_hotel: string | null; transfer_room: string | null; service_date: string;
+    infants: number; transfer_mode: 'none' | 'optional' | 'included';
+    base_price: number; palermo_price: number | null;
   }>(
     `SELECT o.id AS order_id, o.status::text AS status, oi.id AS item_id, oi.transfer_qty,
-            oi.transfer_hotel, oi.transfer_room, a.seller_id
+            oi.transfer_hotel, oi.transfer_room, a.seller_id, to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
+            oi.infants, po.transfer_mode, po.transfer_price_usd::float AS base_price,
+            po.transfer_price_usd_palermo::float AS palermo_price
        FROM orders o
        JOIN order_items oi ON oi.order_id = o.id
+       JOIN product_options po ON po.id = oi.option_id
        LEFT JOIN order_attributions a ON a.order_id = o.id
       WHERE o.public_id = $1
       ORDER BY oi.id
@@ -732,6 +741,9 @@ export async function updateTransferHotel(params: {
   if (params.restrictSellerId != null && row.seller_id !== params.restrictSellerId) {
     return { ok: false, httpStatus: 404, error: 'Reserva no encontrada' };
   }
+  if (params.restrictSellerId != null && showAlreadyPassed(row.service_date)) {
+    return { ok: false, httpStatus: 409, error: SHOW_PASSED_MESSAGE };
+  }
   if (!['pending', 'paid'].includes(row.status)) {
     return { ok: false, httpStatus: 400, error: `No se puede modificar el hotel de una reserva en estado "${row.status}".` };
   }
@@ -742,10 +754,27 @@ export async function updateTransferHotel(params: {
   if (!hotel) return { ok: false, httpStatus: 400, error: 'Elegí un hotel de la lista.' };
   const room = params.room?.trim() || null;
 
+  // El cambio de hotel no toca el precio. Si el nuevo es de otra zona con otra tarifa, el
+  // recomendador no puede hacerlo solo; el admin tiene que confirmarlo.
+  const difference = zoneChangeDifference({
+    transferMode: row.transfer_mode, basePriceUsd: row.base_price, palermoPriceUsd: row.palermo_price,
+    oldHotel: row.transfer_hotel, newHotel: hotel, paxWithTransfer: row.transfer_qty + row.infants,
+  });
+  if (difference !== 0 && (params.restrictSellerId != null || !params.confirmPriceDifference)) {
+    const cuanto = `${difference > 0 ? 'USD ' + difference + ' más' : 'USD ' + -difference + ' menos'}`;
+    return {
+      ok: false, httpStatus: 409,
+      error: `Ese hotel es de otra zona: el traslado saldría ${cuanto}. ${params.restrictSellerId != null
+        ? 'Pedile al administrador que haga el cambio.'
+        : 'El importe no se ajusta solo: confirmá el cambio o quitá y volvé a sumar el traslado.'}`,
+    };
+  }
+
   await pool.query(`UPDATE order_items SET transfer_hotel = $1, transfer_room = $2 WHERE id = $3`, [hotel, room, row.item_id]);
   await logPaymentEvent(row.order_id, 'transfer_hotel_updated', null, {
     orig_hotel: row.transfer_hotel, orig_room: row.transfer_room,
     hotel, room,
+    ...(difference !== 0 ? { zone_price_difference_usd: difference } : {}),
     ...(params.actor ? { actor: params.actor } : {}),
     ...(params.actorMemberId != null ? { seller_member_id: params.actorMemberId, seller_member_name: params.actorMemberName } : {}),
   });
