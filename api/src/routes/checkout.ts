@@ -29,6 +29,7 @@ import {
   listOrdersWithLivePaywayLink,
   confirmGatewayPayment,
   logPaymentEvent,
+  logPaymentEventOnce,
   claimCriticalPaymentAlert,
   findOrderByPublicId,
   getOrderVerificationInfo,
@@ -1009,7 +1010,7 @@ async function applyGatewayResolution(
     // Todavía no había orden: reserva temporal del checkout público (MP/PIX).
     if (confirmation.kind === 'hold_pending') {
       // Pago no aprobado: nada que materializar, la reserva temporal sigue hasta vencer.
-      await logPaymentEvent(null, `hold_gateway_${newStatus}`, eventDataId ?? gateway.paymentId, {
+      await logPaymentEventOnce(null, `hold_gateway_${newStatus}`, eventDataId ?? gateway.paymentId, {
         hold_id: publicId, status: gateway.gatewayStatus,
       }).catch(() => {});
       return { applied: false };
@@ -1076,7 +1077,7 @@ async function applyGatewayResolution(
     }
     // Ver paymentTransitionLogic.ts: otro intento sobre una orden pagada, un doble cobro o un pago
     // sobre una orden ya cerrada. Queda registrado; la orden no se toca.
-    await logPaymentEvent(updated.id, `webhook_ignored_${reason}`, eventDataId ?? gateway.paymentId, {
+    await logPaymentEventOnce(updated.id, `webhook_ignored_${reason}`, eventDataId ?? gateway.paymentId, {
       payment_id: gateway.paymentId, status: gateway.gatewayStatus, current_status: updated.status, attempted_status: newStatus,
     });
     if (updated.decision.alert) {

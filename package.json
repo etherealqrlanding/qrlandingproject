@@ -8,6 +8,7 @@
     "api"
   ],
   "scripts": {
+    "banco": "npm --workspace api run banco",
     "dev:web": "npm --workspace apps/web run dev",
     "dev:auth": "node scripts/dev/mock-auth.mjs",
     "dev:api": "npm --workspace api run dev",

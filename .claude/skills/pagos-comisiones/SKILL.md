@@ -90,6 +90,8 @@ comisiones, medios de pago y estados.
    `npx tsx scripts/escenarios/<nombre>.mts` (pagos, modificaciones, cupos-liquidaciones, barridos,
    auth-equipo). Si cambiaste SQL, es la única prueba que lo ejecuta de verdad: el typecheck no
    valida SQL. Si la regla nueva toca la base, agregá un caso al escenario que corresponda.
+3b. **Banco de pruebas de pagos** (`npm run banco`): verde. Si cambiaste un comportamiento o hay
+   un caso nuevo, agregalo ahí (`api/scripts/escenarios/banco-pagos.mts`).
 4. Recorré a mano el flujo afectado:
    - **Efectivo:** crear la orden desde el portal del vendedor, confirmar el cobro y ver la comisión
      y el neto en el admin.

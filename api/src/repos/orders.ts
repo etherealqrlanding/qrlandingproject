@@ -910,6 +910,24 @@ export async function claimCriticalPaymentAlert(key: string, payload: unknown): 
   }
 }
 
+/**
+ * Anota un evento de pago solo si no está ya. Las consultas periódicas (Payway cada 15 min, holds
+ * cada 2 min) vuelven a ver el mismo pago y llenaban el historial de líneas idénticas.
+ */
+export async function logPaymentEventOnce(
+  orderId: number | null, eventType: string, resourceId: string | null, payload: unknown,
+): Promise<void> {
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM payment_events
+      WHERE event_type = $2 AND order_id IS NOT DISTINCT FROM $1 AND mp_resource_id IS NOT DISTINCT FROM $3
+        AND payload->>'status' IS NOT DISTINCT FROM $4::jsonb->>'status'
+        AND payload->>'hold_id' IS NOT DISTINCT FROM $4::jsonb->>'hold_id'
+      LIMIT 1`,
+    [orderId, eventType, resourceId, JSON.stringify(payload)],
+  );
+  if (!rowCount) await logPaymentEvent(orderId, eventType, resourceId, payload);
+}
+
 export async function logPaymentEvent(
   orderId: number | null,
   eventType: string,

@@ -20,6 +20,7 @@
     "seed:menu-remaining": "tsx src/scripts/seed-menu-remaining-houses.ts",
     "send:test-emails": "tsx src/scripts/send-test-emails.ts",
     "asistente:setup": "tsx src/scripts/asistente-setup.ts",
+    "banco": "tsx scripts/escenarios/banco-pagos.mts",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {

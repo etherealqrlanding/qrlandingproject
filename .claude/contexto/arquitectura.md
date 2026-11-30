@@ -31,6 +31,7 @@ src/services/         lógica de negocio, integraciones y jobs
 migrations/NNN_*.sql  aplicadas en orden alfabético por src/migrate.ts y registradas en schema_migrations
 src/scripts/          imports y seeds puntuales de casas y menús, bootstrap de admin, emails de prueba
 tests/*.test.ts       node:test vía tsx (lógica pura)
+scripts/banco/        pasarelas imitadas (MP, Payway, PIX, login) y bloqueo de red del banco de pagos
 scripts/escenarios/   escenarios de integración contra la base LOCAL (pagos, modificaciones,
                       cupos-liquidaciones, barridos, auth-equipo): crean y borran sus datos
 ```
