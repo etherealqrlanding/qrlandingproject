@@ -6,6 +6,7 @@ import DetailRow from '../../../components/DetailRow';
 import ExpandToggle from '../../../components/ExpandToggle';
 import { paymentLabel, settlementConfirmText } from '../../../lib/paymentLabels';
 import { cashNetArs } from '../../../lib/cashNet';
+import { fechaCorta } from '../../../lib/formato';
 
 interface Props { seller: AdminSeller; }
 
@@ -204,7 +205,7 @@ export default function SellerOrdersSection({ seller }: Props) {
       {orders && orders.length > 0 && (
         <>
           {/* ── Mobile: tarjetas — esta pantalla se usa para liquidar desde el celular ── */}
-          <div className="md:hidden space-y-2">
+          <div className="lg:hidden space-y-2">
             {pendingSettlementOrders.length > 0 && (
               <button
                 type="button"
@@ -260,7 +261,7 @@ export default function SellerOrdersSection({ seller }: Props) {
                       </div>
                       <p className="text-xs text-cream/40 truncate">{o.customer_email}</p>
                       <p className="text-xs text-cream/70 mt-1">{o.option_name}</p>
-                      <p className="text-[11px] text-cream/40">{o.product_name} · {o.service_date}</p>
+                      <p className="text-[11px] text-cream/40">{o.product_name} · {fechaCorta(o.service_date)}</p>
 
                       <div className="flex items-end justify-between gap-2 mt-2 pt-2 border-t border-gold/10">
                         <div>
@@ -299,7 +300,7 @@ export default function SellerOrdersSection({ seller }: Props) {
           </div>
 
           {/* ── Desktop: tabla ── */}
-          <div className="hidden md:block rounded-lg border border-gold/10 overflow-hidden">
+          <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
               <tr>
@@ -354,7 +355,7 @@ export default function SellerOrdersSection({ seller }: Props) {
                       {o.option_name}
                       <p className="text-xs text-cream/40">{o.product_name}</p>
                     </td>
-                    <td className="py-3 px-4 text-cream/70 tabular-nums">{o.service_date}</td>
+                    <td className="py-3 px-4 text-cream/70 tabular-nums">{fechaCorta(o.service_date)}</td>
                     <td className="py-3 px-4 text-center">
                       <StatusBadge status={o.status} />
                     </td>

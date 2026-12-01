@@ -35,6 +35,7 @@ import OrderHistory from '../../components/OrderHistory';
 import type { OrderEvent } from '../../lib/orderEvents';
 import { paymentLabel } from '../../lib/paymentLabels';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
+import BackClose from '../../components/BackClose';
 
 // Estado mostrado al vendedor según método de pago + sub-estado real de la orden:
 //  - Pendiente: reservó, todavía no se cobró.
@@ -124,7 +125,7 @@ function fmtArs(ars: number) {
 }
 
 function fmtUsd(usd: number) {
-  return `USD ${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `USD ${usd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 // Comisión efectiva en ARS: usa el valor guardado si existe; si no (órdenes sin precio neto
@@ -619,6 +620,7 @@ export default function SellerOrders() {
     )}
     {confirmPublicId && pendingOrder && (
       <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
+        <BackClose onClose={() => setConfirmPublicId(null)} />
         <div className="min-h-full flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-6 md:p-8 animate-modal-panel">
             <h2 className="font-display text-2xl text-cream mb-2">Confirmar cobro</h2>
@@ -719,6 +721,7 @@ export default function SellerOrders() {
     )}
     {cancelConfirmOrder && (
       <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
+        <BackClose onClose={() => setCancelConfirmOrder(null)} />
         <div className="min-h-full flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-ink-soft border border-red-500/20 p-6 md:p-8 animate-modal-panel">
             <h2 className="font-display text-2xl text-cream mb-1">Cancelar reserva</h2>
@@ -808,6 +811,7 @@ export default function SellerOrders() {
     )}
     {addonPrompt && (
       <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
+        <BackClose onClose={() => setAddonPrompt(null)} />
         <div className="min-h-full flex items-center justify-center p-4">
           <div className="w-full max-w-sm rounded-2xl bg-ink-soft border border-gold/20 p-6 animate-modal-panel">
             <h2 className="font-display text-xl text-cream mb-1">
@@ -897,7 +901,7 @@ export default function SellerOrders() {
       ) : (
         <>
           {/* ── MOBILE: tarjetas ── */}
-          <div className="md:hidden space-y-2">
+          <div className="lg:hidden space-y-2">
             {visible.map((o) => {
               const isOpen = expanded === o.order_id;
               const isHighlighted = o.public_id === highlight;
@@ -1121,7 +1125,7 @@ export default function SellerOrders() {
           </div>
 
           {/* ── DESKTOP: tabla ── */}
-          <div className="hidden md:block rounded-xl border border-gold/10 overflow-hidden">
+          <div className="hidden lg:block rounded-xl border border-gold/10 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gold/10 text-cream/50 text-[10px] uppercase tracking-wider">

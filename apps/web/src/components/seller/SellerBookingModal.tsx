@@ -5,6 +5,7 @@ import type { ProductDetail, ProductOption } from '../../types/api';
 import BookingForm from '../booking/BookingForm';
 import SimpleSelect from '../SimpleSelect';
 import { getLastMemberId, setLastMemberId } from '../../lib/lastMember';
+import BackClose from '../BackClose';
 
 interface Props {
   product: ProductDetail;
@@ -93,6 +94,7 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
 
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
+        <BackClose onClose={onClose} />
         <div className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-8 text-center animate-modal-panel">
           <div className="mx-auto mb-4 h-14 w-14 rounded-full bg-gold/10 border border-gold/30 flex items-center justify-center">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-gold" aria-hidden>
@@ -164,6 +166,7 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
     <div
       className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop"
     >
+      <BackClose onClose={onClose} />
       <div className="min-h-full flex items-start justify-center p-4 py-8">
         <div className="relative w-full max-w-2xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
           <button

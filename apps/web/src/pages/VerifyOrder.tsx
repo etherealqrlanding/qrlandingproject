@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import type { OrderVerification } from '../lib/api';
+import { fechaCorta } from '../lib/formato';
 
 // Página pública (sin login) a la que apunta el QR del voucher. Muestra el estado
 // EN VIVO de la reserva — consultado a la base en el momento, nunca una foto vieja —
@@ -12,16 +13,23 @@ export default function VerifyOrder() {
   const [order, setOrder] = useState<OrderVerification | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     if (!publicId) { setLoading(false); setError('not_found'); return; }
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     api.checkout.verify(publicId)
       .then((o) => { if (!cancelled) setOrder(o); })
-      .catch(() => { if (!cancelled) setError('not_found'); })
+      .catch((e) => {
+        // Solo el servidor puede decir que no existe. Sin conexión (o con el servidor despertando)
+        // decir "no encontramos" hacía que la casa rechazara a un pasajero con reserva.
+        if (!cancelled) setError(e instanceof ApiError && (e.status === 404 || e.status === 400) ? 'not_found' : 'offline');
+      })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [publicId]);
+  }, [publicId, intento]);
 
   return (
     <section className="container-narrow py-16 md:py-24">
@@ -45,7 +53,16 @@ export default function VerifyOrder() {
             </div>
           )}
 
-          {!loading && error && (
+          {!loading && error === 'offline' && (
+            <div className="text-center py-4">
+              <p className="text-2xl mb-2">📡</p>
+              <p className="text-cream/80 font-medium">No pudimos consultar la reserva</p>
+              <p className="mt-1 text-sm text-cream/50">Es un problema de conexión: no significa que la reserva no exista. Probá de nuevo en un momento.</p>
+              <button type="button" onClick={() => setIntento((n) => n + 1)} className="btn-primary mt-4">Reintentar</button>
+            </div>
+          )}
+
+          {!loading && error === 'not_found' && (
             <div className="text-center py-4">
               <p className="text-2xl mb-2">⚠</p>
               <p className="text-cream/80 font-medium">No encontramos esta reserva</p>
@@ -61,7 +78,7 @@ export default function VerifyOrder() {
                 <Row label="Pasajero">{order.customer_name}</Row>
                 <Row label="Casa de tango">{order.product_name}</Row>
                 <Row label="Experiencia">{order.option_name}</Row>
-                <Row label="Fecha">{order.service_date}</Row>
+                <Row label="Fecha">{fechaCorta(order.service_date)}</Row>
                 <Row label="Pasajeros" highlight>
                   {order.adults} adulto{order.adults !== 1 ? 's' : ''}
                   {order.children > 0 ? ` · ${order.children} menor${order.children !== 1 ? 'es' : ''}` : ''}

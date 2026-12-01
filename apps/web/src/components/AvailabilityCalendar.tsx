@@ -84,10 +84,10 @@ export default function AvailabilityCalendar({ optionId, value, currentDate, onC
       {/* Navegación de mes */}
       <div className={`flex items-center justify-between ${compact ? 'mb-1' : 'mb-2'}`}>
         <button type="button" onClick={() => setViewDate(addMonths(viewDate, -1))} disabled={!canPrev}
-          className={`flex items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 disabled:opacity-25 ${compact ? 'h-6 w-6 text-base' : 'h-7 w-7 text-lg'}`}>‹</button>
+          className={`tap flex items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 disabled:opacity-25 ${compact ? 'h-6 w-6 text-base' : 'h-7 w-7 text-lg'}`}>‹</button>
         <span className={`font-medium text-cream/90 ${compact ? 'text-xs' : 'text-sm'}`}>{monthLabel}</span>
         <button type="button" onClick={() => setViewDate(addMonths(viewDate, 1))} disabled={!canNext}
-          className={`flex items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 disabled:opacity-25 ${compact ? 'h-6 w-6 text-base' : 'h-7 w-7 text-lg'}`}>›</button>
+          className={`tap flex items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 disabled:opacity-25 ${compact ? 'h-6 w-6 text-base' : 'h-7 w-7 text-lg'}`}>›</button>
       </div>
 
       {/* Encabezado de días */}

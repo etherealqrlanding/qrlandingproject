@@ -1,3 +1,4 @@
+import BackClose from './BackClose';
 interface Props {
   title: string;
   onClose: () => void;
@@ -15,6 +16,7 @@ export default function MoreSheet({ title, onClose, children }: Readonly<Props>)
       className="fixed inset-0 z-50 bg-ink/70 backdrop-blur-sm animate-modal-backdrop"
       onClick={onClose}
     >
+      <BackClose onClose={onClose} />
       <div
         className="absolute bottom-0 inset-x-0 rounded-t-2xl border-t border-gold/20 bg-ink-soft animate-sheet-up"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)' }}

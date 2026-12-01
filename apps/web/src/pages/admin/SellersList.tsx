@@ -86,12 +86,12 @@ function SellerCard({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-[10px] text-cream/50 flex-wrap">
             {(s.revenue_paid_ars ?? 0) > 0 && (
-              <span>Rev. <span className="text-cream/70">ARS {(s.revenue_paid_ars ?? 0).toLocaleString()}</span></span>
+              <span>Rev. <span className="text-cream/70">ARS {(s.revenue_paid_ars ?? 0).toLocaleString('es-AR')}</span></span>
             )}
             <span>
               Pendiente:{' '}
               <span className={pending > 0 ? 'text-gold font-mono' : 'text-cream/30'}>
-                {pending > 0 ? `ARS ${pending.toLocaleString()}` : '—'}
+                {pending > 0 ? `ARS ${pending.toLocaleString('es-AR')}` : '—'}
               </span>
             </span>
           </div>
@@ -160,7 +160,7 @@ export default function SellersList() {
     mainContent = (
       <>
         {/* ── Mobile: cards ── */}
-        <div className="md:hidden space-y-3">
+        <div className="lg:hidden space-y-3">
           {filtered.map((s) => (
             <SellerCard
               key={s.id}
@@ -174,7 +174,7 @@ export default function SellersList() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden md:block rounded-lg border border-gold/10 overflow-hidden">
+        <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
               <tr>
@@ -220,7 +220,7 @@ export default function SellersList() {
                   </td>
                   <td className="py-2.5 px-3 text-right text-gold tabular-nums text-xs whitespace-nowrap">
                     {(s.commission_pending_payment_ars ?? 0) > 0
-                      ? `ARS ${(s.commission_pending_payment_ars ?? 0).toLocaleString()}`
+                      ? `ARS ${(s.commission_pending_payment_ars ?? 0).toLocaleString('es-AR')}`
                       : <span className="text-cream/40">—</span>}
                   </td>
                   <td className="py-2.5 px-3 text-center">

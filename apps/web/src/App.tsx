@@ -5,6 +5,7 @@ import { AdminAuthProvider } from './hooks/useAdminAuth';
 import { SellerAuthProvider } from './hooks/useSellerAuth';
 import SellerWelcomeModal from './components/SellerWelcomeModal';
 import AccessGate from './components/AccessGate';
+import ConnectionScreen from './components/ConnectionScreen';
 import { LoadingScreen } from './components/Spinner';
 import { api, ApiError } from './lib/api';
 import { getStoredRef, clearRef, storeRef } from './lib/referral';
@@ -168,7 +169,7 @@ function MaintenanceScreen() {
   );
 }
 
-type GateState = 'checking' | 'ok' | 'missing' | 'invalid';
+type GateState = 'checking' | 'ok' | 'missing' | 'invalid' | 'offline';
 
 function PublicApp() {
   const { freshCode, freshTick } = useRefCapture();
@@ -176,6 +177,7 @@ function PublicApp() {
   const [welcomeCode, setWelcomeCode] = useState<string | null>(null);
   const [gate, setGate] = useState<GateState>('checking');
   const [maintenance, setMaintenance] = useState<boolean>(false);
+  const [reintento, setReintento] = useState(0);
 
   useEffect(() => {
     if (freshCode) setWelcomeCode(freshCode);
@@ -203,12 +205,20 @@ function PublicApp() {
           clearRef();
           setGate('invalid');
         } else {
-          // Ante cualquier otro error bloqueamos igual (fail closed).
-          setGate('missing');
+          // Cualquier otro error también bloquea (fail closed), pero sin pedirle un código a quien ya
+          // lo tiene: es la conexión o el servidor despertando.
+          setGate('offline');
         }
       });
     return () => { cancelled = true; };
-  }, [freshTick]);
+  }, [freshTick, reintento]);
+
+  // Sin conexión se vuelve a probar solo.
+  useEffect(() => {
+    if (gate !== 'offline') return;
+    const timer = setTimeout(() => setReintento((n) => n + 1), 5000);
+    return () => clearTimeout(timer);
+  }, [gate]);
 
   // Los retornos de pago (/checkout/*) siempre pasan, para no atrapar al que vuelve de MP.
   // La verificación (/verificar/*) también: la abre la casa de tango desde el QR del
@@ -218,6 +228,7 @@ function PublicApp() {
   if (!isCheckoutReturn && !isVerifyPage) {
     if (maintenance) return <MaintenanceScreen />;
     if (gate === 'checking') return <LoadingScreen />;
+    if (gate === 'offline') return <ConnectionScreen onRetry={() => setReintento((n) => n + 1)} />;
     if (gate === 'missing' || gate === 'invalid') {
       return (
         <AccessGate

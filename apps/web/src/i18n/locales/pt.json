@@ -13,6 +13,9 @@
     "language": "Idioma"
   },
   "gate": {
+    "offline_title": "Não conseguimos conectar",
+    "offline_message": "Verifique sua conexão. Estamos tentando de novo automaticamente.",
+    "offline_retry": "Tentar novamente",
     "badge": "Acesso exclusivo",
     "title": "Entre com seu recomendador autorizado",
     "message": "Esta plataforma é exclusiva para clientes indicados pelos nossos recomendadores. Peça ao seu recomendador o link ou QR code de acesso para ver as casas de tango e reservar.",
@@ -238,6 +241,11 @@
     "ars_estimate": "≈ ARS {{amount}} (estimado pela taxa atual)"
   },
   "return": {
+    "checking_title": "Verificando sua reserva…",
+    "checking_subtitle": "Isso pode levar alguns segundos.",
+    "unverified_title": "Não conseguimos verificar sua reserva",
+    "unverified_subtitle": "Não pague de novo ainda: confira seu e-mail ou toque em tentar novamente em instantes.",
+    "retry_check": "Tentar novamente",
     "success_title": "Reserva confirmada!",
     "success_subtitle": "Enviamos os detalhes por e-mail. Até breve em Buenos Aires!",
     "cash_title": "Reserva registrada!",

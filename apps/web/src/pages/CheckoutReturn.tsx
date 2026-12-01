@@ -3,9 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import type { OrderStatus } from '../lib/api';
+import { montoUsd } from '../lib/formato';
 import {
-  shouldPollReturn, shouldOfferMpRefresh, isConfirmingPayment, RETURN_POLL_INTERVAL_MS, type ReturnVariant,
-} from '../lib/checkoutReturnLogic';
+  shouldPollReturn, shouldOfferMpRefresh, isConfirmingPayment, RETURN_POLL_INTERVAL_MS, type ReturnVariant, returnTitleVariant } from '../lib/checkoutReturnLogic';
 
 type Variant = 'success' | 'failure' | 'pending' | 'cash';
 
@@ -14,7 +14,7 @@ interface Props {
 }
 
 export default function CheckoutReturn({ variant }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [params] = useSearchParams();
   const orderId = params.get('order');
   const [order, setOrder] = useState<OrderStatus | null>(null);
@@ -24,6 +24,7 @@ export default function CheckoutReturn({ variant }: Props) {
   const [fallbackBusy, setFallbackBusy] = useState(false);
   const [fallbackError, setFallbackError] = useState(false);
   const [paymentInProgress, setPaymentInProgress] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // 'cash' no es un retorno de MP: no aplica polling ni regenerar link.
   const returnVariant: ReturnVariant | null = variant === 'cash' ? null : variant;
 
@@ -31,7 +32,7 @@ export default function CheckoutReturn({ variant }: Props) {
     if (!orderId) { setLoading(false); return; }
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const load = async (attempt: number) => {
+    const load = async (tries: number) => {
       // En los retornos de Mercado Pago confirmamos el pago consultando MP
       // directamente (respaldo del webhook): si el cobro se aprobó, la orden
       // queda 'paid' y se dispara el email, aunque el webhook no haya llegado.
@@ -46,15 +47,16 @@ export default function CheckoutReturn({ variant }: Props) {
       if (!cancelled) setLoading(false);
       // MP puede tardar unos segundos en registrar el pago: re-consultamos antes de decidir
       // (ver checkoutReturnLogic.ts — evita ofrecer "pagar de nuevo" sobre un pago ya hecho).
-      if (!cancelled && returnVariant && shouldPollReturn(returnVariant, o?.is_hold, attempt + 1)) {
-        timer = setTimeout(() => { load(attempt + 1); }, RETURN_POLL_INTERVAL_MS);
+      if (!cancelled && returnVariant && shouldPollReturn(returnVariant, o?.is_hold, tries + 1)) {
+        timer = setTimeout(() => { load(tries + 1); }, RETURN_POLL_INTERVAL_MS);
       }
     };
     load(0);
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, [orderId, variant]);
+  }, [orderId, variant, attempt]);
 
-  const config = VARIANTS[variant];
+  // El título dice lo que se pudo comprobar, no lo que sugiere la dirección de la página.
+  const config = VARIANTS[returnTitleVariant({ variant, loading, orderStatus: order?.status, hasOrderId: Boolean(orderId) })];
 
   // Regenerar el link de MP solo si el pago FALLÓ o si el link venció de verdad. En éxito o
   // pendiente con el link vigente, el pago puede estar por confirmarse: ofrecer "pagar de
@@ -139,7 +141,7 @@ export default function CheckoutReturn({ variant }: Props) {
               <div className="mt-4 pt-4 border-t border-gold/10 grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <p className="text-cream/50">{t('return.amount')}</p>
-                  <p className="text-cream">USD {order.total_usd}</p>
+                  <p className="text-cream">USD {montoUsd(order.total_usd, i18n.language)}</p>
                 </div>
                 <div>
                   <p className="text-cream/50">{t('return.status')}</p>
@@ -199,6 +201,12 @@ export default function CheckoutReturn({ variant }: Props) {
           </div>
         )}
 
+        {!loading && !order && orderId && (
+          <button type="button" onClick={() => { setLoading(true); setAttempt((n) => n + 1); }} className="btn-primary mt-6">
+            {t('return.retry_check')}
+          </button>
+        )}
+
         <div className="mt-10 flex flex-wrap gap-3 justify-center">
           <Link to="/shows" className="btn-ghost">{t('return.back_to_shows')}</Link>
           <Link to="/" className="btn-primary">{t('return.back_home')}</Link>
@@ -208,7 +216,7 @@ export default function CheckoutReturn({ variant }: Props) {
   );
 }
 
-const VARIANTS: Record<Variant, {
+const VARIANTS: Record<Variant | 'checking' | 'unverified', {
   icon: string;
   iconBg: string;
   titleKey: string;
@@ -238,6 +246,8 @@ const VARIANTS: Record<Variant, {
     titleKey: 'return.failure_title',
     subtitleKey: 'return.failure_subtitle',
   },
+  checking: { icon: '…', iconBg: 'bg-gold/10 text-gold border border-gold/30', titleKey: 'return.checking_title', subtitleKey: 'return.checking_subtitle' },
+  unverified: { icon: '!', iconBg: 'bg-gold/10 text-gold-soft border border-gold-soft/30', titleKey: 'return.unverified_title', subtitleKey: 'return.unverified_subtitle' },
 };
 
 function statusColor(status: OrderStatus['status']): string {

@@ -282,7 +282,7 @@ export default function SellerLogin() {
             <button
               type="button"
               onClick={() => { setError(null); setSuccess(null); setMode('forgot-password'); }}
-              className="block w-full text-center text-xs text-cream/40 hover:text-cream/70 transition-colors"
+              className="tap block w-full text-center text-xs text-cream/40 hover:text-cream/70 transition-colors"
             >
               ¿Olvidaste tu contraseña?
             </button>

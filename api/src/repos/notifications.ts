@@ -1,6 +1,7 @@
 import { pool } from '../db.js';
 import { notifySeller, notifyAdmins } from '../services/sseNotifier.js';
 import { paxWords } from '../services/paxText.js';
+import { fechasLegibles } from '../services/fechasLegibles.js';
 
 export interface SellerNotification {
   id: number;
@@ -24,7 +25,7 @@ export async function createNotification(input: {
     `INSERT INTO seller_notifications (seller_id, type, title, body, metadata)
      VALUES ($1, $2, $3, $4, $5::jsonb)
      RETURNING id, seller_id, type, title, body, metadata, read_at, created_at`,
-    [input.seller_id, input.type, input.title, input.body, JSON.stringify(input.metadata ?? {})],
+    [input.seller_id, input.type, input.title, fechasLegibles(input.body), JSON.stringify(input.metadata ?? {})],
   );
   const row = rows[0];
   if (row) {

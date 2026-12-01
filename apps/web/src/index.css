@@ -162,3 +162,16 @@
     @apply w-full rounded-md border border-gold/20 bg-ink/40 px-3 py-2 text-base text-cream placeholder:text-cream/30 focus:outline-none focus:border-gold/60 focus:ring-1 focus:ring-gold/30 transition;
   }
 }
+
+/* Pantallas táctiles (celular y tablet). */
+@media (pointer: coarse) {
+  /* Con letra menor a 16px, iPhone hace zoom solo al tocar el campo y queda agrandado. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  /* Agranda la zona que responde al dedo sin mover el diseño. */
+  .tap { position: relative; }
+  .tap::after { content: ''; position: absolute; top: -12px; bottom: -12px; left: -7px; right: -7px; }
+}

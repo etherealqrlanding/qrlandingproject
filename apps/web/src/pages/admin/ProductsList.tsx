@@ -11,7 +11,7 @@ const LAST_VIEWED_KEY = 'lastViewedProductId';
 const SKELETON_KEYS = ['sk-a', 'sk-b', 'sk-c'];
 
 const usd = (n: number | null | undefined) =>
-  n == null ? null : `USD ${Math.round(n).toLocaleString('en-US')}`;
+  n == null ? null : `USD ${Math.round(n).toLocaleString('es-AR')}`;
 const ars = (n: number | null | undefined) =>
   n == null ? null : `ARS ${Math.round(n).toLocaleString('es-AR')}`;
 
@@ -274,7 +274,7 @@ export default function ProductsList() {
     mainContent = (
       <>
         {/* ── Mobile: cards ── */}
-        <div className="md:hidden space-y-3">
+        <div className="lg:hidden space-y-3">
           {filtered.map((p) => (
             <ProductCard
               key={p.id}
@@ -292,7 +292,7 @@ export default function ProductsList() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden md:block rounded-lg border border-gold/10 overflow-hidden">
+        <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
               <tr>

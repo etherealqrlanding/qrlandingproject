@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { pool } from '../db.js';
 import { config } from '../config.js';
 import { ORDER_EMAIL_SELECT, toOrderData, type OrderEmailData } from './email.js';
+import { fechasLegibles } from './fechasLegibles.js';
 
 const GOLD = '#a8843f'; // versión oscura del dorado de marca, legible en fondo blanco/impreso
 const INK = '#1a1512';
@@ -71,7 +72,7 @@ export async function generateVoucherPdf(orderId: number): Promise<Buffer | null
   row(doc, 'Casa de tango', order.product_name);
   if (order.address) row(doc, 'Dirección', order.address);
   row(doc, 'Experiencia', order.option_name);
-  row(doc, 'Fecha', order.service_date);
+  row(doc, 'Fecha', fechasLegibles(order.service_date));
   let pax = `${order.adults} adulto(s)`;
   if (order.children > 0) {
     pax += ` · ${order.children} menor(es)`;

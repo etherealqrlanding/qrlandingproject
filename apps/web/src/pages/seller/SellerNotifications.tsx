@@ -66,7 +66,7 @@ export default function SellerNotifications() {
         <h1 className="mt-1 font-display text-3xl md:text-4xl text-cream">Notificaciones</h1>
         {!loading && unread > 0 && (
           <p className="mt-0.5 text-xs md:text-sm text-gold-soft">
-            {unread} notificación{unread !== 1 ? 'es' : ''} sin leer
+            {unread} {unread !== 1 ? 'notificaciones' : 'notificación'} sin leer
           </p>
         )}
       </header>

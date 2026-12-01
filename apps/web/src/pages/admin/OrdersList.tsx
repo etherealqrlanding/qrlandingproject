@@ -13,6 +13,8 @@ import ExpandToggle from '../../components/ExpandToggle';
 import Collapse from '../../components/Collapse';
 import { paymentLabel } from '../../lib/paymentLabels';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
+import BackClose from '../../components/BackClose';
+import { fechaCorta } from '../../lib/formato';
 
 
 
@@ -69,7 +71,7 @@ function fmtServiceDate(iso: string) {
 function orderTotalDisplay(o: AdminOrderListItem): string {
   if (o.payment_method !== 'cash') return `ARS ${Math.round(o.total_ars).toLocaleString('es-AR')}`;
   if (o.cash_collected_currency === 'USD') {
-    return `USD ${cashNetUsd(o).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `USD ${cashNetUsd(o).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
   return `ARS ${cashNetArs(o).toLocaleString('es-AR')}`;
 }
@@ -239,7 +241,7 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
             {o.payment_method !== 'cash' && o.commission_amount_ars != null && (
               <span className="text-[10px] text-gold font-mono">Com. ARS {Math.round(o.commission_amount_ars).toLocaleString('es-AR')}</span>
             )}
-            <Link to={`/admin/orders/${o.public_id}`} className="text-xs text-gold-soft hover:text-gold transition">Ver →</Link>
+            <Link to={`/admin/orders/${o.public_id}`} className="tap text-xs text-gold-soft hover:text-gold transition">Ver →</Link>
             <ExpandToggle open={expanded} onClick={onToggleExpand} />
           </div>
         </div>
@@ -508,7 +510,7 @@ export default function OrdersList() {
     mainContent = (
       <>
         {/* ── Mobile: cards ── */}
-        <div className="md:hidden space-y-3 mb-4">
+        <div className="lg:hidden space-y-3 mb-4">
           {paginated.map((o) => (
             <OrderCard
               key={o.id}
@@ -524,7 +526,7 @@ export default function OrdersList() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden md:block rounded-lg border border-gold/10 overflow-hidden mb-4">
+        <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto mb-4">
           <table className="w-full text-sm">
             <thead className="bg-ink-soft/60 text-cream/60 text-[10px] uppercase tracking-wider">
               <tr>
@@ -577,7 +579,7 @@ export default function OrdersList() {
                   </td>
                   <td className="py-2 px-2 text-cream/80 text-[11px]">
                     {o.option_name}
-                    <p className="text-[10px] text-cream/40">{o.product_name}{o.service_date ? ` · ${o.service_date}` : ''}</p>
+                    <p className="text-[10px] text-cream/40">{o.product_name}{o.service_date ? ` · ${fechaCorta(o.service_date)}` : ''}</p>
                   </td>
                   <td className="py-2 px-2 text-[11px]" onClick={(e) => e.stopPropagation()}>
                     {o.seller_name ? (
@@ -731,6 +733,7 @@ export default function OrdersList() {
           className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 py-8 bg-ink/85 backdrop-blur-sm animate-modal-backdrop"
           onClick={() => setFiltersOpen(false)}
         >
+          <BackClose onClose={() => setFiltersOpen(false)} />
           <div
             className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-6 animate-modal-panel"
             onClick={(e) => e.stopPropagation()}

@@ -20,8 +20,10 @@ vuelve a correr `npm --workspace api run asistente:setup` en cada entorno.
 | **Admin interno** | Panel `/admin` | Todo: catálogo, cupos, órdenes, recomendadores, liquidaciones, configuración |
 
 Roles del panel: **super_admin** (todo, incluido administrar admins y blanquear PINs), **admin** (todo
-lo operativo, incluido el asistente IA y la configuración de emails) y **operator** (operación sin
-configuración sensible).
+lo operativo, incluido el asistente IA y la configuración de emails) y **operator** (consulta todo y solo
+cambia estados de órdenes: cambio de estado, cobro en efectivo, sincronizar el pago y archivar. No
+reintegra, no modifica reservas, no cambia precios, dólar, configuración ni recomendadores, y no puede
+cerrar una orden sin reintegro ni una venta ya saldada).
 
 ---
 
@@ -47,6 +49,11 @@ configuración sensible).
   Pago Fácil ni cajero. La orden recién se crea cuando el pago se confirma.
 - **PIX (Nautt):** se cobra en reales con un QR que dura unos 30 minutos. Igual que la tarjeta: cupo en
   espera hasta que se confirma.
+- **Sin conexión:** si la web no puede hablar con el servidor, dice que no pudo conectar y reintenta
+  sola; el comprobante que abre la casa avisa que es la conexión (no que la reserva no exista), y la
+  vuelta del pago no dice "confirmada" hasta comprobarlo.
+- **En el celular**, "atrás" cierra la ventana abierta (compra, modificar, carga, filtros) sin salir de la
+  página. Las fechas se muestran como día/mes/año en pantallas, emails, avisos y comprobante.
 - **Página de retorno:** después de pagar, la página consulta varias veces el estado real antes de
   decidir. Solo ofrece "pagar de nuevo" si el pago falló o el link venció, y nunca si ya hay un pago en
   curso (para no cobrar dos veces).

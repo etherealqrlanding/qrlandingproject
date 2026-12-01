@@ -81,7 +81,7 @@ async function limpiar() {
   await pool.query(`DELETE FROM products WHERE slug LIKE 'flujos-%'`);
   await pool.query(`DELETE FROM seller_notifications WHERE seller_id IN (SELECT id FROM sellers WHERE code = $1)`, [CODIGO]).catch(() => {});
   await pool.query(`DELETE FROM sellers WHERE code = $1`, [CODIGO]);
-  await pool.query(`DELETE FROM admin_users WHERE email = 'admin-flujos@ejemplo.com'`);
+  await pool.query(`DELETE FROM admin_users WHERE email IN ('admin-flujos@ejemplo.com','operador-flujos@ejemplo.com')`);
 }
 await limpiar();
 await settings.setBookingHorizonMonths(6);
@@ -117,9 +117,11 @@ const sesion = (id: string, email: string) => {
   usuarios.set(token, { id, email });
   return { access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'banco', user: { id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() } };
 };
+let sinServidor = false; // para probar qué ve la gente cuando la API no responde
 async function enrutar(route: any) {
   const req = route.request();
   const url = new URL(req.url());
+  if (sinServidor && url.origin === SITIO && url.pathname.startsWith('/api/')) return route.abort('connectionrefused');
   if (url.origin === SITIO) {
     if (url.pathname.startsWith('/api/')) {
       if (url.pathname.includes('stream')) return route.fulfill({ status: 204 });
@@ -161,9 +163,9 @@ const check = (n: string, pasa: boolean, d = '') => { if (pasa) ok++; else { mal
 const captura = (page: any, nombre: string) => page.screenshot({ path: join(CAPTURAS, `${String(++foto).padStart(2, '0')}-${nombre}.png`), animations: 'disabled' }).catch(() => {});
 const texto = async (page: any) => (await page.innerText('body')).replace(/\s+/g, ' ');
 
-async function escenario(nombre: string, fn: (page: any) => Promise<void>, opts: { celular?: boolean; hora?: Date } = {}) {
+async function escenario(nombre: string, fn: (page: any) => Promise<void>, opts: { celular?: boolean; tactil?: boolean; tablet?: boolean; hora?: Date } = {}) {
   decir(`\n── ${nombre}`);
-  const ctx = await navegador.newContext({ viewport: opts.celular ? { width: 390, height: 844 } : { width: 1280, height: 900 }, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
+  const ctx = await navegador.newContext({ viewport: opts.celular ? { width: 390, height: 844 } : opts.tablet ? { width: 768, height: 1024 } : { width: 1280, height: 900 }, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires', ...(opts.tactil ? { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true } : {}) });
   await ctx.route('**/*', enrutar);
   const page = await ctx.newPage();
   if (opts.hora) await page.clock.setFixedTime(opts.hora);
@@ -610,6 +612,122 @@ try {
     check('el comprobante que ve la casa muestra el infante', /1 infante/.test(await texto(page)), (await texto(page)).slice(0, 300));
     await captura(page, 'verificar-infante');
   });
+
+  await escenario('Operador: consulta y cambia estados, nada más', async () => {
+    const idOp = randomUUID();
+    await pool.query(`INSERT INTO admin_users (id, email, role, is_active) VALUES ($1,'operador-flujos@ejemplo.com','operator',TRUE)`, [idOp]);
+    const token = sesion(idOp, 'operador-flujos@ejemplo.com').access_token;
+    const pedir = async (m: string, ruta: string, body?: unknown) => (await fetch(`http://localhost:${PUERTO}/api/admin${ruta}`, { method: m, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined })).status;
+    const id = await reservaPortal('Cliente Del Operador');
+    check('puede consultar', await pedir('GET', '/orders') === 200 && await pedir('GET', '/settings') === 200);
+    const prohibido = [
+      await pedir('PUT', '/settings/exchange-rate-markup', { percent: 1 }), await pedir('PUT', '/settings/maintenance', { enabled: true }),
+      await pedir('PATCH', `/products/options/${opcional}`, { price_adult_usd: 1 }), await pedir('DELETE', '/sellers/999999/permanent?force=true'),
+      await pedir('POST', `/orders/${id}/refund`, {}), await pedir('POST', `/orders/${id}/reduce-cash`, { adults: 1, children: 0, transfer_qty: 0, infants: 0 }),
+    ];
+    check('no puede tocar dólar, mantenimiento, precios, recomendadores, reintegros ni modificar', prohibido.every((s) => s === 403), prohibido.join(','));
+    check('sí puede cambiar el estado de una orden', await pedir('PATCH', `/orders/${id}/status`, { status: 'cancelled', note: 'lo pidió el pasajero' }) === 200);
+  });
+
+  await escenario('Tablet: las órdenes se ven completas', async (page) => {
+    for (const [quien, ruta] of [['seller', '/seller/ventas'], ['admin', '/admin/orders']] as const) {
+      await entrar(page, quien);
+      await page.goto(`${SITIO}${ruta}`);
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(800);
+      const cortado = await page.evaluate(`[...document.querySelectorAll('main *')].filter((e) => e.children.length === 0 && e.textContent.trim() && e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().right > innerWidth + 4).length`);
+      check(`${ruta}: ningún texto queda fuera de la pantalla y se ve el importe`, cortado === 0 && /ARS [\d.]+/.test(await page.locator('main').innerText()), `${cortado} cortados`);
+      await captura(page, `tablet-${quien}-ordenes`);
+      await page.context().clearCookies();
+      await page.evaluate('localStorage.clear()');
+    }
+  }, { tablet: true });
+
+  await escenario('Sin servidor: no se promete ni se niega nada', async (page) => {
+    const id = await reservaPortal('Cliente Sin Servidor');
+    sinServidor = true;
+    await page.goto(`${SITIO}/verificar/${id}`);
+    await page.waitForTimeout(1500);
+    let t = await texto(page);
+    check('el comprobante dice que es la conexión, no que no existe', /No pudimos consultar la reserva/.test(t) && !/No encontramos esta reserva/.test(t), t.slice(0, 200));
+    await captura(page, 'sin-servidor-verificar');
+    sinServidor = false;
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await page.waitForTimeout(1500);
+    check('y al reintentar la muestra', /Cliente Sin Servidor/.test(await texto(page)));
+    sinServidor = true;
+    await page.goto(`${SITIO}/checkout/success?order=${id}`);
+    await page.waitForTimeout(2000);
+    t = await texto(page);
+    check('la vuelta del pago no dice "confirmada" sin comprobarlo', /No pudimos comprobar tu reserva/.test(t) && !/Reserva confirmada/.test(t), t.slice(0, 200));
+    sinServidor = false;
+    await page.goto(`${SITIO}/checkout/success?order=${id}`);
+    await page.waitForTimeout(2000);
+    t = await texto(page);
+    check('ni cuando la orden sigue sin pagar', !/Reserva confirmada/.test(t), t.slice(0, 200));
+    sinServidor = true;
+    await page.goto(`${SITIO}/shows?ref=${CODIGO}`);
+    await page.waitForTimeout(2000);
+    t = await texto(page);
+    check('con un QR válido dice que no pudo conectar, no pide código', /No pudimos conectar/.test(t) && !/Acceso exclusivo/i.test(t), t.slice(0, 200));
+    await captura(page, 'sin-servidor-inicio');
+    sinServidor = false;
+    await page.waitForTimeout(7000);
+    check('y se recupera solo cuando vuelve', !/No pudimos conectar/.test(await texto(page)));
+  }, { celular: true });
+  sinServidor = false;
+
+  await escenario('Celular: "atrás" cierra la ventana y no pierde la página', async (page) => {
+    await abrirCompra(page, 'flujos-opcional');
+    await page.waitForTimeout(400);
+    const ruta = new URL(page.url()).pathname;
+    await page.goBack();
+    await page.waitForTimeout(700);
+    check('compra: se cierra y sigue en el show', new URL(page.url()).pathname === ruta && await page.locator('#checkout-terms').count() === 0, page.url());
+    await page.getByRole('button', { name: 'Pagar con Tarjeta' }).first().click();
+    await page.waitForTimeout(400);
+    check('y se puede volver a abrir', await page.locator('#checkout-terms').count() === 1);
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/orders`);
+    await page.waitForLoadState('networkidle');
+    const id = await reservaPortal('Cliente Atras');
+    await pool.query(`UPDATE orders SET status = 'paid', paid_at = NOW(), cash_collected_at = NOW() WHERE public_id = $1`, [id]);
+    await page.goto(`${SITIO}/admin/orders/${id}`);
+    await page.getByRole('button', { name: /Modificar pasajeros/ }).click();
+    await page.waitForTimeout(400);
+    await page.goBack();
+    await page.waitForTimeout(700);
+    check('panel: "atrás" cierra "Modificar" y queda en la orden', new URL(page.url()).pathname.endsWith(id) && await page.getByRole('button', { name: 'Sin cambios' }).count() === 0, page.url());
+    await page.getByRole('button', { name: /Modificar pasajeros/ }).click();
+    await page.waitForTimeout(400);
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).last().click();
+    await page.waitForTimeout(600);
+    await page.goBack();
+    await page.waitForTimeout(700);
+    check('cerrada con su botón, "atrás" vuelve a la pantalla anterior', new URL(page.url()).pathname === '/admin/orders', page.url());
+  }, { tactil: true });
+
+  await escenario('Celular: sin zoom, botones alcanzables y detalle de orden completo', async (page) => {
+    const form = await abrirCompra(page, 'flujos-opcional');
+    await form.getByRole('button', { name: 'Sí', exact: true }).click();
+    await page.waitForTimeout(500);
+    const chicos = await page.evaluate(`[...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]), select, textarea')].filter((e) => e.getBoundingClientRect().width > 1 && parseFloat(getComputedStyle(e).fontSize) < 16).length`);
+    check('ningún campo del formulario hace zoom en iPhone', chicos === 0, String(chicos));
+    const id = await reservaPortal('María Fernanda de los Ángeles Rodríguez Etcheverry', {
+      customer: { name: 'María Fernanda de los Ángeles Rodríguez Etcheverry', email: 'mariafernanda.rodriguez.etcheverry@correo-muy-largo-de-ejemplo.com.br', nationality: 'Brasil' },
+    });
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/orders/${id}`);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(800);
+    const cortados = await page.evaluate(`[...document.querySelectorAll('main *')].filter((e) => e.children.length === 0 && e.textContent.trim() && e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().right > innerWidth + 4).length`);
+    check('el detalle de la orden no se corta', cortados === 0, `${cortados} textos fuera`);
+    check('la fecha del servicio va como día/mes/año', new RegExp(diaBA(20).split('-').reverse().join('/')).test(await texto(page)));
+    await captura(page, 'celular-detalle-orden');
+    // Zona táctil: tocar un poco por fuera del texto "Salir" sigue siendo "Salir".
+    const alcanza = await page.evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Salir' && x.getBoundingClientRect().width > 1); const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.bottom + 8) === b; })()`);
+    check('"Salir" responde al dedo aunque se toque un poco más abajo', alcanza === true);
+  }, { tactil: true });
 
   await escenario('Turista en portugués: PIX imitado y aviso de hotel', async (page) => {
     await page.goto(`${SITIO}/shows/flujos-opcional?ref=${CODIGO}`);

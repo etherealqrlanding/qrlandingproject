@@ -11,7 +11,7 @@ código. Las fuentes están citadas para poder verificarlas.
 | **Vendedor** (`sellers`) | Reparte su QR `?ref=CODIGO` y gana comisión. Tiene portal propio | Supabase Auth → `requireSeller` |
 | **Sub-vendedor** (`seller_members`) | Persona del equipo de un vendedor (ej. conserje de un hotel). **No tiene login**: firma la venta con un PIN corto | migr. 044, `services/pin.ts` |
 | **Admin del vendedor** | Aprueba reclamos de atribución con su propio PIN de administrador | migr. 045, 053 |
-| **Admin interno** (`admin_users`) | Panel interno. Roles: `super_admin`, `admin`, `operator` | `requireAdmin`, `requireRole` |
+| **Admin interno** (`admin_users`) | Panel interno. Roles: `super_admin`, `admin`, `operator` (consulta y estados de órdenes; lista de lo permitido en `adminRoleLogic.ts`) | `requireAdmin`, `requireRole` |
 | **Casa de tango** | Producto (`products`) con tiers/servicios (`product_options`) | catálogo |
 
 **Perfil de vendedor** (`seller_kind`): `recepcion`, `choferes`, `guias`, `agencias`, `freelance`,

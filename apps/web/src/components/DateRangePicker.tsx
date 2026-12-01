@@ -131,10 +131,10 @@ export default function DateRangePicker({ from, to, onChange, className }: Props
 
             <div className="flex items-center justify-between mb-2">
               <button type="button" onClick={() => setViewMonth(addMonths(viewMonth, -1))}
-                className="flex h-7 w-7 items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 text-lg">‹</button>
+                className="tap flex h-7 w-7 items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 text-lg">‹</button>
               <span className="text-sm font-medium text-cream/90">{monthLabel}</span>
               <button type="button" onClick={() => setViewMonth(addMonths(viewMonth, 1))}
-                className="flex h-7 w-7 items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 text-lg">›</button>
+                className="tap flex h-7 w-7 items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 text-lg">›</button>
             </div>
 
             <div className="grid grid-cols-7 mb-0.5">

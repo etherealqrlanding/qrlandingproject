@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminUserRow } from '../../lib/adminApi';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import BackClose from '../../components/BackClose';
 
 const ROLE_LABELS: Record<AdminUserRow['role'], string> = {
   super_admin: 'Super admin',
@@ -63,6 +64,7 @@ function InviteModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
+      <BackClose onClose={onClose} />
       <div className="min-h-full flex items-start justify-center p-4 py-8">
         <div className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-7 animate-modal-panel">
           <button
@@ -107,7 +109,7 @@ function InviteModal({
                   className="input"
                 >
                   <option value="admin">Admin — CRUD de productos, ventas y recomendadores</option>
-                  <option value="operator">Operador — solo lectura + estados de órdenes</option>
+                  <option value="operator">Operador — consulta y estados de órdenes</option>
                   <option value="super_admin">Super admin — acceso total, incluido gestionar admins</option>
                 </select>
               </label>
@@ -217,7 +219,7 @@ export default function AdminsList() {
       {admins && admins.length > 0 && (
         <>
           {/* Mobile: cards */}
-          <div className="md:hidden space-y-3">
+          <div className="lg:hidden space-y-3">
             {admins.map((a) => {
               const isSelf = a.id === me?.admin.id;
               return (
@@ -266,7 +268,7 @@ export default function AdminsList() {
           </div>
 
           {/* Desktop: tabla */}
-          <div className="hidden md:block rounded-lg border border-gold/10 overflow-hidden">
+          <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
                 <tr>
@@ -314,7 +316,7 @@ export default function AdminsList() {
                             type="button"
                             disabled={isSelf || busyId === a.id}
                             onClick={() => handleToggleActive(a)}
-                            className="text-xs text-gold-soft hover:text-gold disabled:opacity-40 whitespace-nowrap"
+                            className="tap text-xs text-gold-soft hover:text-gold disabled:opacity-40 whitespace-nowrap"
                           >
                             {a.is_active ? 'Desactivar' : 'Activar'}
                           </button>

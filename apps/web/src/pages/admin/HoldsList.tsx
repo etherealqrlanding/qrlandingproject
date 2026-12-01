@@ -3,6 +3,7 @@ import { adminApi, type AdminHoldRow } from '../../lib/adminApi';
 import DetailRow from '../../components/DetailRow';
 import ExpandToggle from '../../components/ExpandToggle';
 import Collapse from '../../components/Collapse';
+import { fechaCorta } from '../../lib/formato';
 
 const POLL_MS = 10_000;
 
@@ -123,7 +124,7 @@ export default function HoldsList() {
       {holds && holds.length > 0 && (
         <>
           {/* Mobile: cards */}
-          <div className="md:hidden space-y-3">
+          <div className="lg:hidden space-y-3">
             {holds.map((h) => {
               const expanded = expandedRow === h.id;
               return (
@@ -137,7 +138,7 @@ export default function HoldsList() {
                       <PaymentMethodBadge method={h.payment_method} />
                     </div>
                     <div className="mt-2 flex items-center gap-3 text-xs text-cream/50 flex-wrap">
-                      <span>{h.service_date}</span>
+                      <span>{fechaCorta(h.service_date)}</span>
                       <span>·</span>
                       <span>{h.pax} pax</span>
                       <span>·</span>
@@ -161,7 +162,7 @@ export default function HoldsList() {
           </div>
 
           {/* Desktop: tabla */}
-          <div className="hidden md:block rounded-lg border border-gold/10 overflow-hidden">
+          <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
                 <tr>
@@ -190,7 +191,7 @@ export default function HoldsList() {
                           <p className="text-cream">{h.product_name}</p>
                           <p className="text-cream/40">{h.option_name}</p>
                         </td>
-                        <td className="py-2.5 px-3 text-cream/70 text-xs whitespace-nowrap">{h.service_date}</td>
+                        <td className="py-2.5 px-3 text-cream/70 text-xs whitespace-nowrap">{fechaCorta(h.service_date)}</td>
                         <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs">{h.pax}</td>
                         <td className="py-2.5 px-3"><PaymentMethodBadge method={h.payment_method} /></td>
                         <td className="py-2.5 px-3 text-right text-cream/80 tabular-nums text-xs whitespace-nowrap">

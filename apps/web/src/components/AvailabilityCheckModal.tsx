@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type AvailabilityDay } from '../lib/api';
 import AvailabilityCalendar from './AvailabilityCalendar';
 import type { ProductDetail, ProductOption } from '../types/api';
+import BackClose from './BackClose';
 
 interface Props {
   productSlug: string;
@@ -131,6 +132,7 @@ export default function AvailabilityCheckModal({ productSlug, productName, onClo
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
+      <BackClose onClose={onClose} />
       <div className="min-h-full flex items-start justify-center p-4 py-8">
         <div className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
           <button

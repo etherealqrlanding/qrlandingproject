@@ -7,6 +7,7 @@ import { assistantLink } from '../../lib/panelLinks';
 import { assistantStatus, assistantConversationMessages, assistantUploadTicket, streamAssistantChat, type AssistantStreamEvent, type AssistantTicket, type AssistantUploadResult } from '../../lib/adminApi';
 import { parseMarkdown, type Inline } from '../../lib/miniMarkdown';
 import { buildAssistantMenu, type MenuGroup, type MenuOption } from '../../lib/assistantMenu';
+import BackClose from '../BackClose';
 
 // Respuestas con formato (títulos, listas, tablas, negrita). Se arman elementos de React a partir
 // de miniMarkdown, nunca HTML crudo: un dato de un cliente no puede inyectar nada en la página.
@@ -341,6 +342,7 @@ export default function AssistantWidget({ role }: { role: string }) {
         // Mobile: pantalla completa, por encima de la barra de navegación inferior.
         // Desktop: panel ancho (hasta 720 px) para leer tablas y respuestas largas cómodo.
         <div className="fixed inset-0 z-50 flex flex-col bg-ink-soft pb-[env(safe-area-inset-bottom)] md:inset-auto md:bottom-6 md:right-6 md:h-[min(85vh,860px)] md:w-[min(720px,calc(100vw-3rem))] md:rounded-xl md:border md:border-gold/30 md:pb-0 md:shadow-2xl">
+          <BackClose onClose={() => setOpen(false)} />
           <div className="flex items-center justify-between border-b border-gold/10 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:px-5 md:pt-3">
             <div className="flex min-w-0 items-center gap-3">
               <RobotClaude className="h-8 w-10 shrink-0" />

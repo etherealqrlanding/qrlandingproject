@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { adminApi, AdminApiError, type AdminDateAvailabilityRow } from '../../../lib/adminApi';
 import Checkbox from '../../../components/Checkbox';
 import InlineNumberInput from '../../../components/admin/InlineNumberInput';
+import BackClose from '../../../components/BackClose';
 
 interface Props {
   date: string;
@@ -82,6 +83,7 @@ export default function DayCapacityModal({ date, productId, productName, onClose
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
+      <BackClose onClose={onClose} />
       <div className="relative w-full max-w-lg rounded-2xl bg-ink-soft border border-gold/20 my-8 animate-modal-panel">
         <button
           type="button" onClick={onClose} aria-label="Cerrar"

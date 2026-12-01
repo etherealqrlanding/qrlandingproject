@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Spinner from './Spinner';
+import BackClose from './BackClose';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -57,6 +58,7 @@ export default function ConfirmDialog({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-modal-backdrop"
       onClick={() => { if (!loading) onCancel(); }}
     >
+      <BackClose onClose={() => { if (loading) return false; onCancel(); }} />
       <div
         role="alertdialog"
         aria-modal="true"

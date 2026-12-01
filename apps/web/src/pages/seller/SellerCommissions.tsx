@@ -113,7 +113,7 @@ function DetailTable({ d }: Readonly<{ d: DetailState | undefined }>) {
   if (d?.orders?.length === 0) return <p className="text-sm text-cream/40 py-2">No se encontraron órdenes para esta liquidación.</p>;
   if ((d?.orders?.length ?? 0) === 0) return null;
   return (
-    <div className="rounded-lg border border-gold/10 overflow-hidden">
+    <div className="rounded-lg border border-gold/10 overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b border-gold/10 text-cream/40 uppercase tracking-wider">

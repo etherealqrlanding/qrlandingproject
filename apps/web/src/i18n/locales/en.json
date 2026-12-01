@@ -13,6 +13,9 @@
     "language": "Language"
   },
   "gate": {
+    "offline_title": "We could not connect",
+    "offline_message": "Check your connection. We are trying again automatically.",
+    "offline_retry": "Try again",
     "badge": "Exclusive access",
     "title": "Enter with your authorized recommender",
     "message": "This platform is exclusive to customers referred by our recommenders. Ask your recommender for their access link or QR code to browse the tango houses and book.",
@@ -238,6 +241,11 @@
     "ars_estimate": "≈ ARS {{amount}} (estimated at current rate)"
   },
   "return": {
+    "checking_title": "Checking your booking…",
+    "checking_subtitle": "This can take a few seconds.",
+    "unverified_title": "We could not check your booking",
+    "unverified_subtitle": "Please do not pay again yet: check your email or tap try again in a moment.",
+    "retry_check": "Try again",
     "success_title": "Booking confirmed!",
     "success_subtitle": "We sent the details to your email. See you soon in Buenos Aires!",
     "cash_title": "Booking registered!",

@@ -19,6 +19,8 @@ import PaymentLinkShare from '../../components/PaymentLinkShare';
 import OrderHistory from '../../components/OrderHistory';
 import Checkbox from '../../components/Checkbox';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
+import BackClose from '../../components/BackClose';
+import { fechaCorta, montoUsd } from '../../lib/formato';
 
 interface OrderFull {
   /** Quién cobró (o está cobrando) la tarjeta; null en PIX y efectivo. */
@@ -336,7 +338,7 @@ export default function OrderDetail() {
               <p className="mt-1 font-display text-xl text-cream">Reintegrar el dinero al cliente</p>
               <p className="mt-1 text-sm text-cream/70">
                 Devolvé el monto al medio de pago original de forma segura (total o parcial).
-                Total pagado: <strong className="text-cream">USD {order.total_usd}</strong>.
+                Total pagado: <strong className="text-cream">USD {montoUsd(order.total_usd, 'es')}</strong>.
               </p>
               {blocked && <p className="mt-2 text-xs text-amber-400">{windowBlockMsg(cancelWindow)}</p>}
             </div>
@@ -401,7 +403,7 @@ export default function OrderDetail() {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-[1fr_320px] gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8">
         <div className="space-y-6">
           <Section title="Cliente" twoColumn>
             <Row label="Nombre">{order.customer_name}</Row>
@@ -415,7 +417,7 @@ export default function OrderDetail() {
             <Section key={item.id} title="Servicio" twoColumn>
               <Row label="Producto">{item.product_name_snapshot}</Row>
               <Row label="Tier">{item.option_name_snapshot}</Row>
-              <Row label="Fecha del servicio">{item.service_date}</Row>
+              <Row label="Fecha del servicio">{fechaCorta(item.service_date)}</Row>
               <Row label="Adultos">{item.adults} × USD {item.unit_price_adult_usd}</Row>
               {item.children > 0 && (
                 <Row label="Menores">{item.children} × USD {item.unit_price_child_usd ?? 0}</Row>
@@ -458,7 +460,7 @@ export default function OrderDetail() {
             <p className="text-xs uppercase tracking-widest text-gold-soft">Estado</p>
             <StatusBadge status={order.status} large />
             <div className="mt-4 space-y-2">
-              <Row label={order.payment_method === 'cash' ? 'Sugerido USD' : 'Total USD'} highlight>USD {order.total_usd}</Row>
+              <Row label={order.payment_method === 'cash' ? 'Sugerido USD' : 'Total USD'} highlight>USD {montoUsd(order.total_usd, 'es')}</Row>
               <Row label={order.payment_method === 'cash' ? 'Sugerido ARS' : 'Total ARS'}>ARS {order.total_ars.toLocaleString('es-AR')}</Row>
               {order.payment_method === 'cash' && (
                 <p className="text-[11px] text-cream/40 leading-snug">Referencia — el recomendador le cobra al pasajero el monto que define; no lo registramos.</p>
@@ -711,7 +713,7 @@ export default function OrderDetail() {
         title="Archivar orden"
         message={
           <>
-            <p>La orden <strong className="text-cream font-mono break-all">{order.public_id}</strong> de <strong className="text-cream">{order.customer_name}</strong> (USD {order.total_usd}) pasará al archivo.</p>
+            <p>La orden <strong className="text-cream font-mono break-all">{order.public_id}</strong> de <strong className="text-cream">{order.customer_name}</strong> (USD {montoUsd(order.total_usd, 'es')}) pasará al archivo.</p>
             <p>Podés restaurarla en cualquier momento desde el archivo de órdenes.</p>
           </>
         }
@@ -752,12 +754,13 @@ export default function OrderDetail() {
       {/* Modal de confirmación de refund */}
       {refundOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
+          <BackClose onClose={() => { if (refundProcessing) return false; setRefundOpen(false); }} />
           <div className="w-full max-w-lg rounded-2xl bg-ink-soft border border-bordeaux-light/40 my-8 animate-modal-panel">
             <header className="p-6 border-b border-gold/10">
               <p className="text-xs uppercase tracking-[0.3em] text-bordeaux-light">Reintegro vía {gatewayName}</p>
               <h2 className="mt-2 font-display text-2xl text-cream">Reintegrar reserva</h2>
               <p className="mt-2 text-sm text-cream/60">
-                Total de la orden: <strong className="text-cream">USD {order.total_usd}</strong> · <span className="text-cream/40">ARS {order.total_ars.toLocaleString('es-AR')}</span>
+                Total de la orden: <strong className="text-cream">USD {montoUsd(order.total_usd, 'es')}</strong> · <span className="text-cream/40">ARS {order.total_ars.toLocaleString('es-AR')}</span>
               </p>
             </header>
 
@@ -774,7 +777,7 @@ export default function OrderDetail() {
                         : 'border-gold/15 bg-ink/40 text-cream/60 hover:border-gold/30'
                     }`}
                   >
-                    Total (USD {order.total_usd})
+                    Total (USD {montoUsd(order.total_usd, 'es')})
                   </button>
                   <button type="button"
                     onClick={() => { setRefundOpen(false); setModifyOpen(true); }}
@@ -878,7 +881,7 @@ function fmtArs(n: number): string {
 }
 
 function fmtUsd(n: number): string {
-  return `USD ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `USD ${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 // Si el vendedor ya cobró en dólares, el neto se muestra directo en USD (sin
@@ -892,16 +895,16 @@ function Section({ title, twoColumn, children }: { title: string; twoColumn?: bo
   return (
     <section className="rounded-lg border border-gold/10 bg-ink-soft/40 p-5">
       <h2 className="text-xs uppercase tracking-widest text-gold-soft mb-3">{title}</h2>
-      <div className={twoColumn ? 'grid sm:grid-cols-2 gap-x-6 gap-y-2' : 'space-y-2'}>{children}</div>
+      <div className={twoColumn ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2' : 'space-y-2'}>{children}</div>
     </section>
   );
 }
 
 function Row({ label, children, highlight, full }: { label: string; children: React.ReactNode; highlight?: boolean; full?: boolean }) {
   return (
-    <div className={`flex items-baseline justify-between gap-4 text-sm ${full ? 'sm:col-span-2' : ''}`}>
-      <span className="text-cream/50">{label}</span>
-      <span className={highlight ? 'text-gold tabular-nums' : 'text-cream/90 tabular-nums'}>{children}</span>
+    <div className={`flex min-w-0 items-baseline justify-between gap-4 text-sm ${full ? 'sm:col-span-2' : ''}`}>
+      <span className="text-cream/50 shrink-0">{label}</span>
+      <span className={`min-w-0 text-right [overflow-wrap:anywhere] tabular-nums ${highlight ? 'text-gold' : 'text-cream/90'}`}>{children}</span>
     </div>
   );
 }

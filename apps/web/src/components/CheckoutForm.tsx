@@ -16,6 +16,7 @@ import { computeBookingTotals, transferPriceRange, transferUnitPrice, round2 } f
 import { zoneForHotel } from '../lib/hotels';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
 import { payKey, cardTextKey } from '../lib/paymentCopy';
+import BackClose from './BackClose';
 
 interface Props {
   product: ProductDetail;
@@ -308,6 +309,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
+      <BackClose onClose={onClose} />
       <div className="min-h-full flex items-start justify-center p-4 py-8">
       <div className="relative w-full max-w-2xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
         <button
@@ -496,7 +498,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
                 <p className="font-display text-3xl text-gold">USD {totalUsd}</p>
                 {totalArs != null && (
                   <p className="text-xs text-cream/50 mt-1">
-                    ≈ ARS {Math.round(totalArs).toLocaleString('en-US')}
+                    ≈ ARS {Math.round(totalArs).toLocaleString(i18n.language.startsWith('en') ? 'en-US' : 'es-AR')}
                   </p>
                 )}
               </div>

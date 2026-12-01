@@ -706,37 +706,105 @@
     {
       "id": "fecha-cambiada-sin-aviso-si-falla-el-resto",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "cupos",
-      "descripcion": "Cambiar fecha y pasajeros juntos son dos pasos: si falla el segundo, la fecha queda cambiada, al cliente no se le avisa (en reducciones) y reintentar da error. Corregido en local el 2026-12-01"
+      "descripcion": "Cambiar fecha y pasajeros juntos son dos pasos: si falla el segundo, la fecha queda cambiada, al cliente no se le avisa (en reducciones) y reintentar da error",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "ampliacion-cancelada-sin-aviso",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Al cancelar o caducar una ampliación no se avisa al cliente (que recibió \"falta el pago\") ni al recomendador; la cancelación tampoco figura en el historial. Corregido en local el 2026-12-01"
+      "descripcion": "Al cancelar o caducar una ampliación no se avisa al cliente (que recibió \"falta el pago\") ni al recomendador; la cancelación tampoco figura en el historial",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "ampliacion-ignora-no-notificar",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "En ampliaciones en efectivo del admin, destildar \"notificar al cliente\" no tiene efecto y el motivo se descarta. Corregido en local el 2026-12-01"
+      "descripcion": "En ampliaciones en efectivo del admin, destildar \"notificar al cliente\" no tiene efecto y el motivo se descarta",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "infantes-no-figuran-en-pantallas-y-avisos",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "catalogo",
-      "descripcion": "Los infantes no figuran en la verificación del comprobante, ampliaciones pendientes, historial, emails al recomendador y admin, archivos, CSV y avisos (\"Sumamos 0 pax\"). Corregido en local el 2026-12-01"
+      "descripcion": "Los infantes no figuran en la verificación del comprobante, ampliaciones pendientes, historial, emails al recomendador y admin, archivos, CSV y avisos (\"Sumamos 0 pax\")",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "infante-gratis-no-queda-en-el-historial",
       "severidad": "baja",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Sumar un infante sin costo o activar un traslado incluido no aparece en el historial de la orden",
+      "cerrado": "2026-12-01"
+    },
+    {
+      "id": "operador-sin-limites-de-rol",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "seguridad",
+      "descripcion": "El rol Operador (\"solo lectura + estados de órdenes\") puede cambiar dólar, recargo, precios y configuración, reintegrar y borrar definitivamente un recomendador: el servidor casi no limita por rol. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "tablas-cortadas-en-tablet",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "En tablet las tablas recortan sin dejar deslizar: órdenes del recomendador (sin importe, estado ni acciones) y varias del admin. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "verificacion-sin-conexion-dice-no-existe",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "Si falla la conexión, la verificación del comprobante dice \"No encontramos esta reserva\": la casa podría rechazar al pasajero. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "exito-confirmado-sin-comprobar",
+      "severidad": "media",
       "estado": "abierto",
       "area": "pagos",
-      "descripcion": "Sumar un infante sin costo o activar un traslado incluido no aparece en el historial de la orden. Corregido en local el 2026-12-01"
+      "descripcion": "La página de retorno exitoso dice \"Reserva confirmada\" aunque no pueda comprobar la orden. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "sin-servidor-pide-codigo",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "Si el servidor no responde, un cliente con QR válido ve \"Acceso exclusivo, pedí tu código\". Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "detalle-de-orden-cortado-en-celular",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "En el celular, el detalle de orden del admin queda cortado a la derecha con nombres o emails largos. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "atras-en-celular-pierde-el-formulario",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "Con una ventana abierta, \"atrás\" sale de la página y se pierde lo escrito. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "zoom-iphone-y-botones-chicos",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "iPhone hace zoom en buscador de hotel, habitación y selectores; \"Salir\", \"Ver sitio\" e idiomas son muy chicos para el dedo. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "formatos-y-textos-inconsistentes",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "Detalles visuales pendientes: tarjetas del recomendador y del catálogo apretadas, filtros y pestañas cortados, nombre partido en tablet, emails del admin anchos (formatos de fecha y montos corregidos en local el 2026-12-01)"
     }
   ]
 }

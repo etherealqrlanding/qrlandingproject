@@ -7,6 +7,8 @@ import HotelPicker from '../HotelPicker';
 import { zoneForHotel } from '../../lib/hotels';
 import type { SellerMember } from '../../lib/sellerApi';
 import MemberPinGate, { isMemberPinMissing } from '../seller/MemberPinGate';
+import BackClose from '../BackClose';
+import { fechaCorta } from '../../lib/formato';
 
 type MemberFields = { seller_member_id?: number; seller_member_pin?: string; admin_pin?: string };
 type ReduceBody = MemberFields & {
@@ -441,6 +443,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
     const waUrl = phoneDigits ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(waMsg)}` : `https://wa.me/?text=${encodeURIComponent(waMsg)}`;
     return (
       <Overlay>
+        <BackClose onClose={onDone} />
         <div className="w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-7 text-center animate-modal-panel">
           <h2 className="font-display text-2xl text-cream mb-2">Link de ampliación generado</h2>
           <p className="text-sm text-cream/70 mb-5">
@@ -467,6 +470,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
 
   return (
     <Overlay>
+      <BackClose onClose={() => { if (processing) return false; onClose(); }} />
       <div className="w-full max-w-lg rounded-2xl bg-ink-soft border border-gold/20 my-8 animate-modal-panel">
         <header className="p-6 border-b border-gold/10">
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Modificar reserva</p>
@@ -488,7 +492,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
             />
             {hasDateChange && (
               <p className="mt-1.5 text-xs text-gold-soft">
-                Reprogramando de <strong>{item.service_date}</strong> a <strong>{newDate}</strong>
+                Reprogramando de <strong>{fechaCorta(item.service_date)}</strong> a <strong>{fechaCorta(newDate)}</strong>
               </p>
             )}
           </div>
@@ -574,7 +578,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
                   <button
                     type="button"
                     onClick={() => { setEditHotel(item.transfer_hotel ?? ''); setEditRoom(item.transfer_room ?? ''); setHotelSaveError(null); setEditingHotel(true); }}
-                    className="text-xs text-cream/40 hover:text-cream underline underline-offset-2"
+                    className="tap text-xs text-cream/40 hover:text-cream underline underline-offset-2"
                   >
                     Cambiar hotel
                   </button>

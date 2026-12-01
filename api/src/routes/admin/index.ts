@@ -15,6 +15,7 @@ import { adminSettingsRouter } from './settings.js';
 import { adminUsersRouter } from './adminUsers.js';
 import { adminHoldsRouter } from './holds.js';
 import { adminAssistantRouter } from './assistant.js';
+import { operatorMayDo, OPERATOR_MESSAGE } from '../../services/adminRoleLogic.js';
 
 export const adminRouter = Router();
 
@@ -93,6 +94,13 @@ adminRouter.post('/auth/forgot-password', authLimiter, async (req, res, next) =>
 
 // Todas las demás rutas /api/admin/* exigen JWT válido + admin_user activo.
 adminRouter.use(requireAdmin);
+// El Operador es de consulta: solo cambia estados de órdenes (regla en adminRoleLogic.ts).
+adminRouter.use((req, res, next) => {
+  if (req.admin?.role === 'operator' && !operatorMayDo(req.method, req.path)) {
+    return res.status(403).json({ error: OPERATOR_MESSAGE });
+  }
+  next();
+});
 
 // GET /api/admin/me — datos del admin logueado + counters básicos
 adminRouter.get('/me', async (req, res, next) => {

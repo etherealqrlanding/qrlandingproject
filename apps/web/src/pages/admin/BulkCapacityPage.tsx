@@ -439,7 +439,7 @@ function CapacityByDate() {
       )}
 
       {!loading && grouped.length > 0 && (
-        <div className="rounded-lg border border-gold/10 overflow-hidden">
+        <div className="rounded-lg border border-gold/10 overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-ink-soft/60 text-cream/40 text-xs uppercase tracking-wider">
               <tr>

@@ -255,14 +255,14 @@ export default function AdminLayout() {
               onClick={handlePreviewSite}
               disabled={previewLoading}
               aria-label="Ver sitio"
-              className="text-xs text-gold-soft hover:text-gold transition disabled:opacity-50"
+              className="tap whitespace-nowrap text-xs text-gold-soft hover:text-gold transition disabled:opacity-50"
             >
               {previewLoading ? '...' : 'Ver sitio ↗'}
             </button>
             <button
               type="button"
               onClick={handleSignOut}
-              className="text-xs text-cream/60 hover:text-cream transition"
+              className="tap text-xs text-cream/60 hover:text-cream transition"
             >
               Salir
             </button>

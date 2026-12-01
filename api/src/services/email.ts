@@ -11,6 +11,7 @@ import { resolveOptionSchedule } from '../repos/catalog.js';
 import { withEmailRetry } from './emailRetry.js';
 import { cashNetArs as netoEnPesos } from './settlementLogic.js';
 import { paxText } from './paxText.js';
+import { fechasLegibles } from './fechasLegibles.js';
 
 // Carpeta de salida del modo dry-run (ver TEST_EMAIL_DRY_RUN más abajo). Gitignoreada.
 const DRY_RUN_DIR = path.resolve(process.cwd(), 'tmp-test-emails');
@@ -78,6 +79,9 @@ function htmlToText(html: string): string {
 type Audience = 'CLIENTE' | 'VENDEDOR' | 'ADMIN';
 
 async function send(to: string | string[] | null, subject: string, html: string, audience?: Audience): Promise<SendResult> {
+  // Mismo formato de fecha que las pantallas, en todas las plantillas.
+  subject = fechasLegibles(subject);
+  html = fechasLegibles(html);
   const transport = activeTransport();
   // null = destinatario no configurado (p. ej. email de admin vacío en panel y en Render).
   let recipients = (Array.isArray(to) ? to : [to]).filter((r): r is string => !!r);

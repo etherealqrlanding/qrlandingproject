@@ -25,6 +25,7 @@ import { checkAvailabilityTxLocked, checkSingleDateAvailability, AvailabilityErr
 import { createOrderReducedByAdminNotification, createCashAddonCreatedByAdminNotification, createOrderCreatedByAdminNotification, notifySellerOrderChangedByAdmin } from '../../repos/notifications.js';
 import { config } from '../../config.js';
 import { closesSettledSale } from '../../services/settlementLogic.js';
+import { OPERATOR_MESSAGE } from '../../services/adminRoleLogic.js';
 import { planReschedule, moveOrderDate, lockDestinationDate, RescheduleError, type DatePlan } from '../../repos/reschedule.js';
 import { logDateChange } from '../../repos/reschedule.js';
 import { announceAddonClosed } from '../../services/addonClosed.js';
@@ -1682,6 +1683,11 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
     }
     if (closesPaidOnline && (parsed.data.note ?? '').trim().length < 5) {
       return res.status(400).json({ error: 'Para cerrarla sin reintegro, anotá el motivo (por ejemplo, cómo se le devolvió el dinero).' });
+    }
+
+    // Cerrar sin reintegro o una venta ya saldada mueve plata: no es solo un cambio de estado.
+    if (req.admin?.role === 'operator' && (parsed.data.without_refund || parsed.data.confirm_settled)) {
+      return res.status(403).json({ error: OPERATOR_MESSAGE });
     }
 
     const settled = closesSettledSale({
