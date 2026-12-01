@@ -626,72 +626,82 @@
     {
       "id": "email-neto-a-rendir-con-markup",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Los emails de efectivo informan \"Neto a rendir\" = total cobrado en ARS menos comisión sin markup: con markup dan más que el portal y la liquidación. Corregido en local el 2026-12-01"
+      "descripcion": "Los emails de efectivo informan \"Neto a rendir\" = total cobrado en ARS menos comisión sin markup: con markup dan más que el portal y la liquidación",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "ampliacion-despues-de-rendir",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Se puede rendir una venta con ampliación pendiente y cobrarla después: sube el neto de una orden ya rendida y esa diferencia no se reclama. Corregido en local el 2026-12-01"
+      "descripcion": "Se puede rendir una venta con ampliación pendiente y cobrarla después: sube el neto de una orden ya rendida y esa diferencia no se reclama",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "neto-proporcional-con-margenes-distintos",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "En efectivo, al modificar se escala el neto en proporción al precio: si adulto, menor y traslado tienen márgenes distintos, difiere de una reserva nueva igual. Corregido en local el 2026-12-01 para ventas nuevas (migr. 076)"
+      "descripcion": "En efectivo, al modificar se escala el neto en proporción al precio: si adulto, menor y traslado tienen márgenes distintos, difiere de una reserva nueva igual (en ventas anteriores a la migr. 076 sigue en proporción)",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "cancelar-venta-liquidada-sin-aviso",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "El cambio de estado del admin cancela una venta ya rendida o con comisión ya pagada sin advertir ni dejar registro del ajuste. Corregido en local el 2026-12-01"
+      "descripcion": "El cambio de estado del admin cancela una venta ya rendida o con comisión ya pagada sin advertir ni dejar registro del ajuste",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "recomendador-ve-porcentaje-que-no-aplica-en-efectivo",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "El catálogo del portal muestra \"Tu incentivo: X%\", pero en efectivo con neto cargado la ganancia es total menos neto. Corregido en local el 2026-12-01"
+      "descripcion": "El catálogo del portal muestra \"Tu incentivo: X%\", pero en efectivo con neto cargado la ganancia es total menos neto",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "textos-de-comision-desactualizados",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "El editor de servicios dice que el incentivo online descuenta el fee de MP y el neto; es % por total. Corregido en local el 2026-12-01"
+      "descripcion": "El editor de servicios dice que el incentivo online descuenta el fee de MP y el neto; es % por total",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "archivo-del-recomendador-liquidacion-en-efectivo",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "En el archivo del portal, una venta en efectivo rendida muestra \"Te liquidamos: Pendiente\". Corregido en local el 2026-12-01"
+      "descripcion": "En el archivo del portal, una venta en efectivo rendida muestra \"Te liquidamos: Pendiente\"",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "neto-sin-cargar-se-muestra-en-cero",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Venta en efectivo sin neto (comisión 0%): el admin muestra neto 0 y no deja marcarlo cobrado, mientras los totales cuentan el total. Corregido en local el 2026-12-01"
+      "descripcion": "Venta en efectivo sin neto (comisión 0%): el admin muestra neto 0 y no deja marcarlo cobrado, mientras los totales cuentan el total",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "fechas-de-liquidacion-en-utc",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "El historial de liquidaciones y las estadísticas por período agrupan por día UTC, no de Buenos Aires. Corregido en local el 2026-12-01"
+      "descripcion": "El historial de liquidaciones y las estadísticas por período agrupan por día UTC, no de Buenos Aires",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "codigo-de-error-no-llega-al-panel",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "El panel descartaba el código de error del servidor: nunca ofrecía cerrar una orden pagada online con el dinero ya devuelto por fuera. Corregido en local el 2026-12-01"
+      "descripcion": "El panel descartaba el código de error del servidor: nunca ofrecía cerrar una orden pagada online con el dinero ya devuelto por fuera",
+      "cerrado": "2026-12-01"
     }
   ]
 }
