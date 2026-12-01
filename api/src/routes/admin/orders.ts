@@ -476,7 +476,7 @@ adminOrdersRouter.get('/:publicId/events', async (req, res, next) => {
          JOIN orders o ON o.id = pe.order_id
         WHERE o.public_id = $1
         ORDER BY pe.created_at DESC
-        LIMIT 50`,
+        LIMIT 150`,
       [publicId],
     );
     res.json({ data: rows });
@@ -527,7 +527,7 @@ adminOrdersRouter.get('/:publicId', async (req, res, next) => {
       ),
       pool.query(
         `SELECT id, event_type, mp_resource_id, payload, created_at
-           FROM payment_events WHERE order_id = $1 ORDER BY created_at DESC LIMIT 50`,
+           FROM payment_events WHERE order_id = $1 ORDER BY created_at DESC LIMIT 150`,
         [order.id],
       ),
       // Todas las ampliaciones, con su estado: la reserva original y cada ampliación se leen por separado.

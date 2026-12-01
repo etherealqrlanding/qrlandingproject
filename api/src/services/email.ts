@@ -12,6 +12,7 @@ import { withEmailRetry } from './emailRetry.js';
 import { cashNetArs as netoEnPesos } from './settlementLogic.js';
 import { paxText, paxWords } from './paxText.js';
 import { fechasLegibles } from './fechasLegibles.js';
+import { emailLogEvent } from './emailLogLogic.js';
 
 // Carpeta de salida del modo dry-run (ver TEST_EMAIL_DRY_RUN más abajo). Gitignoreada.
 const DRY_RUN_DIR = path.resolve(process.cwd(), 'tmp-test-emails');
@@ -78,7 +79,21 @@ function htmlToText(html: string): string {
  */
 type Audience = 'CLIENTE' | 'VENDEDOR' | 'ADMIN';
 
-async function send(to: string | string[] | null, subject: string, html: string, audience?: Audience): Promise<SendResult> {
+// Cada envío con orden queda anotado en su historial (enviado o fallido): antes, si un mail fallaba, solo
+// quedaba un error en los logs de Render (30 días) y nadie sabía si el cliente había recibido su comprobante.
+async function send(to: string | string[] | null, subject: string, html: string, audience?: Audience, orderId?: number): Promise<SendResult> {
+  const result = await deliver(to, subject, html, audience);
+  if (orderId != null) {
+    const ev = emailLogEvent(result, { audience, subject: fechasLegibles(subject) });
+    await pool.query(
+      `INSERT INTO payment_events (order_id, event_type, payload) VALUES ($1, $2, $3::jsonb)`,
+      [orderId, ev.eventType, JSON.stringify(ev.payload)],
+    ).catch((e) => console.error('[email] no se pudo anotar el envío en la orden', orderId, e));
+  }
+  return result;
+}
+
+async function deliver(to: string | string[] | null, subject: string, html: string, audience?: Audience): Promise<SendResult> {
   // Mismo formato de fecha que las pantallas, en todas las plantillas.
   subject = fechasLegibles(subject);
   html = fechasLegibles(html);
@@ -682,7 +697,7 @@ export async function sendPaymentLinkEmail(orderId: number, initPoint: string): 
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
-  await send(data.customer_email, `Completá tu pago — ${orderData.option_name}`, html, 'CLIENTE');
+  await send(data.customer_email, `Completá tu pago — ${orderData.option_name}`, html, 'CLIENTE', orderId);
 }
 
 // ─── Alerta al admin: pago aprobado que requiere reconciliación manual ──
@@ -732,7 +747,7 @@ export async function sendOrderPaidNotifications(orderId: number): Promise<void>
     data.customer_email,
     `✓ Reserva confirmada — ${orderData.option_name}`,
     htmlForCustomer(orderData),
-    'CLIENTE',
+    'CLIENTE', orderId,
   );
 
   // 2) Admin
@@ -747,7 +762,7 @@ export async function sendOrderPaidNotifications(orderId: number): Promise<void>
         commission_usd: data.commission_usd,
         commission_ars: data.commission_ars,
       }),
-      'ADMIN',
+      'ADMIN', orderId,
     );
   }
 
@@ -763,7 +778,7 @@ export async function sendOrderPaidNotifications(orderId: number): Promise<void>
         commission_ars: data.commission_ars,
         commission_percent: data.commission_percent ?? 0,
       }),
-      'VENDEDOR',
+      'VENDEDOR', orderId,
     );
   }
 }
@@ -796,7 +811,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
-  await send(data.customer_email, `Reserva registrada — falta el pago (${baseData.option_name})`, customerHtml, 'CLIENTE');
+  await send(data.customer_email, `Reserva registrada — falta el pago (${baseData.option_name})`, customerHtml, 'CLIENTE', orderId);
 
   // 2) Admin
   if (adminEmail()) {
@@ -825,7 +840,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   <p style="color:rgba(245,239,230,0.7);">⚠ El pasajero ya recibió un aviso de que su reserva quedó pendiente de pago. El email con la <strong>confirmación</strong> se enviará automáticamente cuando el recomendador confirme el cobro desde su portal. Si no lo confirma en ${CASH_ORDER_EXPIRY_HOURS} horas, la reserva caduca (se avisa a las tres partes).</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Efectivo] Nueva reserva — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Efectivo] Nueva reserva — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN', orderId);
   }
 
   // 3) Vendedor
@@ -877,7 +892,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `Reserva para cobrar — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, sellerHtml, 'VENDEDOR');
+    await send(data.seller_email, `Reserva para cobrar — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -919,7 +934,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
-  await send(data.customer_email, `¡Reserva confirmada! — ${baseData.option_name}`, customerHtml, 'CLIENTE');
+  await send(data.customer_email, `¡Reserva confirmada! — ${baseData.option_name}`, customerHtml, 'CLIENTE', orderId);
 
   // 2) Admin — indica quién confirmó el cobro
   if (adminEmail()) {
@@ -951,7 +966,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   <p style="color:rgba(245,239,230,0.7);">${actorNote}</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Cobrado] ${baseData.option_name} — ${data.customer_name} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Cobrado] ${baseData.option_name} — ${data.customer_name} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN', orderId);
   }
 
   // 3) Vendedor — texto diferente según quién confirmó
@@ -977,7 +992,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `¡Cobro confirmado! — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, sellerHtml, 'VENDEDOR');
+    await send(data.seller_email, `¡Cobro confirmado! — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -1197,7 +1212,7 @@ export async function sendOrderRefundedNotifications(
         ? `Reintegro parcial de tu reserva — ARS ${arsStr}`
         : `Tu reserva fue cancelada — reintegro ARS ${arsStr}`,
       htmlForRefund(orderData),
-      'CLIENTE',
+      'CLIENTE', orderId,
     );
   }
 
@@ -1209,7 +1224,7 @@ export async function sendOrderRefundedNotifications(
         ? `[Reintegro parcial] ${orderData.customer_name} — ARS ${arsStr}`
         : `[Reintegro procesado] ${orderData.customer_name} — ARS ${arsStr}`,
       htmlForRefund(orderData),
-      'ADMIN',
+      'ADMIN', orderId,
     );
   }
 
@@ -1227,7 +1242,7 @@ export async function sendOrderRefundedNotifications(
         commission_ars: data.commission_ars,
         is_partial: isPartial,
       }),
-      'VENDEDOR',
+      'VENDEDOR', orderId,
     );
   }
 }
@@ -1300,7 +1315,7 @@ export async function sendOrderModifiedNotifications(
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
   if (opts.notifyCustomer !== false) {
-    await send(data.customer_email, (nothingToReturn || isCash) ? 'Reserva actualizada' : `Reserva actualizada — reintegro ARS ${arsStr}`, customerHtml, 'CLIENTE');
+    await send(data.customer_email, (nothingToReturn || isCash) ? 'Reserva actualizada' : `Reserva actualizada — reintegro ARS ${arsStr}`, customerHtml, 'CLIENTE', orderId);
   }
 
   // 2) Admin
@@ -1321,7 +1336,7 @@ export async function sendOrderModifiedNotifications(
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Modificada] ${orderData.customer_name} — ${nothingToReturn ? 'sin devolución' : `reintegro ARS ${arsStr}`}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Modificada] ${orderData.customer_name} — ${nothingToReturn ? 'sin devolución' : `reintegro ARS ${arsStr}`}`, adminHtml, 'ADMIN', orderId);
   }
 
   // 3) Vendedor (si hay atribución y email). Online: su comisión se ajustó al nuevo total. Efectivo: lo que
@@ -1356,7 +1371,7 @@ export async function sendOrderModifiedNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `Venta modificada — ${orderData.option_name}`, sellerHtml, 'VENDEDOR');
+    await send(data.seller_email, `Venta modificada — ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -1408,7 +1423,7 @@ export async function sendCashAddonPendingNotifications(
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
   if (opts.notifyCustomer !== false) {
-    await send(data.customer_email, `Ampliación pendiente de pago — ${orderData.option_name}`, customerHtml, 'CLIENTE');
+    await send(data.customer_email, `Ampliación pendiente de pago — ${orderData.option_name}`, customerHtml, 'CLIENTE', orderId);
   }
 
   // 2) Admin
@@ -1434,7 +1449,7 @@ export async function sendCashAddonPendingNotifications(
   <p style="color:rgba(245,239,230,0.7);">⚠ El pasajero ya recibió un aviso de que la ampliación está pendiente de pago. El email con la <strong>confirmación</strong> se enviará automáticamente cuando el recomendador confirme el cobro.</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Ampliación efectivo] ${orderData.customer_name} — ARS ${arsStr}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Ampliación efectivo] ${orderData.customer_name} — ARS ${arsStr}`, adminHtml, 'ADMIN', orderId);
   }
 
   // 3) Recomendador: es quien tiene que cobrarla. Si la creó él mismo no hace falta avisarle.
@@ -1457,7 +1472,7 @@ export async function sendCashAddonPendingNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `Ampliación para cobrar — ${orderData.option_name}`, sellerHtml, 'VENDEDOR');
+    await send(data.seller_email, `Ampliación para cobrar — ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -1495,7 +1510,7 @@ export async function sendFreeOrderUpdateNotifications(orderId: number, transfer
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
   if (opts.notifyCustomer !== false) {
-    await send(data.customer_email, `${title} — ${orderData.option_name}`, customerHtml, 'CLIENTE');
+    await send(data.customer_email, `${title} — ${orderData.option_name}`, customerHtml, 'CLIENTE', orderId);
   }
 
   // 2) Admin
@@ -1514,7 +1529,7 @@ export async function sendFreeOrderUpdateNotifications(orderId: number, transfer
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[${title}] ${orderData.customer_name}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[${title}] ${orderData.customer_name}`, adminHtml, 'ADMIN', orderId);
   }
 }
 
@@ -1562,7 +1577,7 @@ export async function sendOrderIncreasedNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
-  await send(data.customer_email, `Reserva actualizada — ${orderData.option_name}`, customerHtml, 'CLIENTE');
+  await send(data.customer_email, `Reserva actualizada — ${orderData.option_name}`, customerHtml, 'CLIENTE', orderId);
 
   // 2) Admin
   if (adminEmail()) {
@@ -1581,7 +1596,7 @@ export async function sendOrderIncreasedNotifications(
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Ampliada] ${orderData.customer_name} — +ARS ${arsStr}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Ampliada] ${orderData.customer_name} — +ARS ${arsStr}`, adminHtml, 'ADMIN', orderId);
   }
 
   // 3) Vendedor (si hay atribución) — comisión ajustada al nuevo total
@@ -1603,7 +1618,7 @@ export async function sendOrderIncreasedNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `Venta ampliada — ${orderData.option_name}`, sellerHtml, 'VENDEDOR');
+    await send(data.seller_email, `Venta ampliada — ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -1644,7 +1659,7 @@ export async function sendOrderRescheduledNotifications(
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
   if (opts.notifyCustomer !== false) {
-    await send(data.customer_email, `Reserva reprogramada — nueva fecha ${newDate}`, customerHtml, 'CLIENTE');
+    await send(data.customer_email, `Reserva reprogramada — nueva fecha ${newDate}`, customerHtml, 'CLIENTE', orderId);
   }
 
   // 2) Admin
@@ -1664,7 +1679,7 @@ export async function sendOrderRescheduledNotifications(
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Reprogramada] ${orderData.customer_name} — ${prevDate} → ${newDate}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Reprogramada] ${orderData.customer_name} — ${prevDate} → ${newDate}`, adminHtml, 'ADMIN', orderId);
   }
 
   // 3) Vendedor (si hay atribución y email) — no afecta su comisión, solo aviso operativo
@@ -1683,7 +1698,7 @@ export async function sendOrderRescheduledNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `Venta reprogramada — ${orderData.option_name}`, sellerHtml, 'VENDEDOR');
+    await send(data.seller_email, `Venta reprogramada — ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -1730,7 +1745,7 @@ export async function sendSellerCancelledNotifications(
     data.customer_email,
     `Tu reserva fue cancelada — ${orderData.option_name}`,
     customerHtml,
-    'CLIENTE',
+    'CLIENTE', orderId,
   );
 
   // 2) Vendedor — confirmación de que la cancelación se procesó y el cliente fue notificado
@@ -1759,7 +1774,7 @@ export async function sendSellerCancelledNotifications(
       data.seller_email,
       `Cancelación registrada — ${orderData.option_name} (${orderData.customer_name})`,
       sellerHtml,
-      'VENDEDOR',
+      'VENDEDOR', orderId,
     );
   }
 
@@ -1797,7 +1812,7 @@ export async function sendSellerCancelledNotifications(
       adminEmail(),
       `[Cancelada por recomendador] ${orderData.customer_name} — ${orderData.option_name}`,
       adminHtml,
-      'ADMIN',
+      'ADMIN', orderId,
     );
   }
 }
@@ -1841,7 +1856,7 @@ export async function sendAdminCancelledNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
-  await send(data.customer_email, `Tu reserva fue cancelada — ${orderData.option_name}`, customerHtml, 'CLIENTE');
+  await send(data.customer_email, `Tu reserva fue cancelada — ${orderData.option_name}`, customerHtml, 'CLIENTE', orderId);
 
   // 2) Vendedor (si la orden tenía atribución)
   if (data.seller_name && data.seller_email) {
@@ -1863,7 +1878,7 @@ export async function sendAdminCancelledNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `[Cancelada por admin] ${orderData.customer_name} — ${orderData.option_name}`, sellerHtml, 'VENDEDOR');
+    await send(data.seller_email, `[Cancelada por admin] ${orderData.customer_name} — ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
   }
 
   // 3) Admin
@@ -1885,7 +1900,7 @@ export async function sendAdminCancelledNotifications(
   ${reason ? `<p style="color:rgba(245,239,230,0.7)"><strong>Motivo:</strong> ${escapeHtml(reason)}</p>` : ''}
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Cancelada admin] ${orderData.customer_name} — ${orderData.option_name}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Cancelada admin] ${orderData.customer_name} — ${orderData.option_name}`, adminHtml, 'ADMIN', orderId);
   }
 }
 
@@ -2019,11 +2034,11 @@ export async function sendAddonClosedNotifications(
 </div></body></html>`;
   if (input.toCustomer) {
     await send(data.customer_email, `Ampliación sin efecto — ${orderData.option_name}`,
-      body(`Hola ${escapeHtml(orderData.customer_name)}, la ampliación de tu reserva (${input.extras}) ${why}.`), 'CLIENTE');
+      body(`Hola ${escapeHtml(orderData.customer_name)}, la ampliación de tu reserva (${input.extras}) ${why}.`), 'CLIENTE', orderId);
   }
   if (adminEmail()) {
     await send(adminEmail(), `[Ampliación anulada] ${orderData.customer_name}`,
-      `<p>La ampliación pendiente (${input.extras}, ${fmtArs(input.chargeArs)}) de la reserva ${orderData.public_id} de ${escapeHtml(orderData.customer_name)} ${why}.</p>`, 'ADMIN');
+      `<p>La ampliación pendiente (${input.extras}, ${fmtArs(input.chargeArs)}) de la reserva ${orderData.public_id} de ${escapeHtml(orderData.customer_name)} ${why}.</p>`, 'ADMIN', orderId);
   }
 }
 
@@ -2047,7 +2062,7 @@ export async function sendCashOrderExpiredNotifications(orderId: number): Promis
   ${reservationCard(orderData, { showAmounts: false })}
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
-</div></body></html>`, 'CLIENTE');
+</div></body></html>`, 'CLIENTE', orderId);
 
   if (data.seller_name && data.seller_email) {
     await send(data.seller_email, `Reserva caducada — ${orderData.option_name} (${orderData.customer_name})`, `
@@ -2065,7 +2080,7 @@ export async function sendCashOrderExpiredNotifications(orderId: number): Promis
   <p><strong style="color:#c8a85a">Si ya la cobraste, escribinos por WhatsApp:</strong> la reactivamos si todavía hay lugar. Si no la cobraste, no tenés que hacer nada.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
-</div></body></html>`, 'VENDEDOR');
+</div></body></html>`, 'VENDEDOR', orderId);
   }
 
   if (adminEmail()) {
@@ -2083,6 +2098,6 @@ export async function sendCashOrderExpiredNotifications(orderId: number): Promis
   </div>
   <p style="color:rgba(245,239,230,0.7)">No se confirmó el cobro en ${CASH_ORDER_EXPIRY_HOURS} horas. Cliente y recomendador fueron avisados. Si el recomendador sí cobró, se reactiva desde el detalle de la orden (estado "Pendiente") y se confirma el cobro.</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
-</div></body></html>`, 'ADMIN');
+</div></body></html>`, 'ADMIN', orderId);
   }
 }

@@ -180,8 +180,18 @@ function detailTransferHotelUpdated(payload: Record<string, unknown>): string | 
   return `${from} → ${to}${actor}`;
 }
 
+const EMAIL_TO: Record<string, string> = { CLIENTE: 'Al cliente', VENDEDOR: 'Al recomendador', ADMIN: 'Al admin' };
+
+function detailEmail(payload: Record<string, unknown>): string | null {
+  const to = EMAIL_TO[String(payload.audience)] ?? 'Mail';
+  const subject = strVal(payload.subject);
+  const error = strVal(payload.error);
+  return [`${to}${subject ? ` · ${subject}` : ''}`, error ? `Motivo: ${error}` : ''].filter(Boolean).join(' · ');
+}
+
 function eventDetail(type: string, payload: Record<string, unknown> | null | undefined): string | null {
   if (!payload) return null;
+  if (type === 'email_sent' || type === 'email_failed') return detailEmail(payload);
   if (type === 'order_rescheduled') return detailRescheduled(payload);
   if (type === 'transfer_hotel_updated') return detailTransferHotelUpdated(payload);
   if (type === 'order_modified') return detailModified(payload);
@@ -212,7 +222,7 @@ export default function OrderHistory({ events }: Readonly<{ events: OrderEvent[]
         label: d.label,
         tone: d.tone,
         detail: eventDetail(e.event_type, e.payload),
-        highlight: e.event_type === 'order_rescheduled',
+        highlight: e.event_type === 'order_rescheduled' || e.event_type === 'email_failed',
       } : null;
     })
     .filter((x): x is HistoryItem => x !== null);

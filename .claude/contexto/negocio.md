@@ -137,6 +137,9 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   son **dos cobros separados**: la ampliación se cobra recién cuando la reserva original ya está cobrada
   (`applyAddonPayment`). El detalle de la orden del admin separa "Reserva original" y cada ampliación con su
   estado. Una venta en efectivo se marca pagada con "Confirmar cobro", no con el selector de estado.
+- **Registro de mails:** cada mail ligado a una orden queda en su historial (`email_sent` / `email_failed`, con a
+  quién iba —cliente, recomendador o admin—, el asunto y el motivo si falló; nunca la dirección). Lo ve el admin
+  en el histórico de la orden; el recomendador no. Un mail fallido figura en los eventos a revisar del asistente.
 - "Notificar al cliente" destildado solo apaga el mail al cliente: el admin y el recomendador siempre reciben el suyo.
 - Las órdenes MP y PIX abandonadas también caducan, pero **antes se re-consulta el estado real del
   pago**. Nunca se caduca un pago legítimo (uno en revisión retiene la orden; solo rechazos, no).

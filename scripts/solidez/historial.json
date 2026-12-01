@@ -556,5 +556,23 @@
       "web": 59
     },
     "riesgos_abiertos": 29
+  },
+  {
+    "fecha": "2026-12-01T20:14:45.797Z",
+    "commit": "61eb644+cambios",
+    "total": 88.7,
+    "dimensiones": {
+      "checks": 15,
+      "cobertura": 14.6,
+      "areas": 19.5,
+      "escenarios": 15,
+      "riesgos": 19.5,
+      "higiene": 5
+    },
+    "tests": {
+      "api": 214,
+      "web": 59
+    },
+    "riesgos_abiertos": 29
   }
 ]

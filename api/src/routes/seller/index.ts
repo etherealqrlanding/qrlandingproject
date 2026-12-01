@@ -1349,6 +1349,7 @@ sellerRouter.get('/me/orders/:publicId/events', async (req, res, next) => {
          JOIN orders o ON o.id = pe.order_id
          JOIN order_attributions a ON a.order_id = o.id
         WHERE o.public_id = $1 AND a.seller_id = $2
+          AND pe.event_type NOT LIKE 'email\_%'   -- el registro de mails es del admin
         ORDER BY pe.created_at DESC
         LIMIT 50`,
       [publicId, req.seller!.sellerId],

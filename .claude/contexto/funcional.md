@@ -280,6 +280,9 @@ Settings → "Emails". Si un envío falla por un error transitorio, se reintenta
 | Alerta [URGENTE] de pago a reconciliar | admin |
 | Invitaciones y recuperación de contraseña o PIN | el usuario correspondiente |
 
+**Registro:** el histórico de cada orden (admin) muestra cada mail enviado o que **no** se pudo enviar (en rojo, con el
+motivo): así se sabe si el cliente recibió su comprobante.
+
 En efectivo los mails al cliente **no muestran importes** (el recomendador cobra lo que define). Solo una
 reserva **pagada** lleva "este email es tu entrada" y el voucher. Destildar "notificar al cliente" no deja sin
 mail al admin ni al recomendador.

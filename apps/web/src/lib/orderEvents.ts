@@ -31,6 +31,8 @@ const LABELS: Record<string, { label: string; tone: EventTone }> = {
   refund_partial_processed: { label: 'Reintegro parcial procesado', tone: 'warn' },
   refund_failed: { label: 'Reintegro rechazado por tarjeta', tone: 'bad' },
   modify_refund_failed: { label: 'Reintegro de modificación rechazado', tone: 'bad' },
+  email_sent: { label: 'Mail enviado', tone: 'neutral' },
+  email_failed: { label: 'Mail NO enviado', tone: 'bad' },
   order_expired_auto: { label: 'Caducada por falta de pago', tone: 'warn' },
   commission_frozen_after_payout: { label: 'Ajustar a mano: la comisión ya se había pagado', tone: 'warn' },
   closed_after_net_settlement: { label: 'Ajustar a mano: el neto ya se había rendido', tone: 'warn' },

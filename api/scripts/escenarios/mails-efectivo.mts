@@ -238,6 +238,23 @@ try {
   const alta = await nuevos(marca());
   void alta;
 
+  // 7b) Registro de mails en la orden: queda cada envío, sin direcciones, y el recomendador no lo ve.
+  const idr = await nueva(T);
+  await dormir(1500);
+  const reg = (await pool.query(`SELECT event_type, payload FROM payment_events WHERE order_id=(SELECT id FROM orders WHERE public_id=$1) AND event_type LIKE 'email\\_%'`, [idr])).rows;
+  check('cada mail enviado queda anotado en la orden (cliente, recomendador y admin)',
+    ['CLIENTE', 'VENDEDOR', 'ADMIN'].every((a) => reg.some((x: any) => x.event_type === 'email_sent' && x.payload.audience === a)), JSON.stringify(reg.map((x: any) => x.payload.audience)));
+  check('el registro no guarda direcciones de mail', !JSON.stringify(reg).includes('@'));
+  const evAdmin = await api('GET', `/admin/orders/${idr}/events`);
+  const evSeller = await api('GET', `/seller/me/orders/${idr}/events`, undefined, V);
+  check('el admin ve el registro de mails y el recomendador no', evAdmin.data.some((x: any) => x.event_type === 'email_sent') && !evSeller.data.some((x: any) => /^email_/.test(x.event_type)));
+  // Un mail que no puede salir (cliente sin dirección) queda anotado como fallido, con el motivo.
+  await pool.query(`UPDATE orders SET customer_email='' WHERE public_id=$1`, [idr]);
+  await api('POST', `/seller/me/orders/${idr}/collect`, { currency: 'ARS' }, V);
+  await dormir(1500);
+  const falla = (await pool.query(`SELECT payload FROM payment_events WHERE order_id=(SELECT id FROM orders WHERE public_id=$1) AND event_type='email_failed'`, [idr])).rows;
+  check('un mail que no sale queda anotado como fallido, con el motivo', falla.length === 1 && falla[0].payload.audience === 'CLIENTE' && /destinatario/i.test(falla[0].payload.error), JSON.stringify(falla));
+
   // 8) Mail de reintegro parcial por tarjeta.
   for (const [devuelto, queda, ars] of [[30, 70, '31.500'], [60, 40, '63.000']] as const) {
     const idp = await nueva(T);

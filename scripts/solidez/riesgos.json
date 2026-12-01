@@ -882,7 +882,7 @@
       "severidad": "media",
       "estado": "abierto",
       "area": "emails",
-      "descripcion": "Los mails no dejan registro: si uno falla solo queda un error en los logs de Render (30 días) y el admin no puede ver si salió",
+      "descripcion": "Los mails no dejan registro: si uno falla solo queda un error en los logs de Render (30 días) y el admin no puede ver si salió Corregido en local el 2026-12-01",
       "accion": "Registrar cada envío (y su falla) en el historial de la orden"
     },
     {
