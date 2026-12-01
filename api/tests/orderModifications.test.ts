@@ -226,3 +226,25 @@ test('efectivo sin neto cargado no inventa un neto', () => {
   assert.deepEqual(recomputeCashCommission(null, 330, 450), { newNetTotalUsd: null, newCommissionUsd: 0 });
   assert.deepEqual(recomputeCashCommission(100, 0, 450), { newNetTotalUsd: null, newCommissionUsd: 0 });
 });
+
+// Márgenes distintos: adulto 100 (neto 80), menor 50 (neto 20), traslado 10 (neto 8).
+const units = { adultUsd: 80, childUsd: 20, transferUsd: 8 };
+const solo = { adults: 1, children: 0, transferQty: 0, infants: 0 };
+const conMenor = { ...solo, children: 1 };
+
+test('neto por pasajero: modificar da lo mismo que reservar de nuevo', () => {
+  assert.equal(recomputeCashCommission(100, 150, 100, { units, before: conMenor, after: solo }).newNetTotalUsd, 80);
+  assert.equal(recomputeCashCommission(80, 100, 150, { units, before: solo, after: conMenor }).newNetTotalUsd, 100);
+});
+
+test('neto por pasajero: activar y quitar el traslado (con infante) es simétrico', () => {
+  const sin = { adults: 2, children: 0, transferQty: 0, infants: 1 };
+  const con = { ...sin, transferQty: 2 };
+  const up = recomputeCashCommission(160, 200, 230, { units, before: sin, after: con });
+  assert.equal(up.newNetTotalUsd, 184); // 160 + 3 × 8
+  assert.equal(recomputeCashCommission(up.newNetTotalUsd, 230, 200, { units, before: con, after: sin }).newNetTotalUsd, 160);
+});
+
+test('venta sin neto por pasajero (anterior): sigue en proporción', () => {
+  assert.equal(recomputeCashCommission(100, 150, 100, { units: null, before: conMenor, after: solo }).newNetTotalUsd, 66.67);
+});

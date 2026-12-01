@@ -173,6 +173,7 @@ export default function SellerBooking() {
                               productAvailableDays={expandedDetail.available_days}
                               productChildrenAgeLabel={expandedDetail.children_age_label}
                               commissionPercent={commissionByOption[opt.id]}
+                              sellsCash={isPermanent}
                               onBook={() => setBooking({ product: expandedDetail, option: opt })}
                             />
                           ))}

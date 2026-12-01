@@ -12,6 +12,7 @@ import DetailRow from '../../components/DetailRow';
 import ExpandToggle from '../../components/ExpandToggle';
 import Collapse from '../../components/Collapse';
 import { paymentLabel } from '../../lib/paymentLabels';
+import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 
 
 
@@ -67,11 +68,10 @@ function fmtServiceDate(iso: string) {
 // del vendedor.
 function orderTotalDisplay(o: AdminOrderListItem): string {
   if (o.payment_method !== 'cash') return `ARS ${Math.round(o.total_ars).toLocaleString('es-AR')}`;
-  if (o.net_total_usd != null && o.cash_collected_currency === 'USD') {
-    return `USD ${o.net_total_usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (o.cash_collected_currency === 'USD') {
+    return `USD ${cashNetUsd(o).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
-  const netArs = o.net_total_usd != null ? o.net_total_usd * o.exchange_rate_used : o.total_ars;
-  return `ARS ${Math.round(netArs).toLocaleString('es-AR')}`;
+  return `ARS ${cashNetArs(o).toLocaleString('es-AR')}`;
 }
 
 // Detalle inline de la orden — solo lectura. Las acciones (reintegrar, modificar,

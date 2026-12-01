@@ -65,7 +65,7 @@ const CENTRO = CENTRO_LABEL.split(' – ')[0];
 // ─── Datos de prueba ─────────────────────────────────────
 const CODIGO = 'FLUJOSNAV';
 const idAdmin = randomUUID(), idVend = randomUUID();
-const guardados = new Map((await pool.query(`SELECT key, value FROM settings WHERE key IN ('payment_methods','same_day_booking_cutoff')`)).rows.map((r) => [r.key, r.value]));
+const guardados = new Map((await pool.query(`SELECT key, value FROM settings WHERE key IN ('payment_methods','same_day_booking_cutoff','exchange_rate_usd_ars')`)).rows.map((r) => [r.key, r.value]));
 const horizonte = await settings.getBookingHorizonMonths();
 const ventana = await settings.getModifyWindow();
 
@@ -418,6 +418,148 @@ try {
     await page.waitForTimeout(2500);
     const o = await ordenPorCliente('Carga Del Admin');
     check('guarda lo que mostró el resumen', o?.total === 220 && o.qty === 2, JSON.stringify(o));
+  });
+
+  // ── Comisiones y liquidaciones (auditoría del 2026-12-01) ──
+  await settings.setExchangeRateMode('auto');
+  await settings.setExchangeRateFromAuto(1000);
+  await settings.setExchangeRateMarkupPercent(5); // se cobra a 1050: neto 2 × 60 = ARS 126.000
+  const sellerId = (await pool.query(`SELECT id FROM sellers WHERE code = $1`, [CODIGO])).rows[0].id;
+  const sinTraslado = { transfer_qty: 0, transfer_hotel: undefined, infants: 0 };
+  const idDe = async (publicId: string) => (await pool.query(`SELECT id FROM orders WHERE public_id = $1`, [publicId])).rows[0].id;
+  const cobrar = (publicId: string) => pool.query(`UPDATE orders SET status = 'paid', paid_at = NOW(), cash_collected_at = NOW(), cash_collected_currency = 'ARS' WHERE public_id = $1`, [publicId]);
+  const estadoDe = async (publicId: string) => (await pool.query(`SELECT status::text AS s FROM orders WHERE public_id = $1`, [publicId])).rows[0].s;
+  const dialogos = (page: any) => {
+    const vistos: string[] = [];
+    page.on('dialog', async (d: any) => { vistos.push(d.message().replace(/\s+/g, ' ')); await d.accept(); });
+    return vistos;
+  };
+  const apiAdmin = async (ruta: string, cuerpo: unknown) => {
+    const t = sesion(idAdmin, 'admin-flujos@ejemplo.com').access_token;
+    const r = await fetch(`http://localhost:${PUERTO}/api/admin${ruta}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify(cuerpo) });
+    if (!r.ok) throw new Error(`${ruta} ${r.status} ${await r.text()}`);
+    return (await r.json()).data;
+  };
+
+  const conAmpliacion = await reservaPortal('Cliente Con Ampliacion', sinTraslado);
+  await cobrar(conAmpliacion);
+  await apiAdmin(`/orders/${conAmpliacion}/increase-cash`, { adults: 3, children: 0, infants: 0 });
+  const rendida = await reservaPortal('Cliente Rendido', sinTraslado);
+  await cobrar(rendida);
+  const sinNeto = await reservaPortal('Cliente Sin Neto', sinTraslado);
+  await cobrar(sinNeto);
+  await pool.query(`UPDATE order_attributions SET net_total_usd_snapshot = NULL, commission_amount_usd = 0, commission_amount_ars = 0 WHERE order_id = $1`, [await idDe(sinNeto)]);
+  const online = (await apiAdmin('/orders', {
+    option_id: opcional, service_date: diaBA(20), adults: 1, children: 0, infants: 0, payment_method: 'mercadopago', seller_id: sellerId,
+    customer: { name: 'Cliente Online', email: 'cliente-flujos@ejemplo.com', nationality: 'Brasil' },
+  }));
+  const onlineId = online.public_id ?? online.order_public_id;
+  await pool.query(`UPDATE orders SET status = 'paid', paid_at = NOW() WHERE public_id = $1`, [onlineId]);
+  await apiAdmin(`/sellers/${sellerId}/commissions/mark-paid`, { order_ids: [await idDe(onlineId)] });
+
+  await escenario('Recomendador: porcentaje del catálogo y neto de sus ventas', async (page) => {
+    await entrar(page, 'seller');
+    await page.waitForLoadState('networkidle');
+    check('el resumen aclara que el incentivo base es online', /Incentivo base \(online\)/i.test(await texto(page)));
+    await page.goto(`${SITIO}/seller/nueva-reserva`);
+    await page.getByRole('button', { name: /Casa de prueba opcional/ }).first().click();
+    await page.getByText(/Tu incentivo online/).first().waitFor();
+    check('el catálogo dice "online" y explica el efectivo', /Tu incentivo online: 10\.0%/.test(await texto(page)) && /En efectivo: lo que cobres menos el neto a rendir/.test(await texto(page)));
+    await captura(page, 'portal-incentivo');
+    await page.goto(`${SITIO}/seller/ventas`);
+    await page.waitForLoadState('networkidle');
+    const fila = await page.locator('tr', { hasText: 'Cliente Rendido' }).first().innerText();
+    check('en "Mis órdenes" el neto es ARS 126.000', /126\.000/.test(fila), fila.replace(/\s+/g, ' '));
+    const filaSinNeto = await page.locator('tr', { hasText: 'Cliente Sin Neto' }).first().innerText();
+    check('una venta sin neto cargado muestra el total, no 0', /210\.000/.test(filaSinNeto), filaSinNeto.replace(/\s+/g, ' '));
+    await captura(page, 'portal-ventas');
+  });
+
+  await escenario('Admin: no se puede rendir con una ampliación sin cobrar', async (page) => {
+    const vistos = dialogos(page);
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/sellers/${sellerId}?tab=orders`);
+    await page.waitForLoadState('networkidle');
+    // La casilla real está oculta: se hace clic en su etiqueta visible.
+    const marcar = (nombre: string) => page.locator('tr', { hasText: nombre }).first().locator('label:has([aria-label="Seleccionar venta"])').click();
+    await marcar('Cliente Con Ampliacion');
+    await marcar('Cliente Rendido');
+    await page.getByRole('button', { name: /^Liquidar 2 ventas/ }).click();
+    await page.waitForTimeout(2000);
+    check('avisa cuál venta tiene la ampliación pendiente', vistos.some((m) => m.includes(`#${conAmpliacion.slice(0, 8)}`) && /ampliaciones sin cobrar/.test(m)), vistos.join(' | '));
+    const marcadas = (await pool.query(`SELECT 1 FROM order_attributions WHERE seller_id = $1 AND net_settled_at IS NOT NULL`, [sellerId])).rows.length;
+    check('y no marca ninguna', marcadas === 0, String(marcadas));
+    await captura(page, 'admin-rendir-bloqueado');
+  });
+
+  await escenario('Admin: neto en el detalle y en la lista, y marcar cobrado sin neto cargado', async (page) => {
+    const vistos = dialogos(page);
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/orders`);
+    await page.waitForLoadState('networkidle');
+    check('la lista muestra 126.000 y 210.000', /126\.000/.test(await page.locator('tr', { hasText: 'Cliente Rendido' }).first().innerText())
+      && /210\.000/.test(await page.locator('tr', { hasText: 'Cliente Sin Neto' }).first().innerText()));
+    await page.goto(`${SITIO}/admin/orders/${rendida}`);
+    await page.getByRole('button', { name: /Marcar neto cobrado/ }).click();
+    await page.waitForTimeout(2000);
+    check('la confirmación dice ARS 126.000', vistos.some((m) => /126\.000/.test(m)), vistos.join(' | '));
+    await page.goto(`${SITIO}/admin/orders/${sinNeto}`);
+    await page.getByRole('button', { name: /Marcar neto cobrado/ }).click();
+    await page.waitForTimeout(2000);
+    check('sin neto cargado igual se puede marcar (ARS 210.000)', vistos.some((m) => /210\.000/.test(m))
+      && (await pool.query(`SELECT net_settled_at FROM order_attributions WHERE order_id = $1`, [await idDe(sinNeto)])).rows[0].net_settled_at != null, vistos.join(' | '));
+    await captura(page, 'admin-neto-sin-cargar');
+  });
+
+  await escenario('Admin: cancelar una venta ya saldada pide confirmación', async (page) => {
+    const vistos = dialogos(page);
+    await entrar(page, 'admin');
+    const cancelar = async (id: string, nota: string) => {
+      await page.goto(`${SITIO}/admin/orders/${id}`);
+      await page.waitForLoadState('networkidle');
+      await page.locator('select', { has: page.locator('option[value="failed"]') }).selectOption('cancelled');
+      if (nota) await page.getByPlaceholder('Nota interna (opcional)').fill(nota);
+      vistos.length = 0;
+      await page.getByRole('button', { name: 'Aplicar cambio manual' }).click();
+      await page.waitForTimeout(2500);
+    };
+    await cancelar(rendida, '');
+    check('sin motivo explica que el neto ya fue rendido y pide anotarlo', vistos.some((m) => /ya fue rendido/.test(m) && /escribí el motivo/.test(m)) && await estadoDe(rendida) === 'paid', vistos.join(' | '));
+    await cancelar(rendida, 'show suspendido');
+    check('con motivo pregunta y cancela', vistos.some((m) => /¿Confirmás el cambio igual\?/.test(m)) && await estadoDe(rendida) === 'cancelled', vistos.join(' | '));
+    check('el historial dice que hay que ajustar a mano', /Ajustar a mano: el neto ya se había rendido/.test(await texto(page)));
+    await captura(page, 'admin-ajustar-efectivo');
+    await cancelar(onlineId, 'devuelto por fuera');
+    check('online ya pagada: pregunta las dos cosas', vistos.some((m) => /por fuera del sistema/.test(m)) && vistos.some((m) => /ya se le pagó al recomendador/.test(m)) && await estadoDe(onlineId) === 'cancelled', vistos.join(' | '));
+    check('y el historial lo anota', /Ajustar a mano: la comisión ya se había pagado/.test(await texto(page)));
+    await captura(page, 'admin-ajustar-online');
+  });
+
+  await escenario('Archivo del recomendador y textos de ayuda del admin', async (page) => {
+    await entrar(page, 'seller');
+    await page.goto(`${SITIO}/seller/archivo`);
+    await page.waitForLoadState('networkidle');
+    await page.getByText('Cliente Sin Neto').first().click();
+    await page.waitForTimeout(800);
+    const t = await texto(page);
+    check('en efectivo dice "Neto rendido", no "Te liquidamos: Pendiente"', /Neto rendido/i.test(t) && !/Te liquidamos/i.test(t), t.slice(t.indexOf('Detalle'), t.indexOf('Detalle') + 300));
+    await captura(page, 'portal-archivo');
+  });
+
+  await escenario('Admin: textos de cómo se calcula el incentivo', async (page) => {
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/settings`);
+    await page.waitForLoadState('networkidle');
+    check('Configuración menciona tarjeta o PIX', /Tarjeta o PIX → le liquidamos/.test(await texto(page)));
+    const producto = (await pool.query(`SELECT id FROM products WHERE slug = 'flujos-opcional'`)).rows[0].id;
+    await page.goto(`${SITIO}/admin/products/${producto}?tab=options`);
+    await page.waitForLoadState('networkidle');
+    await page.getByText('Cena de prueba').first().click();
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name: /^Editar/ }).first().click({ timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    check('el editor del servicio explica bien el neto', /En tarjeta y PIX el neto no se usa/.test(await texto(page)));
+    await captura(page, 'admin-editor-neto');
   });
 
   await escenario('Turista en portugués: PIX imitado y aviso de hotel', async (page) => {

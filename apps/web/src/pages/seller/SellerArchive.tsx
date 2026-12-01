@@ -252,12 +252,11 @@ export default function SellerArchive() {
                     {o.commission_amount_ars != null && o.commission_amount_ars > 0 && (
                       <DetailRow label="Tu incentivo por recomendación"><span className="text-gold font-mono">{fmtArs(o.commission_amount_ars)}</span></DetailRow>
                     )}
-                    <DetailRow label="Te liquidamos">
-                      {o.paid_to_seller_at
-                        ? <span className="text-emerald-400">✓ {fmtDate(o.paid_to_seller_at)}</span>
-                        : o.net_settled_at
-                          ? <span className="text-amber-400">Pendiente</span>
-                          : <span className="text-cream/30">—</span>}
+                    {/* En efectivo no le liquidamos nada: es él quien nos rinde el neto. */}
+                    <DetailRow label={o.payment_method === 'cash' ? 'Neto rendido' : 'Te liquidamos'}>
+                      {(o.payment_method === 'cash' ? o.net_settled_at : o.paid_to_seller_at)
+                        ? <span className="text-emerald-400">✓ {fmtDate((o.payment_method === 'cash' ? o.net_settled_at : o.paid_to_seller_at)!)}</span>
+                        : <span className="text-cream/30">—</span>}
                     </DetailRow>
                     {o.status === 'cancelled' && (o.cancelled_by || o.cancel_reason) && (
                       <>

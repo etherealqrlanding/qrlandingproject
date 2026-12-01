@@ -3,7 +3,7 @@ import { z } from 'zod';
 import QRCode from 'qrcode';
 import {
   createSeller, deactivateSeller, deleteSeller, getSeller, listSellerOrders,
-  listSellersWithStats, markCommissionsPaid, markNetSettled, updateSeller,
+  listSellersWithStats, markCommissionsPaid, markNetSettled, ordersWithPendingAddon, updateSeller,
 } from '../../repos/sellers.js';
 import { config } from '../../config.js';
 import { supabaseAdmin } from '../../services/supabase.js';
@@ -310,6 +310,12 @@ adminSellersRouter.post('/:id/net-settlements/mark-settled', async (req, res, ne
     const parsed = markPaidSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
     // Neto SOLO de las órdenes que esta operación marcó como rendidas (ver markNetSettled).
+    const blocked = await ordersWithPendingAddon(id, parsed.data.order_ids);
+    if (blocked.length > 0) {
+      return res.status(409).json({
+        error: `Hay ampliaciones sin cobrar en ${blocked.map((c) => `#${c}`).join(', ')}. Cobralas o cancelalas antes de marcar el neto como rendido (no se marcó ninguna).`,
+      });
+    }
     const result = await markNetSettled(id, parsed.data.order_ids);
     const updated = result.count;
 

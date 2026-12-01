@@ -216,6 +216,7 @@ export default function SellerCatalog() {
                                   productAvailableDays={detail.available_days}
                                   productChildrenAgeLabel={detail.children_age_label}
                                   commissionPercent={commissionByOption[opt.id]}
+                                  sellsCash={isPermanent}
                                   onBook={() => setBooking({ product: detail, option: opt })}
                                 />
                               ))}

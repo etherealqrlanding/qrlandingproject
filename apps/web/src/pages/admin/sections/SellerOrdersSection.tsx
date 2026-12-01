@@ -5,6 +5,7 @@ import Checkbox from '../../../components/Checkbox';
 import DetailRow from '../../../components/DetailRow';
 import ExpandToggle from '../../../components/ExpandToggle';
 import { paymentLabel, settlementConfirmText } from '../../../lib/paymentLabels';
+import { cashNetArs } from '../../../lib/cashNet';
 
 interface Props { seller: AdminSeller; }
 
@@ -69,7 +70,7 @@ export default function SellerOrdersSection({ seller }: Props) {
       if (o.status === 'paid') {
         if (o.payment_method === 'cash') {
           // Efectivo: no hay comisión trazada; nos deben rendir el neto (en ARS)
-          if (!o.net_settled_at) acc.netToCollect += (o.net_total_usd ?? 0) * o.exchange_rate_used;
+          if (!o.net_settled_at) acc.netToCollect += cashNetArs(o);
         } else {
           acc.totalCommission += o.commission_amount_ars ?? 0;
           if (o.paid_to_seller_at) {
@@ -93,7 +94,7 @@ export default function SellerOrdersSection({ seller }: Props) {
       const o = byId.get(id);
       if (!o) return acc;
       if (o.payment_method === 'cash') {
-        acc.cashArs += (o.net_total_usd ?? 0) * o.exchange_rate_used;
+        acc.cashArs += cashNetArs(o);
         acc.cashCount++;
       } else {
         acc.mpArs += o.commission_amount_ars ?? 0;
@@ -220,7 +221,7 @@ export default function SellerOrdersSection({ seller }: Props) {
               const selected = selectedOrderIds.includes(o.order_id);
               const settledAt = o.payment_method === 'cash' ? o.net_settled_at : o.paid_to_seller_at;
               const amount = o.payment_method === 'cash'
-                ? Math.round((o.net_total_usd ?? 0) * o.exchange_rate_used)
+                ? cashNetArs(o)
                 : Math.round(o.commission_amount_ars ?? 0);
               return (
                 <div
@@ -365,7 +366,7 @@ export default function SellerOrdersSection({ seller }: Props) {
                     <td className="py-3 px-4 text-right text-gold tabular-nums">
                       {o.payment_method === 'cash' ? (
                         <>
-                          ARS {Math.round((o.net_total_usd ?? 0) * o.exchange_rate_used).toLocaleString('es-AR')}
+                          ARS {cashNetArs(o).toLocaleString('es-AR')}
                           <span className="block text-[10px] text-cream/40">neto a cobrar</span>
                         </>
                       ) : (

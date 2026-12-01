@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { pool } from '../db.js';
 import { checkAvailabilityTxLocked } from './availability.js';
 import { computeOrderIncrease, type OrderIncreaseSnapshot } from '../services/orderIncrease.js';
-import { recomputeCashCommission } from '../services/orderCommission.js';
+import { recomputeCashCommission, netUnitsFromRow } from '../services/orderCommission.js';
 import { updateAttributionCommission } from './orders.js';
 
 // Objeto con .query — sirve tanto para el pool como para un client dentro de una transacción.
@@ -60,6 +60,7 @@ export interface CreateAddonInput {
   transferHotel?: string | null;
   transferRoom?: string | null;
   transferUnitPriceUsd?: number | null;
+  netTransferUnitUsd?: number | null;
 }
 
 export interface CreatedAddon {
@@ -93,14 +94,15 @@ export async function createOrderAddon(input: CreateAddonInput): Promise<Created
          order_id, option_id, service_date, extra_adults, extra_children, extra_infants,
          charge_usd, charge_ars, new_subtotal_usd, new_total_ars, exchange_rate_used,
          payment_method, add_transfer, transfer_zone, transfer_hotel, transfer_room,
-         transfer_unit_price_usd
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+         transfer_unit_price_usd, net_transfer_unit_usd_snapshot
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        RETURNING id, public_id`,
       [
         input.orderId, input.optionId, input.serviceDate, input.extraAdults, input.extraChildren, input.extraInfants,
         input.chargeUsd, input.chargeArs, input.newSubtotalUsd, input.newTotalArs, input.exchangeRateUsed,
         input.paymentMethod, input.addTransfer ?? false, input.transferZone ?? null,
         input.transferHotel ?? null, input.transferRoom ?? null, input.transferUnitPriceUsd ?? null,
+        input.netTransferUnitUsd ?? null,
       ],
     );
 
@@ -207,12 +209,13 @@ export async function applyAddonPayment(
       extra_adults: number; extra_children: number; extra_infants: number;
       charge_usd: number; charge_ars: number;
       add_transfer: boolean; transfer_hotel: string | null; transfer_room: string | null;
-      transfer_unit_price_usd: number | null;
+      transfer_unit_price_usd: number | null; net_transfer_unit: number | null;
     }>(
       `SELECT id, order_id, status, payment_method, extra_adults, extra_children, extra_infants,
               charge_usd::float AS charge_usd, charge_ars::float AS charge_ars,
               add_transfer, transfer_hotel, transfer_room,
-              transfer_unit_price_usd::float AS transfer_unit_price_usd
+              transfer_unit_price_usd::float AS transfer_unit_price_usd,
+              net_transfer_unit_usd_snapshot::float AS net_transfer_unit
          FROM order_addons WHERE public_id = $1 FOR UPDATE`,
       [publicId],
     );
@@ -254,7 +257,8 @@ export async function applyAddonPayment(
       unit_price_adult_usd: number; unit_price_child_usd: number | null;
       subtotal_usd: number; transfer_qty: number; infant_transfer_usd: number;
       transfer_mode: 'none' | 'optional' | 'included';
-      commission_percent: number | null; seller_id: number | null; net_total_usd: number | null;
+      commission_percent: number | null; seller_id: number | null; net_total_usd: number | null; net_settled_at: string | null;
+      net_adult: number | null; net_child: number | null; net_transfer: number | null;
     }>(
       `SELECT o.id AS order_id, o.status::text AS status,
               o.exchange_rate_used::float AS exchange_rate_used,
@@ -267,8 +271,10 @@ export async function applyAddonPayment(
               oi.subtotal_usd::float AS subtotal_usd, oi.transfer_qty,
               oi.infant_transfer_usd::float AS infant_transfer_usd,
               po.transfer_mode,
+              oi.net_adult_usd_snapshot::float AS net_adult, oi.net_child_usd_snapshot::float AS net_child,
+              oi.net_transfer_usd_snapshot::float AS net_transfer,
               a.commission_percent_snapshot::float AS commission_percent,
-              a.seller_id, a.net_total_usd_snapshot::float AS net_total_usd
+              a.seller_id, a.net_total_usd_snapshot::float AS net_total_usd, a.net_settled_at
          FROM orders o
          JOIN order_items oi ON oi.order_id = o.id
          JOIN product_options po ON po.id = oi.option_id
@@ -303,6 +309,15 @@ export async function applyAddonPayment(
       return {
         applied: true, closedOrder: true, orderId: addon.order_id, chargeUsd: addon.charge_usd, chargeArs: addon.charge_ars,
         needsReview: `Se cobró una ampliación (USD ${addon.charge_usd}) de una reserva que ya estaba "${cur.status}". Hay que devolver ese pago.`,
+      };
+    }
+
+    // Venta ya rendida: sumar ahora subiría un neto que ya se saldó y no se reclamaría nunca.
+    if (addon.payment_method === 'cash' && cur.net_settled_at) {
+      await client.query('ROLLBACK');
+      return {
+        applied: false, orderId: addon.order_id,
+        needsReview: 'Esta venta ya fue rendida: no se le puede sumar la ampliación. Cancelala y cargá una reserva nueva por los pasajeros extra.',
       };
     }
 
@@ -370,7 +385,8 @@ export async function applyAddonPayment(
           SET adults = $1, children = $2, infants = $3, subtotal_usd = $4,
               transfer_qty = $5, infant_transfer_usd = $6,
               transfer_hotel = COALESCE($7, transfer_hotel),
-              transfer_room = COALESCE($8, transfer_room)
+              transfer_room = COALESCE($8, transfer_room),
+              net_transfer_usd_snapshot = COALESCE($10, net_transfer_usd_snapshot)
         WHERE id = $9`,
       [
         newAdults, newChildren, newInfants, calc.newSubtotalUsd,
@@ -378,6 +394,7 @@ export async function applyAddonPayment(
         calc.transferAdded ? addon.transfer_hotel : null,
         calc.transferAdded ? addon.transfer_room : null,
         cur.item_id,
+        calc.transferAdded ? addon.net_transfer_unit : null,
       ],
     );
     await client.query(
@@ -389,7 +406,11 @@ export async function applyAddonPayment(
       let newCommissionUsd: number;
       let newNetTotalUsd: number | null = null;
       if (cur.payment_method === 'cash') {
-        const cash = recomputeCashCommission(cur.net_total_usd, cur.subtotal_usd, calc.newSubtotalUsd);
+        const cash = recomputeCashCommission(cur.net_total_usd, cur.subtotal_usd, calc.newSubtotalUsd, {
+          units: netUnitsFromRow(cur.net_adult, cur.net_child, calc.transferAdded ? addon.net_transfer_unit : cur.net_transfer),
+          before: { adults: cur.adults, children: cur.children, transferQty: cur.transfer_qty, infants: cur.infants },
+          after: { adults: newAdults, children: newChildren, transferQty: calc.newTransferQty, infants: newInfants },
+        });
         newCommissionUsd = cash.newCommissionUsd;
         newNetTotalUsd = cash.newNetTotalUsd;
       } else {

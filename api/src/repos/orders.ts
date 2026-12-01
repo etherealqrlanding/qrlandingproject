@@ -35,6 +35,8 @@ export interface CreateOrderInput {
     infant_transfer_usd?: number;
     // Net prices snapshot (optional: only set when option has them configured)
     net_total_usd?: number | null;
+    // Neto por persona (migr. 076). Los cupos en espera anteriores no lo traen.
+    net_units?: { adultUsd: number; childUsd: number; transferUsd: number } | null;
   };
   total_usd: number;
   total_ars: number;
@@ -88,8 +90,9 @@ async function insertOrderItemAndAttribution(
        order_id, product_id, option_id,
        product_name_snapshot, option_name_snapshot, service_date,
        adults, children, unit_price_adult_usd, unit_price_child_usd, subtotal_usd,
-       transfer_qty, transfer_hotel, transfer_room, infants, infant_transfer_usd
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+       transfer_qty, transfer_hotel, transfer_room, infants, infant_transfer_usd,
+       net_adult_usd_snapshot, net_child_usd_snapshot, net_transfer_usd_snapshot
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
     [
       orderId, item.product_id, item.option_id,
       item.product_name_snapshot, item.option_name_snapshot, item.service_date,
@@ -100,6 +103,10 @@ async function insertOrderItemAndAttribution(
       item.transfer_room ?? null,
       item.infants ?? 0,
       item.infant_transfer_usd ?? 0,
+      item.net_units?.adultUsd ?? null,
+      item.net_units?.childUsd ?? null,
+      // Sin traslado no hay neto de traslado que congelar: se fija si después se activa.
+      (item.transfer_qty ?? 0) > 0 ? item.net_units?.transferUsd ?? null : null,
     ],
   );
 

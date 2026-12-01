@@ -16,6 +16,7 @@
 //   tiene neto de adulto, queda null (la comisión se deriva del %; ver repos/orders.ts).
 
 import { zoneOfHotel } from './transferZoneLogic.js';
+import type { NetUnits } from './orderCommission.js';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 const num = (v: string | number | null | undefined): number | null =>
@@ -60,7 +61,18 @@ export type BookingTotals =
       infantTransferUsd: number;
       subtotalUsd: number;
       netTotalUsd: number | null;
+      netUnits: NetUnits | null;        // neto por persona, para guardarlo en la venta
     };
+
+/** Neto por persona del traslado (en USD) de la zona; 0 si el traslado no se cobra aparte o no tiene neto. */
+export function netTransferUnitUsd(option: PricedOption, palermo: boolean, rate: number): number {
+  if (option.transfer_mode !== 'optional') return 0;
+  const usd = (option.net_price_currency ?? 'USD') === 'USD';
+  const general = num(usd ? option.net_transfer_price_usd : option.net_transfer_price_ars);
+  const zonal = num(usd ? option.net_transfer_price_usd_palermo : option.net_transfer_price_ars_palermo);
+  const value = (palermo && zonal != null ? zonal : general) ?? 0;
+  return usd ? value : rate > 0 ? value / rate : 0;
+}
 
 /** `rate` = dólar del día CON markup (el mismo con el que se cobra), solo para el neto en ARS. */
 export function computeBookingTotals(option: PricedOption, req: BookingRequest, rate: number): BookingTotals {
@@ -91,6 +103,7 @@ export function computeBookingTotals(option: PricedOption, req: BookingRequest, 
   const subtotalUsd = round2(round2(req.adults * priceAdult + req.children * priceChild) + transferSubtotal + infantTransferUsd);
 
   let netTotalUsd: number | null = null;
+  let netUnits: NetUnits | null = null;
   const sumNet = (adult: number, child: number | null, transfer: number | null) => round2(
     req.adults * adult + req.children * (child ?? adult)
     + (option.transfer_mode === 'optional' && transfer != null ? transfer * transferQty : 0)
@@ -100,19 +113,27 @@ export function computeBookingTotals(option: PricedOption, req: BookingRequest, 
     const netAdult = num(option.net_price_adult_usd);
     const netTransfer = palermo && num(option.net_transfer_price_usd_palermo) != null
       ? num(option.net_transfer_price_usd_palermo) : num(option.net_transfer_price_usd);
-    if (netAdult != null) netTotalUsd = sumNet(netAdult, num(option.net_price_child_usd), netTransfer);
+    if (netAdult != null) {
+      netTotalUsd = sumNet(netAdult, num(option.net_price_child_usd), netTransfer);
+      netUnits = { adultUsd: netAdult, childUsd: num(option.net_price_child_usd) ?? netAdult, transferUsd: netTransferUnitUsd(option, palermo, rate) };
+    }
   } else {
     const netAdultArs = num(option.net_price_adult_ars);
     const netTransferArs = palermo && num(option.net_transfer_price_ars_palermo) != null
       ? num(option.net_transfer_price_ars_palermo) : num(option.net_transfer_price_ars);
     if (netAdultArs != null && rate > 0) {
       netTotalUsd = round2(sumNet(netAdultArs, num(option.net_price_child_ars), netTransferArs) / rate);
+      netUnits = {
+        adultUsd: netAdultArs / rate,
+        childUsd: (num(option.net_price_child_ars) ?? netAdultArs) / rate,
+        transferUsd: netTransferUnitUsd(option, palermo, rate),
+      };
     }
   }
 
   return {
     ok: true,
     priceAdult, priceChild, unitPriceChildUsd: childPrice != null ? priceChild : null,
-    transferPriceUsd, transferQty, infants, infantTransferUsd, subtotalUsd, netTotalUsd,
+    transferPriceUsd, transferQty, infants, infantTransferUsd, subtotalUsd, netTotalUsd, netUnits,
   };
 }

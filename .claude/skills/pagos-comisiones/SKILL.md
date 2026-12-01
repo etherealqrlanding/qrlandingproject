@@ -22,7 +22,7 @@ comisiones, medios de pago y estados.
    - `exchange_rate_used`
    - `commission_exchange_rate_used`
 
-   Las ampliaciones y reducciones escalan desde esos valores (`recomputeCashCommission`); nunca
+   Las ampliaciones y reducciones parten de esos valores y del neto por persona guardado (`recomputeCashCommission`); nunca
    usan el precio ni el % vigente.
 3. Tipo de cambio:
    - Al **cliente** se le cobra con markup.
@@ -100,7 +100,7 @@ comisiones, medios de pago y estados.
    - **Online:** en develop. Por decisión de Agus (2026-11-28) develop usa las credenciales reales
      de MP y se prueba con tarjetas reales: montos chicos y reintegrar después. Para el webhook en
      local hace falta un túnel en `WEBHOOK_PUBLIC_URL`.
-   - **Ampliación o reducción:** verificar que el neto escala proporcionalmente y que el % no cambia.
+   - **Ampliación o reducción:** verificar que el neto da lo mismo que una reserva nueva y que el % no cambia.
 5. Nunca contra la base de prod.
 6. Si encontraste o cerraste un riesgo, actualizá `scripts/solidez/riesgos.json`.
 

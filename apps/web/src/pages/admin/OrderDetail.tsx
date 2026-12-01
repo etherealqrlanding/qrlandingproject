@@ -18,6 +18,7 @@ import ModifyReservationModal from '../../components/admin/ModifyReservationModa
 import PaymentLinkShare from '../../components/PaymentLinkShare';
 import OrderHistory from '../../components/OrderHistory';
 import Checkbox from '../../components/Checkbox';
+import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 
 interface OrderFull {
   /** Quién cobró (o está cobrando) la tarjeta; null en PIX y efectivo. */
@@ -172,30 +173,35 @@ export default function OrderDetail() {
   const handleStatusUpdate = async () => {
     if (!order || !publicId || newStatus === order.status) return;
     if (!confirm(`¿Cambiar estado de "${order.status}" a "${newStatus}"?`)) return;
-    try {
-      await adminApi.orders.updateStatus(publicId, newStatus, note || undefined);
-      setNote('');
-      await load();
-    } catch (err) {
-      const e = err as AdminApiError;
-      // Orden pagada online: el servidor no deja cerrarla sin reintegro. Solo se ofrece seguir
-      // si el dinero YA se devolvió por fuera del sistema, y con el motivo anotado.
-      if ((e.details as { code?: string } | undefined)?.code === 'REFUND_REQUIRED') {
-        if (!note.trim()) {
-          alert(`${e.message}\n\nSi el dinero ya se devolvió por fuera del sistema, escribí el motivo en la nota y volvé a intentarlo.`);
+    // El servidor puede pedir dos confirmaciones: cerrar sin reintegro (pago online) y cerrar una
+    // venta ya saldada con el recomendador. Se preguntan de a una y se reintenta.
+    let withoutRefund = false;
+    let confirmSettled = false;
+    for (;;) {
+      try {
+        await adminApi.orders.updateStatus(publicId, newStatus, note || undefined, withoutRefund, confirmSettled);
+        setNote('');
+        await load();
+        return;
+      } catch (err) {
+        const e = err as AdminApiError;
+        const code = (e.details as { code?: string } | undefined)?.code;
+        const needsRefundOk = code === 'REFUND_REQUIRED' && !withoutRefund;
+        const needsSettledOk = code === 'SETTLED_CONFIRM_REQUIRED' && !confirmSettled;
+        if (!needsRefundOk && !needsSettledOk) {
+          alert(e.message);
           return;
         }
-        if (!confirm(`${e.message}\n\n¿Confirmás que el dinero YA se le devolvió al cliente por fuera del sistema? La orden se cierra sin reintegrar nada.`)) return;
-        try {
-          await adminApi.orders.updateStatus(publicId, newStatus, note, true);
-          setNote('');
-          await load();
-        } catch (err2) {
-          alert((err2 as AdminApiError).message);
+        if (!note.trim()) {
+          alert(`${e.message}\n\n${needsRefundOk ? 'Si el dinero ya se devolvió por fuera del sistema, escribí' : 'Para continuar, escribí'} el motivo en la nota y volvé a intentarlo.`);
+          return;
         }
-        return;
+        const question = needsRefundOk
+          ? '¿Confirmás que el dinero YA se le devolvió al cliente por fuera del sistema? La orden se cierra sin reintegrar nada.'
+          : '¿Confirmás el cambio igual? Queda registrado para ajustar las cuentas con el recomendador.';
+        if (!confirm(`${e.message}\n\n${question}`)) return;
+        if (needsRefundOk) withoutRefund = true; else confirmSettled = true;
       }
-      alert(e.message);
     }
   };
 
@@ -236,7 +242,7 @@ export default function OrderDetail() {
   const handleMarkNetSettled = async () => {
     if (!order || !order.seller_id) return;
     const confirm1 = confirm(
-      `¿Confirmar que ${order.seller_name} ya nos liquidó el neto de esta venta en efectivo?\n\nNeto: ${fmtArs((order.net_total_usd ?? 0) * Number(order.exchange_rate_used))}\n\nQueda registrado con fecha.`,
+      `¿Confirmar que ${order.seller_name} ya nos liquidó el neto de esta venta en efectivo?\n\nNeto: ${fmtArs(cashNetArs(order))}\n\nQueda registrado con fecha.`,
     );
     if (!confirm1) return;
     try {
@@ -575,7 +581,7 @@ export default function OrderDetail() {
                         : <span className="text-bordeaux-light">Pendiente de cobro</span>}
                     </Row>
                   </div>
-                  {order.status === 'paid' && !order.net_settled_at && order.net_total_usd != null && (
+                  {order.status === 'paid' && !order.net_settled_at && order.seller_id != null && (
                     <button
                       type="button"
                       onClick={handleMarkNetSettled}
@@ -878,10 +884,8 @@ function fmtUsd(n: number): string {
 // Si el vendedor ya cobró en dólares, el neto se muestra directo en USD (sin
 // convertir) — es lo que el vendedor tiene físicamente en mano.
 function cashNetDisplay(order: OrderFull): string {
-  if (order.cash_collected_currency === 'USD' && order.net_total_usd != null) {
-    return fmtUsd(order.net_total_usd);
-  }
-  return fmtArs((order.net_total_usd ?? 0) * Number(order.exchange_rate_used));
+  if (order.cash_collected_currency === 'USD') return fmtUsd(cashNetUsd(order));
+  return fmtArs(cashNetArs(order));
 }
 
 function Section({ title, twoColumn, children }: { title: string; twoColumn?: boolean; children: React.ReactNode }) {

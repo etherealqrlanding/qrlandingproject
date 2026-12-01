@@ -2,6 +2,7 @@
 // usando el access token vigente de Supabase.
 import { supabase } from './supabase';
 import type { OrderEvent } from './orderEvents';
+import { errorDetails } from './errorDetails';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000';
 
@@ -131,7 +132,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       const body = await res.json();
       message = body?.error ?? message;
-      details = body?.details;
+      details = errorDetails(body);
     } catch { /* ignore */ }
     throw new AdminApiError(res.status, message, details);
   }
@@ -890,10 +891,15 @@ export const adminApi = {
     events: (publicId: string) => request<OrderEvent[]>(`/api/admin/orders/${encodeURIComponent(publicId)}/events`),
     // withoutRefund: confirma cerrar una orden pagada online SIN reintegro (el dinero ya se
     // devolvió por fuera). Sin esto el servidor responde 409 con code REFUND_REQUIRED.
-    updateStatus: (publicId: string, status: string, note?: string, withoutRefund?: boolean) =>
+    // confirmSettled: cerrar una venta ya rendida o con comisión pagada (409 SETTLED_CONFIRM_REQUIRED).
+    updateStatus: (publicId: string, status: string, note?: string, withoutRefund?: boolean, confirmSettled?: boolean) =>
       request<{ ok: true; status: string }>(`/api/admin/orders/${encodeURIComponent(publicId)}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ status, note, ...(withoutRefund ? { without_refund: true } : {}) }),
+        body: JSON.stringify({
+          status, note,
+          ...(withoutRefund ? { without_refund: true } : {}),
+          ...(confirmSettled ? { confirm_settled: true } : {}),
+        }),
       }),
     archive: (publicId: string) =>
       request<{ ok: true }>(`/api/admin/orders/${encodeURIComponent(publicId)}/archive`, { method: 'POST' }),

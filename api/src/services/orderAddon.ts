@@ -7,6 +7,7 @@ import { showAlreadyPassed, missingTransferHotel, SHOW_PASSED_MESSAGE, TRANSFER_
 import { computeOrderIncrease, type OrderIncreaseSnapshot } from './orderIncrease.js';
 import { createOrderAddon, setAddonPreferenceId, cancelAddon, assertNoPendingAddon, PendingAddonError, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
 import { logPaymentEvent, applyFreeOrderChange } from '../repos/orders.js';
+import { netTransferUnitUsd } from './bookingTotalsLogic.js';
 
 export type AddonLinkResult =
   | {
@@ -325,6 +326,8 @@ export async function createCashAddonForOrder(params: {
     subtotal_usd: number; transfer_qty: number; infant_transfer_usd: number;
     transfer_mode: 'none' | 'optional' | 'included';
     transfer_price_usd: number; transfer_price_usd_palermo: number | null;
+    net_price_currency: string | null; net_transfer_price_usd: string | null; net_transfer_price_usd_palermo: string | null;
+    net_transfer_price_ars: string | null; net_transfer_price_ars_palermo: string | null;
     seller_id: number | null; net_settled_at: string | null;
     customer_name: string; option_name: string;
   }>(
@@ -342,6 +345,8 @@ export async function createCashAddonForOrder(params: {
             po.transfer_mode,
             po.transfer_price_usd::float AS transfer_price_usd,
             po.transfer_price_usd_palermo::float AS transfer_price_usd_palermo,
+            po.net_price_currency, po.net_transfer_price_usd, po.net_transfer_price_usd_palermo,
+            po.net_transfer_price_ars, po.net_transfer_price_ars_palermo,
             a.seller_id, a.net_settled_at
        FROM orders o
        JOIN order_items oi ON oi.order_id = o.id
@@ -448,6 +453,13 @@ export async function createCashAddonForOrder(params: {
     transferHotel: calc.transferAdded ? (params.transferHotel ?? null) : null,
     transferRoom: calc.transferAdded ? (params.transferRoom ?? null) : null,
     transferUnitPriceUsd: calc.transferAdded ? transferPriceUsd : null,
+    // El neto del traslado que se activa se congela ahora, con el dólar de la orden.
+    netTransferUnitUsd: calc.transferAdded
+      ? netTransferUnitUsd(
+          { ...row, price_adult_usd: row.unit_price_adult_usd, price_child_usd: row.unit_price_child_usd },
+          zone === 'palermo', row.exchange_rate_used,
+        )
+      : null,
   });
 
   await logPaymentEvent(row.order_id, 'addon_cash_created', null, {

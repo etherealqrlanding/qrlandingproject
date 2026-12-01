@@ -386,7 +386,7 @@ function OptionFormFields({ option, onChange, product }: {
         <div>
           <p className="text-sm font-medium text-gold-soft">Valores netos</p>
           <p className="text-xs text-cream/40 mt-0.5">
-            Monto mínimo que el operador recibe por operación. Incentivo = precio de venta − neto (efectivo) o (precio × (1 − fee MP)) − neto (Mercado Pago).
+            Lo que se rinde al operador en las ventas en efectivo: el recomendador se queda con el resto. En tarjeta y PIX el neto no se usa: el incentivo es su % sobre el total. Sin neto cargado, en efectivo también se usa el %.
           </p>
         </div>
 
@@ -411,7 +411,7 @@ function OptionFormFields({ option, onChange, product }: {
 
         {(option.net_price_currency ?? 'USD') === 'USD' ? (
           <div className="grid sm:grid-cols-3 gap-4">
-            <Field label="Neto adulto (USD)" hint="Obligatorio para calcular el incentivo">
+            <Field label="Neto adulto (USD)" hint="Sin esto, en efectivo se usa el % de incentivo">
               <input
                 type="number" min={0} step={0.01}
                 value={option.net_price_adult_usd ?? ''}
@@ -450,7 +450,7 @@ function OptionFormFields({ option, onChange, product }: {
           </div>
         ) : (
           <div className="grid sm:grid-cols-3 gap-4">
-            <Field label="Neto adulto (ARS)" hint="Obligatorio para calcular el incentivo">
+            <Field label="Neto adulto (ARS)" hint="Sin esto, en efectivo se usa el % de incentivo">
               <input
                 type="number" min={0} step={1}
                 value={option.net_price_adult_ars ?? ''}

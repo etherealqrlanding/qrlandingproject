@@ -16,7 +16,7 @@ import { ORDER_LINK_EXPIRY_HOURS } from '../../services/paymentWindows.js';
 import { sendOrderPaidNotifications, sendOrderRefundedNotifications, sendOrderModifiedNotifications, sendOrderIncreasedNotifications, sendCashCollectedNotifications, sendAdminCancelledNotifications, sendOrderRescheduledNotifications, sendCashOrderNotifications, sendCashAddonPendingNotifications, sendFreeOrderUpdateNotifications, sendPaymentLinkEmail } from '../../services/email.js';
 import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, failOrderWithoutCharge, setOrderPixCharge, updateTransferHotel, updateAttributionCommission } from '../../repos/orders.js';
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
-import { recomputeCashCommission } from '../../services/orderCommission.js';
+import { recomputeCashCommission, netUnitsFromRow } from '../../services/orderCommission.js';
 import { createAddonForOrder, createCashAddonForOrder } from '../../services/orderAddon.js';
 import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon, paidAddonsUsd } from '../../repos/addons.js';
 import { syncOrderWithMp } from '../checkout.js';
@@ -24,6 +24,7 @@ import { getModifyWindow, getCancelWindow, checkOperationWindow, getExchangeRate
 import { checkAvailabilityTxLocked, checkSingleDateAvailability, AvailabilityError } from '../../repos/availability.js';
 import { createOrderReducedByAdminNotification, createCashAddonCreatedByAdminNotification, createOrderCreatedByAdminNotification, notifySellerOrderChangedByAdmin } from '../../repos/notifications.js';
 import { config } from '../../config.js';
+import { closesSettledSale } from '../../services/settlementLogic.js';
 
 export const adminOrdersRouter = Router();
 
@@ -210,6 +211,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
         infants,
         infant_transfer_usd: infantTransferUsd,
         net_total_usd: netTotalUsd,
+        net_units: totals.netUnits,
       },
       total_usd: subtotalUsd,
       total_ars: totalArs,
@@ -537,6 +539,8 @@ const updateStatusSchema = z.object({
   note: z.string().max(500).optional(),
   // Confirmación explícita de cerrar una orden pagada ONLINE sin reintegro (ver abajo).
   without_refund: z.boolean().optional(),
+  // Confirmación de cerrar una venta ya rendida o con la comisión ya pagada (queda un ajuste a mano).
+  confirm_settled: z.boolean().optional(),
 });
 
 // ─── Refund: cancela la reserva y reintegra al cliente ────────
@@ -1082,6 +1086,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
       unit_price_adult_usd: number; unit_price_child_usd: number | null;
       subtotal_usd: number; transfer_qty: number; transfer_hotel: string | null;
       infants: number; infant_transfer_usd: number;
+      net_adult: number | null; net_child: number | null; net_transfer: number | null;
       service_date: string | Date; service_date_fmt: string;
       seller_id: number | null; net_total_usd: number | null; net_settled_at: string | null;
       customer_name: string; option_name: string;
@@ -1096,6 +1101,8 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
               oi.unit_price_child_usd::float AS unit_price_child_usd,
               oi.subtotal_usd::float AS subtotal_usd, oi.transfer_qty, oi.transfer_hotel,
               oi.infants, oi.infant_transfer_usd::float AS infant_transfer_usd,
+              oi.net_adult_usd_snapshot::float AS net_adult, oi.net_child_usd_snapshot::float AS net_child,
+              oi.net_transfer_usd_snapshot::float AS net_transfer,
               oi.service_date, to_char(oi.service_date, 'YYYY-MM-DD') AS service_date_fmt,
               oi.option_name_snapshot AS option_name,
               a.seller_id, a.net_total_usd_snapshot::float AS net_total_usd,
@@ -1149,7 +1156,11 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
     // Comisión/neto recalculados para efectivo (solo si hay atribución).
     const hasAttribution = row.seller_id != null;
     const cash = hasAttribution
-      ? recomputeCashCommission(row.net_total_usd, row.subtotal_usd, calc.newSubtotalUsd)
+      ? recomputeCashCommission(row.net_total_usd, row.subtotal_usd, calc.newSubtotalUsd, {
+          units: netUnitsFromRow(row.net_adult, row.net_child, row.net_transfer),
+          before: { adults: row.adults, children: row.children, transferQty: row.transfer_qty, infants: row.infants },
+          after: { adults: parsed.data.adults, children: parsed.data.children, transferQty: calc.newTransferQty, infants: calc.newInfants },
+        })
       : { newNetTotalUsd: null, newCommissionUsd: 0 };
     const newCommissionUsd = hasAttribution ? cash.newCommissionUsd : null;
     const newCommissionArs = newCommissionUsd != null ? Math.round(newCommissionUsd * row.commission_exchange_rate_used * 100) / 100 : null;
@@ -1570,12 +1581,15 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
     // Cargamos el estado previo para detectar transiciones (ej: pending → paid dispara emails)
     const { rows: prevRows } = await pool.query<{
       status: string; payment_method: string; option_id: number; service_date: string; pax: number; default_capacity_per_day: number;
+      net_settled_at: string | null; paid_to_seller_at: string | null; net_total_usd: number | null; commission_usd: number | null;
     }>(
-      `SELECT o.status::text AS status, o.payment_method, oi.option_id, to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
+      `SELECT o.status::text AS status, o.payment_method, a.net_settled_at, a.paid_to_seller_at,
+              a.net_total_usd_snapshot::float AS net_total_usd, a.commission_amount_usd::float AS commission_usd, oi.option_id, to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
               (oi.adults + oi.children) AS pax, po.default_capacity_per_day
          FROM orders o
          JOIN order_items oi ON oi.order_id = o.id
          JOIN product_options po ON po.id = oi.option_id
+         LEFT JOIN order_attributions a ON a.order_id = o.id
         WHERE o.public_id = $1
         ORDER BY oi.id LIMIT 1`,
       [publicId],
@@ -1599,6 +1613,21 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
     }
     if (closesPaidOnline && (parsed.data.note ?? '').trim().length < 5) {
       return res.status(400).json({ error: 'Para cerrarla sin reintegro, anotá el motivo (por ejemplo, cómo se le devolvió el dinero).' });
+    }
+
+    const settled = closesSettledSale({
+      previousStatus, newStatus: parsed.data.status, netSettledAt: prev.net_settled_at, paidToSellerAt: prev.paid_to_seller_at,
+    });
+    if (settled && !parsed.data.confirm_settled) {
+      return res.status(409).json({
+        code: 'SETTLED_CONFIRM_REQUIRED',
+        error: settled === 'cash'
+          ? 'El neto de esta venta ya fue rendido. Si la cerrás, hay que devolverle o descontarle ese dinero al recomendador a mano.'
+          : 'La comisión de esta venta ya se le pagó al recomendador. Si la cerrás, hay que descontarla a mano en la próxima liquidación.',
+      });
+    }
+    if (settled && (parsed.data.note ?? '').trim().length < 5) {
+      return res.status(400).json({ error: 'Para cerrar una venta ya saldada con el recomendador, anotá el motivo.' });
     }
 
     // Reactivar una orden cerrada (cancelada, caducada, fallida o reintegrada) vuelve a
@@ -1646,6 +1675,14 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
         ...(closesPaidOnline ? { sin_reintegro_confirmado: true } : {}),
       })],
     );
+    // Queda registrado el ajuste pendiente (aparece en "eventos a revisar" y en el historial).
+    if (settled === 'online') {
+      await updateAttributionCommission(pool, rows[0].id, { commissionUsd: 0, commissionArs: 0 });
+    } else if (settled === 'cash') {
+      await logPaymentEvent(rows[0].id, 'closed_after_net_settlement', null, {
+        neto_rendido_usd: prev.net_total_usd, comision_usd: prev.commission_usd, nota: parsed.data.note,
+      });
+    }
     if (parsed.data.status !== previousStatus) {
       const label: Record<string, string> = { pending: 'pendiente', paid: 'pagada', failed: 'fallida', cancelled: 'cancelada' };
       tellSeller(rows[0].id, `cambiamos su estado de "${label[previousStatus] ?? previousStatus}" a "${label[parsed.data.status] ?? parsed.data.status}".`);

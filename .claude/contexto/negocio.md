@@ -43,8 +43,15 @@ código. Las fuentes están citadas para poder verificarlas.
   se reintegra, la comisión NO se recalcula (`updateAttributionCommission`). Queda un evento
   `commission_frozen_after_payout` con la diferencia, para ajustarla a mano en la próxima liquidación.
   El historial de liquidaciones muestra lo liquidado aunque la orden se haya reintegrado después.
-- Neto a rendir, en todos lados: `net_total_usd_snapshot` (× dólar de la orden en ARS) o, si la
-  opción no tenía neto, `total − comisión`.
+- Neto a rendir, en todos lados (emails incluidos): `net_total_usd_snapshot` (× dólar de la orden en
+  ARS) o, si la opción no tenía neto, `total − comisión`. Regla en `settlementLogic.ts` (copia en
+  `apps/web/src/lib/cashNet.ts`, un test exige que coincidan).
+- **No se rinde con una ampliación sin cobrar** (se rechaza todo el lote) y una venta ya rendida no
+  admite el cobro de una ampliación: esa diferencia no se reclamaría nunca.
+- **Cerrar con un cambio de estado una venta ya saldada** (neto rendido o comisión pagada) pide
+  confirmación y motivo (409 `SETTLED_CONFIRM_REQUIRED`) y deja el ajuste anotado
+  (`closed_after_net_settlement` o `commission_frozen_after_payout`).
+- Las liquidaciones y las estadísticas por período se agrupan por día de Buenos Aires.
 - El email y el aviso de "liquidamos / rendiste" suman solo las órdenes que esa operación marcó.
 - Cada cambio del admin sobre una venta atribuida le deja al vendedor un aviso en su portal
   (`notifySellerOrderChangedByAdmin`), aunque el admin destilde "notificar al cliente".
@@ -66,8 +73,11 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 **Congelamiento:** se calcula **una sola vez** al crear la orden y queda en
 `commission_percent_snapshot`. Lo mismo pasa con `net_total_usd_snapshot`, `exchange_rate_used` y
 `commission_exchange_rate_used`.
-- Si se amplía o se reduce una orden en efectivo, el neto se escala proporcionalmente al nuevo
-  subtotal usando solo los valores congelados (`recomputeCashCommission`).
+- Cada venta guarda además el **neto por persona** (adulto, menor y traslado; migr. 076). Al ampliar o
+  reducir en efectivo, al neto se le suma o resta exactamente lo que vale lo que cambia: da igual que
+  reservar de nuevo. Las ventas anteriores a la 076 (o sin neto cargado) escalan en proporción al
+  subtotal. Siempre con valores congelados (`recomputeCashCommission`); un traslado que se activa
+  después congela su neto en ese momento.
 - El fee de Mercado Pago **no** se descuenta de la comisión. `mp_fee_pct_snapshot` quedó obsoleto.
 
 ## Moneda y tipo de cambio
@@ -262,7 +272,8 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   - El total de la orden se mueve por **delta**: la ampliación suma exactamente lo cobrado y la
     reducción resta exactamente lo reintegrado, de `orders.total_usd` (lo cobrado), no del
     subtotal. Así un reintegro parcial manual previo no se pierde. La comisión online es el %
-    congelado sobre ese total; en efectivo, el neto escala con el subtotal.
+    congelado sobre ese total; en efectivo, el neto se mueve según el neto por persona
+    guardado en la orden.
   - Con una **ampliación pendiente** no se puede reducir ni crear otra (`PendingAddonError`, 409).
   - El link de MP de una ampliación vence a las 3 h, igual que su cupo. Si igual se cobra una
     ampliación caducada, o el cargo ya no coincide con la orden, no se fusiona sola: alerta

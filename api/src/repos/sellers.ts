@@ -426,6 +426,23 @@ export async function markCommissionsPaid(sellerId: number, orderIds: number[]):
 }
 
 /**
+ * Órdenes (código corto) que no se pueden rendir todavía porque tienen una ampliación sin cobrar:
+ * si se rendían, al cobrarla después subía el neto de una orden ya saldada y nadie lo reclamaba.
+ */
+export async function ordersWithPendingAddon(sellerId: number, orderIds: number[]): Promise<string[]> {
+  const { rows } = await pool.query<{ codigo: string }>(
+    `SELECT LEFT(o.public_id::text, 8) AS codigo
+       FROM order_attributions a
+       JOIN orders o ON o.id = a.order_id
+      WHERE a.seller_id = $1 AND a.order_id = ANY($2::int[]) AND o.payment_method = 'cash'
+        AND EXISTS (SELECT 1 FROM order_addons ad WHERE ad.order_id = o.id AND ad.status = 'pending')
+      ORDER BY o.id`,
+    [sellerId, orderIds],
+  );
+  return rows.map((r) => r.codigo);
+}
+
+/**
  * Efectivo: marca como rendido el neto que el vendedor nos debía liquidar.
  * Solo afecta órdenes en efectivo, pagadas (cobradas) y no marcadas todavía.
  * El neto en ARS usa la misma fórmula que los paneles: neto × dólar de la orden o, si la
@@ -443,6 +460,7 @@ export async function markNetSettled(sellerId: number, orderIds: number[]): Prom
         AND a.net_settled_at IS NULL
         AND o.status = 'paid'
         AND o.payment_method = 'cash'
+        AND NOT EXISTS (SELECT 1 FROM order_addons ad WHERE ad.order_id = o.id AND ad.status = 'pending')
       RETURNING a.order_id,
                 COALESCE(a.net_total_usd_snapshot, o.total_usd - a.commission_amount_usd)::float AS usd,
                 COALESCE(a.net_total_usd_snapshot * o.exchange_rate_used, o.total_ars - a.commission_amount_ars)::float AS ars`,

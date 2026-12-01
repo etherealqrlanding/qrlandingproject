@@ -28,7 +28,7 @@ const ESTADOS = ['pending', 'paid', 'failed', 'cancelled', 'refunded', 'expired'
 // Tipos de evento que indican un problema o algo a revisar (ver negocio.md y los avisos [URGENTE]).
 const EVENTOS_CRITICOS = [
   'webhook_paid_no_hold_or_order', 'addon_apply_mismatch', 'addon_paid_after_closed', 'addon_paid_after_order_closed',
-  'commission_frozen_after_payout', 'refund_failed', 'modify_refund_failed', 'nautt_webhook_no_match',
+  'commission_frozen_after_payout', 'closed_after_net_settlement', 'refund_failed', 'modify_refund_failed', 'nautt_webhook_no_match',
   'webhook_invalid_signature', 'nautt_webhook_unauthenticated',
 ];
 

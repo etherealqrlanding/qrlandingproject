@@ -9,6 +9,7 @@ import { getSupportWhatsapp, getEmailContacts } from './settings.js';
 import { resolveEmailContacts, type ResolvedEmailContacts } from './emailContactsLogic.js';
 import { resolveOptionSchedule } from '../repos/catalog.js';
 import { withEmailRetry } from './emailRetry.js';
+import { cashNetArs as netoEnPesos } from './settlementLogic.js';
 
 // Carpeta de salida del modo dry-run (ver TEST_EMAIL_DRY_RUN más abajo). Gitignoreada.
 const DRY_RUN_DIR = path.resolve(process.cwd(), 'tmp-test-emails');
@@ -298,12 +299,15 @@ function perPaxStr(usd: number, d: OrderEmailData): string {
   return isPixOrder(d) ? fmtUsd(usd) : arsOf(usd, d.exchange_rate_used);
 }
 
-// Neto que el vendedor nos rinde en una venta en EFECTIVO = total − comisión.
-// En efectivo no mostramos "total cobrado" ni "comisión" (el vendedor cobra el monto
-// que define y no lo trazamos): el único número que importa es el neto a rendir.
+// En efectivo no mostramos "total cobrado" ni "comisión" (el vendedor cobra el monto que define y
+// no lo trazamos): el único número que importa es el neto a rendir (regla en settlementLogic.ts).
 function cashNetArs(raw: Record<string, unknown>, d: OrderEmailData): number {
-  const commissionArs = (raw.commission_ars as number | null) ?? 0;
-  return Math.max(0, Math.round(d.total_ars - commissionArs));
+  return netoEnPesos({
+    netTotalUsd: d.net_total_usd,
+    exchangeRate: d.exchange_rate_used,
+    totalArs: d.total_ars,
+    commissionArs: raw.commission_ars as number | null,
+  });
 }
 
 // Igual que cashNetArs, pero si el vendedor cobró en dólares, el neto se muestra

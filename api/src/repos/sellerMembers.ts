@@ -75,8 +75,8 @@ export async function getSellerPeriodStats(
        JOIN orders o ON o.id = a.order_id
       WHERE a.seller_id = $1
         AND ($2::int IS NULL OR a.seller_member_id = $2)
-        AND ($3::date IS NULL OR o.paid_at >= $3::date)
-        AND ($4::date IS NULL OR o.paid_at < ($4::date + INTERVAL '1 day'))`,
+        AND ($3::date IS NULL OR o.paid_at >= ($3::date)::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires')
+        AND ($4::date IS NULL OR o.paid_at < ($4::date + INTERVAL '1 day') AT TIME ZONE 'America/Argentina/Buenos_Aires')`,
     [sellerId, opts.memberId ?? null, opts.from ?? null, opts.to ?? null],
   );
   return rows[0];

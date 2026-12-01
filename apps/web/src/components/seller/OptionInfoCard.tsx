@@ -12,10 +12,12 @@ interface Props {
   // Comisión EFECTIVA para tu perfil en este producto (base + ajuste, o su override
   // puntual) -- undefined mientras carga o si no se pudo resolver, no se muestra nada.
   commissionPercent?: number;
+  // El % vale para las ventas online; en efectivo la ganancia es lo cobrado menos el neto.
+  sellsCash?: boolean;
   onBook?: () => void;
 }
 
-export function OptionInfoCard({ option, productAvailableDays, productChildrenAgeLabel, commissionPercent, onBook }: Props) {
+export function OptionInfoCard({ option, productAvailableDays, productChildrenAgeLabel, commissionPercent, sellsCash, onBook }: Props) {
   const hasTimes = option.pickup_window_es || option.dinner_time_es || option.show_time_es;
   const showChildPrice = option.price_child_usd != null;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -42,7 +44,10 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
             </p>
           )}
           {commissionPercent != null && (
-            <p className="text-[11px] text-gold-soft mt-1.5">Tu incentivo: {commissionPercent.toFixed(1)}%</p>
+            <p className="text-[11px] text-gold-soft mt-1.5">Tu incentivo online: {commissionPercent.toFixed(1)}%</p>
+          )}
+          {commissionPercent != null && sellsCash && (
+            <p className="text-[10px] text-cream/40 mt-0.5 max-w-[10rem] ml-auto">En efectivo: lo que cobres menos el neto a rendir</p>
           )}
         </div>
       </div>

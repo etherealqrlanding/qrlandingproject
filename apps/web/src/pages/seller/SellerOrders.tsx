@@ -34,6 +34,7 @@ import ModifyReservationModal from '../../components/admin/ModifyReservationModa
 import OrderHistory from '../../components/OrderHistory';
 import type { OrderEvent } from '../../lib/orderEvents';
 import { paymentLabel } from '../../lib/paymentLabels';
+import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 
 // Estado mostrado al vendedor según método de pago + sub-estado real de la orden:
 //  - Pendiente: reservó, todavía no se cobró.
@@ -139,17 +140,8 @@ function effectiveCommissionArs(o: SellerOrder): number {
 // Neto a rendir formateado: si ya se cobró en USD, se muestra directo en dólares
 // (sin convertir) porque el vendedor tiene los dólares en mano; si no, en ARS.
 function netDisplay(o: SellerOrder): string {
-  if (o.cash_collected_currency === 'USD' && o.net_total_usd != null) return fmtUsd(o.net_total_usd);
-  return fmtArs(effectiveNetArs(o));
-}
-
-// Neto efectivo en ARS: usa net_total_usd × tasa si existe; si no, total − comisión estimada.
-function effectiveNetArs(o: SellerOrder): number {
-  if (o.net_total_usd != null) return Math.round(o.net_total_usd * o.exchange_rate_used);
-  if (o.commission_percent_snapshot != null && o.commission_percent_snapshot > 0) {
-    return Math.round(o.total_ars * (1 - o.commission_percent_snapshot / 100));
-  }
-  return 0;
+  if (o.cash_collected_currency === 'USD') return fmtUsd(cashNetUsd(o));
+  return fmtArs(cashNetArs(o));
 }
 
 function fmtDate(iso: string) {
@@ -649,9 +641,9 @@ export default function SellerOrders() {
               <div className="flex justify-between">
                 <span className="text-cream/50">Neto a rendir</span>
                 <span className="text-gold font-mono font-semibold">
-                  {collectCurrency === 'USD' && pendingOrder.net_total_usd != null
-                    ? fmtUsd(pendingOrder.net_total_usd)
-                    : fmtArs(effectiveNetArs(pendingOrder))}
+                  {collectCurrency === 'USD'
+                    ? fmtUsd(cashNetUsd(pendingOrder))
+                    : fmtArs(cashNetArs(pendingOrder))}
                 </span>
               </div>
             </div>

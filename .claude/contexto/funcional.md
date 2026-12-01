@@ -96,6 +96,8 @@ configuración sensible).
   pasajeros, montos, recomendador y su comisión/liquidación, ampliaciones e **historial de eventos**
   (cada pago, aviso del gateway, modificación y cambio de estado, con fecha).
 - **Cambio de estado manual:** el admin puede cambiar el estado desde el detalle, con reglas:
+  - si el recomendador **ya rindió el neto** o **ya cobró la comisión** de esa venta, pide confirmar y
+    escribir el motivo, y queda en el historial como "Ajustar a mano";
   - una orden **pagada online** (tarjeta o PIX) no se puede cancelar así: hay que **Reintegrar**
     (tarjeta) o devolver desde Nautt (PIX). Solo se permite cerrarla sin reintegro si el admin confirma
     que el dinero ya se devolvió por fuera y **escribe el motivo** (queda en el historial);
@@ -211,13 +213,21 @@ configuración sensible).
 - **Online (tarjeta y PIX):** cobramos nosotros y le **liquidamos** la comisión al recomendador. En el
   admin se marcan las ventas como liquidadas; le llega email y aviso con el total de ESA liquidación.
 - **Efectivo:** el recomendador cobra todo, se queda su comisión y nos **rinde el neto**. En el admin
-  se marca el neto como rendido. Una venta en efectivo **rendida ya no se puede modificar ni cancelar**.
+  se marca el neto como rendido. Una venta en efectivo **rendida ya no se puede modificar ni cancelar**
+  (el admin sí puede cambiarle el estado, confirmando y con motivo).
+- **No se puede marcar rendida** una venta con una ampliación sin cobrar: primero se cobra o se cancela.
 - **Lo liquidado no cambia para atrás:** si una venta ya liquidada se reduce, se amplía o se
   reintegra, su comisión no se recalcula; queda registrada la diferencia en el historial de la orden
   para ajustarla a mano en la próxima liquidación.
 - El historial de liquidaciones del recomendador muestra lo liquidado aunque después se haya
   reintegrado la venta.
 - **Neto en efectivo:** neto en USD × dólar de la orden; si el servicio no tenía neto, total − comisión.
+  Es el mismo número en los emails, el portal y el panel.
+- Al **modificar** una venta en efectivo, el neto suma o resta el neto de cada persona que entra o sale
+  (el que valía al reservar, aunque la casa lo haya cambiado). En ventas anteriores a diciembre de 2026
+  se ajusta en proporción al precio.
+- El **porcentaje** que ve el recomendador en su catálogo es el de las ventas online (tarjeta y PIX);
+  en efectivo, con neto cargado, su ganancia es lo que cobra menos el neto.
   La comisión en ARS se calcula sin markup y el neto con markup: la diferencia le queda al recomendador
   (política vigente).
 

@@ -24,7 +24,7 @@ import { supabaseAdmin } from '../../services/supabase.js';
 import { config } from '../../config.js';
 import { sendSellerPasswordReset, sendCashOrderNotifications, sendCashCollectedNotifications, sendOrderIncreasedNotifications, sendOrderModifiedNotifications, sendCashAddonPendingNotifications, sendFreeOrderUpdateNotifications, sendSellerCancelledNotifications, sendOrderRescheduledNotifications, sendPaymentLinkEmail, sendSellerAdminPinReset } from '../../services/email.js';
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
-import { recomputeCashCommission } from '../../services/orderCommission.js';
+import { recomputeCashCommission, netUnitsFromRow } from '../../services/orderCommission.js';
 import { createCashAddonForOrder } from '../../services/orderAddon.js';
 import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon, paidAddonsUsd } from '../../repos/addons.js';
 import { addConnection, removeConnection } from '../../services/sseNotifier.js';
@@ -350,7 +350,7 @@ sellerRouter.get('/me/commissions', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT
-         to_char(DATE(a.paid_to_seller_at), 'YYYY-MM-DD') AS paid_date,
+         to_char(DATE(a.paid_to_seller_at AT TIME ZONE 'America/Argentina/Buenos_Aires'), 'YYYY-MM-DD') AS paid_date,
          COUNT(*)::int                       AS orders_count,
          SUM(a.commission_amount_usd)::float AS total_usd,
          SUM(a.commission_amount_ars)::float AS total_ars
@@ -360,7 +360,7 @@ sellerRouter.get('/me/commissions', async (req, res, next) => {
         -- Lo liquidado es plata que ya se le pagó: se ve aunque la orden se haya
         -- reintegrado después (antes desaparecía y el total liquidado cambiaba).
         AND a.paid_to_seller_at IS NOT NULL
-      GROUP BY DATE(a.paid_to_seller_at)
+      GROUP BY DATE(a.paid_to_seller_at AT TIME ZONE 'America/Argentina/Buenos_Aires')
       ORDER BY paid_date DESC`,
       [req.seller!.sellerId],
     );
@@ -555,6 +555,7 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
         infants,
         infant_transfer_usd: infantTransferUsd,
         net_total_usd: netTotalUsd,
+        net_units: totals.netUnits,
       },
       total_usd: subtotalUsd,
       total_ars: totalArs,
@@ -704,7 +705,7 @@ sellerRouter.get('/me/commissions/:date/orders', async (req, res, next) => {
        JOIN orders o       ON o.id = a.order_id
        JOIN order_items oi ON oi.order_id = o.id
       WHERE a.seller_id = $1
-        AND DATE(a.paid_to_seller_at) = $2::date
+        AND DATE(a.paid_to_seller_at AT TIME ZONE 'America/Argentina/Buenos_Aires') = $2::date
       ORDER BY o.created_at DESC`,
       [req.seller!.sellerId, dateParam],
     );
@@ -1167,6 +1168,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
       unit_price_adult_usd: number; unit_price_child_usd: number | null;
       subtotal_usd: number; transfer_qty: number; transfer_hotel: string | null;
       infants: number; infant_transfer_usd: number;
+      net_adult: number | null; net_child: number | null; net_transfer: number | null;
       service_date: string | Date;
       net_total_usd: number | null; net_settled_at: string | null;
     }>(
@@ -1178,6 +1180,8 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
               oi.unit_price_child_usd::float AS unit_price_child_usd,
               oi.subtotal_usd::float AS subtotal_usd, oi.transfer_qty, oi.transfer_hotel,
               oi.infants, oi.infant_transfer_usd::float AS infant_transfer_usd,
+              oi.net_adult_usd_snapshot::float AS net_adult, oi.net_child_usd_snapshot::float AS net_child,
+              oi.net_transfer_usd_snapshot::float AS net_transfer,
               oi.service_date,
               a.net_total_usd_snapshot::float AS net_total_usd, a.net_settled_at
          FROM orders o
@@ -1227,7 +1231,11 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
     });
     if (!calc.ok) return res.status(400).json({ error: calc.error });
 
-    const cash = recomputeCashCommission(row.net_total_usd, row.subtotal_usd, calc.newSubtotalUsd);
+    const cash = recomputeCashCommission(row.net_total_usd, row.subtotal_usd, calc.newSubtotalUsd, {
+      units: netUnitsFromRow(row.net_adult, row.net_child, row.net_transfer),
+      before: { adults: row.adults, children: row.children, transferQty: row.transfer_qty, infants: row.infants },
+      after: { adults: parsed.data.adults, children: parsed.data.children, transferQty: calc.newTransferQty, infants: calc.newInfants },
+    });
     const newCommissionArs = Math.round(cash.newCommissionUsd * row.commission_exchange_rate_used * 100) / 100;
 
     const newTransferQty = calc.newTransferQty;

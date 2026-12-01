@@ -713,12 +713,12 @@ export default function SettingsPage() {
             <span>nos rinde USD 120 · gana USD {(150 - 120).toFixed(2)}</span>
           </div>
           <div className="flex justify-between text-gold">
-            <span>Tarjeta → le liquidamos su incentivo (% × venta)</span>
+            <span>Tarjeta o PIX → le liquidamos su incentivo (% × venta)</span>
             <span>USD {(150 * 0.15).toFixed(2)}</span>
           </div>
         </div>
         <p className="mt-3 text-xs text-cream/40">
-          En efectivo el incentivo del recomendador es total − neto (ya se la queda al cobrar). Con tarjeta nosotros cobramos y le pagamos su incentivo.
+          En efectivo el incentivo del recomendador es total − neto (ya se la queda al cobrar). Con tarjeta o PIX nosotros cobramos y le pagamos su incentivo. Si un servicio no tiene neto cargado, en efectivo también se usa el %.
         </p>
       </section>
 

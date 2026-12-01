@@ -109,7 +109,7 @@ export default function SellerDashboard() {
           Hola, {me.name.split(' ')[0]}
         </h1>
         <p className="mt-1 text-xs md:text-sm text-cream/50">
-          Incentivo base: <span className="text-gold-soft">{baseCommissionRate}</span> · código{' '}
+          Incentivo base (online): <span className="text-gold-soft">{baseCommissionRate}</span> · código{' '}
           <span className="font-mono text-gold-soft">{me.code}</span>
         </p>
       </header>
@@ -156,7 +156,7 @@ export default function SellerDashboard() {
               <span className="font-mono text-gold-soft">{me.code}</span>
             </InfoRow>
             {me.kind && <InfoRow label="Perfil">{sellerKindLabel(me.kind)}</InfoRow>}
-            <InfoRow label="Incentivo base"><span className="text-gold">{baseCommissionRate}</span></InfoRow>
+            <InfoRow label="Incentivo base (online)"><span className="text-gold">{baseCommissionRate}</span></InfoRow>
             {me.contact_email && <InfoRow label="Email">{me.contact_email}</InfoRow>}
             {me.contact_phone && <InfoRow label="Teléfono">{me.contact_phone}</InfoRow>}
 
