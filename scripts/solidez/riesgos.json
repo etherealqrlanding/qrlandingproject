@@ -746,58 +746,66 @@
     {
       "id": "operador-sin-limites-de-rol",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "seguridad",
-      "descripcion": "El rol Operador (\"solo lectura + estados de órdenes\") puede cambiar dólar, recargo, precios y configuración, reintegrar y borrar definitivamente un recomendador: el servidor casi no limita por rol. Corregido en local el 2026-12-01"
+      "descripcion": "El rol Operador (\"solo lectura + estados de órdenes\") puede cambiar dólar, recargo, precios y configuración, reintegrar y borrar definitivamente un recomendador: el servidor casi no limita por rol.",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "tablas-cortadas-en-tablet",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "catalogo",
-      "descripcion": "En tablet las tablas recortan sin dejar deslizar: órdenes del recomendador (sin importe, estado ni acciones) y varias del admin. Corregido en local el 2026-12-01"
+      "descripcion": "En tablet las tablas recortan sin dejar deslizar: órdenes del recomendador (sin importe, estado ni acciones) y varias del admin.",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "verificacion-sin-conexion-dice-no-existe",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "catalogo",
-      "descripcion": "Si falla la conexión, la verificación del comprobante dice \"No encontramos esta reserva\": la casa podría rechazar al pasajero. Corregido en local el 2026-12-01"
+      "descripcion": "Si falla la conexión, la verificación del comprobante dice \"No encontramos esta reserva\": la casa podría rechazar al pasajero.",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "exito-confirmado-sin-comprobar",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "La página de retorno exitoso dice \"Reserva confirmada\" aunque no pueda comprobar la orden. Corregido en local el 2026-12-01"
+      "descripcion": "La página de retorno exitoso dice \"Reserva confirmada\" aunque no pueda comprobar la orden.",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "sin-servidor-pide-codigo",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "catalogo",
-      "descripcion": "Si el servidor no responde, un cliente con QR válido ve \"Acceso exclusivo, pedí tu código\". Corregido en local el 2026-12-01"
+      "descripcion": "Si el servidor no responde, un cliente con QR válido ve \"Acceso exclusivo, pedí tu código\".",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "detalle-de-orden-cortado-en-celular",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "catalogo",
-      "descripcion": "En el celular, el detalle de orden del admin queda cortado a la derecha con nombres o emails largos. Corregido en local el 2026-12-01"
+      "descripcion": "En el celular, el detalle de orden del admin queda cortado a la derecha con nombres o emails largos.",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "atras-en-celular-pierde-el-formulario",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "catalogo",
-      "descripcion": "Con una ventana abierta, \"atrás\" sale de la página y se pierde lo escrito. Corregido en local el 2026-12-01"
+      "descripcion": "Con una ventana abierta, \"atrás\" sale de la página y se pierde lo escrito.",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "zoom-iphone-y-botones-chicos",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "catalogo",
-      "descripcion": "iPhone hace zoom en buscador de hotel, habitación y selectores; \"Salir\", \"Ver sitio\" e idiomas son muy chicos para el dedo. Corregido en local el 2026-12-01"
+      "descripcion": "iPhone hace zoom en buscador de hotel, habitación y selectores; \"Salir\", \"Ver sitio\" e idiomas son muy chicos para el dedo.",
+      "cerrado": "2026-12-01"
     },
     {
       "id": "formatos-y-textos-inconsistentes",
@@ -805,6 +813,85 @@
       "estado": "abierto",
       "area": "catalogo",
       "descripcion": "Detalles visuales pendientes: tarjetas del recomendador y del catálogo apretadas, filtros y pestañas cortados, nombre partido en tablet, emails del admin anchos (formatos de fecha y montos corregidos en local el 2026-12-01)"
+    },
+    {
+      "id": "mail-entrada-sin-pago",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "Una reserva en efectivo todavía sin cobrar recibía, al reprogramarla, reducirla o ampliarla, un mail que decía 'este email es tu entrada' con el voucher: el cliente podía presentarse sin haber pagado. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "ampliacion-cobrada-sin-reserva-cobrada",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Una ampliación en efectivo se podía cobrar con la reserva original sin cobrar: a las 24 h la reserva caducaba con esa plata ya cobrada y sin aviso. Ahora la ampliación se carga igual pero se cobra aparte, después de la reserva, y el detalle del admin las muestra por separado. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "mail-reintegro-parcial-incorrecto",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "El mail de reintegro parcial por tarjeta decía 'tu reserva fue cancelada' y, si se devolvía más de la mitad, informaba un monto equivocado. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "estado-pagada-manual-en-efectivo",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Marcar 'Pagada' a mano una venta en efectivo la dejaba sin marca de cobro y mandaba mails de pago con tarjeta. Ahora se usa 'Confirmar cobro'. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "mail-efectivo-sin-instruccion-al-recomendador",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "Al modificar una venta en efectivo, el recomendador no recibía qué hacer con el pasajero ni su neto a rendir; los mails de efectivo mostraban importes de lista aunque el recomendador cobra el que define. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "no-avisar-al-cliente-apagaba-todo",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "Destildar 'notificar al cliente' dejaba sin mail también al admin y al recomendador (reducir, reprogramar, reintegrar). Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "caducidad-efectivo-sin-mail",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "Una reserva en efectivo que caducaba no avisaba por mail a nadie y los mails iniciales no decían el plazo de 24 h; una reserva reactivada volvía a caducar en el siguiente barrido. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "ampliacion-del-admin-sin-mail-al-recomendador",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "Cuando el admin creaba una ampliación en efectivo, el recomendador (quien la cobra) solo recibía un aviso dentro del portal. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "link-de-accion-se-quema",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "El link 'Confirmar cobro / Cancelar' del mail quedaba usado aunque la acción fuera rechazada. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "mails-sin-registro",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "Los mails no dejan registro: si uno falla solo queda un error en los logs de Render (30 días) y el admin no puede ver si salió",
+      "accion": "Registrar cada envío (y su falla) en el historial de la orden"
+    },
+    {
+      "id": "rendicion-en-dolares-informada-en-pesos",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "liquidaciones",
+      "descripcion": "Una venta cobrada en dólares muestra el neto en USD en el mail de cobro, pero el mail de rendición lo informa en pesos",
+      "accion": "Informar la rendición en la moneda en que se cobró"
     }
   ]
 }

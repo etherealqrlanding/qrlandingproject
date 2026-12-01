@@ -127,6 +127,17 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 - Una orden en efectivo creada por un vendedor queda `pending` hasta que confirma el cobro. Si no lo
   confirma en **24 h**, pasa a `expired` ("Caducada"). Lo hace un barrido cada 15 min
   (`expireOrders.ts`).
+  Al caducar se avisa **por mail a las tres partes** (cliente, recomendador y admin), y los mails de "falta el
+  pago" dicen el plazo de 24 h. Una reserva que el admin reactiva (Pendiente) tiene otras 24 h desde ese momento.
+- **Efectivo: los mails al cliente no muestran importes** (el recomendador cobra el monto que define; lo único
+  que vale es el neto que rinde). Al recomendador le dicen qué hacer ("devolvele al pasajero la diferencia",
+  "cobrá el nuevo importe") y su neto a rendir. "Este email es tu entrada" y el voucher salen **solo con la reserva
+  pagada**: una reserva pendiente que se modifica recibe el aviso de que todavía no es una entrada.
+- **Ampliar una reserva en efectivo todavía sin cobrar** se puede (el recomendador suele cobrar todo junto), pero
+  son **dos cobros separados**: la ampliación se cobra recién cuando la reserva original ya está cobrada
+  (`applyAddonPayment`). El detalle de la orden del admin separa "Reserva original" y cada ampliación con su
+  estado. Una venta en efectivo se marca pagada con "Confirmar cobro", no con el selector de estado.
+- "Notificar al cliente" destildado solo apaga el mail al cliente: el admin y el recomendador siempre reciben el suyo.
 - Las órdenes MP y PIX abandonadas también caducan, pero **antes se re-consulta el estado real del
   pago**. Nunca se caduca un pago legítimo (uno en revisión retiene la orden; solo rechazos, no).
 - El **link de tarjeta** del portal y del panel vence a las 3 h, igual que la reserva

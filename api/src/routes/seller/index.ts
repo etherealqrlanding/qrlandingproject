@@ -1023,7 +1023,7 @@ sellerRouter.post('/me/orders/:publicId/increase-cash', async (req, res, next) =
       actor: memberCheck.byAdmin ? 'admin' : 'seller', reason: parsed.data.reason ?? null,
       seller_member_id: memberCheck.memberId, seller_member_name: memberCheck.memberName,
     });
-    const mail = { notifyCustomer: parsed.data.notify_customer, reason: parsed.data.reason, dateChange: result.dateChange };
+    const mail = { notifyCustomer: parsed.data.notify_customer, reason: parsed.data.reason, dateChange: result.dateChange, actor: 'seller' as const };
 
     if (result.appliedImmediately) {
       // Infantes solos y/o traslado incluido activado: ya se aplicó, sin costo.
@@ -1308,7 +1308,8 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
       });
     }
 
-    if (parsed.data.notify_customer !== false) {
+    // Sin "notificar al cliente" el admin y el recomendador igual reciben su mail.
+    {
       const dateChange = plan ? { prevDate: plan.prevDate, newDate: plan.newDate } : parsed.data.reschedule_from && parsed.data.reschedule_to
         ? { prevDate: parsed.data.reschedule_from, newDate: parsed.data.reschedule_to }
         : null;
@@ -1317,7 +1318,7 @@ sellerRouter.post('/me/orders/:publicId/reduce-cash', async (req, res, next) => 
         origChildren: row.children, newChildren: parsed.data.children,
         origInfants: row.infants, newInfants: calc.newInfants,
         origTransferQty: row.transfer_qty, newTransferQty,
-      }).catch((e) =>
+      }, { notifyCustomer: parsed.data.notify_customer !== false }).catch((e) =>
         console.error('[email] seller cash reduce notification failed for order', row.order_id, e),
       );
     }
@@ -1562,11 +1563,9 @@ sellerRouter.post('/me/orders/:publicId/reschedule', async (req, res, next) => {
       reason: reason ?? null, notify: notify_customer ?? true,
     });
 
-    if (notify_customer !== false) {
-      sendOrderRescheduledNotifications(row.order_id, row.service_date, new_date, reason ?? null, 'seller').catch((e) =>
-        console.error('[email] reschedule notification failed for order', row.order_id, e),
-      );
-    }
+    sendOrderRescheduledNotifications(row.order_id, row.service_date, new_date, reason ?? null, 'seller', { notifyCustomer: notify_customer !== false }).catch((e) =>
+      console.error('[email] reschedule notification failed for order', row.order_id, e),
+    );
 
     res.json({ data: { ok: true, prev_date: row.service_date, new_date } });
   } catch (err) {

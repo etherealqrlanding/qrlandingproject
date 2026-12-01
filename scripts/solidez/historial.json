@@ -538,5 +538,23 @@
       "web": 59
     },
     "riesgos_abiertos": 26
+  },
+  {
+    "fecha": "2026-12-01T19:22:20.761Z",
+    "commit": "xcrun: error: active developer path (\"/Applications/Xcode.app/Contents/Developer\") does not exist\nUse `sudo xcode-select --switch path/to/Xcode.app` to specify the Xcode that you wish to use for command line developer tools, or use `xcode-select --install` to install the standalone command line developer tools.\nSee `man xcode-select` for more details.+cambios",
+    "total": 88.7,
+    "dimensiones": {
+      "checks": 15,
+      "cobertura": 14.6,
+      "areas": 19.5,
+      "escenarios": 15,
+      "riesgos": 19.5,
+      "higiene": 5
+    },
+    "tests": {
+      "api": 211,
+      "web": 59
+    },
+    "riesgos_abiertos": 29
   }
 ]

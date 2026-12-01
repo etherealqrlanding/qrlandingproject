@@ -139,7 +139,8 @@ cerrar una orden sin reintegro ni una venta ya saldada).
   cancelar, reprogramar ni cambiar el hotel (sí confirmar un cobro). Cualquier corrección la hace el
   admin.
 - **Reserva en efectivo sin cobrar:** al reducirla no hay devolución; solo baja el monto a cobrar, y
-  el email al cliente lo dice así.
+  el email al cliente lo dice así. También se puede **ampliar sin cobrar**: la ampliación queda aparte, se
+  cobra después de la reserva original (son dos cobros) y el admin los ve separados en el detalle.
 - **Cambios sin plata:** se puede quitar un infante o dar de baja un traslado incluido; se guarda sin
   reintegro.
 - **Cambiar el hotel** de un traslado no cambia el importe. Si el hotel nuevo es de otra zona (otra
@@ -270,6 +271,7 @@ Settings → "Emails". Si un envío falla por un error transitorio, se reintenta
 
 | Cuándo | A quién |
 |---|---|
+| Reserva en efectivo caducada (24 h sin cobro) | cliente, recomendador, admin |
 | Pago confirmado | cliente (con voucher), recomendador, admin |
 | Reserva en efectivo creada / cobrada | cliente, recomendador, admin |
 | Link de pago (tarjeta/PIX desde portal o admin) | cliente |
@@ -277,6 +279,10 @@ Settings → "Emails". Si un envío falla por un error transitorio, se reintenta
 | Liquidación de comisión / rendición de neto | recomendador (copia al admin) |
 | Alerta [URGENTE] de pago a reconciliar | admin |
 | Invitaciones y recuperación de contraseña o PIN | el usuario correspondiente |
+
+En efectivo los mails al cliente **no muestran importes** (el recomendador cobra lo que define). Solo una
+reserva **pagada** lleva "este email es tu entrada" y el voucher. Destildar "notificar al cliente" no deja sin
+mail al admin ni al recomendador.
 
 **Alertas [URGENTE]** (una sola vez por pago): pago aprobado sin reserva, doble cobro, pago sobre una
 orden ya cerrada, pago llegado después de vencer su cupo en espera, ampliación cobrada que no se pudo

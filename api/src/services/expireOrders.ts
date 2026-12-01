@@ -1,12 +1,13 @@
 import { pool } from '../db.js';
 import { logPaymentEvent } from '../repos/orders.js';
-import { ORDER_LINK_EXPIRY_HOURS } from './paymentWindows.js';
+import { ORDER_LINK_EXPIRY_HOURS, CASH_ORDER_EXPIRY_HOURS } from './paymentWindows.js';
 import { createOrderExpiredNotification } from '../repos/notifications.js';
+import { sendCashOrderExpiredNotifications } from './email.js';
 import { syncOrderWithMp, syncOrderWithNautt, syncAddonWithMp, syncLivePaywayLinks } from '../routes/checkout.js';
 import { listStalePendingAddons, expireAddon, expireStaleCashAddons, cancelPendingAddonsForOrder, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
 import { announceAddonClosed } from './addonClosed.js';
 
-const EXPIRY_HOURS = 24;
+const EXPIRY_HOURS = CASH_ORDER_EXPIRY_HOURS;
 // MP: abandonos de checkout. Se caducan antes que el efectivo porque el link de pago
 // ya venció y la orden pendiente estaría reteniendo cupos sin un pago real detrás.
 const MP_EXPIRY_HOURS = ORDER_LINK_EXPIRY_HOURS;
@@ -20,7 +21,7 @@ const PIX_EXPIRY_HOURS = 1;
 // vigencia que se le pone al link (orderAddon.ts), así no se cobra uno ya caducado.
 const ADDON_EXPIRY_HOURS = ADDON_LINK_EXPIRY_HOURS;
 // Ampliaciones en efectivo no cobradas: mismo criterio que las reservas en efectivo.
-const CASH_ADDON_EXPIRY_HOURS = 24;
+const CASH_ADDON_EXPIRY_HOURS = CASH_ORDER_EXPIRY_HOURS;
 const SWEEP_INTERVAL_MS = 15 * 60_000; // cada 15 minutos
 
 // Una orden caducada ya no existe como reserva: sus ampliaciones sin cobrar no pueden seguir
@@ -60,6 +61,14 @@ export async function expireStaleCashOrders(): Promise<number> {
       WHERE payment_method = 'cash'
         AND status = 'pending'
         AND created_at < NOW() - make_interval(hours => $1)
+        -- Una reserva que el admin reactivó (pasó a Pendiente) tiene otras 24 h desde ese momento:
+        -- antes se volvía a caducar en el siguiente barrido porque se medía desde que se creó.
+        AND NOT EXISTS (
+          SELECT 1 FROM payment_events pe
+           WHERE pe.order_id = orders.id AND pe.event_type = 'admin_status_change'
+             AND pe.payload->>'status' = 'pending'
+             AND pe.created_at > NOW() - make_interval(hours => $1)
+        )
       RETURNING id`,
     [EXPIRY_HOURS],
   );
@@ -71,6 +80,10 @@ export async function expireStaleCashOrders(): Promise<number> {
     }).catch((e) => console.error('[expire] logPaymentEvent failed for order', id, e));
     await createOrderExpiredNotification(id).catch((e) =>
       console.error('[expire] notification failed for order', id, e),
+    );
+    // Cliente, recomendador y admin se enteran por mail (antes solo había un aviso en el portal).
+    await sendCashOrderExpiredNotifications(id).catch((e) =>
+      console.error('[expire] email failed for order', id, e),
     );
   }
 

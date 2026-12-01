@@ -210,6 +210,8 @@ try {
   const sumar = async (id: string, extra: object) => {
     const r = await api('POST', `/admin/orders/${id}/increase-cash`, extra);
     if (!r.data?.addon_public_id) throw new Error(`ampliación ${r.status} ${JSON.stringify(r.json)}`);
+    // La ampliación se cobra recién con la reserva original ya cobrada (si ya lo está, esto no hace nada).
+    await api('POST', `/admin/orders/${id}/collect-cash`, { currency: 'ARS' });
     await api('POST', `/admin/orders/addons/${r.data.addon_public_id}/collect`, {});
   };
   for (const [nombre, opt] of [['en dólares', DES], ['en pesos', PESOS]] as const) {

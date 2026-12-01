@@ -165,6 +165,7 @@ try {
   amp = await api('POST', `/admin/orders/${o}/increase-cash`, { adults: 3, children: 2, infants: 1 });
   await api('POST', `/admin/orders/${o}/reschedule`, { new_date: d2 });
   await paso('reprogramada con ampliación pendiente', 0, 5);
+  await api('POST', `/admin/orders/${o}/collect-cash`, { currency: 'ARS' }); // la ampliación se cobra con la reserva ya cobrada
   await api('POST', `/admin/orders/addons/${amp.data.addon_public_id}/collect`, {});
   await api('POST', `/admin/orders/${o}/reduce-cash`, { adults: 1, children: 0, transfer_qty: 1, infants: 0, new_date: d1 });
   await paso('reducida y vuelta al día 1 en un paso', 1);
@@ -245,6 +246,7 @@ try {
   const fx = await crear(d1, 1, 0, 1);
   const ampF = await api('POST', `/admin/orders/${fx}/increase-cash`, { adults: 2, children: 0, infants: 2 });
   antes = await desdeAhora();
+  await api('POST', `/admin/orders/${fx}/collect-cash`, { currency: 'ARS' });
   await api('POST', `/admin/orders/addons/${ampF.data.addon_public_id}/collect`, {});
   mails = await nuevos(antes);
   check('emails de ampliación cobrada: admin y recomendador ven los infantes',

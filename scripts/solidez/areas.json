@@ -114,6 +114,12 @@
       "nombre": "Asistente del admin: solo lectura real, herramientas y datos sin secretos",
       "peso": 2,
       "prueba": "escenario:asistente"
+    },
+    {
+      "id": "mails-y-cobros-efectivo",
+      "nombre": "Mails de efectivo sin importes ni entrada falsa, ampliación aparte, caducidad con avisos",
+      "peso": 3,
+      "prueba": "escenario:mails-efectivo"
     }
   ]
 }

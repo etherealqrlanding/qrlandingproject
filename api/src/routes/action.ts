@@ -100,6 +100,14 @@ actionRouter.post('/:token', async (req, res, next) => {
       [row.token_id],
     );
     if (!rowCount) return res.status(410).json({ error: 'token_used' });
+    // Si la acción termina rechazada (fuera de ventana, ya cobrada, error), el link no queda quemado:
+    // antes un rechazo transitorio dejaba al recomendador sin poder reintentar desde el mail.
+    res.on('finish', () => {
+      if (res.statusCode >= 400) {
+        pool.query(`UPDATE order_action_tokens SET used_at = NULL WHERE id = $1`, [row.token_id])
+          .catch((e) => console.error('[action-token] no se pudo liberar el link:', e));
+      }
+    });
 
     if (row.action === 'collect') {
       if (row.payment_method !== 'cash') {

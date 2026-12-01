@@ -22,7 +22,23 @@ import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 import BackClose from '../../components/BackClose';
 import { fechaCorta, montoUsd } from '../../lib/formato';
 
+interface AddonHistoryItem {
+  public_id: string;
+  status: 'pending' | 'paid' | 'expired' | 'cancelled';
+  payment_method: string;
+  extra_adults: number;
+  extra_children: number;
+  extra_infants: number;
+  add_transfer: boolean;
+  charge_usd: number;
+  charge_ars: number;
+  created_at: string;
+  paid_at: string | null;
+}
+
 interface OrderFull {
+  addons_history?: AddonHistoryItem[];
+  base_total_usd?: number;
   /** Quién cobró (o está cobrando) la tarjeta; null en PIX y efectivo. */
   card_provider?: 'mercadopago' | 'payway' | null;
   id: number;
@@ -493,6 +509,29 @@ export default function OrderDetail() {
               </div>
             );
           })()}
+
+          {(order.addons_history?.length ?? 0) > 0 && (
+            <Section title="Reserva original y ampliaciones">
+              <div className="col-span-full space-y-2 text-sm">
+                <div className="flex items-center justify-between rounded-md border border-gold/10 bg-ink/30 px-3 py-2">
+                  <span className="text-cream/80">Reserva original</span>
+                  <strong className="text-gold">{fmtUsd(order.base_total_usd ?? order.total_usd)}</strong>
+                </div>
+                {order.addons_history!.map((ad, i) => {
+                  const estado = { pending: 'Pendiente de cobro', paid: 'Cobrada', expired: 'Caducada', cancelled: 'Anulada' }[ad.status];
+                  const color = ad.status === 'paid' ? 'text-emerald-400' : ad.status === 'pending' ? 'text-amber-400' : 'text-cream/40';
+                  const pax = [ad.extra_adults > 0 ? `+${ad.extra_adults} ad` : '', ad.extra_children > 0 ? `+${ad.extra_children} men` : '', ad.extra_infants > 0 ? `+${ad.extra_infants} inf` : '', ad.add_transfer ? 'traslado' : ''].filter(Boolean).join(' · ');
+                  return (
+                    <div key={ad.public_id} className="flex items-center justify-between gap-3 rounded-md border border-gold/10 bg-ink/30 px-3 py-2">
+                      <span className="text-cream/80">Ampliación {i + 1} · {pax || '—'} <span className="text-cream/40 text-xs">({ad.payment_method === 'cash' ? 'efectivo' : 'tarjeta'})</span></span>
+                      <span className="text-right"><strong className="text-gold">{fmtUsd(ad.charge_usd)}</strong> <span className={`text-xs ${color}`}>{estado}</span></span>
+                    </div>
+                  );
+                })}
+                <p className="text-xs text-cream/40">Total de la orden hoy: {fmtUsd(order.total_usd)} (reserva original + ampliaciones cobradas). Las ampliaciones pendientes todavía no suman.</p>
+              </div>
+            </Section>
+          )}
 
           {addons.length > 0 && (
             <div className="rounded-lg border border-amber-500/30 bg-amber-950/10 p-5 space-y-4">

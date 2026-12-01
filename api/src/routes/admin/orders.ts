@@ -514,7 +514,7 @@ adminOrdersRouter.get('/:publicId', async (req, res, next) => {
         .catch((e) => console.error('[admin_viewed_at] update failed:', e));
     }
 
-    const [items, events] = await Promise.all([
+    const [items, events, addons] = await Promise.all([
       pool.query(
         `SELECT oi.*, to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
                 po.transfer_mode, po.transfer_price_usd::float AS transfer_price_usd,
@@ -530,8 +530,22 @@ adminOrdersRouter.get('/:publicId', async (req, res, next) => {
            FROM payment_events WHERE order_id = $1 ORDER BY created_at DESC LIMIT 50`,
         [order.id],
       ),
+      // Todas las ampliaciones, con su estado: la reserva original y cada ampliación se leen por separado.
+      pool.query(
+        `SELECT public_id, status::text AS status, payment_method, extra_adults, extra_children, extra_infants,
+                add_transfer, charge_usd::float AS charge_usd, charge_ars::float AS charge_ars,
+                created_at, paid_at
+           FROM order_addons WHERE order_id = $1 ORDER BY id`,
+        [order.id],
+      ),
     ]);
-    res.json({ data: { ...order, items: items.rows, events: events.rows } });
+    const paidAddonsUsd = addons.rows.filter((a) => a.status === 'paid').reduce((sum, a) => sum + a.charge_usd, 0);
+    res.json({ data: {
+      ...order, items: items.rows, events: events.rows,
+      addons_history: addons.rows,
+      // Lo que vale la reserva sin sus ampliaciones cobradas (las pendientes todavía no suman al total).
+      base_total_usd: Math.round((Number(order.total_usd) - paidAddonsUsd) * 100) / 100,
+    } });
   } catch (err) { next(err); }
 });
 
@@ -749,11 +763,12 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
       : 'reintegramos la reserva completa al pasajero. La venta queda anulada.');
 
     // 4) Notificar (fire-and-forget) — incluye cliente + admin + vendedor si hubo atribución
-    if (parsed.data.notify_customer !== false) {
-      sendOrderRefundedNotifications(order.id, parsed.data.reason, amountUsdToRefund).catch((err) =>
-        console.error('[email] refund notification failed for order', order.id, err),
-      );
-    }
+    // Sin "notificar al cliente" el mail al cliente no sale, pero el admin y el recomendador igual se enteran.
+    sendOrderRefundedNotifications(order.id, parsed.data.reason, amountUsdToRefund, {
+      isPartial, refundedArs: isPartial ? (amountArs ?? 0) : order.total_ars, notifyCustomer: parsed.data.notify_customer !== false,
+    }).catch((err) =>
+      console.error('[email] refund notification failed for order', order.id, err),
+    );
 
     res.json({
       data: {
@@ -985,8 +1000,8 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       ? `la redujimos a ${parsed.data.adults + parsed.data.children} pax y le reintegramos USD ${calc.refundUsd} al pasajero por tarjeta. Tu comisión se ajustó al nuevo total.`
       : 'actualizamos la reserva sin cambios en el importe.');
 
-    // 6) Notificar (fire-and-forget)
-    if (parsed.data.notify_customer !== false) {
+    // 6) Notificar (fire-and-forget). Sin "notificar al cliente" el admin y el recomendador igual reciben su mail.
+    {
       const dateChange = plan ? { prevDate: plan.prevDate, newDate: plan.newDate } : parsed.data.reschedule_from && parsed.data.reschedule_to
         ? { prevDate: parsed.data.reschedule_from, newDate: parsed.data.reschedule_to }
         : null;
@@ -995,7 +1010,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
         origChildren: row.children, newChildren: parsed.data.children,
         origInfants: row.infants, newInfants: calc.newInfants,
         origTransferQty: row.transfer_qty, newTransferQty,
-      }).catch((e) =>
+      }, { notifyCustomer: parsed.data.notify_customer !== false }).catch((e) =>
         console.error('[email] modify notification failed for order', row.order_id, e),
       );
     }
@@ -1254,7 +1269,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
       }).catch((e) => console.error('[notif] createOrderReducedByAdminNotification failed:', e));
     }
 
-    if (parsed.data.notify_customer !== false) {
+    {
       const dateChange = plan ? { prevDate: plan.prevDate, newDate: plan.newDate } : parsed.data.reschedule_from && parsed.data.reschedule_to
         ? { prevDate: parsed.data.reschedule_from, newDate: parsed.data.reschedule_to }
         : null;
@@ -1263,7 +1278,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
         origChildren: row.children, newChildren: parsed.data.children,
         origInfants: row.infants, newInfants: calc.newInfants,
         origTransferQty: row.transfer_qty, newTransferQty,
-      }).catch((e) =>
+      }, { notifyCustomer: parsed.data.notify_customer !== false }).catch((e) =>
         console.error('[email] cash reduce notification failed for order', row.order_id, e),
       );
     }
@@ -1321,7 +1336,7 @@ adminOrdersRouter.post('/:publicId/increase-cash', async (req, res, next) => {
     if (!result.ok) return res.status(result.httpStatus).json({ error: result.error });
     await logDateChange(result.orderId, result.dateChange, { actor: 'admin', reason: parsed.data.reason ?? null });
     if (result.dateChange) tellSeller(result.orderId, `cambiamos la fecha del ${result.dateChange.prevDate} al ${result.dateChange.newDate}.`);
-    const mail = { notifyCustomer: parsed.data.notify_customer, reason: parsed.data.reason, dateChange: result.dateChange };
+    const mail = { notifyCustomer: parsed.data.notify_customer, reason: parsed.data.reason, dateChange: result.dateChange, actor: 'admin' as const };
 
     if (result.appliedImmediately) {
       // Infantes solos y/o traslado incluido activado: ya se aplicó, sin costo.
@@ -1446,8 +1461,8 @@ adminOrdersRouter.post('/:publicId/add-mp', async (req, res, next) => {
     if (moved && orderId != null) {
       await logDateChange(orderId, moved, { actor: 'admin', reason: parsed.data.reason ?? null });
       tellSeller(orderId, `cambiamos la fecha del ${moved.prevDate} al ${moved.newDate}.`);
-      if (parsed.data.notify_customer && !(result.ok && result.appliedImmediately)) {
-        sendOrderRescheduledNotifications(orderId, moved.prevDate, moved.newDate, parsed.data.reason ?? null, 'admin').catch((e) =>
+      if (!(result.ok && result.appliedImmediately)) {
+        sendOrderRescheduledNotifications(orderId, moved.prevDate, moved.newDate, parsed.data.reason ?? null, 'admin', { notifyCustomer: parsed.data.notify_customer }).catch((e) =>
           console.error('[email] reschedule notification failed for order', orderId, e));
       }
     }
@@ -1620,11 +1635,9 @@ adminOrdersRouter.post('/:publicId/reschedule', async (req, res, next) => {
     });
     tellSeller(row.order_id, `cambiamos la fecha del ${row.service_date} al ${new_date}.`);
 
-    if (notify_customer !== false) {
-      sendOrderRescheduledNotifications(row.order_id, row.service_date, new_date, reason ?? null, 'admin').catch((e) =>
-        console.error('[email] reschedule notification failed for order', row.order_id, e),
-      );
-    }
+    sendOrderRescheduledNotifications(row.order_id, row.service_date, new_date, reason ?? null, 'admin', { notifyCustomer: notify_customer !== false }).catch((e) =>
+      console.error('[email] reschedule notification failed for order', row.order_id, e),
+    );
 
     res.json({ data: { ok: true, prev_date: row.service_date, new_date } });
   } catch (err) {
@@ -1652,8 +1665,9 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
     const { rows: prevRows } = await pool.query<{
       status: string; payment_method: string; option_id: number; service_date: string; pax: number; default_capacity_per_day: number;
       net_settled_at: string | null; paid_to_seller_at: string | null; net_total_usd: number | null; commission_usd: number | null;
+      cash_collected: boolean;
     }>(
-      `SELECT o.status::text AS status, o.payment_method, a.net_settled_at, a.paid_to_seller_at,
+      `SELECT o.status::text AS status, o.payment_method, a.net_settled_at, a.paid_to_seller_at, (o.cash_collected_at IS NOT NULL) AS cash_collected,
               a.net_total_usd_snapshot::float AS net_total_usd, a.commission_amount_usd::float AS commission_usd, oi.option_id, to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
               (oi.adults + oi.children) AS pax, po.default_capacity_per_day
          FROM orders o
@@ -1667,6 +1681,17 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
     const prev = prevRows[0];
     if (!prev) return res.status(404).json({ error: 'Not found' });
     const previousStatus = prev.status;
+
+    // Una venta en efectivo se marca pagada con "Confirmar cobro" (pide la moneda, deja la marca de cobro y
+    // manda los mails de efectivo). Con el selector de estado quedaba "pagada" sin cobro registrado y los
+    // mails hablaban de un pago online. Se permite solo si ya tenía un cobro (reactivar una cancelada).
+    if (parsed.data.status === 'paid' && previousStatus !== 'paid' && prev.payment_method === 'cash' && !prev.cash_collected) {
+      return res.status(409).json({
+        error: previousStatus === 'pending'
+          ? 'Esta reserva es en efectivo: usá "Confirmar cobro" para marcarla como pagada.'
+          : 'Esta reserva en efectivo nunca se cobró: pasala primero a "Pendiente" y después usá "Confirmar cobro".',
+      });
+    }
 
     // Una orden PAGADA online (tarjeta o PIX) no se cierra con un cambio de estado: el cliente
     // pagó y se quedaría sin reserva y sin devolución. Antes se podía con un clic. Para eso está
@@ -1765,7 +1790,8 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
 
     // Disparar notificaciones por email según la transición de estado
     if (parsed.data.status === 'paid' && previousStatus !== 'paid') {
-      sendOrderPaidNotifications(rows[0].id).catch((err) =>
+      // En efectivo (reactivación de una cobrada) los mails son los del cobro en efectivo, no los de tarjeta.
+      (prev.payment_method === 'cash' ? sendCashCollectedNotifications(rows[0].id, 'admin') : sendOrderPaidNotifications(rows[0].id)).catch((err) =>
         console.error('[email] manual paid notification failed for order', rows[0].id, err),
       );
     }

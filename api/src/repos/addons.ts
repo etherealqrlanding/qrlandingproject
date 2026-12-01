@@ -329,6 +329,18 @@ export async function applyAddonPayment(
       };
     }
 
+    // Una ampliación en efectivo se puede CARGAR con la reserva todavía sin cobrar (el recomendador
+    // suele cobrar todo junto), pero se cobra recién cuando la reserva original está cobrada: son dos
+    // cobros separados y cada uno queda con su fecha y su estado. Antes se podía cobrar la ampliación
+    // primero y, si la reserva original caducaba a las 24 h, esa plata quedaba sin reserva.
+    if (addon.payment_method === 'cash' && cur.status !== 'paid') {
+      await client.query('ROLLBACK');
+      return {
+        applied: false, orderId: addon.order_id,
+        needsReview: 'Primero confirmá el cobro de la reserva original; después podés cobrar esta ampliación. Son dos cobros separados.',
+      };
+    }
+
     // Venta ya rendida: sumar ahora subiría un neto que ya se saldó y no se reclamaría nunca.
     if (addon.payment_method === 'cash' && cur.net_settled_at) {
       await client.query('ROLLBACK');

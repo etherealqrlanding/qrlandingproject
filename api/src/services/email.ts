@@ -1,5 +1,5 @@
 import { Resend } from 'resend';
-import { ORDER_LINK_EXPIRY_HOURS } from './paymentWindows.js';
+import { ORDER_LINK_EXPIRY_HOURS, CASH_ORDER_EXPIRY_HOURS } from './paymentWindows.js';
 import nodemailer from 'nodemailer';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ import { resolveEmailContacts, type ResolvedEmailContacts } from './emailContact
 import { resolveOptionSchedule } from '../repos/catalog.js';
 import { withEmailRetry } from './emailRetry.js';
 import { cashNetArs as netoEnPesos } from './settlementLogic.js';
-import { paxText } from './paxText.js';
+import { paxText, paxWords } from './paxText.js';
 import { fechasLegibles } from './fechasLegibles.js';
 
 // Carpeta de salida del modo dry-run (ver TEST_EMAIL_DRY_RUN más abajo). Gitignoreada.
@@ -186,6 +186,8 @@ export interface OrderEmailData {
   seller_email?: string | null;
   cash_collected_currency?: 'ARS' | 'USD' | null;
   net_total_usd?: number | null;
+  // Estado de la orden al armar el mail: solo una reserva pagada tiene entrada.
+  status?: string | null;
 }
 
 const baseStyles = {
@@ -269,6 +271,16 @@ function voucherButtonBlock(publicId: string): string {
   </div>`;
 }
 
+// "Este email es tu entrada" y el voucher solo van cuando la reserva está PAGADA. Antes salían también
+// en reservas en efectivo todavía sin cobrar: el cliente podía presentarse en la casa sin haber pagado.
+function entradaBlock(d: OrderEmailData): string {
+  if (d.status === 'paid') return ticketBadge();
+  return `<p style="text-align:center;margin:0 0 20px;font-size:12px;letter-spacing:0.5px;color:#e57373;text-transform:uppercase">⚠ Tu reserva todavía no está pagada — este email NO es una entrada. Cuando se confirme el pago te mandamos el comprobante.</p>`;
+}
+function voucherBlock(d: OrderEmailData): string {
+  return d.status === 'paid' ? voucherButtonBlock(d.public_id) : '';
+}
+
 // Fila etiqueta/valor reutilizable.
 function emailRow(label: string, value: string, accent = false): string {
   return `<div style="${baseStyles.row}"><span>${label}</span><strong${accent ? ' style="color:#c8a85a"' : ''}>${value}</strong></div>`;
@@ -335,7 +347,8 @@ function reservationCard(d: OrderEmailData, opts?: { showAmounts?: boolean; show
   if (d.address) rows.push(emailRow('Dirección', escapeHtml(d.address)));
   rows.push(emailRow('Fecha', d.service_date));
 
-  const showAmounts = opts?.showAmounts !== false;
+  // En efectivo el recomendador cobra el monto que define: ningún mail al cliente muestra importes.
+  const showAmounts = opts?.showAmounts !== false && d.payment_method !== 'cash';
   let pax = `${d.adults} adulto(s)`;
   if (showAmounts && d.unit_price_adult_usd != null) pax += ` · ${perPaxStr(d.unit_price_adult_usd, d)} c/u`;
   rows.push(emailRow('Adultos', pax));
@@ -385,6 +398,8 @@ export interface ChangeMailOptions {
   notifyCustomer?: boolean; // false = no se le escribe al cliente (admin y recomendador igual se enteran)
   reason?: string | null;
   dateChange?: { prevDate: string; newDate: string } | null;
+  // Quién hizo el cambio: si lo hizo el propio recomendador no hace falta mandarle un mail a él.
+  actor?: 'admin' | 'seller';
 }
 
 function extraChangeLines(o: ChangeMailOptions): string {
@@ -487,7 +502,22 @@ function htmlForSellerRefund(data: OrderEmailData & {
 </div></body></html>`;
 }
 
-function htmlForRefund(data: OrderEmailData & { reason?: string | null }): string {
+function htmlForRefund(data: OrderEmailData & { reason?: string | null; isPartial?: boolean }): string {
+  // Reintegro PARCIAL: la reserva sigue vigente. Antes el mail decía "tu reserva fue cancelada".
+  if (data.isPartial) {
+    return `
+<!doctype html>
+<html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
+  <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
+  <h1 style="${baseStyles.title}">Te reintegramos una parte de tu reserva</h1>
+  <p>Hola ${escapeHtml(data.customer_name)}, ajustamos tu reserva${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}. <strong>Tu reserva sigue vigente.</strong></p>
+  <p><strong style="color:#c8a85a">Te reintegramos ARS ${data.total_ars.toLocaleString('es-AR')}</strong> al mismo medio de pago con el que abonaste. El reintegro tarda entre 2 y 5 días hábiles en aparecer.</p>
+  ${reservationCard(data, { showAmounts: false })}
+  <p>Cualquier duda, escribinos por WhatsApp con tu número de referencia.</p>
+  ${supportBlock()}
+  <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
+</div></body></html>`;
+  }
   return `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -538,7 +568,7 @@ function escapeHtml(s: string): string {
 // SELECT compartido con TODOS los datos de la orden para los emails detallados.
 export const ORDER_EMAIL_SELECT = `
        o.id AS order_id,
-       o.public_id, o.customer_name, o.customer_email, o.customer_phone, o.customer_nationality,
+       o.public_id, o.status::text AS status, o.customer_name, o.customer_email, o.customer_phone, o.customer_nationality,
        o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
        o.exchange_rate_used::float AS exchange_rate_used,
        o.mp_payment_id, o.payment_method, o.pix_fiat_amount_brl::float AS pix_fiat_amount_brl,
@@ -614,6 +644,7 @@ export function toOrderData(data: Record<string, unknown>): OrderEmailData {
     seller_email: (data.seller_email as string) ?? null,
     cash_collected_currency: (data.cash_collected_currency as 'ARS' | 'USD') ?? null,
     net_total_usd: (data.net_total_usd as number) ?? null,
+    status: (data.status as string) ?? null,
   };
 }
 
@@ -759,6 +790,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">Reserva registrada — falta el pago</h1>
   <p>Hola ${escapeHtml(baseData.customer_name)}, registramos tu reserva para pago en efectivo. Todavía <strong>no está confirmada</strong>: para confirmarla, acercate a <strong style="color:#e0c787">${sellerLabel}</strong> y coordiná el pago del servicio con esa persona.</p>
+  <p>Tenés <strong>${CASH_ORDER_EXPIRY_HOURS} horas</strong> para pagar: si el pago no se confirma en ese plazo, la reserva caduca y se libera el lugar.</p>
   ${reservationCard(baseData, { showContact: true, showAmounts: false })}
   <p>Ni bien se confirme el pago te vamos a enviar otro email con la reserva confirmada y tu comprobante — ese es el que tenés que presentar en la casa de tango, no este.</p>
   ${supportBlock()}
@@ -790,7 +822,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
     <div style="${baseStyles.row}"><span>Código</span><span style="font-family:monospace">${escapeHtml(data.seller_code ?? '')}</span></div>
     <div style="${baseStyles.row}"><span>Neto a rendir</span><strong style="color:#c8a85a">${fmtArs(cashNetArs(data, baseData))}</strong></div>
   </div>` : ''}
-  <p style="color:rgba(245,239,230,0.7);">⚠ El pasajero ya recibió un aviso de que su reserva quedó pendiente de pago. El email con la <strong>confirmación</strong> se enviará automáticamente cuando el recomendador confirme el cobro desde su portal.</p>
+  <p style="color:rgba(245,239,230,0.7);">⚠ El pasajero ya recibió un aviso de que su reserva quedó pendiente de pago. El email con la <strong>confirmación</strong> se enviará automáticamente cuando el recomendador confirme el cobro desde su portal. Si no lo confirma en ${CASH_ORDER_EXPIRY_HOURS} horas, la reserva caduca (se avisa a las tres partes).</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
     await send(adminEmail(), `[Efectivo] Nueva reserva — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN');
@@ -840,6 +872,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
     <div style="${baseStyles.row}"><span>Neto a rendir</span><strong style="color:#c8a85a;font-size:18px">${fmtArs(cashNetArs(data, baseData))}</strong></div>
   </div>
   <p style="font-size:13px;color:rgba(245,239,230,0.6);margin:0">Al pasajero le cobrás el monto que definas; a nosotros nos rendís el neto.</p>
+  <p style="font-size:13px;color:#e0c787;margin:8px 0 0"><strong>Tenés ${CASH_ORDER_EXPIRY_HOURS} horas</strong> para confirmar el cobro: si no lo confirmás, la reserva caduca y se libera el lugar.</p>
   ${actionButtons}
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
@@ -860,6 +893,17 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
 
   const baseData: OrderEmailData = toOrderData(data);
 
+  // Ampliación cargada antes de cobrar la reserva: queda aparte, todavía sin cobrar. Se aclara en los
+  // mails para que cada parte (reserva original y ampliación) se entienda por separado.
+  const { rows: pendingAddons } = await pool.query<{ extra_adults: number; extra_children: number; extra_infants: number }>(
+    `SELECT extra_adults, extra_children, extra_infants FROM order_addons WHERE order_id = $1 AND status = 'pending' ORDER BY id`,
+    [orderId],
+  );
+  const addonNote = (forSeller: boolean) => pendingAddons.length === 0 ? '' : `<p style="background:rgba(200,168,90,0.08);border:1px solid rgba(200,168,90,0.25);border-radius:10px;padding:12px 16px;font-size:13px">${
+    forSeller
+      ? `<strong style="color:#c8a85a">Falta cobrar la ampliación:</strong> ${pendingAddons.map((a) => paxWords(a.extra_adults, a.extra_children, a.extra_infants)).join(' + ')} más. Es un cobro aparte; confirmalo cuando lo recibas.`
+      : `<strong style="color:#c8a85a">Queda pendiente la ampliación</strong> (${pendingAddons.map((a) => paxWords(a.extra_adults, a.extra_children, a.extra_infants)).join(' + ')} más). Hasta que se pague, esta confirmación y el comprobante valen solo para los pasajeros de la reserva original. Cuando se confirme el pago de la ampliación te mandamos un comprobante actualizado.`}</p>`;
+
   // 1) Cliente — primera y única notificación que recibe (igual en ambos casos)
   const customerHtml = `
 <!doctype html>
@@ -869,6 +913,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   ${ticketBadge()}
   <p>Hola ${escapeHtml(baseData.customer_name)}, tu reserva está confirmada (pago en efectivo). ¡Nos vemos pronto en Buenos Aires! Acá tenés todos los detalles:</p>
   ${reservationCard(baseData, { showContact: true, showAmounts: false })}
+  ${addonNote(false)}
   ${voucherButtonBlock(baseData.public_id)}
   <p>Guardá este email como comprobante. Si tenés alguna consulta, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
   ${supportBlock()}
@@ -906,7 +951,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   <p style="color:rgba(245,239,230,0.7);">${actorNote}</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Cobrado] ${baseData.option_name} — ${escapeHtml(data.customer_name)} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Cobrado] ${baseData.option_name} — ${data.customer_name} (${fmtArs(baseData.total_ars)})`, adminHtml, 'ADMIN');
   }
 
   // 3) Vendedor — texto diferente según quién confirmó
@@ -927,6 +972,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
     <div style="${baseStyles.row}"><span>Pasajeros</span><strong>${paxText(baseData.adults, baseData.children, baseData.infants ?? 0)}</strong></div>
     <div style="${baseStyles.row}"><span>Neto a rendir</span><strong style="color:#c8a85a;font-size:18px">${cashNetDisplay(data, baseData)}</strong></div>
   </div>
+  ${addonNote(true)}
   <p style="font-size:13px;color:rgba(245,239,230,0.6);margin:0">El monto que le cobraste al pasajero lo definiste vos; lo que nos rendís es el neto.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
@@ -1109,6 +1155,10 @@ export async function sendOrderRefundedNotifications(
   orderId: number,
   reason?: string | null,
   refundedAmountUsd?: number | null,
+  // Lo que ya sabe la ruta del reintegro. La orden se lee DESPUÉS de actualizarse: tras un parcial su
+  // total ya es el que queda, así que deducir "parcial o total" comparando contra él se equivocaba
+  // (y el monto en pesos salía mal cuando se devolvía más de la mitad).
+  info?: { isPartial: boolean; refundedArs: number; notifyCustomer?: boolean },
 ): Promise<void> {
   if (!isEnabled() && !adminEmail()) {
     console.warn('[email] Resend not configured; skipping refund notif for order', orderId);
@@ -1120,38 +1170,43 @@ export async function sendOrderRefundedNotifications(
 
   const totalUsd: number = data.total_usd;
   const refundedUsd = refundedAmountUsd != null && refundedAmountUsd > 0 ? refundedAmountUsd : totalUsd;
-  const isPartial = refundedUsd < totalUsd;
+  const isPartial = info ? info.isPartial : refundedUsd < totalUsd;
 
   // El reintegro se hace en PESOS (moneda del cobro en MP). En un refund total es
   // exactamente el total_ars que pagó el cliente; en uno parcial, el proporcional.
-  const refundedArs = isPartial
-    ? Math.round((refundedUsd * data.total_ars) / data.total_usd)
-    : data.total_ars;
+  const refundedArs = info
+    ? Math.round(info.refundedArs)
+    : isPartial
+      ? Math.round((refundedUsd * data.total_ars) / data.total_usd)
+      : data.total_ars;
   const arsStr = refundedArs.toLocaleString('es-AR');
 
-  const orderData: OrderEmailData & { reason?: string | null } = {
+  const orderData: OrderEmailData & { reason?: string | null; isPartial?: boolean } = {
     ...toOrderData(data),
     total_usd: refundedUsd,
     total_ars: refundedArs,
     reason,
+    isPartial,
   };
 
   // 1) Cliente
-  await send(
-    data.customer_email,
-    isPartial
-      ? `Reintegro parcial de tu reserva — ARS ${arsStr}`
-      : `Tu reserva fue cancelada — reintegro ARS ${arsStr}`,
-    htmlForRefund(orderData),
-    'CLIENTE',
-  );
+  if (info?.notifyCustomer !== false) {
+    await send(
+      data.customer_email,
+      isPartial
+        ? `Reintegro parcial de tu reserva — ARS ${arsStr}`
+        : `Tu reserva fue cancelada — reintegro ARS ${arsStr}`,
+      htmlForRefund(orderData),
+      'CLIENTE',
+    );
+  }
 
   // 2) Admin
   if (adminEmail()) {
     await send(
       adminEmail(),
       isPartial
-        ? `[Reintegro parcial] ${orderData.customer_name} — ARS ${arsStr} (de ARS ${data.total_ars.toLocaleString('es-AR')})`
+        ? `[Reintegro parcial] ${orderData.customer_name} — ARS ${arsStr}`
         : `[Reintegro procesado] ${orderData.customer_name} — ARS ${arsStr}`,
       htmlForRefund(orderData),
       'ADMIN',
@@ -1199,6 +1254,8 @@ export async function sendOrderModifiedNotifications(
     origInfants: number; newInfants: number;
     origTransferQty: number; newTransferQty: number;
   } | null,
+  // false = no se le escribe al cliente; el admin y el recomendador igual se enteran por mail.
+  opts: { notifyCustomer?: boolean } = {},
 ): Promise<void> {
   if (!isEnabled() && !adminEmail()) return;
 
@@ -1207,6 +1264,7 @@ export async function sendOrderModifiedNotifications(
   if (!data) return;
 
   const orderData = toOrderData(data);
+  const isCash = orderData.payment_method === 'cash';
   const arsStr = refundedArs.toLocaleString('es-AR');
   const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
   // Sin cobrar, o un cambio que no mueve el importe: no se habla de devolución.
@@ -1216,7 +1274,7 @@ export async function sendOrderModifiedNotifications(
         ? `<p>Como todavía no habías pagado, no hay nada que devolver: abonás el nuevo total.</p>`
         : `<p>Este cambio no modifica el importe, así que no hay nada que devolver.</p>`)
     : viaCash
-    ? `<p>Acercate a <strong style="color:#e0c787">${sellerLabel}</strong> para que te devuelva <strong style="color:#c8a85a">ARS ${arsStr}</strong> en efectivo.</p>`
+    ? `<p>Acercate a <strong style="color:#e0c787">${sellerLabel}</strong> para que te devuelva en efectivo la diferencia correspondiente a lo que se quitó de tu reserva.</p>`
     : `<p><strong style="color:#c8a85a">Te reintegramos ARS ${arsStr}</strong> al mismo medio de pago. El reintegro puede tardar entre 2 y 5 días hábiles en aparecer.</p>`;
   const dateChangeLine = dateChange
     ? `<p style="color:rgba(245,239,230,0.8)">También reprogramamos tu fecha de servicio: de <strong style="color:#e0c787">${dateChange.prevDate}</strong> a <strong style="color:#e0c787">${dateChange.newDate}</strong>.</p>`
@@ -1229,19 +1287,21 @@ export async function sendOrderModifiedNotifications(
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">Actualizamos tu reserva</h1>
-  ${ticketBadge()}
+  ${entradaBlock(orderData)}
   <p>Hola ${escapeHtml(orderData.customer_name)}, modificamos tu reserva según lo acordado${reason ? ` — ${escapeHtml(reason)}` : ''}.</p>
   ${breakdownBlock}
   ${refundLine}
   ${dateChangeLine}
   <p style="color:rgba(245,239,230,0.7)">Así queda tu reserva actualizada:</p>
   ${reservationCard(orderData, { showContact: true })}
-  ${voucherButtonBlock(orderData.public_id)}
+  ${voucherBlock(orderData)}
   <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
-  await send(data.customer_email, nothingToReturn ? 'Reserva actualizada' : `Reserva actualizada — reintegro ARS ${arsStr}`, customerHtml, 'CLIENTE');
+  if (opts.notifyCustomer !== false) {
+    await send(data.customer_email, (nothingToReturn || isCash) ? 'Reserva actualizada' : `Reserva actualizada — reintegro ARS ${arsStr}`, customerHtml, 'CLIENTE');
+  }
 
   // 2) Admin
   if (adminEmail()) {
@@ -1264,19 +1324,34 @@ export async function sendOrderModifiedNotifications(
     await send(adminEmail(), `[Modificada] ${orderData.customer_name} — ${nothingToReturn ? 'sin devolución' : `reintegro ARS ${arsStr}`}`, adminHtml, 'ADMIN');
   }
 
-  // 3) Vendedor (si hay atribución y email) — su comisión se ajustó al nuevo total
+  // 3) Vendedor (si hay atribución y email). Online: su comisión se ajustó al nuevo total. Efectivo: lo que
+  // le importa es qué hacer con el pasajero y cuánto nos rinde ahora (el monto que cobró lo definió él).
   if (data.seller_name && data.seller_email && data.commission_usd != null) {
+    const collected = data.cash_collected_at != null;
+    const sellerIntro = isCash
+      ? `Hola ${escapeHtml(data.seller_name)}, una reserva en efectivo a tu nombre se modificó${reason ? ` — ${escapeHtml(reason)}` : ''}.`
+      : `Hola ${escapeHtml(data.seller_name)}, una reserva atribuida a tu código se redujo${reason ? ` — ${escapeHtml(reason)}` : ''}. Tu incentivo por recomendación se ajustó al nuevo total.`;
+    const sellerAction = !isCash ? ''
+      : !collected
+        ? `<p><strong style="color:#c8a85a">Todavía no cobraste esta reserva:</strong> cobrale al pasajero el nuevo importe.</p>`
+        : nothingToReturn
+          ? `<p>Este cambio no requiere devolverle dinero al pasajero.</p>`
+          : `<p><strong style="color:#c8a85a">Devolvele al pasajero, en efectivo, la diferencia que corresponda</strong> según lo que te pagó. El pasajero fue avisado de que se la devolvés vos.</p>`;
     const sellerHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Recomendadores</p>
   <h1 style="${baseStyles.title}">Una venta tuya se modificó</h1>
-  <p>Hola ${escapeHtml(data.seller_name)}, una reserva atribuida a tu código se redujo${reason ? ` — ${escapeHtml(reason)}` : ''}. Tu incentivo por recomendación se ajustó al nuevo total.</p>
+  <p>${sellerIntro}</p>
+  ${sellerAction}
+  ${dateChangeLine}
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
-    <div style="${baseStyles.row}"><span>Nuevo total</span><strong>${fmtArs(orderData.total_ars)}</strong></div>
-    <div style="${baseStyles.row}"><span>Tu incentivo por recomendación ajustado</span><strong style="color:#c8a85a">${fmtArs(data.commission_ars ?? 0)}</strong></div>
+    ${isCash
+      ? `<div style="${baseStyles.row}"><span>Neto a rendir ahora</span><strong style="color:#c8a85a">${cashNetDisplay(data, orderData)}</strong></div>`
+      : `<div style="${baseStyles.row}"><span>Nuevo total</span><strong>${fmtArs(orderData.total_ars)}</strong></div>
+    <div style="${baseStyles.row}"><span>Tu incentivo por recomendación ajustado</span><strong style="color:#c8a85a">${fmtArs(data.commission_ars ?? 0)}</strong></div>`}
   </div>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
@@ -1324,7 +1399,8 @@ export async function sendCashAddonPendingNotifications(
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">Ampliamos tu reserva — falta el pago</h1>
-  <p>Hola ${escapeHtml(orderData.customer_name)}, registramos cambios en tu reserva para pago en efectivo. Tu reserva original sigue vigente tal cual estaba; esta ampliación todavía <strong>no está confirmada</strong>: para confirmarla, acercate a <strong style="color:#e0c787">${sellerLabel}</strong> y coordiná el pago de la diferencia (<strong style="color:#c8a85a">ARS ${arsStr}</strong>).</p>
+  <p>Hola ${escapeHtml(orderData.customer_name)}, registramos cambios en tu reserva para pago en efectivo. Tu reserva original sigue vigente tal cual estaba; esta ampliación todavía <strong>no está confirmada</strong>: para confirmarla, acercate a <strong style="color:#e0c787">${sellerLabel}</strong> y coordiná el pago de la ampliación.</p>
+  <p>Tenés <strong>${CASH_ORDER_EXPIRY_HOURS} horas</strong> para pagarla: si no se confirma en ese plazo, la ampliación se anula y se libera el lugar.</p>
   ${breakdownBlock}
   ${extraChangeLines(opts)}
   <p>Ni bien se confirme el pago te vamos a enviar otro email con la reserva actualizada y tu comprobante — ese es el que tenés que presentar en la casa de tango.</p>
@@ -1336,13 +1412,13 @@ export async function sendCashAddonPendingNotifications(
   }
 
   // 2) Admin
+  const changeSummary = [
+    extraAdults > 0 ? `+${extraAdults} ad` : null,
+    extraChildren > 0 ? `+${extraChildren} men` : null,
+    extraInfants > 0 ? `+${extraInfants} inf` : null,
+    newTransferQty !== origTransferQty ? 'traslado' : null,
+  ].filter(Boolean).join(' · ');
   if (adminEmail()) {
-    const changeSummary = [
-      extraAdults > 0 ? `+${extraAdults} ad` : null,
-      extraChildren > 0 ? `+${extraChildren} men` : null,
-      extraInfants > 0 ? `+${extraInfants} inf` : null,
-      newTransferQty !== origTransferQty ? 'traslado' : null,
-    ].filter(Boolean).join(' · ');
     const adminHtml = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1359,6 +1435,29 @@ export async function sendCashAddonPendingNotifications(
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
     await send(adminEmail(), `[Ampliación efectivo] ${orderData.customer_name} — ARS ${arsStr}`, adminHtml, 'ADMIN');
+  }
+
+  // 3) Recomendador: es quien tiene que cobrarla. Si la creó él mismo no hace falta avisarle.
+  if (opts.actor !== 'seller' && data.seller_name && data.seller_email) {
+    const pendingOriginal = data.status === 'pending';
+    const sellerHtml = `
+<!doctype html>
+<html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
+  <p style="${baseStyles.eyebrow}">Tango QR · Recomendadores</p>
+  <h1 style="${baseStyles.title}">Tenés una ampliación para cobrar</h1>
+  <p>Hola ${escapeHtml(data.seller_name)}, el equipo registró una ampliación en una reserva en efectivo a tu nombre. Coordiná el cobro con el pasajero.</p>
+  <div style="${baseStyles.card}">
+    <div style="${baseStyles.row}"><span>Pasajero</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
+    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
+    <div style="${baseStyles.row}"><span>Se agrega</span><strong>${changeSummary || '—'}</strong></div>
+    <div style="${baseStyles.row}"><span>Sugerido de la ampliación</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
+  </div>
+  ${pendingOriginal ? `<p><strong style="color:#c8a85a">La reserva original todavía no está cobrada.</strong> Primero confirmá su cobro y después el de la ampliación: son dos cobros separados.</p>` : ''}
+  <p>Tenés ${CASH_ORDER_EXPIRY_HOURS} horas para cobrarla: si no se confirma, se anula y se libera el lugar.</p>
+  ${supportBlock()}
+  <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
+</div></body></html>`;
+    await send(data.seller_email, `Ampliación para cobrar — ${orderData.option_name}`, sellerHtml, 'VENDEDOR');
   }
 }
 
@@ -1386,11 +1485,11 @@ export async function sendFreeOrderUpdateNotifications(orderId: number, transfer
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">${title}</h1>
-  ${ticketBadge()}
+  ${entradaBlock(orderData)}
   <p>Hola ${escapeHtml(orderData.customer_name)}, ${intro}</p>
   ${extraChangeLines(opts)}
   ${reservationCard(orderData, { showContact: true })}
-  ${voucherButtonBlock(orderData.public_id)}
+  ${voucherBlock(orderData)}
   <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
@@ -1438,6 +1537,7 @@ export async function sendOrderIncreasedNotifications(
   if (!data) return;
 
   const orderData = toOrderData(data);
+  const isCash = orderData.payment_method === 'cash';
   const arsStr = chargedArs.toLocaleString('es-AR');
   const breakdownBlock = breakdown ? modificationBreakdown({
     origAdults: orderData.adults - breakdown.extraAdults, newAdults: orderData.adults,
@@ -1452,12 +1552,12 @@ export async function sendOrderIncreasedNotifications(
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">Sumamos pasajeros a tu reserva</h1>
-  ${ticketBadge()}
+  ${entradaBlock(orderData)}
   <p>Hola ${escapeHtml(orderData.customer_name)}, actualizamos tu reserva con los pasajeros que agregaste${reason ? ` — ${escapeHtml(reason)}` : ''}.</p>
   ${breakdownBlock}
-  <p>Cargo adicional: <strong style="color:#c8a85a">ARS ${arsStr}</strong>.</p>
+  ${isCash ? '' : `<p>Cargo adicional: <strong style="color:#c8a85a">ARS ${arsStr}</strong>.</p>`}
   ${reservationCard(orderData, { showContact: true })}
-  ${voucherButtonBlock(orderData.public_id)}
+  ${voucherBlock(orderData)}
   <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
@@ -1491,12 +1591,14 @@ export async function sendOrderIncreasedNotifications(
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Recomendadores</p>
   <h1 style="${baseStyles.title}">Una venta tuya se amplió</h1>
-  <p>Hola ${escapeHtml(data.seller_name)}, una reserva atribuida a tu código sumó pasajeros. Tu incentivo por recomendación se ajustó al nuevo total.</p>
+  <p>Hola ${escapeHtml(data.seller_name)}, una reserva ${isCash ? 'en efectivo a tu nombre' : 'atribuida a tu código'} sumó pasajeros.${isCash ? ' Quedó registrada la ampliación cobrada.' : ' Tu incentivo por recomendación se ajustó al nuevo total.'}</p>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
-    <div style="${baseStyles.row}"><span>Nuevo total</span><strong>${fmtArs(orderData.total_ars)}</strong></div>
-    <div style="${baseStyles.row}"><span>Tu incentivo por recomendación ajustado</span><strong style="color:#c8a85a">${fmtArs(data.commission_ars ?? 0)}</strong></div>
+    ${isCash
+      ? `<div style="${baseStyles.row}"><span>Neto a rendir ahora</span><strong style="color:#c8a85a">${cashNetDisplay(data, orderData)}</strong></div>`
+      : `<div style="${baseStyles.row}"><span>Nuevo total</span><strong>${fmtArs(orderData.total_ars)}</strong></div>
+    <div style="${baseStyles.row}"><span>Tu incentivo por recomendación ajustado</span><strong style="color:#c8a85a">${fmtArs(data.commission_ars ?? 0)}</strong></div>`}
   </div>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
@@ -1514,6 +1616,8 @@ export async function sendOrderRescheduledNotifications(
   newDate: string,
   reason?: string | null,
   actor: 'admin' | 'seller' = 'admin',
+  // false = no se le escribe al cliente; el admin y el recomendador igual se enteran por mail.
+  opts: { notifyCustomer?: boolean } = {},
 ): Promise<void> {
   if (!isEnabled() && !adminEmail()) return;
 
@@ -1530,16 +1634,18 @@ export async function sendOrderRescheduledNotifications(
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">Reprogramamos tu reserva</h1>
-  ${ticketBadge()}
+  ${entradaBlock(orderData)}
   <p>Hola ${escapeHtml(orderData.customer_name)}, ${actorLabel} reprogramó tu reserva${reason ? ` — ${escapeHtml(reason)}` : ''}.</p>
   <p><strong style="color:#c8a85a">Nueva fecha: ${newDate}</strong> (antes era ${prevDate}).</p>
   ${reservationCard(orderData, { showAmounts: false })}
-  ${voucherButtonBlock(orderData.public_id)}
+  ${voucherBlock(orderData)}
   <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
-  await send(data.customer_email, `Reserva reprogramada — nueva fecha ${newDate}`, customerHtml, 'CLIENTE');
+  if (opts.notifyCustomer !== false) {
+    await send(data.customer_email, `Reserva reprogramada — nueva fecha ${newDate}`, customerHtml, 'CLIENTE');
+  }
 
   // 2) Admin
   if (adminEmail()) {
@@ -1643,7 +1749,6 @@ export async function sendSellerCancelledNotifications(
     <div style="${baseStyles.row}"><span>Email pasajero</span><span>${escapeHtml(orderData.customer_email)}</span></div>
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
-    <div style="${baseStyles.row}"><span>Total</span><strong style="color:#c8a85a">${fmtArs(orderData.total_ars)}</strong></div>
     <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p style="color:rgba(245,239,230,0.6);font-size:13px;">Si necesitás asistencia para coordinar la devolución, escribinos por WhatsApp.</p>
@@ -1652,7 +1757,7 @@ export async function sendSellerCancelledNotifications(
 </div></body></html>`;
     await send(
       data.seller_email,
-      `Cancelación registrada — ${orderData.option_name} (${escapeHtml(orderData.customer_name)})`,
+      `Cancelación registrada — ${orderData.option_name} (${orderData.customer_name})`,
       sellerHtml,
       'VENDEDOR',
     );
@@ -1690,7 +1795,7 @@ export async function sendSellerCancelledNotifications(
 </div></body></html>`;
     await send(
       adminEmail(),
-      `[Cancelada por recomendador] ${orderData.customer_name} — ${escapeHtml(orderData.option_name)}`,
+      `[Cancelada por recomendador] ${orderData.customer_name} — ${orderData.option_name}`,
       adminHtml,
       'ADMIN',
     );
@@ -1758,7 +1863,7 @@ export async function sendAdminCancelledNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `[Cancelada por admin] ${escapeHtml(orderData.customer_name)} — ${escapeHtml(orderData.option_name)}`, sellerHtml, 'VENDEDOR');
+    await send(data.seller_email, `[Cancelada por admin] ${orderData.customer_name} — ${orderData.option_name}`, sellerHtml, 'VENDEDOR');
   }
 
   // 3) Admin
@@ -1780,7 +1885,7 @@ export async function sendAdminCancelledNotifications(
   ${reason ? `<p style="color:rgba(245,239,230,0.7)"><strong>Motivo:</strong> ${escapeHtml(reason)}</p>` : ''}
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Cancelada admin] ${orderData.customer_name} — ${escapeHtml(orderData.option_name)}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Cancelada admin] ${orderData.customer_name} — ${orderData.option_name}`, adminHtml, 'ADMIN');
   }
 }
 
@@ -1919,5 +2024,65 @@ export async function sendAddonClosedNotifications(
   if (adminEmail()) {
     await send(adminEmail(), `[Ampliación anulada] ${orderData.customer_name}`,
       `<p>La ampliación pendiente (${input.extras}, ${fmtArs(input.chargeArs)}) de la reserva ${orderData.public_id} de ${escapeHtml(orderData.customer_name)} ${why}.</p>`, 'ADMIN');
+  }
+}
+
+// ─── Reserva en efectivo que caducó por no confirmarse el cobro ──────────────
+// Antes caducaba en silencio: el cliente seguía esperando y el recomendador solo veía un aviso en el portal.
+export async function sendCashOrderExpiredNotifications(orderId: number): Promise<void> {
+  if (!isEnabled() && !adminEmail()) return;
+  const { rows } = await pool.query(`SELECT ${ORDER_EMAIL_SELECT}`, [orderId]);
+  const data = rows[0];
+  if (!data) return;
+  const orderData = toOrderData(data);
+  const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
+
+  await send(data.customer_email, `Tu reserva caducó — ${orderData.option_name}`, `
+<!doctype html>
+<html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
+  <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
+  <h1 style="${baseStyles.title}">Tu reserva caducó</h1>
+  <p>Hola ${escapeHtml(orderData.customer_name)}, no se confirmó el pago de tu reserva dentro de las ${CASH_ORDER_EXPIRY_HOURS} horas, así que la reserva quedó sin efecto y el lugar se liberó. <strong>Este email no es una entrada.</strong></p>
+  <p>Si ya le pagaste a <strong style="color:#e0c787">${sellerLabel}</strong>, escribinos por WhatsApp con tu número de referencia y la revisamos enseguida.</p>
+  ${reservationCard(orderData, { showAmounts: false })}
+  ${supportBlock()}
+  <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
+</div></body></html>`, 'CLIENTE');
+
+  if (data.seller_name && data.seller_email) {
+    await send(data.seller_email, `Reserva caducada — ${orderData.option_name} (${orderData.customer_name})`, `
+<!doctype html>
+<html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
+  <p style="${baseStyles.eyebrow}">Tango QR · Recomendadores</p>
+  <h1 style="${baseStyles.title}">Una reserva tuya caducó</h1>
+  <p>Hola ${escapeHtml(data.seller_name)}, no confirmaste el cobro de esta reserva dentro de las ${CASH_ORDER_EXPIRY_HOURS} horas y caducó: el lugar se liberó y el pasajero fue avisado.</p>
+  <div style="${baseStyles.card}">
+    <div style="${baseStyles.row}"><span>Pasajero</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
+    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
+    <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
+    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+  </div>
+  <p><strong style="color:#c8a85a">Si ya la cobraste, escribinos por WhatsApp:</strong> la reactivamos si todavía hay lugar. Si no la cobraste, no tenés que hacer nada.</p>
+  ${supportBlock()}
+  <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
+</div></body></html>`, 'VENDEDOR');
+  }
+
+  if (adminEmail()) {
+    await send(adminEmail(), `[Caducada] ${orderData.customer_name} — ${orderData.option_name}`, `
+<!doctype html>
+<html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
+  <p style="${baseStyles.eyebrow}">Tango QR · Admin</p>
+  <h1 style="${baseStyles.title}">Reserva en efectivo caducada</h1>
+  <div style="${baseStyles.card}">
+    <div style="${baseStyles.row}"><span>Cliente</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
+    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
+    <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
+    <div style="${baseStyles.row}"><span>Recomendador</span><strong>${escapeHtml(data.seller_name ?? '—')}</strong></div>
+    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+  </div>
+  <p style="color:rgba(245,239,230,0.7)">No se confirmó el cobro en ${CASH_ORDER_EXPIRY_HOURS} horas. Cliente y recomendador fueron avisados. Si el recomendador sí cobró, se reactiva desde el detalle de la orden (estado "Pendiente") y se confirma el cobro.</p>
+  <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
+</div></body></html>`, 'ADMIN');
   }
 }

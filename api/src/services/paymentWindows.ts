@@ -5,3 +5,6 @@
 export const ORDER_LINK_EXPIRY_HOURS = 3;
 /** Cuánto se conserva, como máximo, una reserva temporal vencida con un pago todavía en revisión. */
 export const IN_REVIEW_HOLD_MAX_HOURS = 72;
+
+/** Cuánto espera una reserva (o ampliación) en EFECTIVO a que se confirme el cobro antes de caducar. */
+export const CASH_ORDER_EXPIRY_HOURS = 24;
