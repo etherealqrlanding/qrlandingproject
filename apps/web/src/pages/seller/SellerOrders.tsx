@@ -167,7 +167,7 @@ function paxLabel(adults: number, children: number, infants = 0) {
 // Deriva original/actual/sumados a partir de los eventos cargados. Devuelve null
 // en original/added cuando no hay eventos o la orden no fue modificada.
 function paxDetail(o: SellerOrder, events?: OrderEvent[]) {
-  const current = paxLabel(o.adults ?? 0, o.children ?? 0);
+  const current = paxLabel(o.adults ?? 0, o.children ?? 0, o.infants ?? 0);
   if (!events || (!o.was_reduced && !o.has_paid_addon)) return { current, original: null, added: null };
   const modEvent = [...events].reverse().find(
     (e) => e.event_type === 'order_modified' && e.payload?.orig_adults != null,
@@ -179,12 +179,16 @@ function paxDetail(o: SellerOrder, events?: OrderEvent[]) {
   const appliedEvents = events.filter((e) => ['addon_cash_collected', 'addon_paid'].includes(e.event_type));
   const extraAdults = appliedEvents.reduce((sum, e) => sum + Number(e.payload?.extra_adults ?? 0), 0);
   const extraChildren = appliedEvents.reduce((sum, e) => sum + Number(e.payload?.extra_children ?? 0), 0);
+  const extraInfants = appliedEvents.reduce((sum, e) => sum + Number(e.payload?.extra_infants ?? 0), 0)
+    + events.filter((e) => e.event_type === 'order_increased_free')
+      .reduce((sum, e) => sum + Number(e.payload?.new_infants ?? 0) - Number(e.payload?.orig_infants ?? 0), 0);
   const original = modEvent
-    ? paxLabel(Number(modEvent.payload!.orig_adults), Number(modEvent.payload!.orig_children))
+    ? paxLabel(Number(modEvent.payload!.orig_adults), Number(modEvent.payload!.orig_children), Number(modEvent.payload!.orig_infants ?? 0))
     : null;
   const addedParts = [
     extraAdults > 0 ? `+${extraAdults} ad` : '',
     extraChildren > 0 ? `+${extraChildren} men` : '',
+    extraInfants > 0 ? `+${extraInfants} inf` : '',
   ].filter(Boolean);
   return { current, original, added: addedParts.length > 0 ? addedParts.join(' · ') : null };
 }
@@ -413,7 +417,7 @@ export default function SellerOrders() {
         {list.map((ad) => (
           <div key={ad.public_id} className="rounded-md border border-amber-500/20 bg-amber-950/10 p-3">
             <p className="text-sm text-cream/90">
-              +{ad.extra_adults} ad{ad.extra_children > 0 ? ` · +${ad.extra_children} men` : ''} —
+              +{ad.extra_adults} ad{ad.extra_children > 0 ? ` · +${ad.extra_children} men` : ''}{(ad.extra_infants ?? 0) > 0 ? ` · +${ad.extra_infants} inf` : ''} —
               <strong className="text-gold"> {fmtArs(ad.charge_ars)}</strong>
               <span className="text-cream/40 text-xs"> · {ad.payment_method === 'cash' ? 'Efectivo' : 'Tarjeta'}</span>
             </p>

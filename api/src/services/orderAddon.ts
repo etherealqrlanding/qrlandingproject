@@ -8,11 +8,42 @@ import { computeOrderIncrease, type OrderIncreaseSnapshot } from './orderIncreas
 import { createOrderAddon, setAddonPreferenceId, cancelAddon, assertNoPendingAddon, PendingAddonError, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
 import { logPaymentEvent, applyFreeOrderChange } from '../repos/orders.js';
 import { netTransferUnitUsd } from './bookingTotalsLogic.js';
+import { planReschedule, moveOrderDate } from '../repos/reschedule.js';
+
+type DateChange = { prevDate: string; newDate: string } | null;
+
+const dateRequest = (p: { newDate?: string | null; restrictSellerId?: number }) =>
+  (p.newDate ? { newDate: p.newDate, cutoff: p.restrictSellerId != null } : null);
+
+/** Ampliación sin cobro (infantes o traslado incluido), con el cambio de fecha en la misma transacción. */
+async function applyFreeWithDate(
+  params: { newDate?: string | null; restrictSellerId?: number },
+  change: Parameters<typeof applyFreeOrderChange>[0] & { orderId: number },
+): Promise<DateChange> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const plan = await planReschedule(client, {
+      orderId: change.orderId, newDate: params.newDate, cutoff: params.restrictSellerId != null,
+    });
+    await applyFreeOrderChange(change, client);
+    if (plan) await moveOrderDate(client, plan);
+    await client.query('COMMIT');
+    return plan ? { prevDate: plan.prevDate, newDate: plan.newDate } : null;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
 
 export type AddonLinkResult =
   | {
       ok: true;
       appliedImmediately: false;
+      orderId: number;
+      dateChange: DateChange;
       data: {
         addon_public_id: string;
         order_public_id: string;
@@ -30,11 +61,13 @@ export type AddonLinkResult =
       // directo, sin pasar por MP.
       ok: true;
       appliedImmediately: true;
+      dateChange: DateChange;
       orderId: number;
       transferActivated: boolean;
       data: { order_public_id: string; new_total_usd: number };
     }
-  | { ok: false; httpStatus: number; error: string };
+  // orderId/dateChange vienen cuando la fecha ya se había movido y después falló el link.
+  | { ok: false; httpStatus: number; error: string; orderId?: number; dateChange?: DateChange };
 
 // Chequeo temprano (con mensaje claro) de la regla de PendingAddonError. La garantía
 // real está en createOrderAddon, que lo vuelve a chequear con la orden lockeada.
@@ -68,6 +101,7 @@ export async function createAddonForOrder(params: {
   children: number;
   infants?: number;
   restrictSellerId?: number;
+  newDate?: string | null;
   // Solo si el traslado se activa por primera vez (la orden tenía transfer_qty = 0)
   // -- si ya tenía traslado, se extiende solo, sin pedir nada de esto.
   addTransfer?: boolean;
@@ -170,7 +204,7 @@ export async function createAddonForOrder(params: {
   // Infantes solos y/o traslado incluido activado sin costo → no hay nada que
   // cobrar, no tiene sentido generar un link de MP por $0. Se aplica directo.
   if (calc.chargeUsd === 0) {
-    await applyFreeOrderChange({
+    const dateChange = await applyFreeWithDate(params, {
       orderId: row.order_id,
       itemId: row.item_id,
       origAdults: row.adults,
@@ -188,6 +222,7 @@ export async function createAddonForOrder(params: {
     return {
       ok: true,
       appliedImmediately: true,
+      dateChange,
       orderId: row.order_id,
       transferActivated: calc.transferAdded,
       data: { order_public_id: params.orderPublicId, new_total_usd: calc.newSubtotalUsd },
@@ -214,6 +249,7 @@ export async function createAddonForOrder(params: {
     transferHotel: calc.transferAdded ? (params.transferHotel ?? null) : null,
     transferRoom: calc.transferAdded ? (params.transferRoom ?? null) : null,
     transferUnitPriceUsd: calc.transferAdded ? transferPriceUsd : null,
+    reschedule: dateRequest(params),
   });
 
   // Link de MP por la DIFERENCIA (charge_ars). external_reference = public_id del addon,
@@ -236,7 +272,7 @@ export async function createAddonForOrder(params: {
         seller_ref: row.seller_code,
         option_id: row.option_id,
         product_slug: row.product_slug,
-        service_date: row.service_date,
+        service_date: addon.dateChange?.newDate ?? row.service_date,
       },
       webOrigin: config.WEB_ORIGIN,
       // Sin vencimiento, el link se podía pagar después de que la ampliación caducara y
@@ -249,12 +285,17 @@ export async function createAddonForOrder(params: {
     // volver a modificar con una ampliación pendiente) ni el cupo tomado.
     await cancelAddon(addon.public_id);
     await logPaymentEvent(row.order_id, 'addon_charge_creation_failed', null, { message: (err as Error).message }).catch(() => {});
-    return { ok: false, httpStatus: 502, error: 'No se pudo generar el link de pago de la ampliación. Probá de nuevo en un momento.' };
+    return {
+      ok: false, httpStatus: 502, orderId: row.order_id, dateChange: addon.dateChange,
+      error: `No se pudo generar el link de pago de la ampliación. Probá de nuevo en un momento.${addon.dateChange ? ' La fecha sí quedó cambiada y se avisó al cliente.' : ''}`,
+    };
   }
 
   return {
     ok: true,
     appliedImmediately: false,
+    orderId: row.order_id,
+    dateChange: addon.dateChange,
     data: {
       addon_public_id: addon.public_id,
       order_public_id: params.orderPublicId,
@@ -271,6 +312,7 @@ export type CashAddonResult =
   | {
       ok: true;
       appliedImmediately: false;
+      dateChange: DateChange;
       // Contexto para notificar al vendedor cuando quien crea la ampliación es el
       // admin (no expuesto en la respuesta HTTP, solo para uso interno del caller).
       sellerId: number | null;
@@ -289,6 +331,7 @@ export type CashAddonResult =
       // cobrar, se aplica directo (sin pasar por el circuito de ampliación pendiente).
       ok: true;
       appliedImmediately: true;
+      dateChange: DateChange;
       orderId: number;
       transferActivated: boolean;
       data: { new_total_usd: number };
@@ -306,6 +349,7 @@ export async function createCashAddonForOrder(params: {
   children: number;
   infants?: number;
   restrictSellerId?: number;
+  newDate?: string | null;
   // Solo si el traslado se activa por primera vez (la orden tenía transfer_qty = 0)
   // -- si ya tenía traslado, se extiende solo, sin pedir nada de esto.
   addTransfer?: boolean;
@@ -317,6 +361,8 @@ export async function createCashAddonForOrder(params: {
   actor?: 'admin' | 'seller';
   actorMemberId?: number | null;
   actorMemberName?: string | null;
+  // Queda anotado: si no se le avisó que debía pagar, tampoco se le avisa si se anula.
+  notifyCustomer?: boolean;
 }): Promise<CashAddonResult> {
   const { rows } = await pool.query<{
     order_id: number; status: string; payment_method: string; exchange_rate_used: number;
@@ -410,7 +456,7 @@ export async function createCashAddonForOrder(params: {
   // cobrar en efectivo, no tiene sentido crear una ampliación pendiente para $0.
   // Se aplica directo.
   if (calc.chargeUsd === 0) {
-    await applyFreeOrderChange({
+    const dateChange = await applyFreeWithDate(params, {
       orderId: row.order_id,
       itemId: row.item_id,
       origAdults: row.adults,
@@ -428,6 +474,7 @@ export async function createCashAddonForOrder(params: {
     return {
       ok: true,
       appliedImmediately: true,
+      dateChange,
       orderId: row.order_id,
       transferActivated: calc.transferAdded,
       data: { new_total_usd: calc.newSubtotalUsd },
@@ -460,12 +507,14 @@ export async function createCashAddonForOrder(params: {
           zone === 'palermo', row.exchange_rate_used,
         )
       : null,
+    reschedule: dateRequest(params),
   });
 
   await logPaymentEvent(row.order_id, 'addon_cash_created', null, {
     addon_id: addon.id, extra_adults: calc.extraAdults, extra_children: calc.extraChildren, extra_infants: calc.extraInfants,
     transfer_added: calc.transferAdded,
     charge_usd: calc.chargeUsd,
+    notify_customer: params.notifyCustomer ?? true,
     ...(params.actor ? { actor: params.actor } : {}),
     ...(params.actorMemberId != null ? { seller_member_id: params.actorMemberId, seller_member_name: params.actorMemberName } : {}),
   });
@@ -477,7 +526,8 @@ export async function createCashAddonForOrder(params: {
     orderId: row.order_id,
     customerName: row.customer_name,
     optionName: row.option_name,
-    serviceDate: row.service_date,
+    serviceDate: addon.dateChange?.newDate ?? row.service_date,
+    dateChange: addon.dateChange,
     extraAdults: calc.extraAdults,
     extraChildren: calc.extraChildren,
     extraInfants: calc.extraInfants,

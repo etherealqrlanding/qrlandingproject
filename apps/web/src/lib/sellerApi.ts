@@ -286,6 +286,7 @@ export interface SellerPendingAddon {
   payment_method: 'mercadopago' | 'cash';
   extra_adults: number;
   extra_children: number;
+  extra_infants?: number;
   charge_usd: number;
   charge_ars: number;
   created_at: string;
@@ -308,6 +309,7 @@ export interface SellerCommissionOrder {
   service_date: string;
   adults: number;
   children: number;
+  infants?: number | null;
   customer_name: string;
   customer_email: string;
   customer_phone: string | null;
@@ -344,6 +346,7 @@ export interface SellerArchivedOrder {
   service_date: string | null;
   adults: number | null;
   children: number | null;
+  infants?: number | null;
 }
 
 export interface ArchivePage<T> {
@@ -496,12 +499,12 @@ export const sellerApi = {
         method: 'POST', body: JSON.stringify({ new_pin: newPin }),
       }),
   },
-  reduceCash: (publicId: string, body: { adults: number; children: number; transfer_qty: number; infants: number; notify_customer?: boolean; reason?: string; reschedule_from?: string; reschedule_to?: string; seller_member_id?: number; seller_member_pin?: string; admin_pin?: string }) =>
+  reduceCash: (publicId: string, body: { adults: number; children: number; transfer_qty: number; infants: number; notify_customer?: boolean; reason?: string; new_date?: string; seller_member_id?: number; seller_member_pin?: string; admin_pin?: string }) =>
     request<{ ok: true; refund_usd: number; refund_ars: number; new_total_usd: number }>(
       `/api/seller/me/orders/${encodeURIComponent(publicId)}/reduce-cash`,
       { method: 'POST', body: JSON.stringify(body) },
     ),
-  increaseCash: (publicId: string, body: { adults: number; children: number; infants?: number; add_transfer?: boolean; transfer_zone?: 'centro' | 'palermo'; transfer_hotel?: string; transfer_room?: string; notify_customer?: boolean; seller_member_id?: number; seller_member_pin?: string; admin_pin?: string }) =>
+  increaseCash: (publicId: string, body: { adults: number; children: number; infants?: number; new_date?: string; reason?: string; add_transfer?: boolean; transfer_zone?: 'centro' | 'palermo'; transfer_hotel?: string; transfer_room?: string; notify_customer?: boolean; seller_member_id?: number; seller_member_pin?: string; admin_pin?: string }) =>
     // Sin addon_public_id/charge_* cuando fue un traslado incluido activado sin
     // costo (se aplicó directo, no quedó ninguna ampliación pendiente de cobro).
     request<{ addon_public_id: string; charge_usd: number; charge_ars: number; new_total_usd: number } | { new_total_usd: number }>(

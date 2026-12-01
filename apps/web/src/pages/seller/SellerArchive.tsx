@@ -244,7 +244,7 @@ export default function SellerArchive() {
                     {o.service_date && <DetailRow label="Fecha servicio">{fmtDate(o.service_date + 'T00:00:00')}</DetailRow>}
                     {(o.adults != null) && (
                       <DetailRow label="Pasajeros">
-                        {o.adults} adulto{o.adults !== 1 ? 's' : ''}{(o.children ?? 0) > 0 ? ` · ${o.children} menor(es)` : ''}
+                        {o.adults} adulto{o.adults !== 1 ? 's' : ''}{(o.children ?? 0) > 0 ? ` · ${o.children} menor(es)` : ''}{(o.infants ?? 0) > 0 ? ` · ${o.infants} infante(s)` : ''}
                       </DetailRow>
                     )}
                     <DetailRow label="Pago">{paymentLabel(o.payment_method)}</DetailRow>

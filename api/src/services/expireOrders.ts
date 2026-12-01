@@ -4,6 +4,7 @@ import { ORDER_LINK_EXPIRY_HOURS } from './paymentWindows.js';
 import { createOrderExpiredNotification } from '../repos/notifications.js';
 import { syncOrderWithMp, syncOrderWithNautt, syncAddonWithMp, syncLivePaywayLinks } from '../routes/checkout.js';
 import { listStalePendingAddons, expireAddon, expireStaleCashAddons, cancelPendingAddonsForOrder, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
+import { announceAddonClosed } from './addonClosed.js';
 
 const EXPIRY_HOURS = 24;
 // MP: abandonos de checkout. Se caducan antes que el efectivo porque el link de pago
@@ -181,6 +182,7 @@ export async function expireStaleMpAddons(): Promise<number> {
         await logPaymentEvent(order_id, 'addon_expired_auto', null, {
           reason: `Ampliación con link de MP no pagada (>${ADDON_EXPIRY_HOURS} hs)`,
         }).catch(() => {});
+        await announceAddonClosed({ id }, 'auto').catch((e) => console.error('[addons] aviso de caducidad falló', e));
         expired += 1;
       }
     } catch (e) {
@@ -200,6 +202,7 @@ export async function expireStaleCashAddonsJob(): Promise<number> {
     await logPaymentEvent(order_id, 'addon_expired_auto', null, {
       reason: `Ampliación en efectivo no cobrada dentro de las ${CASH_ADDON_EXPIRY_HOURS} hs`, addon_id: id,
     }).catch(() => {});
+    await announceAddonClosed({ id }, 'auto').catch((e) => console.error('[addons] aviso de caducidad falló', e));
   }
   if (expired.length > 0) {
     console.log(`[expire] ${expired.length} ampliación(es) en efectivo caducada(s).`);

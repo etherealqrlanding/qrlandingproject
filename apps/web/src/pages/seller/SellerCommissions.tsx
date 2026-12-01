@@ -36,7 +36,7 @@ function OrderCard({ o }: Readonly<{ o: SellerCommissionOrder }>) {
       <div className="flex items-center justify-between text-[10px] text-cream/50 pt-0.5 border-t border-gold/5">
         <span>{fmtDate(o.service_date)}</span>
         <span>
-          {o.adults} ad.{o.children > 0 ? ` · ${o.children} men.` : ''}
+          {o.adults} ad.{o.children > 0 ? ` · ${o.children} men.` : ''}{(o.infants ?? 0) > 0 ? ` · ${o.infants} inf.` : ''}
           {' · '}
           {paymentLabel(o.payment_method)}
         </span>
@@ -138,7 +138,7 @@ function DetailTable({ d }: Readonly<{ d: DetailState | undefined }>) {
                 <p className="text-cream/40">{o.option_name}</p>
               </td>
               <td className="px-3 py-2.5 text-cream/70 whitespace-nowrap">
-                {o.adults} ad.{o.children > 0 ? ` · ${o.children}` : ''}
+                {o.adults} ad.{o.children > 0 ? ` · ${o.children}` : ''}{(o.infants ?? 0) > 0 ? ` · ${o.infants} inf.` : ''}
               </td>
               <td className="px-3 py-2.5 text-cream/70 whitespace-nowrap">{fmtDate(o.service_date)}</td>
               <td className="px-3 py-2.5 text-cream/50 whitespace-nowrap">

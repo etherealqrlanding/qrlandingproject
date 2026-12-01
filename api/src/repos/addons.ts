@@ -4,6 +4,7 @@ import { checkAvailabilityTxLocked } from './availability.js';
 import { computeOrderIncrease, type OrderIncreaseSnapshot } from '../services/orderIncrease.js';
 import { recomputeCashCommission, netUnitsFromRow } from '../services/orderCommission.js';
 import { updateAttributionCommission } from './orders.js';
+import { planReschedule, moveOrderDate } from './reschedule.js';
 
 // Objeto con .query — sirve tanto para el pool como para un client dentro de una transacción.
 type Queryable = Pick<PoolClient, 'query'>;
@@ -61,11 +62,14 @@ export interface CreateAddonInput {
   transferRoom?: string | null;
   transferUnitPriceUsd?: number | null;
   netTransferUnitUsd?: number | null;
+  // Cambio de fecha pedido junto con la ampliación: se hace en la misma transacción.
+  reschedule?: { newDate: string; cutoff: boolean } | null;
 }
 
 export interface CreatedAddon {
   id: number;
   public_id: string;
+  dateChange: { prevDate: string; newDate: string } | null;
 }
 
 /**
@@ -82,12 +86,25 @@ export async function createOrderAddon(input: CreateAddonInput): Promise<Created
     // es el orden que usan todas las rutas (ver reschedule en admin/orders.ts); invertirlo
     // arma deadlocks. Dos ampliaciones simultáneas de la misma reserva comparten fecha,
     // así que el advisory lock ya las serializa y la segunda ve a la primera pendiente.
-    await checkAvailabilityTxLocked(
-      client, input.optionId, input.defaultCapacityPerDay, input.serviceDate,
-      input.extraAdults + input.extraChildren,
-    );
+    // Con cambio de fecha: primero se valida y se toma el lock de la fecha destino con la composición
+    // actual; recién después se mira que además entre el pax extra.
+    const plan = await planReschedule(client, {
+      orderId: input.orderId, newDate: input.reschedule?.newDate, cutoff: input.reschedule?.cutoff ?? false,
+    });
+    const serviceDate = plan?.newDate ?? input.serviceDate;
+    if (!plan) {
+      await checkAvailabilityTxLocked(
+        client, input.optionId, input.defaultCapacityPerDay, serviceDate, input.extraAdults + input.extraChildren,
+      );
+    }
     await client.query(`SELECT id FROM orders WHERE id = $1 FOR UPDATE`, [input.orderId]);
     await assertNoPendingAddon(input.orderId, client);
+    if (plan) {
+      await moveOrderDate(client, plan);
+      await checkAvailabilityTxLocked(
+        client, input.optionId, input.defaultCapacityPerDay, serviceDate, input.extraAdults + input.extraChildren,
+      );
+    }
 
     const { rows } = await client.query<{ id: number; public_id: string }>(
       `INSERT INTO order_addons (
@@ -98,7 +115,7 @@ export async function createOrderAddon(input: CreateAddonInput): Promise<Created
        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        RETURNING id, public_id`,
       [
-        input.orderId, input.optionId, input.serviceDate, input.extraAdults, input.extraChildren, input.extraInfants,
+        input.orderId, input.optionId, serviceDate, input.extraAdults, input.extraChildren, input.extraInfants,
         input.chargeUsd, input.chargeArs, input.newSubtotalUsd, input.newTotalArs, input.exchangeRateUsed,
         input.paymentMethod, input.addTransfer ?? false, input.transferZone ?? null,
         input.transferHotel ?? null, input.transferRoom ?? null, input.transferUnitPriceUsd ?? null,
@@ -107,7 +124,7 @@ export async function createOrderAddon(input: CreateAddonInput): Promise<Created
     );
 
     await client.query('COMMIT');
-    return rows[0];
+    return { ...rows[0], dateChange: plan ? { prevDate: plan.prevDate, newDate: plan.newDate } : null };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -461,6 +478,7 @@ export interface PendingAddon {
   payment_method: string;
   extra_adults: number;
   extra_children: number;
+  extra_infants: number;
   charge_usd: number;
   charge_ars: number;
   mp_init_point: string | null;
@@ -482,7 +500,7 @@ export async function listPendingAddonsByOrderPublicId(orderPublicId: string, se
     sellerJoin = `JOIN order_attributions a ON a.order_id = o.id AND a.seller_id = $2`;
   }
   const { rows } = await pool.query<PendingAddon>(
-    `SELECT ad.public_id, ad.payment_method, ad.extra_adults, ad.extra_children,
+    `SELECT ad.public_id, ad.payment_method, ad.extra_adults, ad.extra_children, ad.extra_infants,
             ad.charge_usd::float AS charge_usd, ad.charge_ars::float AS charge_ars,
             ad.mp_init_point, ad.created_at,
             ad.add_transfer, ad.transfer_hotel, ad.transfer_room

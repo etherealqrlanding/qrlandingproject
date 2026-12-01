@@ -53,7 +53,7 @@ function ArchivedOrderExtraDetails({ o }: Readonly<{ o: ArchivedOrderItem }>) {
       {o.customer_phone && <DetailRow label="Teléfono">{o.customer_phone}</DetailRow>}
       {o.customer_nationality && <DetailRow label="Nacionalidad">{o.customer_nationality}</DetailRow>}
       {o.adults != null && (
-        <DetailRow label="Pasajeros">{o.adults} ad.{o.children ? ` · ${o.children} men.` : ''}</DetailRow>
+        <DetailRow label="Pasajeros">{o.adults} ad.{o.children ? ` · ${o.children} men.` : ''}{o.infants ? ` · ${o.infants} inf.` : ''}</DetailRow>
       )}
       <DetailRow label="Medio de pago">{paymentLabel(o.payment_method)}</DetailRow>
       {o.payment_method !== 'cash' && o.commission_amount_ars != null && (

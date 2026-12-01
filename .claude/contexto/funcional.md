@@ -152,6 +152,14 @@ configuración sensible).
   - Infantes solos o un traslado incluido se aplican directo, sin cobro.
 - **Simetría:** sumar y después quitar los mismos pasajeros deja la orden exactamente igual. El total
   se mueve exactamente por lo cobrado o lo devuelto.
+- **Fecha y pasajeros juntos:** se guardan en una sola operación; si algo no se puede (cupo, día,
+  ampliación pendiente), no cambia nada y no se devuelve ni se cobra plata. Sale un solo aviso.
+- **Anular una ampliación pendiente** (la cancela el admin o el recomendador, o vence) avisa por email
+  al cliente (si se le había avisado que debía pagar) y al admin; si no la canceló el recomendador, le
+  llega un aviso en su portal. Queda en el historial.
+- Destildar "notificar al cliente" al sumar pasajeros en efectivo hace que al cliente no le llegue el
+  aviso de ampliación pendiente. La confirmación del cobro se manda siempre.
+- Los **infantes** figuran en el comprobante, el historial, las listas, los emails y las descargas.
 - **Con una ampliación pendiente no se puede volver a modificar** la reserva: hay que cobrarla o
   cancelarla primero.
 - Esa traba es **solo para modificar**: una ampliación pendiente **no impide cancelar ni reintegrar**.

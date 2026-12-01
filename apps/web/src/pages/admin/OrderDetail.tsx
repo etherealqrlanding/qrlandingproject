@@ -498,7 +498,7 @@ export default function OrderDetail() {
               {addons.map((ad) => (
                 <div key={ad.public_id} className="rounded-md border border-gold/10 bg-ink/30 p-3">
                   <p className="text-sm text-cream/90">
-                    +{ad.extra_adults} ad{ad.extra_children > 0 ? ` · +${ad.extra_children} men` : ''} —
+                    +{ad.extra_adults} ad{ad.extra_children > 0 ? ` · +${ad.extra_children} men` : ''}{(ad.extra_infants ?? 0) > 0 ? ` · +${ad.extra_infants} inf` : ''} —
                     <strong className="text-gold"> {fmtArs(ad.charge_ars)}</strong>
                     <span className="text-cream/40 text-xs"> · {ad.payment_method === 'cash' ? 'Efectivo' : 'Tarjeta'}</span>
                   </p>

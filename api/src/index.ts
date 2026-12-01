@@ -15,6 +15,7 @@ import { startAutoArchiveJob } from './services/autoArchiveOrders.js';
 import { startExchangeRateSyncJob } from './services/exchangeRateSync.js';
 import { AvailabilityError } from './repos/availability.js';
 import { PendingAddonError } from './repos/addons.js';
+import { RescheduleError } from './repos/reschedule.js';
 
 const app = express();
 
@@ -84,6 +85,9 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
   // Ampliación pendiente de cobro: no se puede volver a modificar la reserva → 409.
   if (err instanceof PendingAddonError) {
     return res.status(409).json({ error: err.message });
+  }
+  if (err instanceof RescheduleError) {
+    return res.status(err.status).json({ error: err.message });
   }
   console.error('Unhandled error:', err);
   res.status(500).json({ error: 'Internal server error' });

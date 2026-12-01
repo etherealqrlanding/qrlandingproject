@@ -1,5 +1,6 @@
 import { pool } from '../db.js';
 import { notifySeller, notifyAdmins } from '../services/sseNotifier.js';
+import { paxWords } from '../services/paxText.js';
 
 export interface SellerNotification {
   id: number;
@@ -160,6 +161,7 @@ export async function createCashBookingNotification(orderId: number): Promise<vo
     total_ars: number;
     adults: number;
     children: number;
+    infants: number;
   }>(
     `SELECT
        a.seller_id,
@@ -169,7 +171,7 @@ export async function createCashBookingNotification(orderId: number): Promise<vo
        oi.option_name_snapshot  AS option_name,
        to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
        o.total_ars::float AS total_ars,
-       oi.adults, oi.children
+       oi.adults, oi.children, oi.infants
      FROM order_attributions a
      JOIN orders o  ON o.id  = a.order_id
      JOIN order_items oi ON oi.order_id = o.id
@@ -180,12 +182,12 @@ export async function createCashBookingNotification(orderId: number): Promise<vo
   const row = rows[0];
   if (!row) return;
 
-  const pax = row.adults + row.children;
+  const pax = paxWords(row.adults, row.children, row.infants);
   await createNotification({
     seller_id: row.seller_id,
     type: 'cash_booking_pending',
     title: '💵 Nueva reserva para cobrar',
-    body: `${row.customer_name} reservó "${row.option_name}" para el ${row.service_date} (${pax} pax · ${fmtArs(row.total_ars)}). Coordiná el cobro y marcá la reserva como Cobrada.`,
+    body: `${row.customer_name} reservó "${row.option_name}" para el ${row.service_date} (${pax} · ${fmtArs(row.total_ars)}). Coordiná el cobro y marcá la reserva como Cobrada.`,
     metadata: { order_id: orderId, order_public_id: row.public_id, product_name: row.product_name, total_ars: row.total_ars, service_date: row.service_date },
   });
 }
@@ -254,13 +256,14 @@ export async function createOrderReducedByAdminNotification(input: {
   serviceDate: string;
   newAdults: number;
   newChildren: number;
+  newInfants?: number;
   refundArs: number;
 }): Promise<void> {
   await createNotification({
     seller_id: input.sellerId,
     type: 'order_modified_by_admin',
     title: '✎ El equipo modificó una reserva tuya',
-    body: `Redujimos pasajeros en la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). ${input.refundArs > 0 ? `Devolvimos ${fmtArs(input.refundArs)} al pasajero en tu nombre.` : 'No hay nada que devolver.'} Ahora queda en ${input.newAdults + input.newChildren} pax.`,
+    body: `Modificamos la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). ${input.refundArs > 0 ? `Devolvimos ${fmtArs(input.refundArs)} al pasajero en tu nombre.` : 'No hay nada que devolver.'} Ahora queda en ${paxWords(input.newAdults, input.newChildren, input.newInfants ?? 0)}.`,
     metadata: {
       order_id: input.orderId, order_public_id: input.orderPublicId,
       refund_ars: input.refundArs, new_adults: input.newAdults, new_children: input.newChildren,
@@ -312,14 +315,15 @@ export async function createCashAddonCreatedByAdminNotification(input: {
   serviceDate: string;
   extraAdults: number;
   extraChildren: number;
+  extraInfants?: number;
   chargeArs: number;
 }): Promise<void> {
-  const extraPax = input.extraAdults + input.extraChildren;
+  const extra = paxWords(input.extraAdults, input.extraChildren, input.extraInfants ?? 0);
   await createNotification({
     seller_id: input.sellerId,
     type: 'cash_addon_created_by_admin',
     title: '💵 Ampliación pendiente de cobro',
-    body: `Sumamos ${extraPax} pax a la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). Coordiná el cobro de ${fmtArs(input.chargeArs)} y marcala como cobrada desde "Mis ventas".`,
+    body: `Sumamos ${extra} a la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). Coordiná el cobro de ${fmtArs(input.chargeArs)} y marcala como cobrada desde "Mis ventas".`,
     metadata: {
       order_id: input.orderId, order_public_id: input.orderPublicId,
       charge_ars: input.chargeArs, extra_adults: input.extraAdults, extra_children: input.extraChildren,

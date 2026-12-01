@@ -31,10 +31,27 @@ function fmtArs(n: unknown): string {
   return `ARS ${Math.round(Number(n)).toLocaleString('es-AR')}`;
 }
 
-function paxLabel(adults: unknown, children: unknown): string {
+function paxLabel(adults: unknown, children: unknown, infants: unknown = 0): string {
   const parts = [`${Number(adults)} ad`];
   if (Number(children) > 0) parts.push(`${Number(children)} men`);
+  if (Number(infants) > 0) parts.push(`${Number(infants)} inf`);
   return parts.join(' · ');
+}
+
+// Lo que sumó una ampliación (solo las categorías que cambiaron).
+function addedPax(payload: Record<string, unknown>, adultsKey = 'extra_adults', childrenKey = 'extra_children'): string[] {
+  const a = Number(payload.extra_adults ?? payload[adultsKey] ?? 0);
+  const c = Number(payload.extra_children ?? payload[childrenKey] ?? 0);
+  const i = Number(payload.extra_infants ?? 0);
+  return [a > 0 ? `+${a} ad` : '', c > 0 ? `+${c} men` : '', i > 0 ? `+${i} inf` : ''].filter(Boolean);
+}
+
+function detailFreeIncrease(payload: Record<string, unknown>): string | null {
+  const parts: string[] = [];
+  const infants = Number(payload.new_infants ?? 0) - Number(payload.orig_infants ?? 0);
+  if (infants > 0) parts.push(`+${infants} inf`);
+  if (Number(payload.new_transfer_qty ?? 0) > Number(payload.orig_transfer_qty ?? 0)) parts.push('traslado activado');
+  return parts.length > 0 ? `${parts.join(' · ')} · sin costo` : null;
 }
 
 // Extrae un string seguro de un valor desconocido del payload
@@ -79,7 +96,7 @@ function detailRescheduled(payload: Record<string, unknown>): string {
 
 function detailModified(payload: Record<string, unknown>): string | null {
   const parts: string[] = [];
-  if (payload.new_adults != null) parts.push(paxLabel(payload.new_adults, payload.new_children));
+  if (payload.new_adults != null) parts.push(paxLabel(payload.new_adults, payload.new_children, payload.new_infants));
   if (payload.new_transfer_qty === 0) parts.push('sin traslado');
   if (Number(payload.refund_ars) > 0) parts.push(`devuelto ${fmtArs(payload.refund_ars)}`);
   const actor = actorSuffix(payload);
@@ -109,11 +126,7 @@ function detailRefund(payload: Record<string, unknown>, partial: boolean): strin
 }
 
 function detailAddonCreated(payload: Record<string, unknown>): string | null {
-  const a = Number(payload.extra_adults ?? 0);
-  const c = Number(payload.extra_children ?? 0);
-  const parts: string[] = [];
-  if (a > 0) parts.push(`+${a} ad`);
-  if (c > 0) parts.push(`+${c} men`);
+  const parts = addedPax(payload);
   const actor = actorSuffix(payload);
   if (parts.length > 0) return `${parts.join(' · ')}${actor}`;
   return actor.trim() || null;
@@ -135,11 +148,7 @@ function detailCreatedByAdmin(payload: Record<string, unknown>): string | null {
 }
 
 function detailAddonCollected(payload: Record<string, unknown>): string | null {
-  const parts: string[] = [];
-  const a = Number(payload.extra_adults ?? payload.new_adults ?? 0);
-  const c = Number(payload.extra_children ?? payload.new_children ?? 0);
-  if (a > 0) parts.push(`+${a} ad`);
-  if (c > 0) parts.push(`+${c} men`);
+  const parts = addedPax(payload, 'new_adults', 'new_children');
   if (payload.charge_ars != null) parts.push(`cobrado ${fmtArs(payload.charge_ars)}`);
   const actor = actorSuffix(payload);
   if (parts.length > 0) return `${parts.join(' · ')}${actor}`;
@@ -180,6 +189,8 @@ function eventDetail(type: string, payload: Record<string, unknown> | null | und
   if (type === 'refund_processed') return detailRefund(payload, false);
   if (type === 'refund_partial_processed') return detailRefund(payload, true);
   if (type === 'addon_cash_created') return detailAddonCreated(payload);
+  if (type === 'order_increased_free') return detailFreeIncrease(payload);
+  if (type === 'addon_cancelled') return actorLabel(payload) ? `Por ${actorLabel(payload)}` : null;
   if (type === 'cash_order_created_by_admin' || type === 'preference_created_by_admin') return detailCreatedByAdmin(payload);
   if (type === 'attribution_set_by_admin') return detailAttributionSetByAdmin(payload);
   if (type === 'attribution_set_by_member') return detailAttributionSetByMember(payload);

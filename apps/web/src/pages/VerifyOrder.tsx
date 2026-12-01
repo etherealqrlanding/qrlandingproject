@@ -65,6 +65,7 @@ export default function VerifyOrder() {
                 <Row label="Pasajeros" highlight>
                   {order.adults} adulto{order.adults !== 1 ? 's' : ''}
                   {order.children > 0 ? ` · ${order.children} menor${order.children !== 1 ? 'es' : ''}` : ''}
+                  {order.infants > 0 ? ` · ${order.infants} infante${order.infants !== 1 ? 's' : ''}` : ''}
                 </Row>
                 {order.transfer_qty > 0 && (
                   <Row label="Traslado">

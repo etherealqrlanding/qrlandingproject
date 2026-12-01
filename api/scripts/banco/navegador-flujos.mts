@@ -562,6 +562,55 @@ try {
     await captura(page, 'admin-editor-neto');
   });
 
+  await escenario('Admin: cambiar la fecha y quitar un pasajero en un solo paso', async (page) => {
+    const id = await reservaPortal('Cliente Fecha Y Pax', { adults: 3, transfer_qty: 3 });
+    await pool.query(`UPDATE orders SET status = 'paid', paid_at = NOW(), cash_collected_at = NOW() WHERE public_id = $1`, [id]);
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/orders/${id}`);
+    const pedidos: string[] = [];
+    page.on('request', (r: any) => { if (r.method() === 'POST' && r.url().includes(id)) pedidos.push(new URL(r.url()).pathname.split('/').pop()!); });
+    await page.getByRole('button', { name: /Modificar pasajeros/ }).click();
+    const modal = page.locator('div.fixed').filter({ hasText: 'Infantes' }).last();
+    await menos(modal, 'Adultos').click();
+    const destino = diaBA(22);
+    const dia = String(Number(destino.slice(8)));
+    // Si el destino cae en el mes siguiente, se avanza el calendario.
+    if (destino.slice(0, 7) !== diaBA(20).slice(0, 7)) await modal.getByRole('button', { name: /siguiente|›|→/i }).first().click().catch(() => {});
+    await modal.getByRole('button', { name: new RegExp(`^${dia}(\\D|$)`) }).first().click();
+    await page.waitForTimeout(500);
+    await captura(page, 'admin-fecha-y-pasajeros');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await page.waitForTimeout(2500);
+    const o = await ordenPorCliente('Cliente Fecha Y Pax');
+    check('se guardan la fecha y el pasajero', o.adults === 2 && o.fecha === destino, `${o.adults} ${o.fecha} (esperado ${destino})`);
+    check('con un solo pedido al servidor', pedidos.join(',') === 'reduce-cash', pedidos.join(','));
+  });
+
+  await escenario('Infantes visibles: ampliación pendiente, historial y comprobante', async (page) => {
+    const id = await reservaPortal('Cliente Infante');
+    await pool.query(`UPDATE orders SET status = 'paid', paid_at = NOW(), cash_collected_at = NOW() WHERE public_id = $1`, [id]);
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/orders/${id}`);
+    await page.getByRole('button', { name: /Modificar pasajeros/ }).click();
+    const modal = page.locator('div.fixed').filter({ hasText: 'Infantes' }).last();
+    await mas(modal, 'Infantes').click();
+    await page.getByRole('button', { name: /Registrar ampliación/ }).click();
+    await page.waitForTimeout(2500);
+    check('la ampliación pendiente dice "+1 inf"', /\+1 inf/.test(await texto(page)));
+    await captura(page, 'admin-ampliacion-infante');
+    page.once('dialog', (d: any) => d.accept());
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).first().click();
+    await page.waitForTimeout(2500);
+    await page.reload(); await page.waitForLoadState('networkidle');
+    check('el historial muestra la ampliación cancelada', /Ampliación cancelada \(no se cobra\)/.test(await texto(page)));
+    await captura(page, 'admin-historial-cancelada');
+    await page.goto(`${SITIO}/verificar/${id}`);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(800);
+    check('el comprobante que ve la casa muestra el infante', /1 infante/.test(await texto(page)), (await texto(page)).slice(0, 300));
+    await captura(page, 'verificar-infante');
+  });
+
   await escenario('Turista en portugués: PIX imitado y aviso de hotel', async (page) => {
     await page.goto(`${SITIO}/shows/flujos-opcional?ref=${CODIGO}`);
     await page.waitForLoadState('networkidle');

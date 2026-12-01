@@ -11,17 +11,16 @@ import MemberPinGate, { isMemberPinMissing } from '../seller/MemberPinGate';
 type MemberFields = { seller_member_id?: number; seller_member_pin?: string; admin_pin?: string };
 type ReduceBody = MemberFields & {
   adults: number; children: number; transfer_qty: number; infants: number; reason?: string; notify_customer?: boolean;
-  // Presente solo cuando la misma acción también reprograma la fecha: así el backend
-  // manda un único email combinado en vez de uno por la reducción y otro por la fecha.
-  reschedule_from?: string; reschedule_to?: string;
+  // Cambio de fecha en la misma acción: el servidor guarda todo junto o nada, con un solo aviso.
+  new_date?: string;
 };
 type IncreaseBody = MemberFields & {
-  adults: number; children: number; infants?: number; reason?: string; notify_customer?: boolean;
+  adults: number; children: number; infants?: number; reason?: string; notify_customer?: boolean; new_date?: string;
   // Solo si la reserva nunca tuvo traslado -- si ya lo tenía, se extiende solo.
   add_transfer?: boolean; transfer_zone?: 'centro' | 'palermo'; transfer_hotel?: string; transfer_room?: string;
 };
 type AddMpBody = {
-  adults: number; children: number; infants?: number;
+  adults: number; children: number; infants?: number; new_date?: string; reason?: string; notify_customer?: boolean;
   add_transfer?: boolean; transfer_zone?: 'centro' | 'palermo'; transfer_hotel?: string; transfer_room?: string;
 };
 type RescheduleBody = MemberFields & { new_date: string; reason?: string; notify_customer?: boolean };
@@ -343,24 +342,19 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
     if (memberMissing) { setError('Elegí quién sos y tu PIN para confirmar el cambio.'); return; }
     setProcessing(true);
     try {
-      // Si además de la fecha también hay una reducción de pax, mandamos UN solo email
-      // (el de la reducción, que incluye la reprogramación) en vez de dos por separado:
-      // acá suprimimos el de reschedule y le pasamos la fecha anterior/nueva al reduce.
-      const combiningWithReduce = hasDateChange && preview.direction === 'reduce';
-      if (hasDateChange) {
+      // Si además cambian los pasajeros, la fecha va en ese mismo pedido: antes eran dos y, si el
+      // segundo fallaba, la fecha quedaba cambiada sin avisar.
+      const dateField = hasDateChange ? { new_date: newDate } : {};
+      if (hasDateChange && preview.direction === 'none') {
         if (!handlers.reschedule) { setError('Reprogramación no disponible.'); setProcessing(false); return; }
-        await handlers.reschedule({
-          new_date: newDate, reason: reason.trim() || undefined,
-          notify_customer: combiningWithReduce ? false : notify,
-          ...memberFields,
-        });
+        await handlers.reschedule({ new_date: newDate, reason: reason.trim() || undefined, notify_customer: notify, ...memberFields });
       }
       if (preview.direction === 'reduce') {
         const effectiveTransferQty = transferOn ? Math.min(origTransferQty || newPax, newPax) : 0;
         const effectiveInfants = Math.min(infants, origInfants);
         const body: ReduceBody = {
           adults, children, transfer_qty: effectiveTransferQty, infants: effectiveInfants, reason: reason.trim() || undefined, notify_customer: notify,
-          ...(combiningWithReduce ? { reschedule_from: item.service_date, reschedule_to: newDate } : {}),
+          ...dateField,
           ...memberFields,
         };
         const fn = isMp ? handlers.reduceMp : handlers.reduceCash;
@@ -378,7 +372,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
           : {};
         if (isMp) {
           if (!handlers.addMp) { setError('Esta operación no está disponible.'); return; }
-          const r = await handlers.addMp({ adults, children, infants, ...transferFields });
+          const r = await handlers.addMp({ adults, children, infants, ...transferFields, ...dateField, reason: reason.trim() || undefined, notify_customer: notify });
           if (r.appliedImmediately || !r.init_point) {
             // Traslado incluido activado sin costo: no hay link que mostrar, ya quedó listo.
             onDone();
@@ -387,7 +381,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
           }
         } else {
           if (!handlers.increaseCash) { setError('Esta operación no está disponible.'); return; }
-          await handlers.increaseCash({ adults, children, infants, ...transferFields, reason: reason.trim() || undefined, notify_customer: notify, ...memberFields });
+          await handlers.increaseCash({ adults, children, infants, ...transferFields, ...dateField, reason: reason.trim() || undefined, notify_customer: notify, ...memberFields });
           onDone();
         }
       } else if (hasDateChange) {

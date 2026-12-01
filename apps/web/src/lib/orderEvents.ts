@@ -24,6 +24,8 @@ const LABELS: Record<string, { label: string; tone: EventTone }> = {
   addon_paid: { label: 'Ampliación pagada (Tarjeta)', tone: 'good' },
   addon_cash_collected: { label: 'Ampliación cobrada en efectivo', tone: 'good' },
   addon_cash_created: { label: 'Ampliación registrada (pendiente de cobro)', tone: 'neutral' },
+  addon_cancelled: { label: 'Ampliación cancelada (no se cobra)', tone: 'warn' },
+  order_increased_free: { label: 'Ampliación sin costo', tone: 'neutral' },
   addon_expired_auto: { label: 'Ampliación caducada', tone: 'warn' },
   refund_processed: { label: 'Reintegro total procesado', tone: 'bad' },
   refund_partial_processed: { label: 'Reintegro parcial procesado', tone: 'warn' },

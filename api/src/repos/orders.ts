@@ -672,10 +672,11 @@ export interface FreeOrderChangeInput {
  * costo real, eso NUNCA da $0 y va por el camino normal de ampliación -- por eso acá
  * no hace falta chequear cupo (el pax que ocupa lugar pagando no cambia en este caso).
  */
-export async function applyFreeOrderChange(input: FreeOrderChangeInput): Promise<void> {
+export async function applyFreeOrderChange(input: FreeOrderChangeInput, client?: PoolClient): Promise<void> {
+  const db = client ?? pool;
   // Mismo chequeo de concurrencia optimista que applyOrderReduction: si la orden ya
   // no está en el estado que se leyó, otra modificación se adelantó.
-  const { rowCount } = await pool.query(
+  const { rowCount } = await db.query(
     `UPDATE order_items
         SET adults = $1, children = $2, infants = $3,
             transfer_qty = $4, infant_transfer_usd = $5,
@@ -691,7 +692,7 @@ export async function applyFreeOrderChange(input: FreeOrderChangeInput): Promise
   );
   if (!rowCount) throw new ConcurrentModificationError();
 
-  await pool.query(
+  await db.query(
     `INSERT INTO payment_events (order_id, event_type, payload)
      VALUES ($1, 'order_increased_free', $2::jsonb)`,
     [input.orderId, JSON.stringify({
@@ -1006,6 +1007,7 @@ export interface ArchivedOrder {
   service_date: string | null;
   adults: number | null;
   children: number | null;
+  infants: number | null;
   seller_member_id: number | null;
   seller_member_name: string | null;
 }
@@ -1031,7 +1033,7 @@ const ARCHIVE_SELECT = `
   oi.product_name_snapshot AS product_name,
   oi.option_name_snapshot AS option_name,
   to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
-  oi.adults, oi.children,
+  oi.adults, oi.children, oi.infants,
   a.seller_member_id, m.name AS seller_member_name`;
 
 export async function archiveOrders(publicIds: string[], adminId: string): Promise<number> {

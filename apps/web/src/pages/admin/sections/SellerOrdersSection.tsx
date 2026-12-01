@@ -447,7 +447,7 @@ function SettleOrderExtraDetails({ o, twoColumns }: Readonly<{ o: AdminSellerOrd
     <div className={twoColumns ? 'grid sm:grid-cols-2 gap-x-8 gap-y-1.5' : 'space-y-1.5'}>
       {o.customer_phone && <DetailRow label="Teléfono">{o.customer_phone}</DetailRow>}
       {o.customer_nationality && <DetailRow label="Nacionalidad">{o.customer_nationality}</DetailRow>}
-      <DetailRow label="Pasajeros">{o.adults} ad.{o.children ? ` · ${o.children} men.` : ''}</DetailRow>
+      <DetailRow label="Pasajeros">{o.adults} ad.{o.children ? ` · ${o.children} men.` : ''}{o.infants ? ` · ${o.infants} inf.` : ''}</DetailRow>
       <DetailRow label="Medio de pago">{paymentLabel(o.payment_method)}</DetailRow>
       {o.payment_method === 'cash' && o.cash_collected_currency && (
         <DetailRow label="Cobrado en">{o.cash_collected_currency === 'USD' ? 'Dólares (USD)' : 'Pesos (ARS)'}</DetailRow>

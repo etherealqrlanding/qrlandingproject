@@ -702,6 +702,41 @@
       "area": "pagos",
       "descripcion": "El panel descartaba el código de error del servidor: nunca ofrecía cerrar una orden pagada online con el dinero ya devuelto por fuera",
       "cerrado": "2026-12-01"
+    },
+    {
+      "id": "fecha-cambiada-sin-aviso-si-falla-el-resto",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "cupos",
+      "descripcion": "Cambiar fecha y pasajeros juntos son dos pasos: si falla el segundo, la fecha queda cambiada, al cliente no se le avisa (en reducciones) y reintentar da error. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "ampliacion-cancelada-sin-aviso",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Al cancelar o caducar una ampliación no se avisa al cliente (que recibió \"falta el pago\") ni al recomendador; la cancelación tampoco figura en el historial. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "ampliacion-ignora-no-notificar",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "En ampliaciones en efectivo del admin, destildar \"notificar al cliente\" no tiene efecto y el motivo se descarta. Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "infantes-no-figuran-en-pantallas-y-avisos",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "catalogo",
+      "descripcion": "Los infantes no figuran en la verificación del comprobante, ampliaciones pendientes, historial, emails al recomendador y admin, archivos, CSV y avisos (\"Sumamos 0 pax\"). Corregido en local el 2026-12-01"
+    },
+    {
+      "id": "infante-gratis-no-queda-en-el-historial",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Sumar un infante sin costo o activar un traslado incluido no aparece en el historial de la orden. Corregido en local el 2026-12-01"
     }
   ]
 }

@@ -98,12 +98,16 @@ function paxDetail(o: AdminOrderListItem, events?: OrderEvent[]) {
   const appliedEvents = events.filter((e) => ['addon_cash_collected', 'addon_paid'].includes(e.event_type));
   const extraAdults = appliedEvents.reduce((sum, e) => sum + Number(e.payload?.extra_adults ?? 0), 0);
   const extraChildren = appliedEvents.reduce((sum, e) => sum + Number(e.payload?.extra_children ?? 0), 0);
+  const extraInfants = appliedEvents.reduce((sum, e) => sum + Number(e.payload?.extra_infants ?? 0), 0)
+    + events.filter((e) => e.event_type === 'order_increased_free')
+      .reduce((sum, e) => sum + Number(e.payload?.new_infants ?? 0) - Number(e.payload?.orig_infants ?? 0), 0);
   const original = modEvent
-    ? paxLabel(Number(modEvent.payload!.orig_adults), Number(modEvent.payload!.orig_children))
+    ? paxLabel(Number(modEvent.payload!.orig_adults), Number(modEvent.payload!.orig_children), Number(modEvent.payload!.orig_infants ?? 0))
     : null;
   const addedParts = [
     extraAdults > 0 ? `+${extraAdults} ad` : '',
     extraChildren > 0 ? `+${extraChildren} men` : '',
+    extraInfants > 0 ? `+${extraInfants} inf` : '',
   ].filter(Boolean);
   return { current, original, added: addedParts.length > 0 ? addedParts.join(' · ') : null };
 }
@@ -216,7 +220,7 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
             <p className="text-[10px] text-cream/50">
               {o.option_name}
               {o.service_date ? ` · ${fmtServiceDate(o.service_date)}` : ''}
-              {o.adults != null ? ` · ${o.adults} ad.${o.children ? ` ${o.children} men.` : ''}` : ''}
+              {o.adults != null ? ` · ${o.adults} ad.${o.children ? ` ${o.children} men.` : ''}${o.infants ? ` ${o.infants} inf.` : ''}` : ''}
             </p>
           </div>
         )}

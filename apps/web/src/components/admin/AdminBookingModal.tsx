@@ -415,7 +415,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
                   <SummaryRow label="Fecha" value={pending.payload.service_date} />
                   <SummaryRow
                     label="Pax"
-                    value={`${pending.payload.adults} adulto${pending.payload.adults !== 1 ? 's' : ''}${pending.payload.children ? ` · ${pending.payload.children} menor(es)` : ''}`}
+                    value={`${pending.payload.adults} adulto${pending.payload.adults !== 1 ? 's' : ''}${pending.payload.children ? ` · ${pending.payload.children} menor(es)` : ''}${pending.payload.infants ? ` · ${pending.payload.infants} infante(s)` : ''}`}
                   />
                   <SummaryRow
                     label="Pago"

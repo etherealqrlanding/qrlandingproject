@@ -302,6 +302,7 @@ export interface AdminHoldRow {
   customer_dni: string | null;
   adults: number;
   children: number;
+  infants?: number | null;
   transfer_qty: number;
   transfer_hotel: string | null;
   transfer_room: string | null;
@@ -408,6 +409,7 @@ export interface AdminSellerOrder {
   customer_nationality: string | null;
   adults: number;
   children: number;
+  infants?: number | null;
   total_usd: number;
   total_ars: number;
   exchange_rate_used: number;
@@ -529,6 +531,7 @@ export interface ArchivedOrderItem {
   service_date: string | null;
   adults: number | null;
   children: number | null;
+  infants?: number | null;
 }
 
 export interface ArchivePage<T> {
@@ -629,6 +632,7 @@ export interface PendingAddon {
   payment_method: 'mercadopago' | 'cash' | 'pix';
   extra_adults: number;
   extra_children: number;
+  extra_infants?: number;
   charge_usd: number;
   charge_ars: number;
   mp_init_point: string | null;
@@ -940,24 +944,24 @@ export const adminApi = {
       ),
     // Modificar reserva — reducir (reintegro MP o devolución en efectivo) / agregar
     // (cobro en efectivo o link incremental de MP).
-    modifyMp: (publicId: string, body: { adults: number; children: number; transfer_qty: number; infants: number; reason?: string; notify_customer?: boolean; reschedule_from?: string; reschedule_to?: string }) =>
+    modifyMp: (publicId: string, body: { adults: number; children: number; transfer_qty: number; infants: number; reason?: string; notify_customer?: boolean; new_date?: string }) =>
       request<{ ok: true; refund_usd: number; refund_ars: number; new_total_usd: number }>(
         `/api/admin/orders/${encodeURIComponent(publicId)}/modify`,
         { method: 'POST', body: JSON.stringify(body) },
       ),
-    reduceCash: (publicId: string, body: { adults: number; children: number; transfer_qty: number; infants: number; reason?: string; notify_customer?: boolean; reschedule_from?: string; reschedule_to?: string }) =>
+    reduceCash: (publicId: string, body: { adults: number; children: number; transfer_qty: number; infants: number; reason?: string; notify_customer?: boolean; new_date?: string }) =>
       request<{ ok: true; refund_usd: number; refund_ars: number; new_total_usd: number }>(
         `/api/admin/orders/${encodeURIComponent(publicId)}/reduce-cash`,
         { method: 'POST', body: JSON.stringify(body) },
       ),
-    increaseCash: (publicId: string, body: { adults: number; children: number; infants?: number; add_transfer?: boolean; transfer_zone?: 'centro' | 'palermo'; transfer_hotel?: string; transfer_room?: string; reason?: string; notify_customer?: boolean }) =>
+    increaseCash: (publicId: string, body: { adults: number; children: number; infants?: number; new_date?: string; add_transfer?: boolean; transfer_zone?: 'centro' | 'palermo'; transfer_hotel?: string; transfer_room?: string; reason?: string; notify_customer?: boolean }) =>
       // Sin addon_public_id/charge_* cuando fue un traslado incluido activado sin
       // costo (se aplicó directo, no quedó ninguna ampliación pendiente de cobro).
       request<{ addon_public_id: string; charge_usd: number; charge_ars: number; new_total_usd: number } | { new_total_usd: number }>(
         `/api/admin/orders/${encodeURIComponent(publicId)}/increase-cash`,
         { method: 'POST', body: JSON.stringify(body) },
       ),
-    addMp: (publicId: string, body: { adults: number; children: number; infants?: number; add_transfer?: boolean; transfer_zone?: 'centro' | 'palermo'; transfer_hotel?: string; transfer_room?: string }) =>
+    addMp: (publicId: string, body: { adults: number; children: number; infants?: number; new_date?: string; reason?: string; notify_customer?: boolean; add_transfer?: boolean; transfer_zone?: 'centro' | 'palermo'; transfer_hotel?: string; transfer_room?: string }) =>
       request<
         | { appliedImmediately?: false; addon_public_id: string; order_public_id: string; init_point: string; sandbox_init_point: string; charge_usd: number; charge_ars: number; new_total_usd: number }
         | { appliedImmediately: true; order_public_id: string; new_total_usd: number }

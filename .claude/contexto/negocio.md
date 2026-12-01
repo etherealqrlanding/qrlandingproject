@@ -275,6 +275,10 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
     congelado sobre ese total; en efectivo, el neto se mueve según el neto por persona
     guardado en la orden.
   - Con una **ampliación pendiente** no se puede reducir ni crear otra (`PendingAddonError`, 409).
+  - **Fecha + pasajeros en la misma acción:** van en un solo pedido (`new_date`) y en una sola
+    transacción (`repos/reschedule.ts`); con reintegro, la fecha se valida antes de devolver plata. La
+    anticipación mínima se mide sobre la fecha actual. Orden de locks: cupo de la fecha → fila.
+  - Anular o caducar una ampliación pendiente avisa (`services/addonClosed.ts`).
   - El link de MP de una ampliación vence a las 3 h, igual que su cupo. Si igual se cobra una
     ampliación caducada, o el cargo ya no coincide con la orden, no se fusiona sola: alerta
     [URGENTE] al admin.

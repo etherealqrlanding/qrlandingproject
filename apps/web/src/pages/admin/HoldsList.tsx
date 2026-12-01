@@ -36,7 +36,7 @@ function HoldExtraDetails({ h, twoColumns }: Readonly<{ h: AdminHoldRow; twoColu
       {h.customer_phone && <DetailRow label="Teléfono">{h.customer_phone}</DetailRow>}
       {h.customer_nationality && <DetailRow label="Nacionalidad">{h.customer_nationality}</DetailRow>}
       {h.customer_dni && <DetailRow label="DNI/Pasaporte">{h.customer_dni}</DetailRow>}
-      <DetailRow label="Pasajeros">{h.adults} ad.{h.children ? ` · ${h.children} men.` : ''}</DetailRow>
+      <DetailRow label="Pasajeros">{h.adults} ad.{h.children ? ` · ${h.children} men.` : ''}{h.infants ? ` · ${h.infants} inf.` : ''}</DetailRow>
       {h.transfer_qty > 0 && (
         <DetailRow label="Traslado">
           {h.transfer_qty >= h.adults + h.children ? 'Todos' : `${h.transfer_qty} de ${h.adults + h.children}`}

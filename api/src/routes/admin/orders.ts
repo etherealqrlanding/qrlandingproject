@@ -25,6 +25,9 @@ import { checkAvailabilityTxLocked, checkSingleDateAvailability, AvailabilityErr
 import { createOrderReducedByAdminNotification, createCashAddonCreatedByAdminNotification, createOrderCreatedByAdminNotification, notifySellerOrderChangedByAdmin } from '../../repos/notifications.js';
 import { config } from '../../config.js';
 import { closesSettledSale } from '../../services/settlementLogic.js';
+import { planReschedule, moveOrderDate, lockDestinationDate, RescheduleError, type DatePlan } from '../../repos/reschedule.js';
+import { logDateChange } from '../../repos/reschedule.js';
+import { announceAddonClosed } from '../../services/addonClosed.js';
 
 export const adminOrdersRouter = Router();
 
@@ -446,9 +449,9 @@ adminOrdersRouter.get('/archive/download', async (req, res, next) => {
     const result = await listAdminArchive({ ...parsed.data, page: 1, limit: 5000 });
 
     const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const header = ['public_id', 'status', 'customer_name', 'customer_email', 'total_usd', 'total_ars', 'payment_method', 'product_name', 'option_name', 'service_date', 'adults', 'children', 'seller_name', 'seller_code', 'created_at', 'archived_at'].join(',');
+    const header = ['public_id', 'status', 'customer_name', 'customer_email', 'total_usd', 'total_ars', 'payment_method', 'product_name', 'option_name', 'service_date', 'adults', 'children', 'infants', 'seller_name', 'seller_code', 'created_at', 'archived_at'].join(',');
     const lines = result.orders.map((r) =>
-      [r.public_id, r.status, r.customer_name, r.customer_email, r.total_usd, r.total_ars, r.payment_method, r.product_name, r.option_name, r.service_date, r.adults, r.children, r.seller_name, r.seller_code, r.created_at, r.archived_at]
+      [r.public_id, r.status, r.customer_name, r.customer_email, r.total_usd, r.total_ars, r.payment_method, r.product_name, r.option_name, r.service_date, r.adults, r.children, r.infants, r.seller_name, r.seller_code, r.created_at, r.archived_at]
         .map(escape).join(','),
     );
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -799,6 +802,8 @@ const modifySchema = z.object({
   // ModifyReservationModal): permiten mandar un único email combinado.
   reschedule_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   reschedule_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  // Cambio de fecha pedido en la misma acción: se guarda todo junto o nada.
+  new_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
@@ -817,6 +822,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
   let refundArsIssued: number | undefined;
   try {
     await client.query('BEGIN');
+    if (parsed.data.new_date) await lockDestinationDate(client, publicId, parsed.data.new_date);
 
     // 1) Cargar orden + item + atribución CON LOCK (todo lo congelado que necesita el cálculo)
     const { rows } = await client.query<{
@@ -908,6 +914,11 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     });
     if (!calc.ok) throw new RouteValidationError(400, calc.error ?? 'No se pudo calcular la reducción.');
 
+    // Si la fecha destino no se puede, se corta acá: antes de devolver un peso.
+    const plan = await planReschedule(client, {
+      orderId: row.order_id, newDate: parsed.data.new_date, paxAfter: parsed.data.adults + parsed.data.children, cutoff: false,
+    });
+
     // 4) Refund en MP (todavía con el lock sostenido). Misma clave que el reintegro
     //    parcial (refundLogic.ts): cambia solo cuando un reintegro anterior quedó guardado.
     //    Antes se armaba con la composición destino y sin infantes: quitar solo un
@@ -959,16 +970,23 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       noteLine,
       actor: 'admin',
     }, client);
+    if (plan) await moveOrderDate(client, plan);
 
     await client.query('COMMIT');
 
+    if (plan) {
+      await logPaymentEvent(row.order_id, 'order_rescheduled', null, {
+        prev_date: plan.prevDate, new_date: plan.newDate, actor: 'admin', reason: parsed.data.reason ?? null,
+      });
+      tellSeller(row.order_id, `cambiamos la fecha del ${plan.prevDate} al ${plan.newDate}.`);
+    }
     tellSeller(row.order_id, calc.refundUsd > 0
       ? `la redujimos a ${parsed.data.adults + parsed.data.children} pax y le reintegramos USD ${calc.refundUsd} al pasajero por tarjeta. Tu comisión se ajustó al nuevo total.`
       : 'actualizamos la reserva sin cambios en el importe.');
 
     // 6) Notificar (fire-and-forget)
     if (parsed.data.notify_customer !== false) {
-      const dateChange = parsed.data.reschedule_from && parsed.data.reschedule_to
+      const dateChange = plan ? { prevDate: plan.prevDate, newDate: plan.newDate } : parsed.data.reschedule_from && parsed.data.reschedule_to
         ? { prevDate: parsed.data.reschedule_from, newDate: parsed.data.reschedule_to }
         : null;
       sendOrderModifiedNotifications(row.order_id, calc.refundUsd, calc.refundArs, parsed.data.reason, false, dateChange, {
@@ -994,7 +1012,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => { /* la conexión puede haber quedado inservible */ });
-    if (err instanceof RouteValidationError) {
+    if (err instanceof RouteValidationError || err instanceof RescheduleError) {
       return res.status(err.status).json({ error: err.message });
     }
     // Con el lock sostenido desde antes de leer los datos, este chequeo de
@@ -1172,32 +1190,54 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
       reductionUsd: calc.refundUsd, reductionArs: calc.refundArs,
     });
     const noteLine = `[${new Date().toISOString()}] Reducción efectivo: ${row.adults}→${parsed.data.adults} ad, ${row.children}→${parsed.data.children} men${newTransferQty !== row.transfer_qty ? `, traslado ${row.transfer_qty}→${newTransferQty}` : ''}. ${back.usd > 0 ? `Devolución en efectivo USD ${back.usd}` : 'Sin devolución'}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
-    await applyOrderReduction({
-      orderId: row.order_id,
-      itemId: row.item_id,
-      origAdults: row.adults,
-      origChildren: row.children,
-      origInfants: row.infants,
-      newAdults: parsed.data.adults,
-      newChildren: parsed.data.children,
-      newTransferQty,
-      newInfants: calc.newInfants,
-      newInfantTransferUsd: calc.newInfantTransferUsd,
-      newTransferHotel: newTransferQty > 0 ? row.transfer_hotel : null,
-      newSubtotalUsd: calc.newSubtotalUsd,
-      newTotalUsd: calc.newTotalUsd,
-      newTotalArs: calc.newTotalArs,
-      refundUsd: back.usd,
-      refundArs: back.ars,
-      newCommissionUsd,
-      newCommissionArs,
-      newNetTotalUsd: hasAttribution ? cash.newNetTotalUsd : null,
-      noteLine,
-      actor: 'admin',
-    });
+    // Fecha y pasajeros en la misma transacción: si algo no se puede, no cambia nada.
+    const dateClient = await pool.connect();
+    let plan: DatePlan | null = null;
+    try {
+      await dateClient.query('BEGIN');
+      plan = await planReschedule(dateClient, {
+        orderId: row.order_id, newDate: parsed.data.new_date, paxAfter: parsed.data.adults + parsed.data.children, cutoff: false,
+      });
+      await applyOrderReduction({
+        orderId: row.order_id,
+        itemId: row.item_id,
+        origAdults: row.adults,
+        origChildren: row.children,
+        origInfants: row.infants,
+        newAdults: parsed.data.adults,
+        newChildren: parsed.data.children,
+        newTransferQty,
+        newInfants: calc.newInfants,
+        newInfantTransferUsd: calc.newInfantTransferUsd,
+        newTransferHotel: newTransferQty > 0 ? row.transfer_hotel : null,
+        newSubtotalUsd: calc.newSubtotalUsd,
+        newTotalUsd: calc.newTotalUsd,
+        newTotalArs: calc.newTotalArs,
+        refundUsd: back.usd,
+        refundArs: back.ars,
+        newCommissionUsd,
+        newCommissionArs,
+        newNetTotalUsd: hasAttribution ? cash.newNetTotalUsd : null,
+        noteLine,
+        actor: 'admin',
+      }, dateClient);
+      if (plan) await moveOrderDate(dateClient, plan);
+      await dateClient.query('COMMIT');
+    } catch (err) {
+      await dateClient.query('ROLLBACK');
+      throw err;
+    } finally {
+      dateClient.release();
+    }
+    if (plan) {
+      await logPaymentEvent(row.order_id, 'order_rescheduled', null, {
+        prev_date: plan.prevDate, new_date: plan.newDate, reason: parsed.data.reason ?? null, actor: 'admin',
+      });
+    }
 
     // Aviso in-app + push en vivo al vendedor: la modificación la hizo el admin, así que
     // no se entera solo mirando la orden — necesita la misma señal que liquidar/rendir.
+    if (plan) tellSeller(row.order_id, `cambiamos la fecha del ${plan.prevDate} al ${plan.newDate}.`);
     if (hasAttribution) {
       createOrderReducedByAdminNotification({
         sellerId: row.seller_id!,
@@ -1205,15 +1245,16 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
         orderPublicId: publicId,
         customerName: row.customer_name,
         optionName: row.option_name,
-        serviceDate: row.service_date_fmt,
+        serviceDate: plan?.newDate ?? row.service_date_fmt,
         newAdults: parsed.data.adults,
         newChildren: parsed.data.children,
+        newInfants: calc.newInfants,
         refundArs: back.ars,
       }).catch((e) => console.error('[notif] createOrderReducedByAdminNotification failed:', e));
     }
 
     if (parsed.data.notify_customer !== false) {
-      const dateChange = parsed.data.reschedule_from && parsed.data.reschedule_to
+      const dateChange = plan ? { prevDate: plan.prevDate, newDate: plan.newDate } : parsed.data.reschedule_from && parsed.data.reschedule_to
         ? { prevDate: parsed.data.reschedule_from, newDate: parsed.data.reschedule_to }
         : null;
       sendOrderModifiedNotifications(row.order_id, back.usd, back.ars, parsed.data.reason, true, dateChange, {
@@ -1256,6 +1297,10 @@ const increaseSchema = z.object({
   transfer_zone: z.enum(['centro', 'palermo']).optional(),
   transfer_hotel: z.string().max(200).optional(),
   transfer_room: z.string().max(80).optional(),
+  notify_customer: z.boolean().optional().default(true),
+  reason: z.string().max(500).nullish(),
+  // Cambio de fecha pedido en la misma acción: se guarda todo junto o nada.
+  new_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 adminOrdersRouter.post('/:publicId/increase-cash', async (req, res, next) => {
@@ -1270,12 +1315,16 @@ adminOrdersRouter.post('/:publicId/increase-cash', async (req, res, next) => {
       infants: parsed.data.infants, addTransfer: parsed.data.add_transfer,
       transferZone: parsed.data.transfer_zone, transferHotel: parsed.data.transfer_hotel,
       transferRoom: parsed.data.transfer_room,
+      newDate: parsed.data.new_date, notifyCustomer: parsed.data.notify_customer,
     });
     if (!result.ok) return res.status(result.httpStatus).json({ error: result.error });
+    await logDateChange(result.orderId, result.dateChange, { actor: 'admin', reason: parsed.data.reason ?? null });
+    if (result.dateChange) tellSeller(result.orderId, `cambiamos la fecha del ${result.dateChange.prevDate} al ${result.dateChange.newDate}.`);
+    const mail = { notifyCustomer: parsed.data.notify_customer, reason: parsed.data.reason, dateChange: result.dateChange };
 
     if (result.appliedImmediately) {
       // Infantes solos y/o traslado incluido activado: ya se aplicó, sin costo.
-      sendFreeOrderUpdateNotifications(result.orderId, result.transferActivated).catch((e) =>
+      sendFreeOrderUpdateNotifications(result.orderId, result.transferActivated, mail).catch((e) =>
         console.error('[email] free order update notification failed for order', result.orderId, e));
       tellSeller(result.orderId, result.transferActivated ? 'activamos el traslado del grupo (sin costo).' : 'sumamos infantes (sin costo).');
       return res.json({ data: result.data });
@@ -1293,13 +1342,14 @@ adminOrdersRouter.post('/:publicId/increase-cash', async (req, res, next) => {
         serviceDate: result.serviceDate,
         extraAdults: result.extraAdults,
         extraChildren: result.extraChildren,
+        extraInfants: result.extraInfants,
         chargeArs: result.data.charge_ars,
       }).catch((e) => console.error('[notif] createCashAddonCreatedByAdminNotification failed:', e));
     }
 
     sendCashAddonPendingNotifications(
       result.orderId, result.extraAdults, result.extraChildren, result.extraInfants,
-      result.data.charge_ars, result.newTransferQty,
+      result.data.charge_ars, result.newTransferQty, mail,
     ).catch((e) => console.error('[email] cash addon pending notification failed for order', result.orderId, e));
 
     res.json({ data: result.data });
@@ -1351,6 +1401,7 @@ adminOrdersRouter.post('/addons/:addonPublicId/cancel', async (req, res, next) =
     const orderId = await cancelAddon(addonPublicId);
     if (orderId == null) return res.status(409).json({ error: 'La ampliación no está pendiente.' });
     await logPaymentEvent(orderId, 'addon_cancelled', null, { addon_public_id: addonPublicId });
+    announceAddonClosed({ publicId: addonPublicId }, 'admin').catch((e) => console.error('[addons] aviso de anulación falló', e));
     res.json({ data: { ok: true } });
   } catch (err) { next(err); }
 });
@@ -1366,6 +1417,10 @@ const addMpSchema = z.object({
   transfer_zone: z.enum(['centro', 'palermo']).optional(),
   transfer_hotel: z.string().max(200).optional(),
   transfer_room: z.string().max(80).optional(),
+  notify_customer: z.boolean().optional().default(true),
+  reason: z.string().max(500).nullish(),
+  // Cambio de fecha pedido en la misma acción: se guarda todo junto o nada.
+  new_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 adminOrdersRouter.post('/:publicId/add-mp', async (req, res, next) => {
@@ -1382,12 +1437,26 @@ adminOrdersRouter.post('/:publicId/add-mp', async (req, res, next) => {
       infants: parsed.data.infants, addTransfer: parsed.data.add_transfer,
       transferZone: parsed.data.transfer_zone, transferHotel: parsed.data.transfer_hotel,
       transferRoom: parsed.data.transfer_room,
+      newDate: parsed.data.new_date,
     });
+    // Si la fecha ya cambió, el cliente se entera aunque después falle el link.
+    const moved = result.dateChange ?? null;
+    const orderId = result.orderId;
+    if (moved && orderId != null) {
+      await logDateChange(orderId, moved, { actor: 'admin', reason: parsed.data.reason ?? null });
+      tellSeller(orderId, `cambiamos la fecha del ${moved.prevDate} al ${moved.newDate}.`);
+      if (parsed.data.notify_customer && !(result.ok && result.appliedImmediately)) {
+        sendOrderRescheduledNotifications(orderId, moved.prevDate, moved.newDate, parsed.data.reason ?? null, 'admin').catch((e) =>
+          console.error('[email] reschedule notification failed for order', orderId, e));
+      }
+    }
     if (!result.ok) return res.status(result.httpStatus).json({ error: result.error });
 
     if (result.appliedImmediately) {
       // Infantes solos y/o traslado incluido activado: ya se aplicó, sin link que generar.
-      sendFreeOrderUpdateNotifications(result.orderId, result.transferActivated).catch((e) =>
+      sendFreeOrderUpdateNotifications(result.orderId, result.transferActivated, {
+        notifyCustomer: parsed.data.notify_customer, reason: parsed.data.reason, dateChange: result.dateChange,
+      }).catch((e) =>
         console.error('[email] free order update notification failed for order', result.orderId, e));
       tellSeller(result.orderId, result.transferActivated ? 'activamos el traslado del grupo (sin costo).' : 'sumamos infantes (sin costo).');
     }
