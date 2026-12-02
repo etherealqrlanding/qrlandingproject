@@ -191,7 +191,7 @@ function detailEmail(payload: Record<string, unknown>): string | null {
 
 function eventDetail(type: string, payload: Record<string, unknown> | null | undefined): string | null {
   if (!payload) return null;
-  if (type === 'email_sent' || type === 'email_failed') return detailEmail(payload);
+  if (type.startsWith('email_') && type !== 'email_webhook_unauthenticated') return detailEmail(payload);
   if (type === 'order_rescheduled') return detailRescheduled(payload);
   if (type === 'transfer_hotel_updated') return detailTransferHotelUpdated(payload);
   if (type === 'order_modified') return detailModified(payload);
@@ -222,7 +222,7 @@ export default function OrderHistory({ events }: Readonly<{ events: OrderEvent[]
         label: d.label,
         tone: d.tone,
         detail: eventDetail(e.event_type, e.payload),
-        highlight: e.event_type === 'order_rescheduled' || e.event_type === 'email_failed',
+        highlight: e.event_type === 'order_rescheduled' || ['email_failed', 'email_bounced', 'email_complained'].includes(e.event_type),
       } : null;
     })
     .filter((x): x is HistoryItem => x !== null);

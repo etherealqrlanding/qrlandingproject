@@ -29,7 +29,7 @@ const ESTADOS = ['pending', 'paid', 'failed', 'cancelled', 'refunded', 'expired'
 const EVENTOS_CRITICOS = [
   'webhook_paid_no_hold_or_order', 'addon_apply_mismatch', 'addon_paid_after_closed', 'addon_paid_after_order_closed',
   'commission_frozen_after_payout', 'closed_after_net_settlement', 'refund_failed', 'modify_refund_failed', 'nautt_webhook_no_match',
-  'webhook_invalid_signature', 'nautt_webhook_unauthenticated', 'email_failed',
+  'webhook_invalid_signature', 'nautt_webhook_unauthenticated', 'email_failed', 'email_bounced', 'email_complained', 'email_webhook_unauthenticated',
 ];
 
 /** Busca la raíz del repo (donde está .claude/contexto) subiendo desde este archivo. */
@@ -248,7 +248,7 @@ export const assistantTools: AssistantTool[] = [
         );
         const { rows: eventos } = await db.query(
           `SELECT event_type AS tipo, created_at AS cuando, payload
-             FROM payment_events WHERE order_id = $1 AND event_type <> 'email_sent' ORDER BY created_at DESC LIMIT 40`,
+             FROM payment_events WHERE order_id = $1 AND event_type NOT IN ('email_sent', 'email_delivered') ORDER BY created_at DESC LIMIT 40`,
           [id],
         );
         return {

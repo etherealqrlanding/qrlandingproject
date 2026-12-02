@@ -16,6 +16,7 @@ import { startExchangeRateSyncJob } from './services/exchangeRateSync.js';
 import { AvailabilityError } from './repos/availability.js';
 import { PendingAddonError } from './repos/addons.js';
 import { RescheduleError } from './repos/reschedule.js';
+import { emailWebhookRouter } from './routes/emailWebhook.js';
 
 const app = express();
 
@@ -72,6 +73,7 @@ app.use('/api/checkout', checkoutRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/seller', sellerRouter);
 app.use('/api/action', actionRouter);
+app.use('/api/webhooks', emailWebhookRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });

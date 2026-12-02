@@ -924,6 +924,14 @@
       "area": "acceso",
       "descripcion": "La protección de Supabase contra contraseñas filtradas (HaveIBeenPwned) está desactivada en prod; hoy solo se exigen 8 caracteres",
       "accion": "Activarla en el panel de Supabase (Authentication → Passwords); puede requerir el plan Pro"
+    },
+    {
+      "id": "mails-sin-aviso-de-entrega",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "Un mail aceptado por Resend podía rebotar o ir a spam sin que nadie se enterara (el registro solo decía 'enviado'). Corregido en local el 2026-12-02: webhook de entrega, historial de la orden y alerta al admin. Falta crear el webhook en Resend y cargar RESEND_WEBHOOK_SECRET en Render",
+      "accion": "Crear el webhook en Resend, cargar el secreto en develop y prod y probar con un mail a una casilla inexistente"
     }
   ]
 }

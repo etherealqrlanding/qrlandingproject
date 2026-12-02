@@ -140,6 +140,7 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 - **Registro de mails:** cada mail ligado a una orden queda en su historial (`email_sent` / `email_failed`, con a
   quién iba —cliente, recomendador o admin—, el asunto y el motivo si falló; nunca la dirección). Lo ve el admin
   en el histórico de la orden; el recomendador no. Un mail fallido figura en los eventos a revisar del asistente.
+  **Entrega (webhook de Resend):** "enviado" solo significa que Resend lo aceptó. Resend avisa después si **se entregó**, **rebotó**, el destinatario lo **marcó como spam** o quedó **demorado**: cada aviso se suma al historial de la orden (el admin lo ve, el recomendador no) y un rebote, queja o falla le llega al admin por mail `[URGENTE] Mail que no llegó` (sin la dirección del destinatario). También cubre los mails sin reserva (invitación, recuperación de contraseña). Los rebotes y quejas figuran en los eventos a revisar del asistente.
 - "Notificar al cliente" destildado solo apaga el mail al cliente: el admin y el recomendador siempre reciben el suyo.
 - Las órdenes MP y PIX abandonadas también caducan, pero **antes se re-consulta el estado real del
   pago**. Nunca se caduca un pago legítimo (uno en revisión retiene la orden; solo rechazos, no).

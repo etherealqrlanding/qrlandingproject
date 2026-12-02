@@ -60,6 +60,8 @@ const schema = z.object({
   // Emails — opcionales para que el server arranque sin estar configurado todavía.
   // Transporte preferido: SMTP (ej. Gmail) si SMTP_* está configurado; si no, Resend.
   RESEND_API_KEY: z.string().min(10).optional(),
+  // Secreto de firma (whsec_…) del webhook de entrega de Resend (rebotes, quejas, entregado). Sin él, el endpoint rechaza todo.
+  RESEND_WEBHOOK_SECRET: z.string().min(8).optional(),
   EMAIL_FROM: z.string().default('Tango QR <onboarding@resend.dev>'),
   // A dónde llegan las RESPUESTAS de clientes y vendedores (tangoqr.net, el dominio del remitente,
   // no tiene MX). Respaldo: lo normal es configurarlo desde el panel (Settings → Emails). Si no hay

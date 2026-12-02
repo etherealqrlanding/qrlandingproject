@@ -292,7 +292,9 @@ Settings → "Emails". Si un envío falla por un error transitorio, se reintenta
 | Invitaciones y recuperación de contraseña o PIN | el usuario correspondiente |
 
 **Registro:** el histórico de cada orden (admin) muestra cada mail enviado o que **no** se pudo enviar (en rojo, con el
-motivo): así se sabe si el cliente recibió su comprobante.
+motivo): así se sabe si el cliente recibió su comprobante. Además, Resend avisa si el mail **se entregó** (verde), **rebotó**
+o fue **marcado como spam** (rojo): un rebote o una queja le llega al admin con un mail `[URGENTE] Mail que no llegó`, que
+indica qué hacer (revisar el email cargado y avisarle por WhatsApp). Pasa también con invitaciones y recuperación de contraseña.
 
 En efectivo los mails al cliente **no muestran importes** (el recomendador cobra lo que define). Solo una
 reserva **pagada** lleva "este email es tu entrada" y el voucher. Destildar "notificar al cliente" no deja sin
@@ -302,7 +304,8 @@ mail al admin ni al recomendador.
 orden ya cerrada, pago llegado después de vencer su cupo en espera, ampliación cobrada que no se pudo
 sumar, PIX pagado de un QR viejo.
 
-**Dónde mirar:** `api/src/services/email.ts`, `emailRetry.ts`, `emailContactsLogic.ts`.
+**Dónde mirar:** `api/src/services/email.ts`, `emailRetry.ts`, `emailContactsLogic.ts`, `emailDeliveryLogic.ts` y
+`api/src/routes/emailWebhook.ts` (aviso de entrega de Resend).
 
 ---
 

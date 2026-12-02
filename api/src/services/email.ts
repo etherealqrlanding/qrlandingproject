@@ -48,6 +48,8 @@ export interface SendResult {
   sent: boolean;
   transport: EmailTransport;
   error?: string;
+  /** Id del mail en Resend: con él, el webhook de entrega (rebote, queja, entregado) se une al envío. */
+  providerId?: string;
 }
 
 // Genera una alternativa en texto plano a partir del HTML. Los emails multipart
@@ -136,13 +138,15 @@ async function deliver(to: string | string[] | null, subject: string, html: stri
   const text = htmlToText(html);
 
   try {
+    let providerId: string | undefined;
     // Reintenta solo fallas transitorias (429/5xx/red/SMTP 4xx) — ver emailRetry.ts.
     await withEmailRetry(async () => {
       if (transport === 'smtp') {
         await smtpTransport!.sendMail({ from: config.EMAIL_FROM, replyTo: cachedContacts.replyTo ?? undefined, to: recipients, subject, html, text });
         return;
       }
-      const { error } = await resend!.emails.send({ from: config.EMAIL_FROM, replyTo: cachedContacts.replyTo ?? undefined, to: recipients, subject, html, text });
+      const { data, error } = await resend!.emails.send({ from: config.EMAIL_FROM, replyTo: cachedContacts.replyTo ?? undefined, to: recipients, subject, html, text });
+      providerId = data?.id;
       if (error) {
         // Resend no lanza: devuelve { error }. Lo convertimos en excepción para poder reintentar.
         const e = error as { message?: string; name?: string; statusCode?: number | null };
@@ -151,7 +155,7 @@ async function deliver(to: string | string[] | null, subject: string, html: stri
     }, {
       onRetry: (n, err) => console.warn(`[email] Reintento ${n} de "${subject}": ${(err as Error).message}`),
     });
-    return { sent: true, transport };
+    return { sent: true, transport, providerId };
   } catch (err) {
     console.error(`[email] Send failed ("${subject}" → ${recipients.join(', ')}):`, err);
     return { sent: false, transport, error: (err as Error).message };
@@ -726,6 +730,36 @@ export async function sendCriticalPaymentAlert(input: {
   el motivo de arriba.</p>
 </body></html>`;
   await send(adminEmail(), `[URGENTE] Pago a reconciliar — ${input.gateway} ${input.reference}`, html, 'ADMIN');
+}
+
+// ─── Alerta al admin: un mail que Resend no pudo entregar (rebote, queja de spam o falla) ──
+// Por qué: "email_sent" solo dice que Resend aceptó el mail. Un voucher, un aviso de cobro o un link de acceso que
+// rebota deja a la persona sin recibirlo y, sin esta alerta, nadie se enteraba. No incluye la dirección del destinatario.
+export async function sendEmailDeliveryAlert(input: {
+  kind: 'bounced' | 'complained' | 'failed';
+  audience: string | null;
+  subject: string | null;
+  reason: string | null;
+  orderPublicId: string | null;
+}): Promise<void> {
+  if (!adminEmail()) {
+    console.warn('[email] Sin ADMIN_NOTIFICATION_EMAIL: no se pudo avisar un mail no entregado');
+    return;
+  }
+  const titulo = { bounced: 'Un mail rebotó', complained: 'Un cliente marcó un mail como spam', failed: 'Un mail no se pudo entregar' }[input.kind];
+  const para = { CLIENTE: 'el cliente', VENDEDOR: 'el recomendador', ADMIN: 'el admin' }[String(input.audience)] ?? 'una persona (mail sin reserva asociada: p. ej. invitación o recuperación de contraseña)';
+  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;font-size:14px;color:#111">
+  <h2 style="color:#b91c1c">⚠️ ${titulo}</h2>
+  <p>Un mail dirigido a <b>${escapeHtml(para)}</b> no llegó a destino.</p>
+  <table cellpadding="6" style="border-collapse:collapse">
+    <tr><td><b>Asunto</b></td><td>${escapeHtml(input.subject ?? '—')}</td></tr>
+    <tr><td><b>Reserva</b></td><td>${escapeHtml(input.orderPublicId ?? '—')}</td></tr>
+    <tr><td><b>Motivo</b></td><td>${escapeHtml(input.reason ?? '—')}</td></tr>
+  </table>
+  <p><b>Qué hacer:</b> ${input.orderPublicId ? 'abrí la reserva en el admin (su historial muestra el mail que falló), verificá que el email cargado esté bien y avisale por WhatsApp.' : 'verificá en Resend (Emails) a quién iba y que la dirección esté bien escrita.'}
+  Si fue una queja de spam, no le escribas de nuevo por mail a esa dirección.</p>
+</body></html>`;
+  await send(adminEmail(), `[URGENTE] Mail que no llegó — ${input.subject ?? 'sin asunto'}`.slice(0, 200), html, 'ADMIN');
 }
 
 // ─── Función principal: notifica los 3 destinatarios cuando una orden se paga ──
