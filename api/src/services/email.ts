@@ -1924,7 +1924,8 @@ export async function sendSellerCommissionPaid(input: {
   <div style="${baseStyles.card}">
     <p style="${baseStyles.eyebrow}">Detalle de la liquidación</p>
     <div style="${baseStyles.row}"><span>Ventas liquidadas</span><strong>${ordersCount} venta${ordersCount === 1 ? '' : 's'}</strong></div>
-    <div style="${baseStyles.row}"><span>Total acreditado</span><strong style="color:#c8a85a;font-size:22px">USD ${totalCommissionUsd.toFixed(2)}</strong></div>
+    <div style="${baseStyles.row}"><span>Total acreditado (dólares)</span><strong style="color:#c8a85a;font-size:22px">${fmtUsd(totalCommissionUsd)}</strong></div>
+    <div style="${baseStyles.row}"><span>Total acreditado (pesos)</span><strong style="color:#c8a85a;font-size:22px">${fmtArs(totalCommissionArs)}</strong></div>
   </div>
   <p>Podés ver el detalle completo en tu portal de recomendadores.</p>
   <div style="${baseStyles.card}">
@@ -1936,7 +1937,7 @@ export async function sendSellerCommissionPaid(input: {
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-  await send(sellerEmail, `Liquidación procesada — USD ${totalCommissionUsd.toFixed(2)} acreditados`, html, 'VENDEDOR');
+  await send(sellerEmail, `Liquidación procesada — ${fmtUsd(totalCommissionUsd)} · ${fmtArs(totalCommissionArs)} acreditados`, html, 'VENDEDOR');
 
   if (adminEmail()) {
     const adminHtml = `
@@ -1964,10 +1965,11 @@ export async function sendNetSettledConfirmation(input: {
   sellerName: string;
   sellerEmail: string;
   ordersCount: number;
+  totalNetUsd: number;
   totalNetArs: number;
   portalUrl: string;
 }): Promise<void> {
-  const { sellerId, sellerName, sellerEmail, ordersCount, totalNetArs, portalUrl } = input;
+  const { sellerId, sellerName, sellerEmail, ordersCount, totalNetUsd, totalNetArs, portalUrl } = input;
   const html = `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -1977,7 +1979,8 @@ export async function sendNetSettledConfirmation(input: {
   <div style="${baseStyles.card}">
     <p style="${baseStyles.eyebrow}">Detalle de la rendición</p>
     <div style="${baseStyles.row}"><span>Ventas rendidas</span><strong>${ordersCount} venta${ordersCount === 1 ? '' : 's'}</strong></div>
-    <div style="${baseStyles.row}"><span>Neto recibido</span><strong style="color:#c8a85a;font-size:22px">${fmtArs(totalNetArs)}</strong></div>
+    <div style="${baseStyles.row}"><span>Neto recibido (dólares)</span><strong style="color:#c8a85a;font-size:22px">${fmtUsd(totalNetUsd)}</strong></div>
+    <div style="${baseStyles.row}"><span>Neto recibido (pesos)</span><strong style="color:#c8a85a;font-size:22px">${fmtArs(totalNetArs)}</strong></div>
   </div>
   <p>Podés ver el detalle completo en tu portal de recomendadores.</p>
   <div style="${baseStyles.card}">
@@ -1989,7 +1992,7 @@ export async function sendNetSettledConfirmation(input: {
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-  await send(sellerEmail, `Rendición confirmada — ${fmtArs(totalNetArs)} recibidos`, html, 'VENDEDOR');
+  await send(sellerEmail, `Rendición confirmada — ${fmtUsd(totalNetUsd)} · ${fmtArs(totalNetArs)} recibidos`, html, 'VENDEDOR');
 
   if (adminEmail()) {
     const adminHtml = `
@@ -2000,12 +2003,12 @@ export async function sendNetSettledConfirmation(input: {
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Recomendador</span><strong>${escapeHtml(sellerName)}</strong></div>
     <div style="${baseStyles.row}"><span>Ventas rendidas</span><strong>${ordersCount}</strong></div>
-    <div style="${baseStyles.row}"><span>Neto recibido</span><strong style="color:#c8a85a">${fmtArs(totalNetArs)}</strong></div>
+    <div style="${baseStyles.row}"><span>Neto recibido</span><strong style="color:#c8a85a">${fmtUsd(totalNetUsd)} · ${fmtArs(totalNetArs)}</strong></div>
     <div style="${baseStyles.row}"><span>Recomendador ID</span><span style="font-family:monospace">${sellerId}</span></div>
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
-    await send(adminEmail(), `[Rendición efectivo] ${sellerName} — ${fmtArs(totalNetArs)}`, adminHtml, 'ADMIN');
+    await send(adminEmail(), `[Rendición efectivo] ${sellerName} — ${fmtUsd(totalNetUsd)} · ${fmtArs(totalNetArs)}`, adminHtml, 'ADMIN');
   }
 }
 

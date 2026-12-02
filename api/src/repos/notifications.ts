@@ -234,14 +234,15 @@ export async function createNetSettledNotification(
   sellerId: number,
   orderIds: number[],
   totalNetArs: number,
+  totalNetUsd: number,
 ): Promise<void> {
   const count = orderIds.length;
   await createNotification({
     seller_id: sellerId,
     type: 'net_settled',
     title: 'Rendición registrada',
-    body: `Registramos la rendición del neto de ${count} venta${count !== 1 ? 's' : ''} en efectivo por un total de ${fmtArs(totalNetArs)}. Esas operaciones quedan como "Rendidas".`,
-    metadata: { order_ids: orderIds, total_net_ars: totalNetArs, orders_count: count },
+    body: `Registramos la rendición del neto de ${count} venta${count !== 1 ? 's' : ''} en efectivo por un total de USD ${totalNetUsd.toFixed(2)} (${fmtArs(totalNetArs)}). Esas operaciones quedan como "Rendidas".`,
+    metadata: { order_ids: orderIds, total_net_ars: totalNetArs, total_net_usd: totalNetUsd, orders_count: count },
   });
 }
 
@@ -366,13 +367,14 @@ export async function createCommissionPaidNotification(
   sellerId: number,
   orderIds: number[],
   totalCommissionArs: number,
+  totalCommissionUsd: number,
 ): Promise<void> {
   const count = orderIds.length;
   await createNotification({
     seller_id: sellerId,
     type: 'commission_paid',
     title: 'Liquidación procesada',
-    body: `El equipo de Tango QR liquidó ${count} venta${count !== 1 ? 's' : ''} por un total de ${fmtArs(totalCommissionArs)}. El monto ya está disponible en tu historial de liquidaciones. Ante cualquier duda, contactanos por WhatsApp.`,
-    metadata: { order_ids: orderIds, total_ars: totalCommissionArs, orders_count: count },
+    body: `El equipo de Tango QR liquidó ${count} venta${count !== 1 ? 's' : ''} por un total de USD ${totalCommissionUsd.toFixed(2)} (${fmtArs(totalCommissionArs)}). El monto ya está disponible en tu historial de liquidaciones. Ante cualquier duda, contactanos por WhatsApp.`,
+    metadata: { order_ids: orderIds, total_ars: totalCommissionArs, total_usd: totalCommissionUsd, orders_count: count },
   });
 }

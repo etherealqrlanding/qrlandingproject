@@ -890,7 +890,7 @@
       "severidad": "baja",
       "estado": "abierto",
       "area": "liquidaciones",
-      "descripcion": "Una venta cobrada en dólares muestra el neto en USD en el mail de cobro, pero el mail de rendición lo informa en pesos",
+      "descripcion": "Una venta cobrada en dólares muestra el neto en USD en el mail de cobro, pero el mail de rendición lo informa en pesos. Corregido en local el 2026-12-01 (rendición y liquidación informan dólares y pesos)",
       "accion": "Informar la rendición en la moneda en que se cobró"
     }
   ]

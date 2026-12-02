@@ -280,7 +280,7 @@ adminSellersRouter.post('/:id/commissions/mark-paid', async (req, res, next) => 
       const { totalArs, totalUsd } = result;
 
       // Notificación in-app (fire-and-forget)
-      createCommissionPaidNotification(id, result.orderIds, totalArs)
+      createCommissionPaidNotification(id, result.orderIds, totalArs, totalUsd)
         .catch((e) => console.error('[notif] createCommissionPaidNotification failed:', e));
 
       // Email al vendedor + copia al admin, informando que se confirmó el pago.
@@ -321,7 +321,7 @@ adminSellersRouter.post('/:id/net-settlements/mark-settled', async (req, res, ne
 
     if (updated > 0) {
       const totalNetArs = result.totalArs;
-      createNetSettledNotification(id, result.orderIds, totalNetArs)
+      createNetSettledNotification(id, result.orderIds, totalNetArs, result.totalUsd)
         .catch((e) => console.error('[notif] createNetSettledNotification failed:', e));
 
       // Email al vendedor + copia al admin, confirmando que la rendición en efectivo llegó.
@@ -332,6 +332,7 @@ adminSellersRouter.post('/:id/net-settlements/mark-settled', async (req, res, ne
           sellerName: seller.name,
           sellerEmail: seller.contact_email,
           ordersCount: updated,
+          totalNetUsd: result.totalUsd,
           totalNetArs,
           portalUrl: `${config.WEB_ORIGIN}/seller/ventas`,
         }).catch((e) => console.error('[email] sendNetSettledConfirmation failed:', e));

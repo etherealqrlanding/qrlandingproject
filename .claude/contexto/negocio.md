@@ -52,7 +52,7 @@ código. Las fuentes están citadas para poder verificarlas.
   confirmación y motivo (409 `SETTLED_CONFIRM_REQUIRED`) y deja el ajuste anotado
   (`closed_after_net_settlement` o `commission_frozen_after_payout`).
 - Las liquidaciones y las estadísticas por período se agrupan por día de Buenos Aires.
-- El email y el aviso de "liquidamos / rendiste" suman solo las órdenes que esa operación marcó.
+- El email y el aviso de "liquidamos / rendiste" suman solo las órdenes que esa operación marcó y informan el monto **en dólares y en pesos** (mails y aviso del portal).
 - Cada cambio del admin sobre una venta atribuida le deja al vendedor un aviso en su portal
   (`notifySellerOrderChangedByAdmin`), aunque el admin destilde "notificar al cliente".
 - **Efectivo y markup (política vigente, a propósito):** la comisión en ARS se calcula SIN markup,

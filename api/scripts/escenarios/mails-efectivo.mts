@@ -255,6 +255,19 @@ try {
   const falla = (await pool.query(`SELECT payload FROM payment_events WHERE order_id=(SELECT id FROM orders WHERE public_id=$1) AND event_type='email_failed'`, [idr])).rows;
   check('un mail que no sale queda anotado como fallido, con el motivo', falla.length === 1 && falla[0].payload.audience === 'CLIENTE' && /destinatario/i.test(falla[0].payload.error), JSON.stringify(falla));
 
+  // 7c) Rendición y liquidación: el monto se informa en dólares y en pesos.
+  const idn = await nueva(T);
+  await api('POST', `/seller/me/orders/${idn}/collect`, { currency: 'USD' }, V);
+  const oid = (await estado(idn)).id;
+  await dormir(1300); m = marca();
+  r = await api('POST', `/admin/sellers/${sellerId}/net-settlements/mark-settled`, { order_ids: [oid] });
+  ms = await nuevos(m);
+  const rendido = de(ms, 'VENDEDOR');
+  check('la rendición se informa en dólares y en pesos (mail al recomendador)', r.status === 200 && /USD 60\.00/.test(rendido) && /ARS 63\.000/.test(rendido), rendido.slice(0, 160));
+  check('la rendición se informa en las dos monedas también al admin', /USD 60\.00/.test(de(ms, 'ADMIN')) && /ARS 63\.000/.test(de(ms, 'ADMIN')));
+  const aviso = (await pool.query(`SELECT body FROM seller_notifications WHERE seller_id=$1 AND type='net_settled' ORDER BY id DESC LIMIT 1`, [sellerId])).rows[0];
+  check('el aviso del portal también trae las dos monedas', /USD 60\.00/.test(aviso?.body ?? '') && /ARS 63\.000/.test(aviso?.body ?? ''), aviso?.body);
+
   // 8) Mail de reintegro parcial por tarjeta.
   for (const [devuelto, queda, ars] of [[30, 70, '31.500'], [60, 40, '63.000']] as const) {
     const idp = await nueva(T);

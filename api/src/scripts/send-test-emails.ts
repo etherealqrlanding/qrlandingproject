@@ -154,7 +154,7 @@ async function main() {
     })],
     ['Rendición en efectivo confirmada', () => sendNetSettledConfirmation({
       sellerId: seller.id, sellerName: seller.name, sellerEmail: seller.email,
-      ordersCount: 3, totalNetArs: 95000,
+      ordersCount: 3, totalNetUsd: 80, totalNetArs: 95000,
       portalUrl: `${config.WEB_ORIGIN}/vendedor`,
     })],
   ];
