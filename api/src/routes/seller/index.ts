@@ -38,9 +38,11 @@ import { getSellerFaq } from '../../services/content.js';
 import { listNotifications, markAllRead, getUnreadCount, deleteNotification, notifyAdminsNewOrderPaid } from '../../repos/notifications.js';
 import { checkSingleDateAvailability, checkAvailabilityTxLocked } from '../../repos/availability.js';
 import { authLimiter, pinLimiter } from '../../middleware/rateLimit.js';
+import { createResetThrottle } from '../../services/resetThrottleLogic.js';
 import { planReschedule, moveOrderDate, type DatePlan } from '../../repos/reschedule.js';
 import { logDateChange } from '../../repos/reschedule.js';
 import { announceAddonClosed } from '../../services/addonClosed.js';
+import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
 
 export const sellerRouter = Router();
 
@@ -50,6 +52,8 @@ export const sellerRouter = Router();
 // para no revelar si el email existe o no.
 const forgotPasswordSchema = z.object({ email: z.string().email() });
 
+const resetThrottle = createResetThrottle();
+
 sellerRouter.post('/auth/forgot-password', authLimiter, async (req, res, next) => {
   try {
     const parsed = forgotPasswordSchema.safeParse(req.body);
@@ -57,28 +61,34 @@ sellerRouter.post('/auth/forgot-password', authLimiter, async (req, res, next) =
 
     const email = parsed.data.email.trim().toLowerCase();
 
-    // Buscar el vendedor por email (fire-and-forget si no existe — mismo mensaje)
-    const { rows } = await pool.query(
-      `SELECT id, name, supabase_user_id FROM sellers WHERE LOWER(contact_email) = $1 AND is_active = true LIMIT 1`,
-      [email],
-    );
-    const seller = rows[0] as { id: number; name: string; supabase_user_id: string | null } | undefined;
+    // Respuesta inmediata y genérica: la demora no debe delatar si el email está registrado.
+    res.json({ data: { ok: true } });
 
-    if (seller?.supabase_user_id) {
+    if (!resetThrottle.allow(email)) return;
+    try {
+      const { rows } = await pool.query(
+        `SELECT id, name, supabase_user_id FROM sellers WHERE LOWER(contact_email) = $1 AND is_active = true LIMIT 1`,
+        [email],
+      );
+      const seller = rows[0] as { id: number; name: string; supabase_user_id: string | null } | undefined;
+      if (!seller?.supabase_user_id) return;
       const portalUrl = `${config.WEB_ORIGIN.replace(/\/$/, '')}/seller/login`;
       const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
         type: 'recovery',
         email,
         options: { redirectTo: portalUrl },
       });
-      if (!linkError && linkData) {
-        sendSellerPasswordReset(seller.name, email, linkData.properties.action_link)
-          .catch((e) => console.warn('[forgot-password] email send failed:', e));
+      // Un recomendador activo con portal que no recibe el link suele ser un email de contacto distinto del de su
+      // cuenta de acceso: queda en el log para que se pueda diagnosticar (reenviar la invitación lo sincroniza).
+      if (linkError || !linkData) {
+        console.warn(`[seller forgot-password] no se pudo generar el link (recomendador #${seller.id}):`, linkError?.message ?? 'sin datos');
+        return;
       }
+      await sendSellerPasswordReset(seller.name, email, buildPortalAuthLink(portalUrl, linkData.properties))
+        .catch((e) => console.warn('[forgot-password] email send failed:', e));
+    } catch (e) {
+      console.warn('[seller forgot-password] falló el proceso:', e);
     }
-
-    // Respuesta genérica siempre
-    res.json({ data: { ok: true } });
   } catch (err) { next(err); }
 });
 

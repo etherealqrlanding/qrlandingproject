@@ -25,6 +25,17 @@ cambia estados de órdenes: cambio de estado, cobro en efectivo, sincronizar el 
 reintegra, no modifica reservas, no cambia precios, dólar, configuración ni recomendadores, y no puede
 cerrar una orden sin reintegro ni una venta ya saldada).
 
+**Contraseñas y acceso** (admin y recomendadores, mismo comportamiento): "¿Olvidaste tu contraseña?" manda un link por
+email que **sirve una sola vez y dura 1 hora**. El mail lleva a una pantalla de Tango QR con un botón **Continuar**: el link se consume recién al apretarlo, así los antivirus y servicios de correo que "abren" los links para revisarlos no lo gastan; la respuesta es siempre la misma exista o no el email (no se puede averiguar
+quién está registrado) y no se manda más de un mail por casilla por minuto. Si el link venció o ya se usó, la pantalla lo
+explica y deja pedir uno nuevo en el momento. Al guardar una contraseña nueva (mínimo 8 caracteres) se cierran las sesiones
+abiertas en otros dispositivos. Los errores de acceso salen en español ("Email o contraseña incorrectos"). Un recomendador
+solo recibe el link si su email de contacto coincide con el de su cuenta de acceso (reenviar la invitación desde el panel lo
+sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la contraseña.
+
+**Dónde mirar:** `apps/web/src/pages/admin/AdminLogin.tsx`, `pages/seller/SellerLogin.tsx`, `lib/authHashTokens.ts`,
+`lib/authMessages.ts`, `api/src/routes/admin/index.ts` y `routes/seller/index.ts` (forgot-password), `services/resetThrottleLogic.ts`.
+
 ---
 
 ## 2. Venta pública (landing y checkout)

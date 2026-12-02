@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { requireAdmin } from '../../middleware/requireAdmin.js';
+import { createResetThrottle } from '../../services/resetThrottleLogic.js';
 import { authLimiter } from '../../middleware/rateLimit.js';
 import { supabaseAdmin } from '../../services/supabase.js';
 import { sendAdminPasswordReset } from '../../services/email.js';
@@ -16,6 +17,7 @@ import { adminUsersRouter } from './adminUsers.js';
 import { adminHoldsRouter } from './holds.js';
 import { adminAssistantRouter } from './assistant.js';
 import { operatorMayDo, OPERATOR_MESSAGE } from '../../services/adminRoleLogic.js';
+import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
 
 export const adminRouter = Router();
 
@@ -62,6 +64,8 @@ adminRouter.get('/notifications/stream', async (req, res, next) => {
 // criterio que el equivalente de vendedores en routes/seller/index.ts).
 const forgotPasswordSchema = z.object({ email: z.string().email() });
 
+const resetThrottle = createResetThrottle();
+
 adminRouter.post('/auth/forgot-password', authLimiter, async (req, res, next) => {
   try {
     const parsed = forgotPasswordSchema.safeParse(req.body);
@@ -69,26 +73,35 @@ adminRouter.post('/auth/forgot-password', authLimiter, async (req, res, next) =>
 
     const email = parsed.data.email.trim().toLowerCase();
 
-    const { rows } = await pool.query<{ id: string; full_name: string | null }>(
-      `SELECT id, full_name FROM admin_users WHERE LOWER(email) = $1 AND is_active = TRUE LIMIT 1`,
-      [email],
-    );
-    const admin = rows[0];
+    // Se responde YA, igual exista o no el email: si el trabajo de armar y mandar el link se hiciera antes de
+    // responder, la demora delataría qué casillas están registradas.
+    res.json({ data: { ok: true } });
 
-    if (admin) {
+    if (!resetThrottle.allow(email)) return;
+    try {
+      const { rows } = await pool.query<{ id: string; full_name: string | null }>(
+        `SELECT id, full_name FROM admin_users WHERE LOWER(email) = $1 AND is_active = TRUE LIMIT 1`,
+        [email],
+      );
+      const admin = rows[0];
+      if (!admin) return;
       const portalUrl = `${config.WEB_ORIGIN.replace(/\/$/, '')}/admin/login`;
       const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
         type: 'recovery',
         email,
         options: { redirectTo: portalUrl },
       });
-      if (!linkError && linkData) {
-        sendAdminPasswordReset(admin.full_name ?? email, email, linkData.properties.action_link)
-          .catch((e) => console.warn('[admin forgot-password] email send failed:', e));
+      // Un admin activo que no recibe el link es un problema real (p. ej. su usuario de Auth no existe o tiene otro
+      // email): queda en el log del servidor para poder diagnosticarlo.
+      if (linkError || !linkData) {
+        console.warn('[admin forgot-password] no se pudo generar el link para un admin activo:', linkError?.message ?? 'sin datos');
+        return;
       }
+      await sendAdminPasswordReset(admin.full_name ?? email, email, buildPortalAuthLink(portalUrl, linkData.properties))
+        .catch((e) => console.warn('[admin forgot-password] email send failed:', e));
+    } catch (e) {
+      console.warn('[admin forgot-password] falló el proceso:', e);
     }
-
-    res.json({ data: { ok: true } });
   } catch (err) { next(err); }
 });
 

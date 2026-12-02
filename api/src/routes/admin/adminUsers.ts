@@ -6,6 +6,7 @@ import { config } from '../../config.js';
 import { pool } from '../../db.js';
 import { listAdminUsers, upsertAdminUser, updateAdminUser, getAdminUser, deleteAdminUser, countOtherActiveSuperAdmins } from '../../repos/adminUsers.js';
 import { sendAdminPortalInvite, sendAdminPasswordReset } from '../../services/email.js';
+import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
 
 export const adminUsersRouter = Router();
 
@@ -66,11 +67,11 @@ adminUsersRouter.post('/', async (req, res, next) => {
       });
       if (recErr) return res.status(409).json({ error: recErr.message });
       action = 'password_reset_sent';
-      actionLink = recData.properties.action_link;
+      actionLink = buildPortalAuthLink(portalUrl, recData.properties);
     } else {
       userId = inviteData.user.id;
       action = 'invite_sent';
-      actionLink = inviteData.properties.action_link;
+      actionLink = buildPortalAuthLink(portalUrl, inviteData.properties);
     }
 
     const admin = await upsertAdminUser(userId, email, full_name ?? null, role);

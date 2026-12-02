@@ -62,6 +62,7 @@ function session(u) {
   const refresh_token = sign({ sub: u.id, typ: 'refresh', iat: now, exp: now + 60 * 86400 });
   return { access_token, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token, user: publicUser(u) };
 }
+const linkCodes = new Map(); // código del link -> { userId, type, exp }
 const byEmail = (e) => Object.values(users).find((u) => u.email === String(e).toLowerCase());
 const err = (res, code, msg) => send(res, code, { code, error_code: 'error', msg, message: msg });
 function send(res, code, body) {
@@ -116,6 +117,32 @@ http.createServer(async (req, res) => {
     return send(res, 200, publicUser(u));
   }
   if (route === 'POST /auth/v1/logout') return send(res, 204, {});
+  // Links de invitación / recuperación (los pide la API con generateLink y los canjea la web con verifyOtp).
+  // Como en Supabase: cada código sirve UNA vez y vence a la hora.
+  if (route === 'POST /auth/v1/admin/generate_link') {
+    const type = body.type;
+    let u = byEmail(body.email);
+    if (type === 'invite' && !u) {
+      u = { id: crypto.randomUUID(), email: String(body.email).toLowerCase(), password: crypto.randomUUID(), user_metadata: body.data ?? {}, created_at: new Date().toISOString() };
+      users[u.id] = u; save();
+      await registrarEnLaBase(u.id);
+    }
+    if (!u) return err(res, 404, 'User with this email not found');
+    const hashed_token = crypto.randomBytes(24).toString('hex');
+    linkCodes.set(hashed_token, { userId: u.id, type, exp: Date.now() + 3600_000 });
+    return send(res, 200, {
+      ...publicUser(u),
+      action_link: `http://localhost:${PORT}/auth/v1/verify?token=${hashed_token}&type=${type}&redirect_to=${encodeURIComponent(body.redirect_to ?? '')}`,
+      email_otp: '000000', hashed_token, redirect_to: body.redirect_to ?? '', verification_type: type,
+    });
+  }
+  if (route === 'POST /auth/v1/verify') {
+    const c = linkCodes.get(body.token_hash);
+    if (!c || c.exp < Date.now() || c.type !== body.type) return err(res, 403, 'Email link is invalid or has expired');
+    linkCodes.delete(body.token_hash);
+    const u = users[c.userId];
+    return u ? send(res, 200, session(u)) : err(res, 403, 'Email link is invalid or has expired');
+  }
   if (route === 'POST /auth/v1/admin/users') {
     if (byEmail(body.email)) return err(res, 422, 'User already registered');
     const u = {

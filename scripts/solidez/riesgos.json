@@ -892,6 +892,38 @@
       "area": "liquidaciones",
       "descripcion": "Una venta cobrada en dólares muestra el neto en USD en el mail de cobro, pero el mail de rendición lo informa en pesos. Corregido en local el 2026-12-01 (rendición y liquidación informan dólares y pesos)",
       "accion": "Informar la rendición en la moneda en que se cobró"
+    },
+    {
+      "id": "reset-link-vencido-sin-explicacion",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "acceso",
+      "descripcion": "Al abrir un link de contraseña vencido o ya usado, la persona caía en el login sin ninguna explicación, los errores de acceso salían en inglés, los tokens quedaban en la barra de direcciones y no había cómo pedir un link nuevo. Corregido en local el 2026-12-02",
+      "accion": "Explicar el vencimiento, traducir los errores, limpiar la URL, ofrecer pedir un link nuevo y cerrar las otras sesiones al cambiar la contraseña"
+    },
+    {
+      "id": "reset-demora-delata-emails",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "acceso",
+      "descripcion": "'Olvidé mi contraseña' tardaba distinto si el email existía, lo que permitía averiguar qué emails están registrados; tampoco había freno por casilla ni registro si no se podía generar el link. Corregido en local el 2026-12-02",
+      "accion": "Responder al instante, un mail por casilla por minuto y avisar en el log si falla"
+    },
+    {
+      "id": "reset-link-consumido-por-antivirus-de-mail",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "acceso",
+      "descripcion": "Algunos servicios de correo (Outlook, antivirus) abren los links para revisarlos y los gastan: la persona llegaba con un link 'ya usado'. Corregido en local el 2026-12-02: el mail lleva a una pantalla propia con botón Continuar que recién ahí consume el link. Falta probarlo con un mail real en develop",
+      "accion": "Probar en develop con un mail real (invitación y recuperación) antes de cerrarlo"
+    },
+    {
+      "id": "supabase-contrasenas-filtradas-desactivado",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "acceso",
+      "descripcion": "La protección de Supabase contra contraseñas filtradas (HaveIBeenPwned) está desactivada en prod; hoy solo se exigen 8 caracteres",
+      "accion": "Activarla en el panel de Supabase (Authentication → Passwords); puede requerir el plan Pro"
     }
   ]
 }

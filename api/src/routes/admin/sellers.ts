@@ -13,6 +13,7 @@ import { listSellerMemberStats, resetSellerMemberPinByAdmin, getSellerPeriodStat
 import { requireRole } from '../../middleware/requireAdmin.js';
 import { sendSellerPortalInvite, sendSellerPasswordReset, sendSellerCommissionPaid, sendNetSettledConfirmation } from '../../services/email.js';
 import { createCommissionPaidNotification, createNetSettledNotification } from '../../repos/notifications.js';
+import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
 
 export const adminSellersRouter = Router();
 
@@ -407,13 +408,13 @@ adminSellersRouter.post('/:id/invite', async (req, res, next) => {
       if (linkError) return res.status(400).json({ error: linkError.message });
 
       // Esperamos el envío para reportar si realmente salió (no fire-and-forget).
-      const emailResult = await sendSellerPasswordReset(seller.name, seller.contact_email, linkData.properties.action_link);
+      const emailResult = await sendSellerPasswordReset(seller.name, seller.contact_email, buildPortalAuthLink(portalUrl, linkData.properties));
 
       return res.json({
         data: {
           ok: true,
           action: 'password_reset_sent',
-          link: linkData.properties.action_link,
+          link: buildPortalAuthLink(portalUrl, linkData.properties),
           email_sent: emailResult.sent,
           email_error: emailResult.error ?? null,
         },
@@ -442,13 +443,13 @@ adminSellersRouter.post('/:id/invite', async (req, res, next) => {
     );
 
     // Esperamos el envío para reportar si realmente salió (no fire-and-forget).
-    const emailResult = await sendSellerPortalInvite(seller.name, seller.contact_email, linkData.properties.action_link);
+    const emailResult = await sendSellerPortalInvite(seller.name, seller.contact_email, buildPortalAuthLink(portalUrl, linkData.properties));
 
     res.json({
       data: {
         ok: true,
         action: 'invite_sent',
-        link: linkData.properties.action_link,
+        link: buildPortalAuthLink(portalUrl, linkData.properties),
         email_sent: emailResult.sent,
         email_error: emailResult.error ?? null,
       },
