@@ -6,6 +6,7 @@ import BookingForm from '../booking/BookingForm';
 import SimpleSelect from '../SimpleSelect';
 import { getLastMemberId, setLastMemberId } from '../../lib/lastMember';
 import BackClose from '../BackClose';
+import { X, Info } from 'lucide-react';
 
 interface Props {
   product: ProductDetail;
@@ -118,13 +119,13 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
               <div className="flex gap-3">
                 <button
                   onClick={() => navigate('/seller/ventas')}
-                  className="flex-1 rounded-lg border border-gold/20 px-4 py-2.5 text-sm text-cream/70 hover:border-gold/40 transition-colors"
+                  className="btn-ghost flex-1"
                 >
                   Ver mis ventas
                 </button>
                 <button
                   onClick={onClose}
-                  className="flex-1 rounded-lg border border-gold/20 px-4 py-2.5 text-sm text-cream/70 hover:border-gold/40 transition-colors"
+                  className="btn-ghost flex-1"
                 >
                   Nueva reserva
                 </button>
@@ -143,13 +144,13 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
               <div className="flex gap-3">
                 <button
                   onClick={() => navigate('/seller/ventas')}
-                  className="flex-1 rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-ink hover:bg-gold/90 transition-colors"
+                  className="btn-primary flex-1"
                 >
                   Ver mis ventas
                 </button>
                 <button
                   onClick={onClose}
-                  className="flex-1 rounded-lg border border-gold/20 px-4 py-2.5 text-sm text-cream/70 hover:border-gold/40 transition-colors"
+                  className="btn-ghost flex-1"
                 >
                   Nueva reserva
                 </button>
@@ -167,26 +168,26 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
       className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop"
     >
       <BackClose onClose={onClose} />
-      <div className="min-h-full flex items-start justify-center p-4 py-8">
+      <div className="min-h-full flex items-start justify-center p-3 sm:p-4 py-4 sm:py-8">
         <div className="relative w-full max-w-2xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="absolute right-4 top-4 h-9 w-9 rounded-full bg-ink/60 text-cream hover:bg-ink transition"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
           >
-            ×
+            <X className="h-4 w-4" strokeWidth={2} aria-hidden />
           </button>
 
           {/* Header */}
-          <div className="p-7 border-b border-gold/10">
+          <div className="p-4 sm:p-7 border-b border-gold/10">
             <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">{product.venue_name}</p>
             <h2 className="mt-2 font-display text-3xl text-cream">{option.name_es}</h2>
           </div>
 
-          <div className="p-7">
+          <div className="p-4 sm:p-7">
             {members.length > 0 && (
-              <div className="mb-5 rounded-lg border border-gold/20 bg-gold/5 p-3 md:p-4">
+              <div className="mb-5 rounded-xl border border-gold/20 bg-gold/5 p-3 md:p-4">
                 <p className="text-xs text-cream/70 mb-1">
                   <strong className="text-cream/90">¿Quién de tu equipo cerró esta venta?</strong> Opcional — dejalo en blanco si la venta es "de la casa".
                 </p>
@@ -211,7 +212,7 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
                       onChange={(e) => setMemberPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="Su PIN"
                       inputMode="numeric"
-                      className="sm:w-32 rounded-lg border border-gold/20 bg-ink/60 px-3 py-2 text-sm font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                      className="sm:w-32 rounded-xl border border-gold/20 bg-ink/60 px-3 py-2 text-sm font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
                     />
                   )}
                 </div>
@@ -231,8 +232,8 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
               submitLabels={{ cash: 'Confirmar reserva manual', mercadopago: 'Enviar link de Tarjeta', pix: 'Enviar link de PIX' }}
               onValidSubmit={handleValidSubmit}
               contextBanner={(
-                <div className="rounded-lg border border-gold/20 bg-gold/5 p-3 md:p-4 flex gap-3">
-                  <span className="text-gold text-base mt-0.5" aria-hidden>✦</span>
+                <div className="rounded-xl border border-gold/20 bg-gold/5 p-3 md:p-4 flex gap-3">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold" strokeWidth={2} aria-hidden />
                   <div className="text-xs text-cream/70 leading-relaxed">
                     <strong className="text-cream/90">Estás ingresando esta reserva como recomendador.</strong>{' '}
                     La orden quedará marcada como <em>ingresada manualmente</em>.

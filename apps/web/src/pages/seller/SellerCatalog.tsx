@@ -11,6 +11,8 @@ import Collapse from '../../components/Collapse';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { buildShareUrl } from '../../lib/shareLinks';
 import { buildHouseScheduleSummary } from '../../lib/schedule';
+import IconBox from '../../components/ui/IconBox';
+import { CalendarSearch, ChevronDown, Clock3, Info, MapPin, Store } from 'lucide-react';
 
 export default function SellerCatalog() {
   const { me } = useSellerAuth();
@@ -58,7 +60,7 @@ export default function SellerCatalog() {
       <header className="mb-2 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Portal de Recomendadores</p>
-          <h1 className="mt-1 font-display text-3xl md:text-4xl text-cream">Catálogo de Shows</h1>
+          <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Catálogo de Shows</h1>
           <p className="mt-0.5 text-xs md:text-sm text-cream/50">
             Info completa de cada servicio para asesorar a tus pasajeros
           </p>
@@ -66,8 +68,8 @@ export default function SellerCatalog() {
         <SellerQuickSettings />
       </header>
 
-      <div className="mt-3 mb-5 md:mb-7 rounded-xl border border-gold/15 bg-gold/5 px-3 md:px-4 py-3 text-xs md:text-sm text-cream/70 flex gap-3">
-        <span className="text-gold mt-0.5" aria-hidden>✦</span>
+      <div className="mt-3 mb-5 md:mb-7 rounded-2xl border border-gold/20 bg-gold/5 px-3 md:px-4 py-3 text-xs md:text-sm text-cream/70 flex items-start gap-3">
+        <IconBox icon={Info} size="sm" />
         <span>
           Hacé click en un show para ver todos los detalles: horarios, qué incluye, precios y días disponibles.
           Usá esta sección para responder preguntas de tus pasajeros rápidamente.
@@ -75,17 +77,17 @@ export default function SellerCatalog() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">{error}</div>
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">{error}</div>
       )}
 
       {loading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-20 rounded-xl bg-ink-soft/60 animate-pulse" />
+            <div key={i} className="h-20 rounded-2xl bg-ink-soft/60 animate-pulse" />
           ))}
         </div>
       ) : products.length === 0 ? (
-        <p className="text-cream/40 text-sm py-10 text-center">No hay shows disponibles.</p>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 text-center text-sm text-cream/55"><IconBox icon={Store} />No hay shows disponibles.</div>
       ) : (
         <div className="space-y-3">
           {products.map((product) => {
@@ -95,8 +97,8 @@ export default function SellerCatalog() {
             return (
               <div
                 key={product.id}
-                className={`rounded-xl border overflow-hidden transition-colors ${
-                  isOpen ? 'border-gold/25 bg-ink-soft/60' : 'border-gold/10 bg-ink-soft/40'
+                className={`rounded-2xl border overflow-hidden transition-colors shadow-md shadow-black/20 ${
+                  isOpen ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/40'
                 }`}
               >
                 {/* Header del producto */}
@@ -110,7 +112,7 @@ export default function SellerCatalog() {
                       <img
                         src={product.hero_image}
                         alt=""
-                        className="h-14 w-14 rounded-lg object-cover shrink-0 border border-gold/10"
+                        className="h-14 w-14 rounded-xl object-cover shrink-0 border border-gold/15"
                       />
                     )}
                     <div className="flex-1 min-w-0">
@@ -124,16 +126,16 @@ export default function SellerCatalog() {
                       {product.starting_price_usd != null && (
                         <span className="text-gold text-sm font-display">desde USD {product.starting_price_usd}</span>
                       )}
-                      <span className={`text-cream/40 text-sm transition-transform inline-block ${isOpen ? 'rotate-180' : ''}`}>▾</span>
+                      <ChevronDown aria-hidden className={`h-4 w-4 text-gold/60 transition-transform ${isOpen ? 'rotate-180' : ''}`} strokeWidth={2} />
                     </div>
-                    <span className={`sm:hidden text-cream/40 text-sm transition-transform inline-block shrink-0 ${isOpen ? 'rotate-180' : ''}`}>▾</span>
+                    <ChevronDown aria-hidden className={`sm:hidden h-4 w-4 shrink-0 text-gold/60 transition-transform ${isOpen ? 'rotate-180' : ''}`} strokeWidth={2} />
                   </button>
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setCheckingAvailability({ slug: product.slug, name: product.name }); }}
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-md border border-gold/25 bg-gold/5 px-3 py-1.5 text-xs text-gold-soft hover:bg-gold/15 transition whitespace-nowrap"
+                    className="btn-ghost shrink-0 !px-3 !py-1.5 text-xs whitespace-nowrap"
                   >
-                    <span aria-hidden>🗓</span>
+                    <CalendarSearch className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden />
                     <span className="hidden sm:inline">Verificar disponibilidad</span>
                   </button>
                   {me?.code && (
@@ -174,13 +176,13 @@ export default function SellerCatalog() {
                           )}
                           {detail.address_es && (
                             <div>
-                              <p className="text-[10px] uppercase tracking-wider text-cream/35 mb-1">📍 Dirección</p>
+                              <p className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-cream/45 mb-1"><MapPin className="h-3 w-3 text-gold/70" strokeWidth={2} aria-hidden /> Dirección</p>
                               <p className="text-cream/80 text-sm">{detail.address_es}</p>
                             </div>
                           )}
                           {buildHouseScheduleSummary(detail) && (
                             <div>
-                              <p className="text-[10px] uppercase tracking-wider text-cream/35 mb-1">🗓 Horario general</p>
+                              <p className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-cream/45 mb-1"><Clock3 className="h-3 w-3 text-gold/70" strokeWidth={2} aria-hidden /> Horario general</p>
                               <p className="text-cream/80 text-sm">{buildHouseScheduleSummary(detail)}</p>
                             </div>
                           )}
@@ -194,7 +196,7 @@ export default function SellerCatalog() {
                                 key={img.id}
                                 src={img.url}
                                 alt={img.alt_text ?? ''}
-                                className="h-24 w-36 rounded-lg object-cover shrink-0 border border-gold/10"
+                                className="h-24 w-36 rounded-xl object-cover shrink-0 border border-gold/15"
                               />
                             ))}
                           </div>

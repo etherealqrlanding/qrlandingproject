@@ -3,12 +3,19 @@ import { Link } from 'react-router-dom';
 import { sellerApi, SellerApiError, type SellerNotification } from '../../lib/sellerApi';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { useSupportWhatsapp } from '../../lib/useSupportWhatsapp';
+import IconBox from '../../components/ui/IconBox';
+import { ArrowRight, Banknote, Bell, CircleX, Coins, HandCoins, Hourglass, MessageCircle, PencilLine, Trophy, X, type LucideIcon } from 'lucide-react';
 
-const TYPE_CONFIG: Record<string, { icon: string; accent: string }> = {
-  order_paid:           { icon: '🏆', accent: 'border-gold/30 bg-gold/5' },
-  commission_paid:      { icon: '💰', accent: 'border-emerald-800/40 bg-emerald-900/10' },
-  cash_booking_pending: { icon: '💵', accent: 'border-amber-800/40 bg-amber-900/10' },
+const TYPE_CONFIG: Record<string, { Icon: LucideIcon; tone: 'gold' | 'emerald' | 'red' | 'neutral'; accent: string }> = {
+  order_paid:           { Icon: Trophy, tone: 'gold', accent: 'border-gold/30 bg-gold/5' },
+  commission_paid:      { Icon: Coins, tone: 'emerald', accent: 'border-emerald-400/30 bg-emerald-400/5' },
+  cash_booking_pending: { Icon: Banknote, tone: 'gold', accent: 'border-amber-400/30 bg-amber-400/5' },
+  net_settled:          { Icon: HandCoins, tone: 'emerald', accent: 'border-emerald-400/30 bg-emerald-400/5' },
+  order_expired:        { Icon: Hourglass, tone: 'neutral', accent: 'border-cream/15 bg-cream/[0.03]' },
+  addon_closed:         { Icon: CircleX, tone: 'neutral', accent: 'border-cream/15 bg-cream/[0.03]' },
+  order_changed_by_admin: { Icon: PencilLine, tone: 'gold', accent: 'border-gold/25 bg-gold/5' },
 };
+const DEFAULT_CONFIG = { Icon: Bell, tone: 'gold' as const, accent: 'border-gold/15 bg-ink-soft/40' };
 
 // Notificaciones "en lote" (varias órdenes a la vez) no tienen una única orden a la
 // que ir -- para esas mandamos a otra pantalla en vez de a una orden puntual. El
@@ -18,8 +25,8 @@ const TYPE_CONFIG: Record<string, { icon: string; accent: string }> = {
 // a Archivo con el filtro "Rendidas", porque Liquidaciones nunca mostró rendiciones
 // de efectivo (solo trackea comisión de MP).
 const BULK_CTA: Record<string, { to: string; label: string }> = {
-  commission_paid: { to: '/seller/liquidaciones', label: 'Ver liquidaciones →' },
-  net_settled: { to: '/seller/archivo?status=settled', label: 'Ver rendidas →' },
+  commission_paid: { to: '/seller/liquidaciones', label: 'Ver liquidaciones' },
+  net_settled: { to: '/seller/archivo?status=settled', label: 'Ver rendidas' },
 };
 
 function fmtDate(iso: string) {
@@ -63,7 +70,7 @@ export default function SellerNotifications() {
     <div className="p-4 md:p-8 max-w-3xl">
       <header className="mb-5 md:mb-8">
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Portal de Recomendadores</p>
-        <h1 className="mt-1 font-display text-3xl md:text-4xl text-cream">Notificaciones</h1>
+        <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Notificaciones</h1>
         {!loading && unread > 0 && (
           <p className="mt-0.5 text-xs md:text-sm text-gold-soft">
             {unread} {unread !== 1 ? 'notificaciones' : 'notificación'} sin leer
@@ -72,7 +79,7 @@ export default function SellerNotifications() {
       </header>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">
           {error}
         </div>
       )}
@@ -80,27 +87,27 @@ export default function SellerNotifications() {
       {loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 rounded-xl bg-ink-soft/60 animate-pulse" />
+            <div key={i} className="h-24 rounded-2xl bg-ink-soft/60 animate-pulse" />
           ))}
         </div>
       ) : notifications.length === 0 ? (
-        <div className="rounded-xl border border-gold/10 bg-ink-soft/30 p-12 text-center">
-          <p className="text-4xl mb-3">🔔</p>
+        <div className="flex flex-col items-center rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 md:p-12 text-center">
+          <IconBox icon={Bell} className="mb-3" />
           <p className="text-cream/60 text-sm">Todavía no tenés notificaciones.</p>
           <p className="text-cream/40 text-xs mt-1">Acá vas a ver avisos de ventas, liquidaciones y más.</p>
         </div>
       ) : (
         <div className="space-y-3">
           {notifications.map((n) => {
-            const cfg = TYPE_CONFIG[n.type] ?? { icon: '🔔', accent: 'border-gold/10 bg-ink-soft/40' };
+            const cfg = TYPE_CONFIG[n.type] ?? DEFAULT_CONFIG;
             const isUnread = !n.read_at;
             return (
               <div
                 key={n.id}
-                className={`rounded-xl border p-5 transition ${cfg.accent} ${isUnread ? 'ring-1 ring-gold/20' : 'opacity-80'}`}
+                className={`rounded-2xl border p-4 md:p-5 transition shadow-md shadow-black/15 ${cfg.accent} ${isUnread ? 'ring-1 ring-gold/25' : 'opacity-80'}`}
               >
                 <div className="flex items-start gap-3">
-                  <span className="text-2xl leading-none mt-0.5" aria-hidden>{cfg.icon}</span>
+                  <IconBox icon={cfg.Icon} tone={cfg.tone} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <p className="text-cream font-medium text-sm">{n.title}</p>
@@ -114,17 +121,17 @@ export default function SellerNotifications() {
                       {typeof n.metadata.order_public_id === 'string' && (
                         <Link
                           to={`/seller/ventas?highlight=${encodeURIComponent(n.metadata.order_public_id)}`}
-                          className="ml-auto rounded-lg border border-gold/30 bg-gold/5 px-3 py-1.5 text-xs font-medium text-gold-soft hover:bg-gold/15 transition-colors"
+                          className="btn-ghost ml-auto !px-3 !py-1.5 text-xs"
                         >
-                          Ver venta →
+                          Ver venta <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
                         </Link>
                       )}
                       {BULK_CTA[n.type] && (
                         <Link
                           to={BULK_CTA[n.type].to}
-                          className="ml-auto rounded-lg border border-gold/30 bg-gold/5 px-3 py-1.5 text-xs font-medium text-gold-soft hover:bg-gold/15 transition-colors"
+                          className="btn-ghost ml-auto !px-3 !py-1.5 text-xs"
                         >
-                          {BULK_CTA[n.type].label}
+                          {BULK_CTA[n.type].label} <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
                         </Link>
                       )}
                     </div>
@@ -132,11 +139,9 @@ export default function SellerNotifications() {
                   <button
                     onClick={() => handleDelete(n.id)}
                     aria-label="Eliminar notificación"
-                    className="ml-1 shrink-0 rounded-md p-1 text-cream/30 hover:text-cream/70 hover:bg-white/5 transition-colors"
+                    className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-cream/35 hover:border-cream/15 hover:text-cream/80 active:scale-95 transition"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                    </svg>
+                    <X className="h-4 w-4" strokeWidth={2} aria-hidden />
                   </button>
                 </div>
               </div>
@@ -146,8 +151,8 @@ export default function SellerNotifications() {
       )}
 
       {/* Recordatorio de contacto */}
-      <div className="mt-6 md:mt-10 rounded-xl border border-gold/10 bg-ink-soft/20 p-4 md:p-5 flex gap-3 md:gap-4 items-start">
-        <span className="text-2xl leading-none" aria-hidden>💬</span>
+      <div className="mt-6 md:mt-10 rounded-2xl border border-gold/15 bg-ink-soft/20 p-4 md:p-5 flex gap-3 md:gap-4 items-start">
+        <IconBox icon={MessageCircle} />
         <div>
           <p className="text-sm text-cream/80 font-medium mb-1">¿Tenés alguna duda?</p>
           <p className="text-sm text-cream/60 leading-relaxed">
@@ -158,9 +163,9 @@ export default function SellerNotifications() {
             href={`https://wa.me/${supportWhatsapp}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 mt-3 rounded-lg border border-gold/20 bg-gold/5 px-4 py-2 text-sm text-gold-soft hover:bg-gold/10 transition"
+            className="btn-ghost mt-3"
           >
-            Contactar por WhatsApp →
+            Contactar por WhatsApp <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
           </a>
         </div>
       </div>

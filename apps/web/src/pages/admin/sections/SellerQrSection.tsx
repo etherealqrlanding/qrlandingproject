@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import SimpleSelect from '../../../components/SimpleSelect';
 import { adminApi, type AdminSeller } from '../../../lib/adminApi';
 import { supabase } from '../../../lib/supabase';
 
@@ -102,14 +103,12 @@ export default function SellerQrSection({ seller }: Props) {
             <p className="text-xs uppercase tracking-widest text-gold-soft">Código QR</p>
             <h3 className="font-display text-2xl text-cream">Descargar</h3>
           </div>
-          <select
-            value={size} onChange={(e) => setSize(Number(e.target.value))}
-            className="input max-w-xs"
-          >
-            {SIZE_OPTIONS.map((o) => (
-              <option key={o.size} value={o.size}>{o.label} ({o.size}px) — {o.use}</option>
-            ))}
-          </select>
+          <SimpleSelect
+            className="max-w-xs"
+            value={String(size)}
+            onChange={(v) => setSize(Number(v))}
+            options={SIZE_OPTIONS.map((o) => ({ value: String(o.size), label: `${o.label} (${o.size}px) — ${o.use}` }))}
+          />
         </header>
 
         <div className="grid sm:grid-cols-[1fr_280px] gap-6 items-center">

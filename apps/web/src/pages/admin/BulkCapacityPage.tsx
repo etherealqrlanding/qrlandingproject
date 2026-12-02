@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { adminApi, AdminApiError, type AdminDateAvailabilityRow } from '../../lib/adminApi';
 import Checkbox from '../../components/Checkbox';
 import InlineNumberInput from '../../components/admin/InlineNumberInput';
 import ProductCapacityCalendar from './sections/ProductCapacityCalendar';
+import Tabs from '../../components/ui/Tabs';
+import BackLink from '../../components/ui/BackLink';
+import IconBox from '../../components/ui/IconBox';
+import { CalendarClock, CalendarDays, Clock3, Table } from 'lucide-react';
 
 function todayLocalISO(): string {
   const d = new Date();
@@ -70,28 +74,26 @@ export default function BulkCapacityPage() {
 
   return (
     <div className="p-4 md:p-8 max-w-6xl">
-      <Link to="/admin/products" className="text-sm text-gold-soft hover:text-gold">
-        ← Volver a productos
-      </Link>
+      <BackLink to="/admin/products">Volver a productos</BackLink>
 
-      <header className="mt-3 mb-8">
+      <header className="mt-3 mb-5 md:mb-8">
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Operaciones</p>
-        <h1 className="mt-2 font-display text-4xl text-cream">Cupos</h1>
+        <h1 className="mt-1.5 font-display text-[1.65rem] md:text-4xl text-cream">Cupos</h1>
         <p className="mt-1 text-sm text-cream/50">
           Configuración operativa global y cupo por fecha para cada tier.
         </p>
       </header>
 
       {/* ── Horario límite global ── */}
-      <section className="rounded-xl border border-gold/15 bg-ink-soft/50 p-6 mb-8">
-        <h2 id="horario-limite" className="scroll-mt-24 font-display text-2xl text-cream">Horario límite de reservas</h2>
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 mb-5 md:mb-8 shadow-md shadow-black/15">
+        <div className="flex items-center gap-3"><IconBox icon={Clock3} /><h2 id="horario-limite" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Horario límite de reservas</h2></div>
         <p className="mt-2 text-sm text-cream/60 max-w-xl">
           Después de esta hora <span className="text-cream/80">(Buenos Aires, UTC-3)</span> no se aceptan
           reservas para el día en curso en ningún show. Dejá vacío para no aplicar restricción.
         </p>
         <div className="mt-5 flex items-center gap-4 flex-wrap">
           <div>
-            <label htmlFor="cutoff-time" className="block text-sm text-cream/70 mb-1.5">Hora límite</label>
+            <label htmlFor="cutoff-time" className="block text-[13px] sm:text-sm font-medium text-cream/75 mb-1">Hora límite</label>
             <input
               id="cutoff-time"
               type="time"
@@ -113,7 +115,7 @@ export default function BulkCapacityPage() {
               <button
                 type="button"
                 onClick={() => { setCutoff(''); }}
-                className="text-xs text-cream/40 hover:text-cream/70"
+                className="btn-ghost !px-3 !py-1.5 text-xs"
               >
                 Quitar límite
               </button>
@@ -133,8 +135,8 @@ export default function BulkCapacityPage() {
       </section>
 
       {/* ── Horizonte de venta ── */}
-      <section className="rounded-xl border border-gold/15 bg-ink-soft/50 p-6 mb-8">
-        <h2 id="horizonte-de-venta" className="scroll-mt-24 font-display text-2xl text-cream">Horizonte de venta</h2>
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 mb-5 md:mb-8 shadow-md shadow-black/15">
+        <div className="flex items-center gap-3"><IconBox icon={CalendarClock} /><h2 id="horizonte-de-venta" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Horizonte de venta</h2></div>
         <p className="mt-2 text-sm text-cream/60 max-w-xl">
           Hasta cuántos meses a futuro se puede reservar — aplica al checkout público, a la carga
           manual de admin/recomendador y a reprogramar una reserva existente. Ej: 12 = un año, 24 = dos
@@ -142,7 +144,7 @@ export default function BulkCapacityPage() {
         </p>
         <div className="mt-5 flex items-center gap-4 flex-wrap">
           <div>
-            <label htmlFor="horizon-months" className="block text-sm text-cream/70 mb-1.5">Meses hacia adelante</label>
+            <label htmlFor="horizon-months" className="block text-[13px] sm:text-sm font-medium text-cream/75 mb-1">Meses hacia adelante</label>
             <input
               id="horizon-months"
               type="number" min={1} max={36}
@@ -165,7 +167,7 @@ export default function BulkCapacityPage() {
               <button
                 type="button"
                 onClick={() => { setHorizon(''); }}
-                className="text-xs text-cream/40 hover:text-cream/70"
+                className="btn-ghost !px-3 !py-1.5 text-xs"
               >
                 Quitar tope
               </button>
@@ -184,18 +186,15 @@ export default function BulkCapacityPage() {
         )}
       </section>
 
-      <div className="flex gap-1 border-b border-gold/10 mb-6">
-        {(['calendar', 'table'] as const).map((v) => (
-          <button
-            key={v} type="button" onClick={() => setView(v)}
-            className={`px-4 py-2.5 text-sm transition border-b-2 -mb-px ${
-              view === v ? 'border-gold text-gold' : 'border-transparent text-cream/60 hover:text-cream'
-            }`}
-          >
-            {v === 'table' ? 'Tabla' : 'Calendario'}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="mb-4 md:mb-6"
+        value={view}
+        onChange={setView}
+        tabs={[
+          { id: 'calendar', label: 'Calendario', icon: CalendarDays },
+          { id: 'table', label: 'Tabla', icon: Table },
+        ]}
+      />
 
       {view === 'table' ? <CapacityByDate /> : <ProductCapacityCalendar />}
     </div>
@@ -356,7 +355,7 @@ function CapacityByDate() {
 
   return (
     <section>
-      <h2 id="cupo-por-fecha" className="mb-1 scroll-mt-24 font-display text-2xl text-cream">Cupo por fecha</h2>
+      <h2 id="cupo-por-fecha" className="mb-1 scroll-mt-24 font-display text-xl md:text-2xl text-cream">Cupo por fecha</h2>
       <p className="text-sm text-cream/50 mb-5">
         Elegí una fecha y mirá, para cada casa/tier, cuánto cupo queda — se calcula en vivo
         contra reservas confirmadas, pendientes y checkouts en curso (igual que el sitio público).
@@ -364,7 +363,7 @@ function CapacityByDate() {
       </p>
 
       <div className="mb-5">
-        <label htmlFor="avail-date" className="block text-sm text-cream/70 mb-1.5">Fecha</label>
+        <label htmlFor="avail-date" className="block text-[13px] sm:text-sm font-medium text-cream/75 mb-1">Fecha</label>
         <input
           id="avail-date" type="date" value={date}
           onChange={(e) => setDate(e.target.value)}
@@ -373,12 +372,12 @@ function CapacityByDate() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {/* Barra de acción */}
       {(someSelected || dirtyRows.length > 0) && (
-        <div className="rounded-lg border border-gold/25 bg-ink-soft/70 px-5 py-3.5 mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="rounded-2xl border border-gold/25 bg-ink-soft/70 px-4 md:px-5 py-3.5 mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 shadow-md shadow-black/20">
           {someSelected && (
             <div className="flex items-center gap-3 flex-wrap">
               <span className="text-sm text-cream/60">
@@ -430,7 +429,7 @@ function CapacityByDate() {
 
       {loading && (
         <div className="space-y-3">
-          {[1, 2, 3].map((i) => <div key={i} className="h-14 rounded-lg bg-ink-soft/60 animate-pulse" />)}
+          {[1, 2, 3].map((i) => <div key={i} className="h-14 rounded-2xl bg-ink-soft/60 animate-pulse" />)}
         </div>
       )}
 
@@ -439,9 +438,9 @@ function CapacityByDate() {
       )}
 
       {!loading && grouped.length > 0 && (
-        <div className="rounded-lg border border-gold/10 overflow-x-auto">
+        <div className="rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
           <table className="w-full text-sm">
-            <thead className="bg-ink-soft/60 text-cream/40 text-xs uppercase tracking-wider">
+            <thead className="bg-ink-soft/60 text-cream/55 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="py-3 pl-4 pr-2 w-8">
                   <Checkbox

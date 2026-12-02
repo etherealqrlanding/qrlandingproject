@@ -5,6 +5,8 @@ import ShareButton from '../../components/ShareButton';
 import { buildShareUrl } from '../../lib/shareLinks';
 import { sellerKindLabel } from '../../lib/sellerKinds';
 import StatCard from '../../components/seller/StatCard';
+import IconBox from '../../components/ui/IconBox';
+import { BadgeCheck, Check, CircleDollarSign, Copy, Download, HandCoins, Hourglass, ReceiptText, Sparkles, UserRound } from 'lucide-react';
 
 function fmt(ars: number) {
   return `ARS ${Math.round(ars).toLocaleString('es-AR')}`;
@@ -39,9 +41,9 @@ function CopyButton({ text, label }: { text: string; label: string }) {
     <button
       type="button"
       onClick={handleCopy}
-      className="inline-flex items-center gap-1.5 rounded-md border border-gold/25 bg-gold/5 px-3 py-1.5 text-xs text-gold-soft hover:bg-gold/15 transition"
+      className="btn-ghost !px-3 !py-2 text-xs"
     >
-      {copied ? '✓ Copiado' : label}
+      {copied ? <><Check className="h-3.5 w-3.5 text-emerald-300" strokeWidth={2.2} aria-hidden /> Copiado</> : <><Copy className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden /> {label}</>}
     </button>
   );
 }
@@ -104,48 +106,59 @@ export default function SellerDashboard() {
 
   return (
     <div className="p-4 md:p-8 max-w-5xl">
-      <header className="mb-5 md:mb-8">
-        <h1 className="font-display text-3xl md:text-4xl text-cream">
+      <header className="mb-4 md:mb-7">
+        <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">
           Hola, {me.name.split(' ')[0]}
         </h1>
-        <p className="mt-1 text-xs md:text-sm text-cream/50">
-          Incentivo base (online): <span className="text-gold-soft">{baseCommissionRate}</span> · código{' '}
-          <span className="font-mono text-gold-soft">{me.code}</span>
-        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 text-gold-soft">
+            Incentivo base (online) <b className="font-semibold text-gold">{baseCommissionRate}</b>
+          </span>
+          <span className="rounded-full border border-cream/15 bg-cream/[0.03] px-2.5 py-1 text-cream/60">
+            Código <span className="font-mono text-gold-soft">{me.code}</span>
+          </span>
+        </div>
       </header>
 
       {/* Stats */}
-      <section className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5 md:mb-8">
-        <StatCard label="Ventas" value={String(me.orders_paid)} sub="órdenes cobradas" />
-        <StatCard label="Facturación" value={fmt(me.revenue_paid_ars)} sub="ventas con tarjeta o PIX" />
-        <StatCard label="Incentivo ganado" value={fmt(earned)} sub="según tu perfil y cada servicio" />
-        <StatCard label="Ya cobrado" value={fmt(paid)} sub="liquidado a tu cuenta" />
-        <StatCard label="Pendiente (online)" value={fmt(pending)} sub={pending > 0 ? 'a cobrar del operador' : 'al día'} />
-        <StatCard label="Neto a rendir" value={fmt(netToSettle)} sub={netToSettle > 0 ? 'de ventas en efectivo' : 'al día'} />
+      <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 md:gap-3 mb-4 md:mb-7">
+        <StatCard icon={ReceiptText} label="Ventas" value={String(me.orders_paid)} sub="órdenes cobradas" />
+        <StatCard icon={CircleDollarSign} label="Facturación" value={fmt(me.revenue_paid_ars)} sub="ventas con tarjeta o PIX" />
+        <StatCard icon={Sparkles} label="Incentivo ganado" value={fmt(earned)} sub="según tu perfil y cada servicio" />
+        <StatCard icon={BadgeCheck} label="Ya cobrado" value={fmt(paid)} sub="liquidado a tu cuenta" />
+        <StatCard icon={Hourglass} label="Pendiente (online)" value={fmt(pending)} sub={pending > 0 ? 'a cobrar del operador' : 'al día'} />
+        <StatCard icon={HandCoins} label="Neto a rendir" value={fmt(netToSettle)} sub={netToSettle > 0 ? 'de ventas en efectivo' : 'al día'} />
       </section>
 
       {pending > 0 && (
-        <div className="rounded-xl border border-gold/20 bg-gold/5 p-4 text-sm text-cream/80 mb-5 md:mb-8">
-          <p className="font-medium text-gold mb-1">Tenés incentivo por recomendación pendiente de liquidación</p>
-          <p className="text-xs md:text-sm">
-            {fmt(pending)} (ventas con tarjeta o PIX) no te fue transferido aún. Cuando el equipo procese el pago lo verás en <strong>Liquidaciones</strong>.
-          </p>
+        <div className="flex gap-3 rounded-2xl border border-gold/25 bg-gold/5 p-3.5 md:p-4 text-sm text-cream/80 mb-3 md:mb-4">
+          <IconBox icon={Hourglass} size="sm" />
+          <div className="min-w-0">
+            <p className="font-medium text-gold mb-0.5">Tenés incentivo por recomendación pendiente de liquidación</p>
+            <p className="text-xs md:text-sm">
+              {fmt(pending)} (ventas con tarjeta o PIX) no te fue transferido aún. Cuando el equipo procese el pago lo verás en <strong>Liquidaciones</strong>.
+            </p>
+          </div>
         </div>
       )}
 
       {netToSettle > 0 && (
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 text-sm text-cream/80 mb-5 md:mb-8">
-          <p className="font-medium text-emerald-400 mb-1">Tenés neto pendiente de rendir</p>
-          <p className="text-xs md:text-sm">
-            Por tus ventas en <strong>efectivo</strong> nos tenés que rendir el neto: <strong>{fmt(netToSettle)}</strong>. El monto que le cobrás al pasajero lo definís vos.
-          </p>
+        <div className="flex gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 md:p-4 text-sm text-cream/80 mb-3 md:mb-4">
+          <IconBox icon={HandCoins} size="sm" tone="emerald" />
+          <div className="min-w-0">
+            <p className="font-medium text-emerald-400 mb-0.5">Tenés neto pendiente de rendir</p>
+            <p className="text-xs md:text-sm">
+              Por tus ventas en <strong>efectivo</strong> nos tenés que rendir el neto: <strong>{fmt(netToSettle)}</strong>. El monto que le cobrás al pasajero lo definís vos.
+            </p>
+          </div>
         </div>
       )}
 
       {/* Tarjeta de vendedor + QR */}
-      <section className="rounded-xl border border-gold/20 bg-ink-soft/40 overflow-hidden">
-        <div className="px-4 py-3 border-b border-gold/10">
-          <p className="text-xs uppercase tracking-widest text-gold-soft">Tu perfil de recomendador</p>
+      <section className="mt-4 md:mt-7 rounded-2xl border border-gold/20 bg-ink-soft/40 overflow-hidden">
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-gold/10">
+          <IconBox icon={UserRound} size="sm" />
+          <p className="text-xs font-medium uppercase tracking-widest text-gold-soft">Tu perfil de recomendador</p>
         </div>
 
         <div className="grid md:grid-cols-[1fr_auto] gap-0">
@@ -164,7 +177,7 @@ export default function SellerDashboard() {
             <div className="pt-2 border-t border-gold/10 space-y-3">
               <div>
                 <p className="text-xs text-cream/40 mb-1.5">Tu link de referido</p>
-                <div className="flex items-center gap-2 rounded-lg border border-gold/15 bg-ink/40 px-3 py-2 min-w-0 overflow-hidden">
+                <div className="flex items-center gap-2 rounded-xl border border-gold/15 bg-ink/40 px-3 py-2 min-w-0 overflow-hidden">
                   <span className="text-xs text-cream/60 font-mono truncate min-w-0 flex-1">{refLink}</span>
                   <ShareButton
                     url={refLink}
@@ -176,7 +189,7 @@ export default function SellerDashboard() {
               </div>
               <div>
                 <p className="text-xs text-cream/40 mb-1.5">Catálogo completo de shows</p>
-                <div className="flex items-center gap-2 rounded-lg border border-gold/15 bg-ink/40 px-3 py-2 min-w-0 overflow-hidden">
+                <div className="flex items-center gap-2 rounded-xl border border-gold/15 bg-ink/40 px-3 py-2 min-w-0 overflow-hidden">
                   <span className="text-xs text-cream/60 font-mono truncate min-w-0 flex-1">{showsLink}</span>
                   <ShareButton
                     url={showsLink}
@@ -192,7 +205,7 @@ export default function SellerDashboard() {
           {/* QR — primero en mobile, segundo en desktop */}
           <div className="p-4 flex flex-col items-center gap-3 order-1 md:order-2">
             <p className="self-start text-xs uppercase tracking-widest text-cream/40">Tu QR</p>
-            <div className="rounded-xl border border-gold/15 bg-white p-2">
+            <div className="rounded-2xl border border-gold/20 bg-white p-2 shadow-lg shadow-black/30">
               <QrImage url={qrUrl} error={qrError} code={me.code} />
             </div>
             <div className="flex gap-2 w-full">
@@ -200,9 +213,9 @@ export default function SellerDashboard() {
                 type="button"
                 onClick={handleDownloadQr}
                 disabled={!qrUrl}
-                className="flex-1 rounded-lg border border-gold/30 bg-gold/10 px-3 py-2 text-xs text-gold-soft hover:bg-gold/20 transition text-center disabled:opacity-40"
+                className="btn-ghost flex-1 !px-3 !py-2 text-xs"
               >
-                ↓ Descargar QR
+                <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Descargar QR
               </button>
               <CopyButton text={refLink} label="Copiar link" />
             </div>

@@ -483,7 +483,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
         <div className="p-6 space-y-5">
           {/* Reprogramar fecha */}
           <div>
-            <span className="block text-sm text-cream/80 mb-1.5">Fecha del servicio</span>
+            <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Fecha del servicio</span>
             <AvailabilityCalendar
               optionId={item.option_id}
               value={newDate}
@@ -522,7 +522,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
           {/* Traslado -- REDUCIR: toggle Sí/No (todo o nada, nunca una cantidad parcial) */}
           {!isIncreasing && transferAlreadyActive && (
             <div>
-              <span className="block text-sm text-cream/80 mb-1.5">Traslado</span>
+              <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Traslado</span>
               <div className="flex gap-1.5">
                 <button
                   type="button"
@@ -715,7 +715,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
 
           {preview.direction === 'reduce' && (
             <label className="block">
-              <span className="block text-sm text-cream/80 mb-1.5">Motivo (opcional, lo ve el cliente)</span>
+              <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Motivo (opcional, lo ve el cliente)</span>
               <input type="text" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className="input" />
             </label>
           )}

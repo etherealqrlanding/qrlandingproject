@@ -4,6 +4,8 @@ import DetailRow from '../../components/DetailRow';
 import ExpandToggle from '../../components/ExpandToggle';
 import Collapse from '../../components/Collapse';
 import { fechaCorta } from '../../lib/formato';
+import IconBox from '../../components/ui/IconBox';
+import { Hourglass } from 'lucide-react';
 
 const POLL_MS = 10_000;
 
@@ -20,8 +22,8 @@ function fmtShortDateTime(iso: string) {
 
 function PaymentMethodBadge({ method }: Readonly<{ method: AdminHoldRow['payment_method'] }>) {
   return (
-    <span className={`text-[10px] px-1.5 py-0.5 rounded border whitespace-nowrap ${
-      method === 'pix' ? 'border-gold/40 text-gold bg-gold/10' : 'border-cream/20 text-cream/70 bg-cream/5'
+    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border whitespace-nowrap ${
+      method === 'pix' ? 'border-[#32BCAD]/40 text-[#5fd9cb] bg-[#32BCAD]/10' : 'border-gold/30 text-gold-soft bg-gold/10'
     }`}>
       {method === 'pix' ? 'PIX' : 'Tarjeta'}
     </span>
@@ -98,7 +100,7 @@ export default function HoldsList() {
     <div className="p-4 md:p-8 max-w-6xl">
       <header className="mb-4 md:mb-8">
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Checkout público</p>
-        <h1 className="mt-1 font-display text-3xl md:text-4xl text-cream">Cupos en espera</h1>
+        <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Cupos en espera</h1>
         <p className="mt-2 text-sm text-cream/50">
           Checkouts con tarjeta o PIX en curso, con el cupo congelado hasta que se confirme
           el pago o venza el link/QR. Se actualiza solo cada 10s.
@@ -106,19 +108,22 @@ export default function HoldsList() {
       </header>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {!holds && !error && (
         <div className="space-y-3">
           {['sk-a', 'sk-b'].map((k) => (
-            <div key={k} className="h-16 rounded-xl bg-ink-soft/60 animate-pulse" />
+            <div key={k} className="h-16 rounded-2xl bg-ink-soft/60 animate-pulse" />
           ))}
         </div>
       )}
 
       {holds && holds.length === 0 && (
-        <p className="text-cream/60 text-sm">No hay cupos congelados en este momento.</p>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 text-center text-sm text-cream/55">
+          <IconBox icon={Hourglass} />
+          No hay cupos congelados en este momento.
+        </div>
       )}
 
       {holds && holds.length > 0 && (
@@ -128,7 +133,7 @@ export default function HoldsList() {
             {holds.map((h) => {
               const expanded = expandedRow === h.id;
               return (
-                <div key={h.id} className="rounded-xl border border-gold/10 bg-ink-soft/40 overflow-hidden">
+                <div key={h.id} className="rounded-2xl border border-gold/15 bg-ink-soft/40 overflow-hidden shadow-md shadow-black/20">
                   <div className="p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -162,9 +167,9 @@ export default function HoldsList() {
           </div>
 
           {/* Desktop: tabla */}
-          <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
+          <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
             <table className="w-full text-sm">
-              <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
+              <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
                 <tr>
                   <th className="text-left py-2.5 px-3">Cliente</th>
                   <th className="text-left py-2.5 px-3">Show / Opción</th>

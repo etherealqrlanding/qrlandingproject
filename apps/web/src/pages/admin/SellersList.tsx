@@ -3,35 +3,17 @@ import { Link } from 'react-router-dom';
 import { adminApi, type AdminSeller } from '../../lib/adminApi';
 import Checkbox from '../../components/Checkbox';
 import { useReturnHighlight } from '../../hooks/useReturnHighlight';
-import { sellerKindIcon, sellerKindLabel } from '../../lib/sellerKinds';
+import { sellerKindLabel } from '../../lib/sellerKinds';
+import WhatsAppButton from '../../components/admin/WhatsAppButton';
+import SellerKindIcon from '../../components/ui/SellerKindIcon';
+import IconBox from '../../components/ui/IconBox';
+import IconInput from '../../components/form/IconInput';
+import { ChevronRight, Plus, Search, Users } from 'lucide-react';
+import ActiveBadge from '../../components/ui/ActiveBadge';
 
 const LAST_VIEWED_KEY = 'lastViewedSellerId';
 
 const SKELETON_KEYS = ['sk-a', 'sk-b', 'sk-c'];
-
-function waUrl(phone: string, name: string) {
-  const digits = phone.replace(/\D/g, '');
-  const msg = encodeURIComponent(`Hola ${name}, te contacto desde Tango QR.`);
-  return `https://wa.me/${digits}?text=${msg}`;
-}
-
-function WaButton({ phone, name }: Readonly<{ phone: string; name: string }>) {
-  return (
-    <a
-      href={waUrl(phone, name)}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={`WhatsApp a ${name}`}
-      className="inline-flex items-center gap-1.5 rounded-md bg-[#25D366]/15 border border-[#25D366]/30 px-2.5 py-1 text-xs font-medium text-[#25D366] hover:bg-[#25D366]/25 transition-colors whitespace-nowrap"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current shrink-0" aria-hidden="true">
-        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-      </svg>
-      WhatsApp
-    </a>
-  );
-}
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
 function SellerCard({
@@ -41,8 +23,8 @@ function SellerCard({
   return (
     <div
       ref={cardRef}
-      className={`rounded-xl border transition duration-500 overflow-hidden ${
-        highlighted ? 'border-gold bg-gold/10 shadow-[inset_0_0_0_1.5px_rgba(200,168,90,0.55)]' : 'border-gold/10 bg-ink-soft/40 hover:bg-ink-soft/60'
+      className={`rounded-2xl border transition duration-500 overflow-hidden shadow-md shadow-black/20 ${
+        highlighted ? 'border-gold bg-gold/10 shadow-[inset_0_0_0_1.5px_rgba(200,168,90,0.55)]' : 'border-gold/15 bg-ink-soft/40 hover:bg-ink-soft/60'
       }`}
     >
       <div className="px-4 pt-3 pb-2 flex items-start justify-between gap-3">
@@ -52,16 +34,14 @@ function SellerCard({
               {s.name}
             </Link>
             {s.is_house && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded border border-gold/40 text-gold bg-gold/10 shrink-0">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full border border-gold/40 text-gold bg-gold/10 shrink-0">
                 Cuenta propia
               </span>
             )}
           </div>
           <p className="text-xs text-cream/40 truncate mt-0.5">{s.contact_email ?? '—'}</p>
         </div>
-        <span className={`text-xs shrink-0 mt-0.5 ${s.is_active ? 'text-gold' : 'text-cream/40'}`}>
-          {s.is_active ? 'Activo' : 'Inactivo'}
-        </span>
+        <ActiveBadge active={s.is_active} />
       </div>
 
       <div className="px-4 pb-3 space-y-1.5">
@@ -70,7 +50,7 @@ function SellerCard({
           {s.kind && (
             <>
               <span>·</span>
-              <span>{sellerKindIcon(s.kind)} {sellerKindLabel(s.kind)}</span>
+              <span className="inline-flex items-center gap-1"><SellerKindIcon kind={s.kind} className="h-3 w-3" /> {sellerKindLabel(s.kind)}</span>
             </>
           )}
           <span>·</span>
@@ -96,9 +76,9 @@ function SellerCard({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {s.contact_phone && <WaButton phone={s.contact_phone} name={s.name.split(' ')[0]} />}
-            <Link to={`/admin/sellers/${s.id}`} onClick={onNavigate} className="text-xs text-gold-soft hover:text-gold transition shrink-0">
-              Gestionar →
+            {s.contact_phone && <WhatsAppButton phone={s.contact_phone} name={s.name.split(' ')[0]} />}
+            <Link to={`/admin/sellers/${s.id}`} onClick={onNavigate} className="btn-ghost !px-3 !py-1 text-xs shrink-0">
+              Gestionar <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
             </Link>
           </div>
         </div>
@@ -146,15 +126,16 @@ export default function SellersList() {
     mainContent = (
       <div className="space-y-3">
         {SKELETON_KEYS.map((k) => (
-          <div key={k} className="h-[72px] rounded-xl bg-ink-soft/60 animate-pulse" />
+          <div key={k} className="h-[72px] rounded-2xl bg-ink-soft/60 animate-pulse" />
         ))}
       </div>
     );
   } else if (filtered?.length === 0) {
     mainContent = (
-      <p className="text-cream/60 text-sm">
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 text-center text-sm text-cream/55">
+        <IconBox icon={Users} />
         {sellers?.length === 0 ? 'No hay recomendadores aún. Creá el primero.' : 'No hay resultados.'}
-      </p>
+      </div>
     );
   } else if (filtered && filtered.length > 0) {
     mainContent = (
@@ -174,9 +155,9 @@ export default function SellersList() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
+        <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
           <table className="w-full text-sm">
-            <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
+            <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="text-left py-2.5 px-3">Recomendador</th>
                 <th className="text-left py-2.5 px-3">Código</th>
@@ -203,7 +184,7 @@ export default function SellersList() {
                     <div className="flex items-center gap-1.5">
                       <Link to={`/admin/sellers/${s.id}`} onClick={() => markVisited(s.id)} className="text-cream hover:text-gold text-xs font-medium">{s.name}</Link>
                       {s.is_house && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded border border-gold/40 text-gold bg-gold/10 shrink-0">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full border border-gold/40 text-gold bg-gold/10 shrink-0">
                           Cuenta propia
                         </span>
                       )}
@@ -215,7 +196,7 @@ export default function SellersList() {
                   <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs">{s.orders_paid ?? 0}</td>
                   <td className="py-2.5 px-3 text-left text-xs whitespace-nowrap">
                     {s.kind
-                      ? <span className="text-cream/80">{sellerKindIcon(s.kind)} {sellerKindLabel(s.kind)}</span>
+                      ? <span className="inline-flex items-center gap-1.5 text-cream/80"><SellerKindIcon kind={s.kind} /> {sellerKindLabel(s.kind)}</span>
                       : <span className="text-cream/30">Sin especificar</span>}
                   </td>
                   <td className="py-2.5 px-3 text-right text-gold tabular-nums text-xs whitespace-nowrap">
@@ -224,14 +205,12 @@ export default function SellersList() {
                       : <span className="text-cream/40">—</span>}
                   </td>
                   <td className="py-2.5 px-3 text-center">
-                    {s.is_active
-                      ? <span className="text-xs text-gold">Activo</span>
-                      : <span className="text-xs text-cream/40">Inactivo</span>}
+                    <ActiveBadge active={s.is_active} />
                   </td>
                   <td className="py-2.5 px-3 text-right">
                     <div className="flex items-center justify-end gap-2">
-                      {s.contact_phone && <WaButton phone={s.contact_phone} name={s.name.split(' ')[0]} />}
-                      <Link to={`/admin/sellers/${s.id}`} onClick={() => markVisited(s.id)} className="text-gold-soft hover:text-gold text-xs whitespace-nowrap">Gestionar →</Link>
+                      {s.contact_phone && <WhatsAppButton phone={s.contact_phone} name={s.name.split(' ')[0]} />}
+                      <Link to={`/admin/sellers/${s.id}`} onClick={() => markVisited(s.id)} className="btn-ghost !px-3 !py-1 text-xs whitespace-nowrap">Gestionar <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></Link>
                     </div>
                   </td>
                 </tr>
@@ -252,17 +231,19 @@ export default function SellersList() {
       <header className="flex flex-wrap items-center justify-between gap-3 mb-4 md:mb-8">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Incentivos</p>
-          <h1 className="mt-1 font-display text-3xl md:text-4xl text-cream">Recomendadores</h1>
+          <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Recomendadores</h1>
         </div>
-        <Link to="/admin/sellers/new" className="btn-primary text-sm">+ Nuevo</Link>
+        <Link to="/admin/sellers/new" className="btn-primary"><Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden /> Nuevo</Link>
       </header>
 
       <div className="flex flex-wrap gap-3 items-center mb-4">
-        <input
-          type="search" placeholder="Buscar por nombre, código o email..."
-          value={filter} onChange={(e) => setFilter(e.target.value)}
-          className="input max-w-sm"
-        />
+        <div className="w-full max-w-sm">
+          <IconInput
+            icon={Search}
+            type="search" placeholder="Buscar por nombre, código o email..."
+            value={filter} onChange={(e) => setFilter(e.target.value)}
+          />
+        </div>
         <label className="flex items-center gap-2 text-sm text-cream/70">
           <Checkbox checked={showInactive} onChange={setShowInactive} />
           {'Mostrar inactivos'}
@@ -270,7 +251,7 @@ export default function SellersList() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {mainContent}

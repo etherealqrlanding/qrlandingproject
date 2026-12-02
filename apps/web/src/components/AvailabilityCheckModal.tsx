@@ -1,9 +1,11 @@
 import { hoyBuenosAires } from '../lib/fechas';
+import SimpleSelect from './SimpleSelect';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type AvailabilityDay } from '../lib/api';
 import AvailabilityCalendar from './AvailabilityCalendar';
 import type { ProductDetail, ProductOption } from '../types/api';
 import BackClose from './BackClose';
+import { X } from 'lucide-react';
 
 interface Props {
   productSlug: string;
@@ -139,9 +141,9 @@ export default function AvailabilityCheckModal({ productSlug, productName, onClo
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="absolute right-4 top-4 h-9 w-9 rounded-full bg-ink/60 text-cream hover:bg-ink transition"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
           >
-            ×
+            <X className="h-4 w-4" strokeWidth={2} aria-hidden />
           </button>
 
           <div className="p-5 border-b border-gold/10">
@@ -169,15 +171,11 @@ export default function AvailabilityCheckModal({ productSlug, productName, onClo
                   <label className="block text-[10px] uppercase tracking-wider text-cream/35 mb-1.5">
                     Filtrar por servicio
                   </label>
-                  <select
-                    value={optionId ?? ''}
-                    onChange={(e) => { setOptionId(Number(e.target.value)); setDayInfo(undefined); }}
-                    className="w-full rounded-lg border border-gold/20 bg-ink/40 px-3 py-2.5 text-sm text-cream focus:outline-none focus:border-gold/50"
-                  >
-                    {detail.options.map((o) => (
-                      <option key={o.id} value={o.id}>{o.name_es}</option>
-                    ))}
-                  </select>
+                  <SimpleSelect
+                    value={optionId != null ? String(optionId) : ''}
+                    onChange={(v) => { setOptionId(Number(v)); setDayInfo(undefined); }}
+                    options={detail.options.map((o) => ({ value: String(o.id), label: o.name_es }))}
+                  />
                 </div>
 
                 <div>

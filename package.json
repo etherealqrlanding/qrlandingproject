@@ -22,7 +22,8 @@
     "db:seed": "npm --workspace api run seed",
     "admin:bootstrap": "npm --workspace api run admin:bootstrap --",
     "db:reset": "docker compose down -v && docker compose up -d postgres",
-    "solidez": "node scripts/solidez.mjs"
+    "solidez": "node scripts/solidez.mjs",
+    "dev:movil": "node scripts/dev/movil.mjs"
   },
   "engines": {
     "node": ">=20"

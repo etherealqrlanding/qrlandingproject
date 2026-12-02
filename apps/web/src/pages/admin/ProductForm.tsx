@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { adminApi, AdminApiError, type AdminCategory, type AdminProductDetail } from '../../lib/adminApi';
 import { useTabFromUrl } from '../../lib/useUrlTarget';
 import OptionsEditor from './sections/OptionsEditor';
@@ -10,6 +10,9 @@ import ProductAvailabilityEditor from './sections/ProductAvailabilityEditor';
 import MenuEditor from './sections/MenuEditor';
 import CommissionSection from './sections/CommissionSection';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import Tabs from '../../components/ui/Tabs';
+import BackLink from '../../components/ui/BackLink';
+import { CalendarDays, Images, Info, Layers, Percent, UtensilsCrossed } from 'lucide-react';
 
 type Tab = 'general' | 'options' | 'menu' | 'availability' | 'images' | 'commission';
 type DeleteDialog = 'deactivate' | 'hard';
@@ -79,12 +82,10 @@ export default function ProductForm() {
 
   return (
     <div className="p-4 md:p-8 max-w-5xl">
-      <Link to="/admin/products" className="text-sm text-gold-soft hover:text-gold">
-        ← Volver al listado
-      </Link>
+      <BackLink to="/admin/products">Volver al listado</BackLink>
 
-      <header className="mt-3 mb-6">
-        <h1 className="font-display text-4xl text-cream">
+      <header className="mt-3 mb-4 md:mb-6">
+        <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">
           {isNew ? 'Nuevo producto' : product?.name ?? 'Cargando...'}
         </h1>
         {product && (
@@ -93,7 +94,7 @@ export default function ProductForm() {
       </header>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">
           {error}
         </div>
       )}
@@ -108,27 +109,19 @@ export default function ProductForm() {
       {!loading && (
         <>
           {!isNew && (
-            <div className="flex flex-wrap gap-1 border-b border-gold/10 mb-6 sm:flex-nowrap sm:overflow-x-auto">
-              {(['general', 'options', 'menu', 'availability', 'images', 'commission'] as Tab[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTab(t)}
-                  className={`shrink-0 whitespace-nowrap px-4 py-2.5 text-sm transition border-b-2 -mb-px ${
-                    tab === t
-                      ? 'border-gold text-gold'
-                      : 'border-transparent text-cream/60 hover:text-cream'
-                  }`}
-                >
-                  {t === 'general' && 'Datos generales'}
-                  {t === 'options' && `Tiers / Opciones (${product?.options.length ?? 0})`}
-                  {t === 'menu' && 'Menú'}
-                  {t === 'availability' && 'Disponibilidad por fecha'}
-                  {t === 'images' && `Imágenes (${product?.images.length ?? 0})`}
-                  {t === 'commission' && 'Comisión'}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              className="mb-4 md:mb-6"
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { id: 'general', label: 'Datos generales', icon: Info },
+                { id: 'options', label: `Tiers / Opciones (${product?.options.length ?? 0})`, icon: Layers },
+                { id: 'menu', label: 'Menú', icon: UtensilsCrossed },
+                { id: 'availability', label: 'Disponibilidad por fecha', icon: CalendarDays },
+                { id: 'images', label: `Imágenes (${product?.images.length ?? 0})`, icon: Images },
+                { id: 'commission', label: 'Comisión', icon: Percent },
+              ]}
+            />
           )}
 
           {tab === 'general' && (

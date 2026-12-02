@@ -174,7 +174,7 @@ function OptionCommissionBlock({
         <div className="border-t border-gold/10 px-4 py-4 space-y-4">
           <div className="flex items-end gap-2 max-w-xs">
             <label className="block flex-1">
-              <span className="block text-xs text-cream/60 mb-1">Ajuste general de este tier (%)</span>
+              <span className="block text-xs font-medium text-cream/65 mb-1">Ajuste general de este tier (%)</span>
               <input
                 type="number" step={0.1} min={-100} max={100}
                 value={generalDraft}

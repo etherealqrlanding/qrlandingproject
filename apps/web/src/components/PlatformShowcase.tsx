@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { ArrowRight, Clock3, ShieldCheck, Star, Zap, type LucideIcon } from 'lucide-react';
 import Logo from './Logo';
 
 interface Benefit {
@@ -7,33 +8,7 @@ interface Benefit {
   desc: string;
 }
 
-const ShieldIcon = (
-  <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden>
-    <path d="M10 2L17 4.5V9.5C17 13.5 14 16.5 10 18C6 16.5 3 13.5 3 9.5V4.5L10 2Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-    <path d="M7 10L9 12L13 8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
-const ClockIcon = (
-  <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden>
-    <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.3" />
-    <path d="M10 6V10L12.5 12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
-const BoltIcon = (
-  <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden>
-    <path d="M11 2L4 11.5H9.5L8.5 18L16 8H10.5L11 2Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-  </svg>
-);
-
-const StarIcon = (
-  <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden>
-    <path d="M10 2.5L12.2 7.3L17.5 8L13.7 11.5L14.7 16.8L10 14.2L5.3 16.8L6.3 11.5L2.5 8L7.8 7.3L10 2.5Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-  </svg>
-);
-
-const ICONS = [ShieldIcon, ClockIcon, BoltIcon, StarIcon];
+const ICONS: LucideIcon[] = [ShieldCheck, Clock3, Zap, Star];
 
 interface Props {
   // Tarjeta (Mercado Pago + Pix) habilitada para la cuenta detrás del ref actual
@@ -65,37 +40,43 @@ export default function PlatformShowcase({ showCard = true, showPix = false }: P
         className="absolute inset-0 opacity-30 bg-[radial-gradient(circle_at_15%_10%,#3a4d7350,transparent_55%),radial-gradient(circle_at_85%_80%,#c8a85a35,transparent_55%)]"
       />
 
-      <div className="relative container-narrow py-20 md:py-28 text-center">
-        <Logo className="mx-auto h-9 md:h-10 w-auto opacity-90" />
+      <div className="relative container-narrow py-12 md:py-28 text-center">
+        <Logo className="mx-auto h-8 md:h-10 w-auto opacity-90" />
 
-        <p className="mt-7 text-xs uppercase tracking-[0.3em] text-gold-soft">
+        <p className="mt-5 md:mt-7 text-[11px] md:text-xs font-medium uppercase tracking-[0.2em] md:tracking-[0.3em] text-gold-soft">
           {t('platform.eyebrow')}
         </p>
-        <h2 className="mt-3 font-display text-4xl md:text-5xl leading-[1.1] text-cream max-w-3xl mx-auto">
+        <h2 className="mt-2 md:mt-3 font-display text-3xl md:text-5xl leading-[1.1] text-cream max-w-3xl mx-auto">
           {t('platform.title')}
         </h2>
-        <p className="mt-4 text-cream/60 max-w-2xl mx-auto leading-relaxed">
+        <p className="mt-3 md:mt-4 text-sm md:text-base text-cream/60 max-w-2xl mx-auto leading-relaxed">
           {t('platform.subtitle')}
         </p>
 
-        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4 text-left">
-          {displayBenefits.map((benefit, i) => (
-            <div
-              key={benefit.title}
-              className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-6 transition duration-300 hover:border-gold/30 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/20"
-            >
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-gold">
-                {ICONS[i % ICONS.length]}
-              </span>
-              <p className="mt-4 font-medium text-cream">{benefit.title}</p>
-              <p className="mt-1.5 text-sm text-cream/60 leading-relaxed">{benefit.desc}</p>
-            </div>
-          ))}
+        <div className="mt-8 md:mt-14 grid gap-3 md:gap-5 sm:grid-cols-2 lg:grid-cols-4 text-left">
+          {displayBenefits.map((benefit, i) => {
+            const Icon = ICONS[i % ICONS.length];
+            return (
+              <div
+                key={benefit.title}
+                className="flex gap-3.5 sm:block rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 transition duration-300 hover:border-gold/35 md:hover:-translate-y-1 hover:shadow-xl hover:shadow-black/20"
+              >
+                <span className="flex h-10 w-10 md:h-11 md:w-11 shrink-0 items-center justify-center rounded-2xl border border-gold/35 bg-gold/10 text-gold">
+                  <Icon className="h-5 w-5" strokeWidth={1.7} aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="sm:mt-4 font-medium text-cream leading-snug">{benefit.title}</p>
+                  <p className="mt-1 md:mt-1.5 text-[13px] md:text-sm text-cream/60 leading-relaxed">{benefit.desc}</p>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
-        <div className="mt-14">
-          <Link to="/shows" className="btn-primary text-base px-8">
-            {t('platform.cta')} →
+        <div className="mt-8 md:mt-14">
+          <Link to="/shows" className="btn-primary rounded-full text-base px-8 gap-2">
+            {t('platform.cta')}
+            <ArrowRight className="h-4 w-4" strokeWidth={2.2} aria-hidden />
           </Link>
         </div>
       </div>

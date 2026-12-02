@@ -8,6 +8,7 @@ import BookingForm, { type BookingFormTotals } from '../booking/BookingForm';
 import { OptionInfoCard } from '../seller/OptionInfoCard';
 import Spinner from '../Spinner';
 import BackClose from '../BackClose';
+import { X } from 'lucide-react';
 
 interface Props {
   onClose: () => void;
@@ -185,9 +186,9 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
           <div className="relative w-full max-w-lg rounded-2xl bg-ink-soft border border-gold/20 p-7 animate-modal-panel">
             <button
               type="button" onClick={onClose} aria-label="Cerrar"
-              className="absolute right-4 top-4 h-9 w-9 rounded-full bg-ink/60 text-cream hover:bg-ink transition"
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
             >
-              ×
+              <X className="h-4 w-4" strokeWidth={2} aria-hidden />
             </button>
             <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Nueva reserva manual</p>
             <h2 className="mt-2 font-display text-2xl text-cream">¿A qué recomendador se asigna?</h2>
@@ -270,9 +271,9 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
           <div className="relative w-full max-w-2xl rounded-2xl bg-ink-soft border border-gold/20 p-7 animate-modal-panel">
             <button
               type="button" onClick={onClose} aria-label="Cerrar"
-              className="absolute right-4 top-4 h-9 w-9 rounded-full bg-ink/60 text-cream hover:bg-ink transition"
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
             >
-              ×
+              <X className="h-4 w-4" strokeWidth={2} aria-hidden />
             </button>
             <div className="mb-4">{sellerBadge}</div>
             <h2 className="font-display text-2xl text-cream mb-4">Elegí el show</h2>
@@ -362,9 +363,9 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
         <div className="relative w-full max-w-2xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
           <button
             type="button" onClick={onClose} aria-label="Cerrar"
-            className="absolute right-4 top-4 h-9 w-9 rounded-full bg-ink/60 text-cream hover:bg-ink transition"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
           >
-            ×
+            <X className="h-4 w-4" strokeWidth={2} aria-hidden />
           </button>
 
           <div className="p-7 border-b border-gold/10">

@@ -7,6 +7,7 @@ import Collapse from '../../../components/Collapse';
 import FormErrorBanner from '../../../components/admin/FormErrorBanner';
 import LimitedTextarea from '../../../components/admin/LimitedTextarea';
 import { describeApiError, LIMITS, validateOptionDraft } from '../../../lib/formErrors';
+import { confirmDialog } from '../../../lib/dialogs';
 
 interface Props {
   product: AdminProductDetail;
@@ -135,7 +136,7 @@ export default function OptionsEditor({ product, onChange }: Props) {
   };
 
   const handleDelete = async (opt: AdminOption) => {
-    if (!confirm(`¿Eliminar el tier "${opt.name_es}"?`)) return;
+    if (!await confirmDialog(`¿Eliminar el tier "${opt.name_es}"?`, { title: 'Eliminar tier' })) return;
     clearErrors();
     try {
       await adminApi.products.options.delete(opt.id);
@@ -585,7 +586,7 @@ function OptionFormFields({ option, onChange, product }: {
           {option.transfer_mode === 'optional' && (
             <div className="flex flex-wrap gap-4">
               <label className="block">
-                <span className="block text-xs text-cream/60 mb-1">Precio traslado (USD/pax)</span>
+                <span className="block text-xs font-medium text-cream/65 mb-1">Precio traslado (USD/pax)</span>
                 <input
                   type="number" min={0} step={0.01}
                   value={option.transfer_price_usd ?? 0}
@@ -594,7 +595,7 @@ function OptionFormFields({ option, onChange, product }: {
                 />
               </label>
               <label className="block">
-                <span className="block text-xs text-cream/60 mb-1">Precio traslado Palermo (USD/pax)</span>
+                <span className="block text-xs font-medium text-cream/65 mb-1">Precio traslado Palermo (USD/pax)</span>
                 <input
                   type="number" min={0} step={0.01}
                   placeholder="Igual"
@@ -637,7 +638,7 @@ function Field({ label, hint, required, children }: {
 }) {
   return (
     <label className="block">
-      <span className="block text-sm text-cream/80 mb-1.5">
+      <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">
         {label} {required && <span className="text-gold">*</span>}
       </span>
       {children}

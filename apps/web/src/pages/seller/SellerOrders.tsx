@@ -36,6 +36,9 @@ import type { OrderEvent } from '../../lib/orderEvents';
 import { paymentLabel } from '../../lib/paymentLabels';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 import BackClose from '../../components/BackClose';
+import { notifyError } from '../../lib/dialogs';
+import { ChevronRight, ClipboardList } from 'lucide-react';
+import IconBox from '../../components/ui/IconBox';
 
 // Estado mostrado al vendedor según método de pago + sub-estado real de la orden:
 //  - Pendiente: reservó, todavía no se cobró.
@@ -46,14 +49,14 @@ import BackClose from '../../components/BackClose';
 type DerivedKey = 'pending' | 'collected' | 'settled' | 'paid' | 'expired' | 'cancelled' | 'refunded' | 'failed';
 
 const STATUS_CLASS: Record<DerivedKey, string> = {
-  pending: 'bg-amber-900/30 text-amber-400 border border-amber-800/40',
-  collected: 'bg-sky-900/30 text-sky-400 border border-sky-800/40',
-  settled: 'bg-emerald-900/30 text-emerald-400 border border-emerald-800/40',
-  paid: 'bg-emerald-900/30 text-emerald-400 border border-emerald-800/40',
-  expired: 'bg-zinc-800/40 text-cream/40 border border-zinc-700/30',
-  cancelled: 'bg-zinc-800/40 text-cream/40 border border-zinc-700/30',
-  refunded: 'bg-blue-900/30 text-blue-400 border border-blue-800/40',
-  failed: 'bg-bordeaux-deep/40 text-bordeaux-light border border-bordeaux-light/30',
+  pending: 'bg-amber-400/10 text-amber-300 border border-amber-400/30',
+  collected: 'bg-sky-400/10 text-sky-300 border border-sky-400/30',
+  settled: 'bg-emerald-400/10 text-emerald-300 border border-emerald-400/30',
+  paid: 'bg-emerald-400/10 text-emerald-300 border border-emerald-400/30',
+  expired: 'bg-cream/[0.04] text-cream/45 border border-cream/15',
+  cancelled: 'bg-cream/[0.04] text-cream/45 border border-cream/15',
+  refunded: 'bg-blue-400/10 text-blue-300 border border-blue-400/30',
+  failed: 'bg-bordeaux-light/10 text-bordeaux-light border border-bordeaux-light/35',
 };
 
 const STATUS_FILTER_OPTIONS = [
@@ -100,7 +103,7 @@ function canArchiveManually(o: SellerOrder): boolean {
 }
 function archiveButtonLabel(o: SellerOrder, archiving: boolean): string {
   if (archiving) return 'Archivando...';
-  return o.restored_at ? '📁 Volver a archivar' : '📁 Archivar ahora';
+  return o.restored_at ? 'Volver a archivar' : 'Archivar ahora';
 }
 
 // Además del estado (que siempre se muestra), a lo sumo UNA etiqueta secundaria por
@@ -286,7 +289,7 @@ export default function SellerOrders() {
       await reload();
       await loadAddons(orderPublicId);
     } catch (err) {
-      alert((err as SellerApiError).message);
+      notifyError((err as SellerApiError).message);
     } finally {
       setAddonBusy(null);
     }
@@ -300,7 +303,7 @@ export default function SellerOrders() {
       setEventsByOrder((prev) => { const next = { ...prev }; delete next[orderPublicId]; return next; });
       await loadAddons(orderPublicId);
     } catch (err) {
-      alert((err as SellerApiError).message);
+      notifyError((err as SellerApiError).message);
     } finally {
       setAddonBusy(null);
     }
@@ -402,7 +405,7 @@ export default function SellerOrders() {
       await reload();
       setExpanded(null);
     } catch (err) {
-      alert((err as SellerApiError).message);
+      notifyError((err as SellerApiError).message);
     } finally {
       setArchivingOrder(null);
     }
@@ -710,7 +713,7 @@ export default function SellerOrders() {
                 type="button"
                 onClick={() => handleCollect(confirmPublicId)}
                 disabled={collecting === confirmPublicId || (!(confirmPublicId && unlockedMembers[confirmPublicId]) && isMemberPinMissing(members, collectMemberId, collectMemberPin, pinRequired))}
-                className="flex-1 rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-ink hover:bg-gold/90 transition-colors disabled:opacity-60"
+                className="btn-primary flex-1"
               >
                 {collecting === confirmPublicId ? 'Procesando...' : 'Sí, cobré el dinero'}
               </button>
@@ -843,7 +846,7 @@ export default function SellerOrders() {
                 type="button"
                 onClick={confirmAddonAction}
                 disabled={isMemberPinMissing(members, addonMemberId, addonMemberPin, pinRequired)}
-                className="flex-1 rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-ink hover:bg-gold/90 transition-colors disabled:opacity-60"
+                className="btn-primary flex-1"
               >
                 Confirmar
               </button>
@@ -856,7 +859,7 @@ export default function SellerOrders() {
       <header className="mb-4 md:mb-6">
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
           <div>
-            <h1 className="font-display text-3xl md:text-4xl text-cream">Órdenes</h1>
+            <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Órdenes</h1>
             <p className="mt-0.5 text-xs md:text-sm text-cream/50">Órdenes generadas con tu código</p>
           </div>
         </div>
@@ -873,7 +876,7 @@ export default function SellerOrders() {
       {pinRequired && members.length > 0 && <PendingAttributionRequests onResolved={() => reload()} />}
 
       {hasActiveFilters && !loading && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-gold/20 bg-gold/5 px-3 py-2 text-xs md:text-sm">
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-gold/25 bg-gold/5 px-3 py-2 text-xs md:text-sm">
           <span className="text-gold-soft">Filtros aplicados</span>
           <span className="text-cream/40">·</span>
           <span className="text-cream/50">{visible.length} resultado{visible.length !== 1 ? 's' : ''}</span>
@@ -885,17 +888,18 @@ export default function SellerOrders() {
       )}
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {loading ? (
         <div className="space-y-2">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-14 rounded-lg bg-ink-soft/60 animate-pulse" />
+            <div key={i} className="h-16 rounded-2xl bg-ink-soft/60 animate-pulse" />
           ))}
         </div>
       ) : visible.length === 0 ? (
-        <div className="rounded-xl border border-gold/10 bg-ink-soft/30 p-8 text-center text-cream/40 text-sm">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 text-center text-cream/50 text-sm">
+          <IconBox icon={ClipboardList} />
           No hay ventas{filter ? ' con ese filtro' : ''} todavía.
         </div>
       ) : (
@@ -910,15 +914,15 @@ export default function SellerOrders() {
                   key={o.order_id}
                   ref={isHighlighted ? highlightRowRef : null}
                   onClick={() => setExpanded(isOpen ? null : o.order_id)}
-                  className={`rounded-xl border overflow-hidden cursor-pointer select-none transition
-                    ${isOpen ? 'border-gold/30 bg-ink-soft/60' : 'border-gold/10 bg-ink-soft/30'}
+                  className={`rounded-2xl border overflow-hidden cursor-pointer select-none transition shadow-md shadow-black/20
+                    ${isOpen ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/30 hover:border-gold/30'}
                     ${isHighlighted ? 'ring-1 ring-gold/40' : ''}`}
                 >
                   <div className="px-4 py-3 flex items-start gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-0.5">
                         <p className="text-cream text-sm font-medium leading-tight truncate">{o.product_name}</p>
-                        <span className={`shrink-0 px-2 py-0.5 rounded-full text-xs ${derivedStatus(o).cls}`}>
+                        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium ${derivedStatus(o).cls}`}>
                           {derivedStatus(o).label}
                         </span>
                         {topExtraBadge(o, false) === 'reduced' && (
@@ -955,7 +959,7 @@ export default function SellerOrders() {
                           )}
                         </>
                       )}
-                      <span className={`text-gold/50 text-xs inline-block mt-1 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}>▶</span>
+                      <ChevronRight aria-hidden className={`ml-auto mt-1 h-4 w-4 text-gold/60 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`} strokeWidth={2} />
                     </div>
                   </div>
 
@@ -1048,7 +1052,7 @@ export default function SellerOrders() {
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); openCollectModal(o.public_id); }}
-                            className="w-full rounded-lg bg-gold px-4 py-2.5 text-sm font-semibold text-ink hover:bg-gold/90 transition-colors"
+                            className="btn-primary w-full"
                           >
                             ✓ Confirmar cobro en efectivo
                           </button>
@@ -1074,7 +1078,7 @@ export default function SellerOrders() {
                               type="button"
                               onClick={(e) => { e.stopPropagation(); setModifyOrder(o); }}
                               disabled={modBlocked}
-                              className="w-full rounded-lg border border-gold/25 px-4 py-2.5 text-sm text-gold-soft hover:bg-gold/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="btn-ghost w-full"
                             >
                               ✎ Modificar pasajeros
                             </button>
@@ -1091,7 +1095,7 @@ export default function SellerOrders() {
                               type="button"
                               onClick={(e) => { e.stopPropagation(); handleCancelOrder(o); }}
                               disabled={cancelBlocked || cancelingOrder === o.public_id}
-                              className="w-full rounded-lg border border-red-500/30 px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="btn-danger w-full"
                             >
                               {cancelingOrder === o.public_id ? 'Cancelando...' : '✕ Cancelar reserva'}
                             </button>
@@ -1104,7 +1108,7 @@ export default function SellerOrders() {
                             type="button"
                             onClick={(e) => { e.stopPropagation(); handleArchiveOrder(o.public_id); }}
                             disabled={archivingOrder === o.public_id}
-                            className="w-full rounded-lg border border-emerald-500/25 px-4 py-2.5 text-sm text-emerald-300 hover:bg-emerald-500/10 transition-colors disabled:opacity-50"
+                            className="btn-success w-full"
                           >
                             {archiveButtonLabel(o, archivingOrder === o.public_id)}
                           </button>
@@ -1125,10 +1129,10 @@ export default function SellerOrders() {
           </div>
 
           {/* ── DESKTOP: tabla ── */}
-          <div className="hidden lg:block rounded-xl border border-gold/10 overflow-x-auto">
+          <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-gold/10 text-cream/50 text-[10px] uppercase tracking-wider">
+                <tr className="border-b border-gold/15 bg-ink-soft/50 text-cream/55 text-[10px] font-medium uppercase tracking-wider">
                   <th className="text-left px-3 py-2">Fecha servicio</th>
                   <th className="text-left px-3 py-2">Cliente</th>
                   <th className="text-left px-3 py-2">Show / Opción</th>
@@ -1168,7 +1172,7 @@ export default function SellerOrders() {
                         <td className="px-3 py-2 text-cream/70 text-[11px] whitespace-nowrap">{paxLabel(o.adults ?? 0, o.children ?? 0, o.infants ?? 0)}</td>
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-1.5 whitespace-nowrap">
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] whitespace-nowrap ${derivedStatus(o).cls}`}>
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-medium whitespace-nowrap ${derivedStatus(o).cls}`}>
                               {derivedStatus(o).label}
                             </span>
                             {topExtraBadge(o, true) === 'manual' && (
@@ -1210,7 +1214,7 @@ export default function SellerOrders() {
                               : <span className="text-cream/30">—</span>}
                         </td>
                         <td className="px-2 py-2 text-right">
-                          <span className={`text-gold/50 text-xs inline-block transition-transform ${isOpen ? 'rotate-90' : ''}`}>▶</span>
+                          <ChevronRight aria-hidden className={`h-4 w-4 text-gold/60 transition-transform ${isOpen ? 'rotate-90' : ''}`} strokeWidth={2} />
                         </td>
                       </tr>
 
@@ -1346,7 +1350,7 @@ export default function SellerOrders() {
                                     type="button"
                                     onClick={(e) => { e.stopPropagation(); setModifyOrder(o); }}
                                     disabled={modBlocked}
-                                    className="w-full rounded-lg border border-gold/25 px-4 py-2.5 text-sm text-gold-soft hover:bg-gold/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                    className="btn-ghost w-full"
                                   >
                                     ✎ Modificar pasajeros / traslado
                                   </button>
@@ -1379,7 +1383,7 @@ export default function SellerOrders() {
                                   type="button"
                                   onClick={(e) => { e.stopPropagation(); handleArchiveOrder(o.public_id); }}
                                   disabled={archivingOrder === o.public_id}
-                                  className="w-full rounded-lg border border-emerald-500/25 px-4 py-2.5 text-sm text-emerald-300 hover:bg-emerald-500/10 transition-colors disabled:opacity-50"
+                                  className="btn-success w-full"
                                 >
                                   {archiveButtonLabel(o, archivingOrder === o.public_id)}
                                 </button>

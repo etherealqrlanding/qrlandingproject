@@ -24,11 +24,11 @@ export default function About() {
   const paragraphs = (body ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 
   return (
-    <section className="container-narrow py-6 sm:py-16">
-      <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">
+    <section className="container-narrow py-5 sm:py-12 md:py-16">
+      <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] sm:tracking-[0.3em] text-gold-soft">
         {t('nav.about')}
       </p>
-      <h1 className="mt-3 font-display text-5xl text-cream">
+      <h1 className="mt-2 md:mt-3 font-display text-[1.9rem] sm:text-4xl md:text-5xl leading-[1.1] text-cream">
         {title || t('about.default_title')}
       </h1>
 
@@ -41,7 +41,7 @@ export default function About() {
       )}
 
       {content && paragraphs.length > 0 && (
-        <Reveal className="mt-8 max-w-2xl space-y-5 text-lg leading-relaxed text-cream/80">
+        <Reveal className="mt-5 md:mt-8 max-w-2xl space-y-4 md:space-y-5 text-base md:text-lg leading-relaxed text-cream/80">
           {paragraphs.map((p, i) => (
             <p key={i} className="whitespace-pre-line">{p}</p>
           ))}

@@ -256,7 +256,25 @@ export default function AssistantWidget({ role }: { role: string }) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, menu]);
 
-  if (!enabled) return null;
+  if (!enabled) {
+    // Solo en desarrollo y para quien lo usaría: se deja el botón a la vista, apagado, para poder revisar el diseño
+    // aunque la API local no tenga las claves del asistente. En develop y prod no aparece si no está configurado.
+    if (import.meta.env.DEV && (role === 'super_admin' || role === 'admin')) {
+      return (
+        <button
+          type="button"
+          disabled
+          title="Asistente no configurado en este entorno (falta ANTHROPIC_API_KEY, ASSISTANT_AGENT_ID o ASSISTANT_ENVIRONMENT_ID en api/.env)"
+          aria-label="Asistente no configurado en este entorno"
+          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-30 flex h-14 w-14 cursor-not-allowed items-center justify-center rounded-full border border-dashed border-gold/40 bg-ink-soft text-gold/50 opacity-70 md:h-auto md:w-auto md:gap-2 md:rounded-2xl md:py-2.5 md:pl-3.5 md:pr-4 md:text-sm md:font-semibold"
+        >
+          <RobotClaude className="h-6 w-8 shrink-0 md:h-5 md:w-[26px]" cuerpo="currentColor" ojos="#1a1612" />
+          <span className="hidden md:inline">Asistente (sin configurar)</span>
+        </button>
+      );
+    }
+    return null;
+  }
 
   const updateLast = (fn: (m: ChatMessage) => ChatMessage) =>
     setMessages((prev) => (prev.length ? [...prev.slice(0, -1), fn(prev[prev.length - 1])] : prev));
@@ -327,15 +345,17 @@ export default function AssistantWidget({ role }: { role: string }) {
     <AlNavegar.Provider value={() => setOpen(false)}>
       {!open && (
         // z-30: por debajo de la barra inferior (z-40), para que su menú "Más" lo tape.
+        // Celular: solo el robot de Claude, en un botón redondo dorado; desde tablet suma el texto.
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-30 flex items-center gap-2 rounded-full bg-gold py-2.5 pl-3.5 pr-4 text-sm font-semibold text-ink shadow-lg hover:opacity-90"
+          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-30 flex h-14 w-14 items-center justify-center rounded-full border border-gold-soft/60 bg-gradient-to-b from-gold-soft to-gold text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_24px_-8px_rgba(200,168,90,0.8)] ring-4 ring-ink/70 transition duration-150 hover:brightness-105 active:scale-95 md:h-auto md:w-auto md:gap-2 md:rounded-2xl md:py-2.5 md:pl-3.5 md:pr-4 md:text-sm md:font-semibold md:ring-0"
           aria-label="Abrir el asistente"
+          title="Asistente"
         >
-          {/* Sobre el amarillo, el robot va oscuro y con los ojos del color del botón. */}
-          <RobotClaude className="h-5 w-[26px] shrink-0" cuerpo="currentColor" ojos="#c8a85a" />
-          Asistente
+          {/* Sobre el dorado, el robot va oscuro y con los ojos del color del botón. */}
+          <RobotClaude className="h-6 w-8 shrink-0 md:h-5 md:w-[26px]" cuerpo="currentColor" ojos="#c8a85a" />
+          <span className="hidden md:inline">Asistente</span>
         </button>
       )}
       {open && (

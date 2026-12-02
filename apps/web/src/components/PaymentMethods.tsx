@@ -98,16 +98,16 @@ export default function PaymentMethods({ variant = 'compact', className = '', sh
 
   return (
     <div className={className}>
-      <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 rounded-full border border-white/10 bg-white/[0.03] px-6 py-3 text-sm text-cream/60">
-        <span className="inline-flex items-center gap-2">
-          <ShieldIcon className="h-5 w-5 text-gold" />
+      <div className="flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-6 gap-y-1.5 sm:gap-y-3 rounded-full border border-white/10 bg-white/[0.03] px-3.5 sm:px-6 py-2 sm:py-3 text-[11px] sm:text-sm text-cream/60">
+        <span className="inline-flex items-center gap-1.5 sm:gap-2">
+          <ShieldIcon className="h-4 w-4 sm:h-5 sm:w-5 text-gold" />
           {t('payment_methods.secure_note')}
         </span>
         {showCash && (
           <>
             <span aria-hidden className="hidden sm:block h-5 w-px bg-cream/15" />
-            <span className="inline-flex items-center gap-2">
-              <CashIcon className="h-5 w-5 text-emerald-400 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 sm:gap-2">
+              <CashIcon className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-400 shrink-0" />
               <b className="font-medium text-cream/80">{t('payment_methods.cash_short')}</b>
             </span>
           </>
@@ -115,8 +115,8 @@ export default function PaymentMethods({ variant = 'compact', className = '', sh
         {showCard && (
           <>
             <span aria-hidden className="hidden sm:block h-5 w-px bg-cream/15" />
-            <span className="inline-flex items-center gap-2">
-              <CreditCardIcon className="h-6 w-6 text-gold shrink-0" />
+            <span className="inline-flex items-center gap-1.5 sm:gap-2">
+              <CreditCardIcon className="h-4 w-4 sm:h-6 sm:w-6 text-gold shrink-0" />
               <b className="font-medium text-cream/80">{t('payment_methods.card_label')}</b>
               <span className="hidden sm:inline text-cream/40">· {t(cardTextKey('payment_methods.mp_types_short', cardPrimary))}</span>
             </span>
@@ -125,15 +125,15 @@ export default function PaymentMethods({ variant = 'compact', className = '', sh
         {pix && (
           <>
             <span aria-hidden className="hidden sm:block h-5 w-px bg-cream/15" />
-            <span className="inline-flex items-center gap-2">
-              <PixIcon className="h-5 w-5 text-[#5fd9cb]" />
+            <span className="inline-flex items-center gap-1.5 sm:gap-2">
+              <PixIcon className="h-4 w-4 sm:h-5 sm:w-5 text-[#5fd9cb]" />
               <b className="font-medium text-cream/80">PIX</b>
               <span className="hidden sm:inline text-cream/40">· {t('payment_methods.pix_reais')}</span>
             </span>
           </>
         )}
       </div>
-      <p className="mt-2 text-center text-xs text-cream/40">{t(noteKey)}</p>
+      <p className="mt-1.5 sm:mt-2 text-center text-[11px] sm:text-xs text-cream/40">{t(noteKey)}</p>
     </div>
   );
 }

@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
+import SimpleSelect from '../../components/SimpleSelect';
 import { adminApi, AdminApiError, type AdminUserRow } from '../../lib/adminApi';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import BackClose from '../../components/BackClose';
+import { X } from 'lucide-react';
+import ActiveBadge from '../../components/ui/ActiveBadge';
+import { Plus } from 'lucide-react';
+import { confirmDialog } from '../../lib/dialogs';
 
 const ROLE_LABELS: Record<AdminUserRow['role'], string> = {
   super_admin: 'Super admin',
@@ -69,9 +74,9 @@ function InviteModal({
         <div className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-7 animate-modal-panel">
           <button
             type="button" onClick={onClose} aria-label="Cerrar"
-            className="absolute right-4 top-4 h-9 w-9 rounded-full bg-ink/60 text-cream hover:bg-ink transition"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
           >
-            ×
+            <X className="h-4 w-4" strokeWidth={2} aria-hidden />
           </button>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Panel de administración</p>
           <h2 className="mt-2 mb-5 font-display text-2xl text-cream">Invitar admin</h2>
@@ -86,7 +91,7 @@ function InviteModal({
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <label className="block">
-                <span className="block text-sm text-cream/80 mb-1.5">Email</span>
+                <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Email</span>
                 <input
                   type="email" required value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -94,7 +99,7 @@ function InviteModal({
                 />
               </label>
               <label className="block">
-                <span className="block text-sm text-cream/80 mb-1.5">Nombre (opcional)</span>
+                <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Nombre (opcional)</span>
                 <input
                   type="text" value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -102,16 +107,16 @@ function InviteModal({
                 />
               </label>
               <label className="block">
-                <span className="block text-sm text-cream/80 mb-1.5">Rol</span>
-                <select
+                <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Rol</span>
+                <SimpleSelect
                   value={role}
-                  onChange={(e) => setRole(e.target.value as AdminUserRow['role'])}
-                  className="input"
-                >
-                  <option value="admin">Admin — CRUD de productos, ventas y recomendadores</option>
-                  <option value="operator">Operador — consulta y estados de órdenes</option>
-                  <option value="super_admin">Super admin — acceso total, incluido gestionar admins</option>
-                </select>
+                  onChange={(v) => setRole(v as AdminUserRow['role'])}
+                  options={[
+                    { value: 'admin', label: 'Admin — CRUD de productos, ventas y recomendadores' },
+                    { value: 'operator', label: 'Operador — consulta y estados de órdenes' },
+                    { value: 'super_admin', label: 'Super admin — acceso total, incluido gestionar admins' },
+                  ]}
+                />
               </label>
 
               {error && <p className="text-sm text-bordeaux-light">{error}</p>}
@@ -164,6 +169,14 @@ export default function AdminsList() {
   };
 
   const handleToggleActive = async (admin: AdminUserRow) => {
+    const desactivar = admin.is_active;
+    const ok = await confirmDialog(
+      desactivar
+        ? <p>Vas a <strong className="text-cream">desactivar</strong> a <strong className="text-cream">{admin.email}</strong>: no va a poder entrar al panel hasta que lo vuelvas a activar (puede tardar hasta 1 minuto en aplicarse).</p>
+        : <p>Vas a <strong className="text-cream">activar</strong> a <strong className="text-cream">{admin.email}</strong>: va a poder entrar al panel de nuevo.</p>,
+      { title: desactivar ? 'Desactivar admin' : 'Activar admin', confirmLabel: desactivar ? 'Desactivar' : 'Activar', danger: desactivar },
+    );
+    if (!ok) return;
     setBusyId(admin.id);
     setError(null);
     try {
@@ -197,21 +210,21 @@ export default function AdminsList() {
       <header className="flex flex-wrap items-center justify-between gap-3 mb-4 md:mb-8">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Panel administrativo</p>
-          <h1 className="mt-1 font-display text-3xl md:text-4xl text-cream">Admins</h1>
+          <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Admins</h1>
         </div>
-        <button type="button" onClick={() => setShowInvite(true)} className="btn-primary text-sm">
-          + Invitar admin
+        <button type="button" onClick={() => setShowInvite(true)} className="btn-primary">
+          <Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden /> Invitar admin
         </button>
       </header>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {!admins && !error && (
         <div className="space-y-3">
           {['sk-a', 'sk-b'].map((k) => (
-            <div key={k} className="h-14 rounded-xl bg-ink-soft/60 animate-pulse" />
+            <div key={k} className="h-14 rounded-2xl bg-ink-soft/60 animate-pulse" />
           ))}
         </div>
       )}
@@ -223,7 +236,7 @@ export default function AdminsList() {
             {admins.map((a) => {
               const isSelf = a.id === me?.admin.id;
               return (
-                <div key={a.id} className="rounded-xl border border-gold/10 bg-ink-soft/40 p-4">
+                <div key={a.id} className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 shadow-md shadow-black/20">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-cream text-sm font-medium truncate">{a.full_name ?? a.email}</p>
@@ -232,22 +245,20 @@ export default function AdminsList() {
                     <RoleBadge role={a.role} />
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <select
+                    <SimpleSelect
+                      size="sm"
+                      className="w-40"
                       value={a.role}
                       disabled={isSelf || busyId === a.id}
-                      onChange={(e) => handleRoleChange(a, e.target.value as AdminUserRow['role'])}
-                      className="input text-xs py-1.5 disabled:opacity-40"
-                    >
-                      <option value="admin">Admin</option>
-                      <option value="operator">Operador</option>
-                      <option value="super_admin">Super admin</option>
-                    </select>
+                      onChange={(v) => handleRoleChange(a, v as AdminUserRow['role'])}
+                      options={[{ value: 'admin', label: 'Admin' }, { value: 'operator', label: 'Operador' }, { value: 'super_admin', label: 'Super admin' }]}
+                    />
                     <div className="flex items-center gap-3 shrink-0">
                       <button
                         type="button"
                         disabled={isSelf || busyId === a.id}
                         onClick={() => handleToggleActive(a)}
-                        className={`text-xs whitespace-nowrap disabled:opacity-40 ${a.is_active ? 'text-cream/60 hover:text-bordeaux-light' : 'text-gold-soft hover:text-gold'}`}
+                        className="btn-ghost !px-2.5 !py-1 text-xs whitespace-nowrap"
                       >
                         {a.is_active ? 'Desactivar' : 'Activar'}
                       </button>
@@ -255,7 +266,7 @@ export default function AdminsList() {
                         type="button"
                         disabled={isSelf || busyId === a.id}
                         onClick={() => setDeleteTarget(a)}
-                        className="text-xs whitespace-nowrap text-bordeaux-light/70 hover:text-bordeaux-light disabled:opacity-40"
+                        className="btn-danger !px-2.5 !py-1 text-xs whitespace-nowrap"
                       >
                         Eliminar
                       </button>
@@ -268,9 +279,9 @@ export default function AdminsList() {
           </div>
 
           {/* Desktop: tabla */}
-          <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
+          <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
             <table className="w-full text-sm">
-              <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
+              <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
                 <tr>
                   <th className="text-left py-2.5 px-3">Nombre</th>
                   <th className="text-left py-2.5 px-3">Email</th>
@@ -291,24 +302,20 @@ export default function AdminsList() {
                       </td>
                       <td className="py-2.5 px-3 text-cream/70 text-xs">{a.email}</td>
                       <td className="py-2.5 px-3">
-                        <select
+                        <SimpleSelect
+                          size="sm"
+                          className="w-40"
                           value={a.role}
                           disabled={isSelf || busyId === a.id}
-                          onChange={(e) => handleRoleChange(a, e.target.value as AdminUserRow['role'])}
-                          className="input text-xs py-1 disabled:opacity-40"
-                        >
-                          <option value="admin">Admin</option>
-                          <option value="operator">Operador</option>
-                          <option value="super_admin">Super admin</option>
-                        </select>
+                          onChange={(v) => handleRoleChange(a, v as AdminUserRow['role'])}
+                          options={[{ value: 'admin', label: 'Admin' }, { value: 'operator', label: 'Operador' }, { value: 'super_admin', label: 'Super admin' }]}
+                        />
                       </td>
                       <td className="py-2.5 px-3 text-cream/50 text-xs whitespace-nowrap">
                         {a.last_login_at ? new Date(a.last_login_at).toLocaleString('es-AR') : 'Nunca'}
                       </td>
                       <td className="py-2.5 px-3 text-center">
-                        {a.is_active
-                          ? <span className="text-xs text-gold">Activo</span>
-                          : <span className="text-xs text-cream/40">Inactivo</span>}
+                        <ActiveBadge active={a.is_active} />
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <div className="flex items-center justify-end gap-3">
@@ -316,7 +323,7 @@ export default function AdminsList() {
                             type="button"
                             disabled={isSelf || busyId === a.id}
                             onClick={() => handleToggleActive(a)}
-                            className="tap text-xs text-gold-soft hover:text-gold disabled:opacity-40 whitespace-nowrap"
+                            className="btn-ghost !px-2.5 !py-1 text-xs whitespace-nowrap"
                           >
                             {a.is_active ? 'Desactivar' : 'Activar'}
                           </button>
@@ -324,7 +331,7 @@ export default function AdminsList() {
                             type="button"
                             disabled={isSelf || busyId === a.id}
                             onClick={() => setDeleteTarget(a)}
-                            className="text-xs text-bordeaux-light/70 hover:text-bordeaux-light disabled:opacity-40 whitespace-nowrap"
+                            className="btn-danger !px-2.5 !py-1 text-xs whitespace-nowrap"
                           >
                             Eliminar
                           </button>

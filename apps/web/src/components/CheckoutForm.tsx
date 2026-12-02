@@ -17,6 +17,7 @@ import { zoneForHotel } from '../lib/hotels';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
 import { payKey, cardTextKey } from '../lib/paymentCopy';
 import BackClose from './BackClose';
+import { X } from 'lucide-react';
 
 interface Props {
   product: ProductDetail;
@@ -310,22 +311,22 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
       <BackClose onClose={onClose} />
-      <div className="min-h-full flex items-start justify-center p-4 py-8">
+      <div className="min-h-full flex items-start justify-center p-3 sm:p-4 py-4 sm:py-8">
       <div className="relative w-full max-w-2xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute right-4 top-4 h-9 w-9 rounded-full bg-ink/60 text-cream hover:bg-ink transition"
+          className="absolute right-3 top-3 sm:right-4 sm:top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
         >
-          ×
+          <X className="h-4 w-4" strokeWidth={2} aria-hidden />
         </button>
 
-        <div className="p-7 border-b border-gold/10">
-          <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">
+        <div className="p-4 sm:p-7 border-b border-gold/10">
+          <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] sm:tracking-[0.3em] text-gold-soft pr-10">
             {product.venue_name}
           </p>
-          <h2 className="mt-2 font-display text-3xl text-cream">
+          <h2 className="mt-1.5 md:mt-2 font-display text-2xl md:text-3xl text-cream">
             {localized(option, 'name', lang)}
           </h2>
           {cutoffTime && (
@@ -335,8 +336,8 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
           )}
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="p-7 space-y-5">
-          <div className="grid sm:grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-7 space-y-3.5 sm:space-y-5">
+          <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
             <Field label={t('checkout.name')} required>
               <input
                 type="text" maxLength={120}
@@ -470,7 +471,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
             )}
           </div>
 
-          <div className="rounded-lg bg-gold/5 border border-gold/20 p-5">
+          <div className="rounded-xl bg-gold/5 border border-gold/20 p-3.5 sm:p-5">
             {transferUsd > 0 && (
               <div className="space-y-1 mb-3 pb-3 border-b border-gold/15">
                 <div className="flex items-baseline justify-between text-sm">
@@ -533,7 +534,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
           {/* Selector de método de pago — siempre visible, sin importar desde dónde se
               abrió el formulario (tier card o resumen), para que quien no vio el resumen
               (típico en mobile, si no bajó hasta el final) igual pueda elegir acá. */}
-          <div className="rounded-lg border border-gold/15 bg-ink/30 p-4 space-y-2">
+          <div className="rounded-xl border border-gold/15 bg-ink/30 p-3 sm:p-4 space-y-2">
             <p className="text-xs uppercase tracking-widest text-gold-soft">{t('checkout.payment_method')}</p>
             <div className={`grid gap-2 ${(cardOn ? 1 : 0) + (pixOn ? 1 : 0) + (showCash ? 1 : 0) >= 3 ? 'grid-cols-1 sm:grid-cols-3' : (cardOn ? 1 : 0) + (pixOn ? 1 : 0) + (showCash ? 1 : 0) === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
               {cardOn && (
@@ -631,7 +632,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
 function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="block text-sm text-cream/80 mb-1.5">
+      <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">
         {label} {required && <span className="text-gold">*</span>}
       </span>
       {children}

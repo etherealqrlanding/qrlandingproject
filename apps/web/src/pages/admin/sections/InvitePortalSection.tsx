@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { adminApi, AdminApiError, type AdminSeller } from '../../../lib/adminApi';
 import Spinner from '../../../components/Spinner';
+import { confirmDialog } from '../../../lib/dialogs';
 
 interface Props {
   seller: AdminSeller;
@@ -21,7 +22,7 @@ export default function InvitePortalSection({ seller, onUpdated }: Readonly<Prop
   const handleInvite = async () => {
     if (!hasEmail) return;
     const action = hasAccount ? 'reenviar el acceso' : 'invitar';
-    if (!confirm(`¿${action} a ${seller.contact_email}?`)) return;
+    if (!await confirmDialog(`¿${action} a ${seller.contact_email}?`, { title: 'Acceso al portal', confirmLabel: 'Sí, enviar', danger: false })) return;
 
     setLoading(true);
     setLink(null);

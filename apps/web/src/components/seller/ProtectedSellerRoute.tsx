@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { LoadingScreen } from '../Spinner';
+import { TriangleAlert } from 'lucide-react';
 
 export default function ProtectedSellerRoute({ children }: { readonly children: React.ReactNode }) {
   const { loading, session, me, error, hasTransientError, refresh } = useSellerAuth();
@@ -45,7 +46,7 @@ export default function ProtectedSellerRoute({ children }: { readonly children: 
     <>
       {hasTransientError && (
         <div className="bg-bordeaux-deep/40 border-b border-bordeaux-light/30 px-4 py-2 text-xs text-cream/80 flex items-center justify-between gap-3">
-          <span>⚠ Problema de conexión con el servidor.</span>
+          <span className="inline-flex items-center gap-1.5"><TriangleAlert className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden /> Problema de conexión con el servidor.</span>
           <button type="button" onClick={() => { refresh(); }} className="text-gold-soft hover:text-gold underline">
             Reintentar
           </button>

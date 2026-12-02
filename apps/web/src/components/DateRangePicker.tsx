@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { dropdownPanel } from './nav/navStyles';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 
 interface Props {
@@ -104,17 +106,13 @@ export default function DateRangePicker({ from, to, onChange, className }: Props
             className={`input flex items-center justify-between gap-2 text-left text-sm ${(from || to) ? 'text-cream' : 'text-cream/40'}`}
           >
             <span className="truncate">{label}</span>
-            <svg aria-hidden viewBox="0 0 20 20" fill="none" className="h-4 w-4 shrink-0 text-gold/70">
-              <rect x="3" y="4.5" width="14" height="12" rx="2" stroke="currentColor" strokeWidth="1.4" />
-              <path d="M3 8.5H17" stroke="currentColor" strokeWidth="1.4" />
-              <path d="M6.5 3V5.5M13.5 3V5.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
+            <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-gold/70" strokeWidth={1.6} />
           </PopoverButton>
 
           <PopoverPanel
             transition
             anchor="bottom start"
-            className="z-50 mt-2 w-[19rem] rounded-xl border border-gold/25 bg-ink-soft p-3 shadow-2xl shadow-black/50 transition duration-150 ease-out data-[closed]:opacity-0 data-[closed]:-translate-y-1"
+            className={`z-50 mt-2 w-[19rem] !p-3.5 ${dropdownPanel}`}
           >
             <div className="flex flex-wrap gap-1.5 mb-3 pb-3 border-b border-gold/10">
               {PRESETS.map((p) => (
@@ -122,7 +120,7 @@ export default function DateRangePicker({ from, to, onChange, className }: Props
                   key={p.label}
                   type="button"
                   onClick={() => { const r = p.get(); onChange(r.from, r.to); close(); }}
-                  className="px-2.5 py-1 rounded-full border border-gold/15 text-[11px] text-cream/60 hover:border-gold/40 hover:text-cream transition"
+                  className="px-2.5 py-1 rounded-full border border-cream/15 bg-cream/[0.03] text-[11px] text-cream/65 hover:border-gold/45 hover:text-gold active:scale-95 transition"
                 >
                   {p.label}
                 </button>
@@ -131,10 +129,10 @@ export default function DateRangePicker({ from, to, onChange, className }: Props
 
             <div className="flex items-center justify-between mb-2">
               <button type="button" onClick={() => setViewMonth(addMonths(viewMonth, -1))}
-                className="tap flex h-7 w-7 items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 text-lg">‹</button>
+                className="tap flex h-7 w-7 items-center justify-center rounded-lg border border-cream/15 text-cream/60 hover:border-gold/45 hover:text-gold active:scale-95 transition" aria-label="Mes anterior"><ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden /></button>
               <span className="text-sm font-medium text-cream/90">{monthLabel}</span>
               <button type="button" onClick={() => setViewMonth(addMonths(viewMonth, 1))}
-                className="tap flex h-7 w-7 items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 text-lg">›</button>
+                className="tap flex h-7 w-7 items-center justify-center rounded-lg border border-cream/15 text-cream/60 hover:border-gold/45 hover:text-gold active:scale-95 transition" aria-label="Mes siguiente"><ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden /></button>
             </div>
 
             <div className="grid grid-cols-7 mb-0.5">
@@ -154,10 +152,10 @@ export default function DateRangePicker({ from, to, onChange, className }: Props
                 const dayNum = Number(iso.slice(-2));
 
                 let cls = 'relative flex items-center justify-center h-8 text-xs font-normal transition cursor-pointer ';
-                if (isStart || isEnd || isPreviewEnd) cls += 'bg-gold text-ink font-semibold rounded ';
+                if (isStart || isEnd || isPreviewEnd) cls += 'bg-gold text-ink font-semibold rounded-lg ';
                 else if (inRange) cls += 'bg-gold/15 text-cream/90 ';
-                else cls += 'text-cream/75 hover:bg-gold/15 rounded ';
-                if (isToday && !isStart && !isEnd && !isPreviewEnd) cls += 'ring-1 ring-inset ring-gold/40 rounded ';
+                else cls += 'text-cream/75 hover:bg-gold/15 rounded-lg ';
+                if (isToday && !isStart && !isEnd && !isPreviewEnd) cls += 'ring-1 ring-inset ring-gold/40 rounded-lg ';
 
                 return (
                   <button
@@ -185,7 +183,7 @@ export default function DateRangePicker({ from, to, onChange, className }: Props
                 type="button"
                 disabled={!draftFrom}
                 onClick={() => { onChange(draftFrom, draftTo || draftFrom); close(); }}
-                className="px-3 py-1.5 rounded-md bg-gold text-ink text-xs font-semibold hover:bg-gold/90 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                className="btn-primary !px-3.5 !py-1.5 text-xs"
               >
                 Aplicar
               </button>

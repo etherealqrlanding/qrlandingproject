@@ -15,6 +15,7 @@ import { paymentLabel } from '../../lib/paymentLabels';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 import BackClose from '../../components/BackClose';
 import { fechaCorta } from '../../lib/formato';
+import { Archive, Plus, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 
 
 
@@ -151,11 +152,11 @@ function OrderExtraDetails({ o, events, twoColumns }: Readonly<{ o: AdminOrderLi
 function SettlementBadge({ o }: Readonly<{ o: AdminOrderListItem }>) {
   if (o.payment_method !== 'cash' || o.status !== 'paid') return null;
   return o.net_settled_at ? (
-    <span className="text-[10px] px-1.5 py-0.5 rounded border border-emerald-500/30 text-emerald-400 bg-emerald-950/20 whitespace-nowrap">
+    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-emerald-400/30 text-emerald-300 bg-emerald-400/10 whitespace-nowrap">
       ✓ Rendido
     </span>
   ) : (
-    <span className="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/30 text-amber-400 bg-amber-950/20 whitespace-nowrap">
+    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-amber-400/30 text-amber-300 bg-amber-400/10 whitespace-nowrap">
       Sin rendir
     </span>
   );
@@ -163,17 +164,17 @@ function SettlementBadge({ o }: Readonly<{ o: AdminOrderListItem }>) {
 
 function StatusBadge({ status }: Readonly<{ status: string }>) {
   const color = {
-    paid: 'text-gold border-gold/40 bg-gold/10',
-    pending: 'text-gold-soft border-gold-soft/30 bg-gold-soft/5',
-    failed: 'text-bordeaux-light border-bordeaux-light/40 bg-bordeaux-deep/20',
-    cancelled: 'text-cream/50 border-cream/20 bg-cream/5',
-    expired: 'text-cream/40 border-cream/15 bg-cream/5',
-    refunded: 'text-cream/60 border-cream/20 bg-cream/5',
+    paid: 'text-emerald-300 border-emerald-400/30 bg-emerald-400/10',
+    pending: 'text-amber-300 border-amber-400/30 bg-amber-400/10',
+    failed: 'text-bordeaux-light border-bordeaux-light/35 bg-bordeaux-light/10',
+    cancelled: 'text-cream/50 border-cream/15 bg-cream/[0.04]',
+    expired: 'text-cream/45 border-cream/15 bg-cream/[0.04]',
+    refunded: 'text-blue-300 border-blue-400/30 bg-blue-400/10',
   }[status] ?? 'text-cream/60 border-cream/20';
   const label = {
     paid: 'Pagada', pending: 'Pendiente', failed: 'Fallida', cancelled: 'Cancelada', expired: 'Caducada', refunded: 'Reintegrada',
   }[status] ?? status;
-  return <span className={`text-[10px] px-2.5 py-1 rounded-full border whitespace-nowrap ${color}`}>{label}</span>;
+  return <span className={`text-[10px] font-medium px-2.5 py-1 rounded-full border whitespace-nowrap ${color}`}>{label}</span>;
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
@@ -184,7 +185,7 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
   return (
     <div
       id={`order-row-mobile-${o.public_id}`}
-      className={`rounded-xl border transition overflow-hidden ${highlighted ? 'ring-2 ring-inset ring-gold/60 border-gold/60' : selected ? 'border-gold/50 bg-gold/5' : 'border-gold/10 bg-ink-soft/40 hover:bg-ink-soft/60'}`}
+      className={`rounded-2xl border transition overflow-hidden shadow-md shadow-black/20 ${highlighted ? 'ring-2 ring-inset ring-gold/60 border-gold/60' : selected ? 'border-gold/50 bg-gold/5' : 'border-gold/15 bg-ink-soft/40 hover:bg-ink-soft/60'}`}
     >
       <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
@@ -196,10 +197,10 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
           <span className="text-[10px] text-cream/40 tabular-nums">{fmtShortDateTime(o.created_at)}</span>
           <StatusBadge status={o.status} />
           {!o.admin_viewed_at && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full border border-gold text-ink bg-gold font-semibold">🆕 Nueva</span>
+            <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-gold text-ink bg-gold font-semibold"><Sparkles className="h-3 w-3" aria-hidden /> Nueva</span>
           )}
           {o.payment_method === 'cash' && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded border border-gold/30 text-gold-soft bg-gold/5">
+            <span className="text-[10px] px-2 py-0.5 rounded-full border border-gold/30 text-gold-soft bg-gold/5">
               Efectivo{o.cash_collected_currency ? ` · ${o.cash_collected_currency}` : ''}
             </span>
           )}
@@ -526,9 +527,9 @@ export default function OrdersList() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto mb-4">
+        <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto mb-4 bg-ink-soft/20 shadow-lg shadow-black/20">
           <table className="w-full text-sm">
-            <thead className="bg-ink-soft/60 text-cream/60 text-[10px] uppercase tracking-wider">
+            <thead className="bg-ink-soft/60 text-cream/60 text-[10px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="py-2 px-2 w-8">
                   <Checkbox
@@ -593,13 +594,13 @@ export default function OrdersList() {
                     <div className="flex items-center justify-center gap-1 flex-wrap">
                       <StatusBadge status={o.status} />
                       {o.payment_method === 'cash' && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded border border-gold/30 text-gold-soft bg-gold/5 whitespace-nowrap">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full border border-gold/30 text-gold-soft bg-gold/5 whitespace-nowrap">
                           Ef.{o.cash_collected_currency ? ` ${o.cash_collected_currency}` : ''}
                         </span>
                       )}
                       <SettlementBadge o={o} />
                       {!o.admin_viewed_at && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full border border-gold text-ink bg-gold font-semibold whitespace-nowrap">🆕 Nueva</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-gold text-ink bg-gold font-semibold whitespace-nowrap"><Sparkles className="h-3 w-3" aria-hidden /> Nueva</span>
                       )}
                     </div>
                   </td>
@@ -653,19 +654,18 @@ export default function OrdersList() {
       <header className="mb-4 md:mb-8 flex items-start justify-between gap-4 flex-wrap">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Ventas</p>
-          <h1 className="mt-1 font-display text-3xl md:text-4xl text-cream">Órdenes</h1>
+          <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Órdenes</h1>
         </div>
         <div className="flex items-center gap-2 mt-1">
           <button
             type="button"
             onClick={() => setBookingModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-gold text-ink text-xs font-semibold hover:bg-gold/90 transition"
+            className="btn-primary !px-3.5 !py-2 text-xs"
           >
-            + Nueva reserva
+            <Plus className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden /> Nueva reserva
           </button>
-          <Link to="/admin/orders/archivo"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-gold/15 text-xs text-cream/50 hover:text-cream/80 hover:border-gold/30 transition">
-            📁 Archivo
+          <Link to="/admin/orders/archivo" className="btn-ghost !px-3 !py-2 text-xs">
+            <Archive className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden /> Archivo
           </Link>
         </div>
       </header>
@@ -681,9 +681,9 @@ export default function OrdersList() {
         <button
           type="button"
           onClick={() => setFiltersOpen(true)}
-          className="relative shrink-0 rounded-md border border-gold/20 px-3 py-2 text-xs text-cream/70 hover:border-gold/40 transition whitespace-nowrap"
+          className="btn-ghost relative shrink-0 !px-3 !py-2 text-xs whitespace-nowrap"
         >
-          ⋯ Más filtros
+          <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden /> Más filtros
           {extraFilterCount > 0 && (
             <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-ink leading-none">
               {extraFilterCount}
@@ -742,9 +742,9 @@ export default function OrdersList() {
               type="button"
               onClick={() => setFiltersOpen(false)}
               aria-label="Cerrar"
-              className="absolute right-4 top-4 h-9 w-9 rounded-full bg-ink/60 text-cream hover:bg-ink transition"
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
             >
-              ×
+              <X className="h-4 w-4" strokeWidth={2} aria-hidden />
             </button>
             <div className="flex items-center justify-between mb-4 pr-10">
               <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Más filtros</p>

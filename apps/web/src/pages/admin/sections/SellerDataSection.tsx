@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import SimpleSelect from '../../../components/SimpleSelect';
 import { adminApi, AdminApiError, type AdminSeller } from '../../../lib/adminApi';
 import { SELLER_KINDS, sellerKindSuggestsCash } from '../../../lib/sellerKinds';
 import InvitePortalSection from './InvitePortalSection';
 import Checkbox from '../../../components/Checkbox';
+import { confirmDialog } from '../../../lib/dialogs';
 
 interface Props {
   seller: AdminSeller | null;
@@ -109,21 +111,17 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
             value={form.name} onChange={(e) => update('name', e.target.value)} className="input" />
         </Field>
         <Field label="Perfil" hint="Define el mensaje de bienvenida que ve el cliente al escanear el QR.">
-          <select
+          <SimpleSelect
             value={form.kind ?? ''}
-            onChange={(e) => {
-              const kind = e.target.value;
+            onChange={(kind) => {
               // Sugerencia, no imposición: al elegir un perfil pre-tildamos "vendedor
               // permanente" según lo típico de ese perfil (Recepción/Agencias sí,
               // el resto no) — el admin puede seguir ajustándolo a mano después.
               setForm((prev) => ({ ...prev, kind, is_permanent: sellerKindSuggestsCash(kind) }));
               setDirty(true);
             }}
-            className="input"
-          >
-            <option value="">Sin especificar</option>
-            {SELLER_KINDS.map((k) => <option key={k.value} value={k.value}>{k.icon} {k.label}</option>)}
-          </select>
+            options={[{ value: '', label: 'Sin especificar' }, ...SELLER_KINDS.map((k) => ({ value: k.value, label: `${k.icon} ${k.label}` }))]}
+          />
         </Field>
         <Field
           label="Código del QR"
@@ -202,7 +200,23 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
 
       <div className="space-y-3">
         <label className="inline-flex items-center gap-2">
-          <Checkbox checked={form.is_active} onChange={(checked) => update('is_active', checked)} />
+          <Checkbox
+            checked={form.is_active}
+            onChange={async (checked) => {
+              // En un recomendador ya creado, cambiar esto afecta sus QR y las ventas nuevas: se confirma antes.
+              if (!isNew) {
+                const nombre = form.name || 'este recomendador';
+                const ok = await confirmDialog(
+                  checked
+                    ? <p>Vas a <strong className="text-cream">activar</strong> a <strong className="text-cream">{nombre}</strong>: sus QR vuelven a ser válidos y las nuevas ventas se le atribuyen. Se aplica al guardar.</p>
+                    : <p>Vas a <strong className="text-cream">desactivar</strong> a <strong className="text-cream">{nombre}</strong>: sus QR dejan de ser válidos y las nuevas ventas no se le atribuyen. Sus ventas históricas se conservan. Se aplica al guardar.</p>,
+                  { title: checked ? 'Activar recomendador' : 'Desactivar recomendador', confirmLabel: checked ? 'Activar' : 'Desactivar', danger: !checked },
+                );
+                if (!ok) return;
+              }
+              update('is_active', checked);
+            }}
+          />
           <span className="text-cream/80">Activo (los QR son válidos y las nuevas ventas se atribuyen)</span>
         </label>
         <label className="inline-flex items-center gap-2">
@@ -326,7 +340,7 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
 function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="block text-sm text-cream/80 mb-1.5">
+      <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">
         {label} {required && <span className="text-gold">*</span>}
       </span>
       {children}

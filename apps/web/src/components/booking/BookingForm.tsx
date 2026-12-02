@@ -406,7 +406,7 @@ export default function BookingForm({
               </p>
               <div className="mt-4 pt-4 border-t border-gold/15">
                 <label className="block">
-                  <span className="block text-sm text-cream/80 mb-1.5">
+                  <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">
                     ¿Cuánto se le cobra al pasajero? <span className="text-cream/40">(USD · opcional)</span>
                   </span>
                   <input
@@ -552,7 +552,7 @@ export default function BookingForm({
 function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="block text-sm text-cream/80 mb-1.5">
+      <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">
         {label} {required && <span className="text-gold">*</span>}
       </span>
       {children}

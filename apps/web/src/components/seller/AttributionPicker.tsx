@@ -3,6 +3,7 @@ import { sellerApi, SellerApiError, type SellerMember } from '../../lib/sellerAp
 import DetailRow from '../DetailRow';
 import SimpleSelect from '../SimpleSelect';
 import { getLastMemberId, setLastMemberId } from '../../lib/lastMember';
+import { Check, TriangleAlert, X } from 'lucide-react';
 
 interface Props {
   publicId: string;
@@ -150,19 +151,19 @@ export default function AttributionPicker({
             onChange={(e) => setClaimPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="Tu PIN"
             inputMode="numeric"
-            className="w-24 rounded-md border border-gold/20 bg-ink/60 px-2 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+            className="input !px-2.5 !py-1.5 !text-xs font-mono w-24"
           />
           <button
             type="button"
             onClick={handleClaim}
             disabled={claimSaving}
-            className="rounded-md bg-gold px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+            className="btn-primary !px-3 !py-1.5 !text-xs"
           >
-            ✓
+            <Check className="h-4 w-4" strokeWidth={2.2} aria-hidden />
           </button>
-          <button type="button" onClick={resetClaimForm} className="text-xs text-cream/40 hover:text-cream/70 transition">✕</button>
+          <button type="button" onClick={resetClaimForm} className="text-xs text-cream/40 hover:text-cream/70 transition"><X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
         </div>
-        {claimError && <p className="text-[10px] text-bordeaux-light">⚠ {claimError}</p>}
+        {claimError && <p className="text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {claimError}</p>}
       </div>
     );
   }
@@ -236,26 +237,26 @@ export default function AttributionPicker({
             onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="PIN de administrador"
             inputMode="numeric"
-            className="w-28 rounded-md border border-gold/20 bg-ink/60 px-2 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+            className="input !px-2.5 !py-1.5 !text-xs font-mono w-28"
           />
         )}
         <button
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="rounded-md bg-gold px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+          className="btn-primary !px-3 !py-1.5 !text-xs"
         >
-          ✓
+          <Check className="h-4 w-4" strokeWidth={2.2} aria-hidden />
         </button>
         <button
           type="button"
           onClick={resetForm}
           className="text-xs text-cream/40 hover:text-cream/70 transition"
         >
-          ✕
+          <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
         </button>
       </div>
-      {error && <p className="text-[10px] text-bordeaux-light">⚠ {error}</p>}
+      {error && <p className="text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
     </div>
   );
 }

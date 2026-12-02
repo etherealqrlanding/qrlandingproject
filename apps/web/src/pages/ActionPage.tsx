@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { BrandSpinner } from '../components/Spinner';
+import { TriangleAlert } from 'lucide-react';
+import IconBox from '../components/ui/IconBox';
 import Logo from '../components/Logo';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000';
@@ -97,14 +100,14 @@ export default function ActionPage() {
 
         {phase === 'loading' && (
           <div className="rounded-2xl border border-gold/15 bg-ink-soft/60 p-8 text-center">
-            <div className="h-8 w-8 rounded-full border-2 border-gold/40 border-t-gold animate-spin mx-auto mb-4" />
+            <BrandSpinner size="sm" className="mb-4" />
             <p className="text-cream/50 text-sm">Verificando link...</p>
           </div>
         )}
 
         {phase === 'error' && (
           <div className="rounded-2xl border border-bordeaux-light/30 bg-bordeaux-deep/20 p-8 text-center">
-            <p className="text-4xl mb-4">⚠</p>
+            <IconBox icon={TriangleAlert} tone="red" className="mx-auto mb-4" />
             <h1 className="font-display text-2xl text-cream mb-2">Link no disponible</h1>
             <p className="text-cream/60 text-sm leading-relaxed">
               {errorMsg || ERROR_LABELS[errorCode] || 'Ocurrió un error inesperado.'}

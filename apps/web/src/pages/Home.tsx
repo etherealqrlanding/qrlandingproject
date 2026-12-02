@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Landmark, Sparkles } from 'lucide-react';
 import RefBadge from '../components/RefBadge';
 import Logo from '../components/Logo';
 import ProductCard from '../components/ProductCard';
@@ -22,19 +23,9 @@ function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
-const HouseIcon = (
-  <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden>
-    <path d="M3 9.5L10 3.5L17 9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M5 8.5V16.5H15V8.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M8 16.5V12H12V16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+const HouseIcon = <Landmark className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden />;
 
-const ServiceIcon = (
-  <svg viewBox="0 0 20 20" fill="none" className="h-5 w-5" aria-hidden>
-    <path d="M10 2.5L12.2 7.3L17.5 8L13.7 11.5L14.7 16.8L10 14.2L5.3 16.8L6.3 11.5L2.5 8L7.8 7.3L10 2.5Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-  </svg>
-);
+const ServiceIcon = <Sparkles className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden />;
 
 const DinnerIcon = (
   <svg viewBox="0 0 20 20" fill="none" className="h-3 w-3" aria-hidden>
@@ -131,25 +122,29 @@ export default function Home() {
           aria-hidden
           className="absolute inset-0 opacity-25 bg-[radial-gradient(circle_at_20%_20%,#c8a85a40,transparent_50%),radial-gradient(circle_at_80%_60%,#3a4d7355,transparent_55%)]"
         />
-        <div className="relative container-narrow pt-4 sm:pt-6 pb-16 md:pb-24 min-h-0 md:min-h-[85vh] flex flex-col items-center justify-center text-center">
+        <div className="relative container-narrow pb-8 sm:pb-16 md:pb-24 flex flex-col items-center text-center">
+          {/* PRIMERA PANTALLA: todo hasta la nota de moneda entra en el alto visible, en celular y escritorio.
+              Tamaños y separaciones salen del alto de la pantalla (vh) para que quede proporcionado. */}
+          <div className="hero-fold w-full flex flex-col items-center justify-center gap-[clamp(0.6rem,2vh,1.6rem)] md:gap-[clamp(1rem,3.4vh,2.75rem)] py-[clamp(0.5rem,1.5vh,1.5rem)]">
           <RefBadge />
-          <Logo tagline={false} className="mt-1 sm:mt-2 h-10 sm:h-12 md:h-14 w-auto" />
-          <p className="mt-1.5 sm:mt-3 text-[9px] sm:text-xs uppercase tracking-[0.15em] sm:tracking-[0.3em] text-gold-soft px-4">
+          {/* El logo grande de la portada va solo en escritorio; en el celular ya está en el header. */}
+          <Logo tagline={false} className="hidden md:block h-[clamp(2.75rem,7.5vh,5rem)] w-auto" />
+          <p className="text-[10px] sm:text-xs md:text-sm font-medium uppercase tracking-[0.12em] sm:tracking-[0.3em] text-gold-soft px-2 sm:px-4">
             {t('hero.eyebrow')}
           </p>
-          <h1 className="mt-1 sm:mt-1.5 font-display text-3xl md:text-4xl leading-[1.05] text-cream max-w-3xl">
+          <h1 className="font-display text-[clamp(1.45rem,4vh,2.2rem)] md:text-[clamp(2.3rem,7.5vh,4.2rem)] leading-[1.08] text-cream max-w-3xl">
             {t('hero.title')}
           </h1>
 
-          <div className="mt-3.5 sm:mt-5 w-full max-w-3xl rounded-2xl border-2 border-gold/40 bg-ink-soft/80 backdrop-blur-sm p-4 sm:p-5 md:p-7 shadow-2xl shadow-gold/10">
-            <p className="font-display text-lg sm:text-xl md:text-2xl text-gold">
+          <div className="w-full max-w-3xl md:max-w-4xl rounded-2xl border border-gold/40 bg-ink-soft/80 backdrop-blur-sm p-3.5 sm:p-5 md:p-[clamp(1.5rem,4vh,2.75rem)] shadow-2xl shadow-gold/10 ring-1 ring-inset ring-gold/10">
+            <p className="font-display text-xl md:text-[clamp(1.5rem,3.6vh,2.1rem)] text-gold leading-tight">
               {t('hero.quick_select.label')}
             </p>
-            <p className="mt-1 text-xs sm:text-sm text-cream/60">
+            <p className="mt-1 hidden sm:block text-sm md:text-base text-cream/60">
               {t('hero.quick_select.subtitle')}
             </p>
 
-            <div className="mt-3 sm:mt-4 grid sm:grid-cols-2 gap-2.5 sm:gap-4 text-left">
+            <div className="mt-2.5 sm:mt-4 grid sm:grid-cols-2 gap-2 sm:gap-4 text-left">
               <QuickSelect
                 label={t('hero.quick_select.group_houses')}
                 icon={HouseIcon}
@@ -213,8 +208,8 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Link to="/shows" className="btn-primary rounded-full px-8 py-3.5 text-base shadow-lg shadow-gold/20">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+            <Link to="/shows" className="btn-primary rounded-full px-7 sm:px-8 md:px-10 py-3 sm:py-3.5 md:py-[clamp(0.9rem,2.2vh,1.25rem)] text-[15px] sm:text-base md:text-lg shadow-lg shadow-gold/20">
               {t('hero.cta_primary')}
             </Link>
             <ShareButton
@@ -225,44 +220,47 @@ export default function Home() {
             />
           </div>
 
-          <PaymentMethods variant="compact" className="mt-6" showCash={showCashMethod} showCard={cardOn} showPix={pixOn} />
+          <PaymentMethods variant="compact" showCash={showCashMethod} showCard={cardOn} showPix={pixOn} />
+          </div>
 
           {/* Cómo funciona: guía para el cliente que recién llega por el QR del vendedor */}
-          <Reveal className="mt-16 w-full text-left rounded-2xl border border-gold/15 bg-ink-soft/40 p-6 md:p-8">
-            <p className="font-display text-2xl text-cream">{t('hero.how_title')}</p>
+          <Reveal className="mt-6 sm:mt-8 w-full text-left rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 sm:p-6 md:p-8">
+            <p className="font-display text-xl sm:text-2xl text-cream">{t('hero.how_title')}</p>
             <p className="mt-1 text-sm text-cream/60 max-w-2xl">{t('hero.how_subtitle')}</p>
 
-            <ol className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <ol className="mt-4 sm:mt-7 grid gap-3.5 sm:gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {steps.map((step, i) => (
-                <li key={step.title} className="relative">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 font-display text-lg text-gold">
+                <li key={step.title} className="relative flex gap-3 sm:block">
+                  <div className="flex items-start sm:items-center gap-3">
+                    <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-gold/40 bg-gold/10 font-display text-base sm:text-lg text-gold">
                       {i + 1}
                     </span>
                     {i < steps.length - 1 && (
                       <span aria-hidden className="hidden lg:block h-px flex-1 bg-gradient-to-r from-gold/30 to-transparent" />
                     )}
                   </div>
-                  <p className="mt-3 font-medium text-cream">{step.title}</p>
-                  <p className="mt-1 text-sm text-cream/60 leading-relaxed">{step.desc}</p>
+                  <div className="min-w-0">
+                    <p className="sm:mt-3 font-medium text-cream leading-snug">{step.title}</p>
+                    <p className="mt-0.5 sm:mt-1 text-[13px] sm:text-sm text-cream/60 leading-relaxed">{step.desc}</p>
+                  </div>
                 </li>
               ))}
             </ol>
 
-            <div className="mt-7">
-              <Link to="/shows" className="btn-primary">{t('hero.cta_primary')}</Link>
+            <div className="mt-5 sm:mt-7">
+              <Link to="/shows" className="btn-primary rounded-full px-7">{t('hero.cta_primary')}</Link>
             </div>
           </Reveal>
         </div>
       </section>
 
-      <Reveal as="section" id="shows" className="container-narrow py-20">
+      <Reveal as="section" id="shows" className="container-narrow py-12 md:py-20">
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">
               {t('categories.shows')}
             </p>
-            <h2 className="mt-2 font-display text-4xl text-cream">
+            <h2 className="mt-1.5 sm:mt-2 font-display text-3xl sm:text-4xl text-cream">
               {t('home.featured_title')}
             </h2>
           </div>
@@ -274,7 +272,7 @@ export default function Home() {
           </Link>
         </div>
 
-        <div className="mt-10 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+        <div className="mt-6 sm:mt-10 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
           {featured.length === 0
             ? Array.from({ length: 9 }, (_, i) => (
                 <div
@@ -289,8 +287,8 @@ export default function Home() {
               ))}
         </div>
 
-        <div className="mt-12 flex justify-center">
-          <Link to="/shows" className="btn-primary text-base px-8">
+        <div className="mt-8 sm:mt-12 flex justify-center">
+          <Link to="/shows" className="btn-primary rounded-full text-base px-8">
             {t('home.view_all_cta')}{houses.length > 0 ? ` (${houses.length})` : ''} →
           </Link>
         </div>

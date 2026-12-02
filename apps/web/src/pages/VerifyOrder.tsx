@@ -32,12 +32,12 @@ export default function VerifyOrder() {
   }, [publicId, intento]);
 
   return (
-    <section className="container-narrow py-16 md:py-24">
+    <section className="container-narrow py-8 md:py-24">
       <div className="max-w-lg mx-auto">
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft text-center">
           Tango QR
         </p>
-        <h1 className="mt-2 font-display text-3xl md:text-4xl text-cream text-center">
+        <h1 className="mt-2 font-display text-[1.65rem] md:text-4xl text-cream text-center">
           Verificación de reserva
         </h1>
         <p className="mt-2 text-sm text-cream/50 text-center">

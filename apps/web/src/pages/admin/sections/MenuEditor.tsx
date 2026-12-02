@@ -5,6 +5,8 @@ import RichTextEditor from '../../../components/admin/RichTextEditor';
 import Collapse from '../../../components/Collapse';
 import FormErrorBanner from '../../../components/admin/FormErrorBanner';
 import { describeApiError, LIMITS, validateMenuDraft } from '../../../lib/formErrors';
+import { confirmDialog } from '../../../lib/dialogs';
+import { ChevronDown } from 'lucide-react';
 
 interface Props {
   product: AdminProductDetail;
@@ -34,15 +36,16 @@ export default function MenuEditor({ product, onChange }: Props) {
         const own = product.menus.find((m) => m.option_id === opt.id);
         const expanded = expandedOptionId === opt.id;
         return (
-          <div key={opt.id} className="rounded-lg border border-gold/15 overflow-hidden">
+          <div key={opt.id} className="rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/30 shadow-md shadow-black/15">
             <button
               type="button"
               onClick={() => setExpandedOptionId(expanded ? null : opt.id)}
               className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gold/5"
             >
               <span className="text-sm font-medium text-cream">{opt.name_es}</span>
-              <span className="text-xs text-cream/40">
-                {own ? 'Menú cargado' : 'Sin menú'} {expanded ? '▲' : '▼'}
+              <span className="inline-flex items-center gap-1.5 text-xs text-cream/50">
+                {own ? 'Menú cargado' : 'Sin menú'}
+                <ChevronDown className={`h-4 w-4 text-gold/70 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} strokeWidth={2} aria-hidden />
               </span>
             </button>
             {expanded && (
@@ -92,7 +95,7 @@ function MenuScopeForm({ initial, onSave, onDelete, deleteLabel }: {
 
   const handleDelete = async () => {
     if (!onDelete) return;
-    if (!confirm('¿Eliminar este menú?')) return;
+    if (!await confirmDialog('¿Eliminar este menú?', { title: 'Eliminar menú' })) return;
     setErrors(null);
     setDeleting(true);
     try {
@@ -108,7 +111,7 @@ function MenuScopeForm({ initial, onSave, onDelete, deleteLabel }: {
     <div className="space-y-4">
       <FormErrorBanner messages={errors} onDismiss={() => setErrors(null)} />
       <label className="block">
-        <span className="block text-sm text-cream/80 mb-1.5">Título (opcional)</span>
+        <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Título (opcional)</span>
         <input
           type="text" maxLength={160} placeholder="Ej: Menú Cena Show VIP"
           value={title} onChange={(e) => setTitle(e.target.value)}
@@ -117,7 +120,7 @@ function MenuScopeForm({ initial, onSave, onDelete, deleteLabel }: {
       </label>
 
       <label className="block">
-        <span className="block text-sm text-cream/80 mb-1.5">Menú</span>
+        <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Menú</span>
         <RichTextEditor
           value={contentHtml}
           onChange={setContentHtml}

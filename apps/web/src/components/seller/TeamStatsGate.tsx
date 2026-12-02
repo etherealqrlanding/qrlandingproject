@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { sellerApi, SellerApiError, type SellerMember } from '../../lib/sellerApi';
+import { TriangleAlert } from 'lucide-react';
 
 interface Props {
   member: SellerMember;
@@ -97,7 +98,7 @@ export default function TeamStatsGate({ member, onUnlockedAsMember, onUnlockedAs
           {verifying ? '...' : 'Validar'}
         </button>
       </div>
-      {error && <p className="mt-1.5 text-[10px] text-bordeaux-light">⚠ {error}</p>}
+      {error && <p className="mt-1.5 text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
     </div>
   );
 }

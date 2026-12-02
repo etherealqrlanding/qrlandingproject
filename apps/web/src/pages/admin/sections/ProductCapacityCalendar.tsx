@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import SimpleSelect from '../../../components/SimpleSelect';
 import { adminApi, AdminApiError, type AdminProductSummary, type AdminProductRangeAvailabilityRow } from '../../../lib/adminApi';
 import DayCapacityModal from './DayCapacityModal';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const MONTHS_VISIBLE = 3; // vista "hacia adelante" real (~90 días) sin sobre-pedir datos
 const DAYS = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do'];
@@ -98,30 +100,29 @@ export default function ProductCapacityCalendar() {
       </p>
 
       <div className="flex flex-wrap items-center gap-3 mb-5">
-        <select
-          value={productId ?? ''}
-          onChange={(e) => setProductId(Number(e.target.value))}
-          className="input w-auto"
-          aria-label="Casa de tango"
-        >
-          {(products ?? []).map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
+        <SimpleSelect
+          className="min-w-[12rem]"
+          ariaLabel="Casa de tango"
+          value={productId != null ? String(productId) : ''}
+          onChange={(v) => setProductId(Number(v))}
+          options={(products ?? []).map((p) => ({ value: String(p.id), label: p.name }))}
+        />
         <div className="ml-auto flex items-center gap-2">
           <button
             type="button" disabled={!canPrev} onClick={() => setBaseMonth(addMonths(baseMonth, -1))}
-            className="h-8 w-8 flex items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 disabled:opacity-25 text-lg"
-          >‹</button>
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 text-cream/65 hover:border-gold/45 hover:text-gold active:scale-95 transition disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Mes anterior"
+          ><ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden /></button>
           <button
             type="button" onClick={() => setBaseMonth(addMonths(baseMonth, 1))}
-            className="h-8 w-8 flex items-center justify-center rounded hover:bg-gold/15 transition text-cream/60 text-lg"
-          >›</button>
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 text-cream/65 hover:border-gold/45 hover:text-gold active:scale-95 transition"
+            aria-label="Mes siguiente"
+          ><ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden /></button>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {products && products.length === 0 && (
@@ -130,7 +131,7 @@ export default function ProductCapacityCalendar() {
 
       {loading && (
         <div className="grid md:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => <div key={i} className="h-80 rounded-lg bg-ink-soft/60 animate-pulse" />)}
+          {[1, 2, 3].map((i) => <div key={i} className="h-80 rounded-2xl bg-ink-soft/60 animate-pulse" />)}
         </div>
       )}
 
@@ -187,8 +188,8 @@ function MonthGrid({ monthDate, today, statusForDate, onDayClick }: Readonly<{
   const monthLabel = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
 
   return (
-    <div className="rounded-lg border border-gold/15 bg-ink-soft/50 p-4">
-      <p className="text-sm font-medium text-cream/90 mb-2 text-center">{monthLabel}</p>
+    <div className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 shadow-md shadow-black/15">
+      <p className="font-display text-lg text-cream mb-2 text-center">{monthLabel}</p>
       <div className="grid grid-cols-7 mb-0.5">
         {DAYS.map((d) => (
           <div key={d} className="text-center text-[10px] font-medium text-cream/30 py-0.5">{d}</div>
@@ -201,7 +202,7 @@ function MonthGrid({ monthDate, today, statusForDate, onDayClick }: Readonly<{
           const status = statusForDate(day);
           const dayNum = Number(day.slice(-2));
 
-          let cls = 'relative flex items-center justify-center h-9 rounded text-xs font-normal transition ';
+          let cls = 'relative flex items-center justify-center h-9 rounded-lg text-xs font-normal transition active:scale-95 ';
           if (isPast) {
             cls += 'text-cream/20 cursor-default';
           } else if (status === 'closed') {

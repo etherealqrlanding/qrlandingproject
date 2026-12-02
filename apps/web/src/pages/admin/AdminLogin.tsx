@@ -6,24 +6,11 @@ import { adminApi } from '../../lib/adminApi';
 import { parseAuthHashTokens } from '../../lib/authHashTokens';
 import Spinner, { LoadingScreen } from '../../components/Spinner';
 import Logo from '../../components/Logo';
+import IconInput from '../../components/form/IconInput';
+import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 
-function EyeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
-
-function EyeOffIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" />
-      <line x1="1" y1="1" x2="23" y2="23" strokeLinecap="round" />
-    </svg>
-  );
-}
+const EyeIcon = () => <Eye className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden />;
+const EyeOffIcon = () => <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden />;
 
 export default function AdminLogin() {
   const { signIn, session, me, loading, hasTransientError } = useAdminAuth();
@@ -142,19 +129,19 @@ export default function AdminLogin() {
 
   return (
     <div className="h-[100dvh] overflow-y-auto flex flex-col items-center bg-ink px-4">
-      <div className="w-full max-w-md my-auto py-6">
+      <div className="w-full max-w-md my-auto py-4 sm:py-6">
         <Link to="/" className="flex justify-center mb-3" aria-label="Tango QR">
-          <Logo className="h-20 w-auto" />
+          <Logo className="h-16 sm:h-20 w-auto" />
         </Link>
-        <p className="text-center text-xs uppercase tracking-[0.3em] text-gold-soft mb-4 sm:mb-8">
+        <p className="text-center text-[11px] sm:text-xs font-medium uppercase tracking-[0.25em] sm:tracking-[0.3em] text-gold-soft mb-3 sm:mb-6">
           Panel administrativo
         </p>
 
         {/* ── Crear / resetear contraseña ── */}
         {mode === 'set-password' && (
-          <form onSubmit={handleSetPassword} className="rounded-2xl border border-gold/15 bg-ink-soft/60 p-4 sm:p-6 space-y-3 sm:space-y-5">
+          <form onSubmit={handleSetPassword} className="rounded-2xl border border-gold/15 bg-ink-soft/60 p-4 sm:p-6 space-y-3 sm:space-y-4 ring-1 ring-inset ring-gold/10">
             <div>
-              <h1 className="font-display text-2xl text-cream">
+              <h1 className="font-display text-xl sm:text-2xl text-cream">
                 {isInvite ? 'Crear tu contraseña' : 'Nueva contraseña'}
               </h1>
               <p className="mt-1 text-sm text-cream/50">
@@ -165,10 +152,9 @@ export default function AdminLogin() {
             </div>
 
             <label className="block">
-              <span className="block text-sm text-cream/80 mb-1.5">Contraseña</span>
+              <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Contraseña</span>
               <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
+                <IconInput icon={Lock} type={showPassword ? 'text' : 'password'}
                   required autoFocus autoComplete="new-password"
                   value={password} onChange={(e) => setPassword(e.target.value)}
                   className="input pr-10"
@@ -187,14 +173,13 @@ export default function AdminLogin() {
             </label>
 
             <label className="block">
-              <span className="block text-sm text-cream/80 mb-1.5">Confirmar contraseña</span>
+              <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Confirmar contraseña</span>
               <div className="relative">
                 <input
                   type={showPasswordConfirm ? 'text' : 'password'}
                   required autoComplete="new-password"
                   value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)}
-                  className="input pr-10"
-                />
+                  className="pr-10" />
                 <button
                   type="button"
                   tabIndex={-1}
@@ -230,27 +215,23 @@ export default function AdminLogin() {
 
         {/* ── Login normal ── */}
         {mode === 'login' && (
-          <form onSubmit={handleLogin} className="rounded-2xl border border-gold/15 bg-ink-soft/60 p-4 sm:p-6 space-y-3 sm:space-y-5">
-            <h1 className="font-display text-2xl text-cream">Iniciar sesión</h1>
+          <form onSubmit={handleLogin} className="rounded-2xl border border-gold/15 bg-ink-soft/60 p-4 sm:p-6 space-y-3 sm:space-y-4 ring-1 ring-inset ring-gold/10">
+            <h1 className="font-display text-xl sm:text-2xl text-cream">Iniciar sesión</h1>
 
             <label className="block">
-              <span className="block text-sm text-cream/80 mb-1.5">Email</span>
-              <input
-                type="email" required autoFocus autoComplete="email"
+              <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Email</span>
+              <IconInput icon={Mail} type="email" required autoFocus autoComplete="email"
                 value={email} onChange={(e) => setEmail(e.target.value)}
-                className="input"
-              />
+                />
             </label>
 
             <label className="block">
-              <span className="block text-sm text-cream/80 mb-1.5">Contraseña</span>
+              <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Contraseña</span>
               <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
+                <IconInput icon={Lock} type={showPassword ? 'text' : 'password'}
                   required minLength={6} autoComplete="current-password"
                   value={password} onChange={(e) => setPassword(e.target.value)}
-                  className="input pr-10"
-                />
+                  className="pr-10" />
                 <button
                   type="button"
                   tabIndex={-1}
@@ -285,9 +266,9 @@ export default function AdminLogin() {
 
         {/* ── Olvidé mi contraseña ── */}
         {mode === 'forgot-password' && (
-          <form onSubmit={handleForgotPassword} className="rounded-2xl border border-gold/15 bg-ink-soft/60 p-4 sm:p-6 space-y-3 sm:space-y-5">
+          <form onSubmit={handleForgotPassword} className="rounded-2xl border border-gold/15 bg-ink-soft/60 p-4 sm:p-6 space-y-3 sm:space-y-4 ring-1 ring-inset ring-gold/10">
             <div>
-              <h1 className="font-display text-2xl text-cream">Restablecer contraseña</h1>
+              <h1 className="font-display text-xl sm:text-2xl text-cream">Restablecer contraseña</h1>
               <p className="mt-1 text-sm text-cream/50">
                 Ingresá tu email y te enviamos un link para crear una nueva contraseña.
               </p>
@@ -295,12 +276,10 @@ export default function AdminLogin() {
 
             {!success && (
               <label className="block">
-                <span className="block text-sm text-cream/80 mb-1.5">Email</span>
-                <input
-                  type="email" required autoFocus autoComplete="email"
+                <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Email</span>
+                <IconInput icon={Mail} type="email" required autoFocus autoComplete="email"
                   value={email} onChange={(e) => setEmail(e.target.value)}
-                  className="input"
-                />
+                  />
               </label>
             )}
 

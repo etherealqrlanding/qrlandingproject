@@ -173,7 +173,7 @@ export default function ProductPage() {
   const selectedOption = product.options.find((o) => o.id === selectedOptionId) ?? null;
 
   return (
-    <article className="container-narrow pt-6 pb-16 sm:pt-12 md:pb-12">
+    <article className="container-narrow pt-5 pb-10 sm:pt-10 sm:pb-14 md:pt-12 md:pb-12">
       <Link to="/shows" className="text-sm text-gold-soft hover:text-gold">
         ← {t('product.back_to_list')}
       </Link>
@@ -181,7 +181,7 @@ export default function ProductPage() {
       <header className="mt-6 flex items-start justify-between gap-4 flex-wrap">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">{product.venue_name}</p>
-          <h1 className="mt-2 font-display text-5xl md:text-6xl text-cream leading-[1.05]">
+          <h1 className="mt-1.5 md:mt-2 font-display text-[2.1rem] sm:text-5xl md:text-6xl text-cream leading-[1.05]">
             {product.name}
           </h1>
         </div>
@@ -206,15 +206,15 @@ export default function ProductPage() {
 
           {longDescription && (
             <section>
-              <h2 className="font-display text-3xl text-cream">{t('product.about')}</h2>
+              <h2 className="font-display text-2xl md:text-3xl text-cream">{t('product.about')}</h2>
               <p className="mt-4 text-cream/80 leading-relaxed whitespace-pre-line">
                 {longDescription}
               </p>
             </section>
           )}
 
-          <section id="product-options" className="mt-12 scroll-mt-24">
-            <h2 className="font-display text-3xl text-cream">{t('product.options_title')}</h2>
+          <section id="product-options" className="mt-8 md:mt-12 scroll-mt-24">
+            <h2 className="font-display text-2xl md:text-3xl text-cream">{t('product.options_title')}</h2>
             <p className="mt-2 text-cream/60 text-sm">{t('product.options_subtitle')}</p>
 
             <HowToBookCard cardOn={cardOn} pixOn={pixOn} showCash={showCashMethod} />
@@ -251,8 +251,8 @@ export default function ProductPage() {
           </section>
 
           {address && (
-            <section className="mt-12">
-              <h2 className="font-display text-2xl text-cream">{t('product.location')}</h2>
+            <section className="mt-8 md:mt-12">
+              <h2 className="font-display text-xl md:text-2xl text-cream">{t('product.location')}</h2>
               <p className="mt-3 text-sm text-cream/70">📍 {address}</p>
               <div className="mt-4 rounded-lg overflow-hidden border border-gold/15">
                 <iframe

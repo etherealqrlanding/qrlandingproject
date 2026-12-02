@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminSetting, type EmailContactsResponse, type EmailContactSource } from '../../lib/adminApi';
 import { SELLER_KINDS } from '../../lib/sellerKinds';
 import PaymentMethodsSection from './sections/PaymentMethodsSection';
+import Switch from '../../components/ui/Switch';
+import IconBox from '../../components/ui/IconBox';
+import { Archive, CircleDollarSign, Clock3, Mail, MessageCircle, Percent, TriangleAlert } from 'lucide-react';
 
 // Preview en vivo del tipo de cambio con markup mientras el admin edita el %, sin
 // esperar a guardar -- solo para mostrar, el cálculo real lo hace el backend al guardar.
@@ -51,8 +54,8 @@ function SellerKindCommissionForm({
   };
 
   return (
-    <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 id="comision-base" className="scroll-mt-24 font-display text-2xl text-cream">Comisión base por perfil</h2>
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+      <div className="flex items-center gap-3"><IconBox icon={Percent} /><h2 id="comision-base" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Comisión base por perfil</h2></div>
       <p className="mt-2 text-sm text-cream/60">
         Cada perfil de vendedor tiene una comisión base. Un producto puntual puede ajustarla (para arriba o para
         abajo) desde su editor -- la comisión final de cada venta es esta base más el ajuste del producto.
@@ -127,12 +130,12 @@ function CutoffForm({
   };
 
   return (
-    <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 className="font-display text-2xl text-cream">{title}</h2>
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+      <div className="flex items-center gap-3"><IconBox icon={Clock3} /><h2 className="font-display text-xl md:text-2xl text-cream">{title}</h2></div>
       <p className="mt-2 text-sm text-cream/60">{description}</p>
       <form onSubmit={handleSave} className="mt-5 space-y-4">
         <label className="block max-w-xs">
-          <span className="block text-sm text-cream/80 mb-1.5">Horas de anticipación mínima</span>
+          <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Horas de anticipación mínima</span>
           <div className="flex items-center gap-2">
             <input type="number" min={1} max={720} step={1}
               value={value} onChange={(e) => setValue(e.target.value)}
@@ -194,8 +197,8 @@ function WhatsAppForm({
   };
 
   return (
-    <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 id="whatsapp" className="scroll-mt-24 font-display text-2xl text-cream">WhatsApp de contacto</h2>
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+      <div className="flex items-center gap-3"><IconBox icon={MessageCircle} /><h2 id="whatsapp" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">WhatsApp de contacto</h2></div>
       <p className="mt-2 text-sm text-cream/60">
         Se usa en todo el contacto con nosotros de la app: el botón "Hablar por WhatsApp" del sitio público,
         el portal de recomendadores y el WhatsApp que se ofrece en los emails de reservas. Cambiarlo acá lo actualiza
@@ -203,7 +206,7 @@ function WhatsAppForm({
       </p>
       <form onSubmit={handleSave} className="mt-5 space-y-4">
         <label className="block max-w-xs">
-          <span className="block text-sm text-cream/80 mb-1.5">Número (con código de país)</span>
+          <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Número (con código de país)</span>
           <input
             type="text" inputMode="numeric"
             value={value} onChange={(e) => setValue(e.target.value)}
@@ -267,15 +270,15 @@ function EmailContactsForm({
   const eff = data?.effective;
 
   return (
-    <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 id="emails" className="scroll-mt-24 font-display text-2xl text-cream">Emails</h2>
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+      <div className="flex items-center gap-3"><IconBox icon={Mail} /><h2 id="emails" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Emails</h2></div>
       <p className="mt-2 text-sm text-cream/60">
         A dónde llegan los avisos internos y las respuestas de los clientes. Cambiarlo acá aplica a los próximos
         emails, sin tocar código. Si dejás un campo vacío se usa el valor por defecto del servidor.
       </p>
       <form onSubmit={handleSave} className="mt-5 space-y-4">
         <label className="block max-w-md">
-          <span className="block text-sm text-cream/80 mb-1.5">Email de administración</span>
+          <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Email de administración</span>
           <input type="email" value={admin} onChange={(e) => setAdmin(e.target.value)}
             placeholder={eff?.admin_notification_email ?? 'admin@ejemplo.com'} className="input" />
           <span className="mt-1 block text-xs text-cream/45">
@@ -284,7 +287,7 @@ function EmailContactsForm({
           </span>
         </label>
         <label className="block max-w-md">
-          <span className="block text-sm text-cream/80 mb-1.5">Email para respuestas (reply-to)</span>
+          <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Email para respuestas (reply-to)</span>
           <input type="email" value={replyTo} onChange={(e) => setReplyTo(e.target.value)}
             placeholder={eff?.reply_to ?? 'soporte@ejemplo.com'} className="input" />
           <span className="mt-1 block text-xs text-cream/45">
@@ -343,15 +346,15 @@ function ArchiveRetentionForm({
   };
 
   return (
-    <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-      <h2 id="archivo-automatico" className="scroll-mt-24 font-display text-2xl text-cream">Archivo automático</h2>
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+      <div className="flex items-center gap-3"><IconBox icon={Archive} /><h2 id="archivo-automatico" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Archivo automático</h2></div>
       <p className="mt-2 text-sm text-cream/60">
         Las órdenes canceladas, reintegradas, caducadas o fallidas permanecen en la tabla principal este tiempo antes de archivarse solas.
         El botón de archivar a mano sigue disponible en cualquier momento.
       </p>
       <form onSubmit={handleSave} className="mt-5 space-y-4">
         <label className="block max-w-xs">
-          <span className="block text-sm text-cream/80 mb-1.5">Días en la tabla principal</span>
+          <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Días en la tabla principal</span>
           <div className="flex items-center gap-2">
             <input type="number" min={1} max={365} step={1}
               value={value} onChange={(e) => setValue(e.target.value)}
@@ -547,10 +550,10 @@ export default function SettingsPage() {
   const rateNum = Number(rate);
 
   return (
-    <div className="p-8 max-w-3xl space-y-8">
+    <div className="p-4 md:p-8 max-w-3xl space-y-5 md:space-y-8">
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Configuración</p>
-        <h1 className="mt-2 font-display text-4xl text-cream">Settings</h1>
+        <h1 className="mt-1.5 font-display text-[1.65rem] md:text-4xl text-cream">Settings</h1>
       </header>
 
       <WhatsAppForm
@@ -569,13 +572,13 @@ export default function SettingsPage() {
       />
 
       {/* Tipo de cambio */}
-      <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl">
-        <h2 id="tipo-de-cambio" className="scroll-mt-24 font-display text-2xl text-cream">Tipo de cambio USD → ARS</h2>
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+        <div className="flex items-center gap-3"><IconBox icon={CircleDollarSign} /><h2 id="tipo-de-cambio" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Tipo de cambio USD → ARS</h2></div>
         <p className="mt-2 text-sm text-cream/60">
           Se aplica al generar cada cobro con tarjeta. El precio se muestra en USD pero el cobro se procesa en pesos argentinos.
         </p>
 
-        <div className="mt-5 flex items-center justify-between gap-4 rounded-md border border-gold/10 bg-ink/30 p-4">
+        <div className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-gold/10 bg-ink/30 p-4">
           <div>
             <p className="text-sm text-cream/80">
               {rateMode === 'auto' ? 'Automático — dolarapi.com (oficial)' : 'Manual'}
@@ -589,31 +592,17 @@ export default function SettingsPage() {
           <div className="flex items-center gap-3 shrink-0">
             {rateMode === 'auto' && (
               <button type="button" onClick={handleSyncNow} disabled={rateModeSaving}
-                className="rounded-md border border-gold/20 px-3 py-1.5 text-xs text-cream/70 hover:border-gold/40 transition disabled:opacity-50">
+                className="btn-ghost !px-3 !py-1.5 text-xs">
                 Sincronizar ahora
               </button>
             )}
-            <button
-              type="button"
-              disabled={rateModeSaving}
-              onClick={handleToggleRateMode}
-              className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
-                rateMode === 'auto' ? 'border-gold bg-gold' : 'border-gold/30 bg-ink-soft'
-              }`}
-              aria-pressed={rateMode === 'auto'}
-            >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-cream shadow transition-transform duration-200 mt-0.5 ${
-                  rateMode === 'auto' ? 'translate-x-5' : 'translate-x-0.5'
-                }`}
-              />
-            </button>
+            <Switch on={rateMode === 'auto'} disabled={rateModeSaving} onToggle={handleToggleRateMode} label="Tipo de cambio automático" />
           </div>
         </div>
         {rateModeMsg && <p className="mt-2 text-sm text-gold">{rateModeMsg}</p>}
 
         {rateMode === 'auto' && (
-          <form onSubmit={handleSaveMarkup} className="mt-5 rounded-md border border-gold/10 bg-ink/30 p-4 space-y-3">
+          <form onSubmit={handleSaveMarkup} className="mt-5 rounded-xl border border-gold/10 bg-ink/30 p-4 space-y-3">
             <div>
               <p className="text-sm text-cream/80">Markup sobre dolarapi.com</p>
               <p className="mt-0.5 text-xs text-cream/45">
@@ -623,7 +612,7 @@ export default function SettingsPage() {
             </div>
             <div className="flex flex-wrap items-end gap-3">
               <label className="block">
-                <span className="block text-xs text-cream/60 mb-1">Markup (%)</span>
+                <span className="block text-xs font-medium text-cream/65 mb-1">Markup (%)</span>
                 <div className="flex items-center gap-2">
                   <input
                     type="number" step={0.1} min={-50} max={200}
@@ -652,7 +641,7 @@ export default function SettingsPage() {
 
         <form onSubmit={handleSaveRate} className="mt-5 grid sm:grid-cols-[1fr_auto] gap-3">
           <label className="block">
-            <span className="block text-sm text-cream/80 mb-1.5">1 USD =</span>
+            <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">1 USD =</span>
             <div className="flex items-center gap-2">
               <input
                 type="number" required min={0} step={0.01}
@@ -684,7 +673,7 @@ export default function SettingsPage() {
       </section>
 
       {rate && rateNum > 0 && (
-        <section className="rounded-lg border border-gold/10 bg-ink/30 p-5 max-w-2xl">
+        <section className="rounded-2xl border border-gold/10 bg-ink/30 p-4 md:p-5 max-w-2xl">
           <p className="text-xs uppercase tracking-widest text-gold-soft">Ejemplo de conversión</p>
           <p className="mt-2 text-sm text-cream/70">
             Una venta de <span className="text-cream">USD 140</span> se cobraría como{' '}
@@ -702,7 +691,7 @@ export default function SettingsPage() {
       />
 
       {/* Cómo se calcula la comisión */}
-      <section className="rounded-lg border border-gold/10 bg-ink/30 p-5 max-w-2xl">
+      <section className="rounded-2xl border border-gold/10 bg-ink/30 p-4 md:p-5 max-w-2xl">
         <p className="text-xs uppercase tracking-widest text-gold-soft">Cómo se calcula el incentivo</p>
         <p className="mt-3 text-sm text-cream/70">
           Ejemplo: venta <span className="text-cream">USD 150</span>, neto operador <span className="text-cream">USD 120</span>, incentivo del recomendador <span className="text-cream">15%</span>.
@@ -724,7 +713,7 @@ export default function SettingsPage() {
 
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Operaciones del día</p>
-        <h2 id="ventanas-horarias" className="mt-1 scroll-mt-24 font-display text-2xl text-cream">Ventanas horarias</h2>
+        <h2 id="ventanas-horarias" className="mt-1 scroll-mt-24 font-display text-xl md:text-2xl text-cream">Ventanas horarias</h2>
         <p className="mt-1 text-sm text-cream/50">
           Si configurás una ventana, las reservas cuya fecha de servicio es hoy solo podrán modificarse o cancelarse dentro del horario indicado (hora Buenos Aires).
           Fuera de esa franja, los botones quedan bloqueados para el admin y el recomendador.
@@ -764,14 +753,14 @@ export default function SettingsPage() {
       {/* Modo mantenimiento */}
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Emergencias</p>
-        <h2 id="modo-mantenimiento" className="mt-1 scroll-mt-24 font-display text-2xl text-cream">Modo mantenimiento</h2>
+        <h2 id="modo-mantenimiento" className="mt-1 scroll-mt-24 font-display text-xl md:text-2xl text-cream">Modo mantenimiento</h2>
         <p className="mt-1 text-sm text-cream/50">
           Bloquea el sitio público para pasajeros. Útil ante imprevistos operativos o fuerza mayor.
           El panel de administración y el portal de recomendadores siguen accesibles.
         </p>
       </header>
 
-      <section className={`rounded-lg border p-6 max-w-2xl transition-colors ${
+      <section className={`rounded-2xl border p-4 md:p-6 max-w-2xl transition-colors shadow-md shadow-black/15 ${
         maintenance
           ? 'border-red-500/50 bg-red-950/30'
           : 'border-gold/15 bg-ink-soft/50'
@@ -779,7 +768,7 @@ export default function SettingsPage() {
         <div className="flex items-center justify-between gap-6">
           <div>
             <p className={`font-medium text-sm ${maintenance ? 'text-red-400' : 'text-cream/80'}`}>
-              {maintenance ? '⚠ Sitio público FUERA DE SERVICIO' : 'Sitio público operativo'}
+              {maintenance ? <span className="inline-flex items-center gap-1.5"><TriangleAlert className="h-4 w-4" strokeWidth={2} aria-hidden /> Sitio público FUERA DE SERVICIO</span> : 'Sitio público operativo'}
             </p>
             <p className="mt-1 text-xs text-cream/50">
               {maintenance
@@ -787,25 +776,11 @@ export default function SettingsPage() {
                 : 'Los pasajeros pueden acceder y reservar con normalidad.'}
             </p>
           </div>
-          <button
-            type="button"
-            disabled={maintenanceSaving}
-            onClick={handleToggleMaintenance}
-            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 focus:outline-none disabled:opacity-50 ${
-              maintenance ? 'border-red-500 bg-red-500' : 'border-gold/30 bg-ink-soft'
-            }`}
-            aria-pressed={maintenance}
-          >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-cream shadow transition-transform duration-200 mt-0.5 ${
-                maintenance ? 'translate-x-5' : 'translate-x-0.5'
-              }`}
-            />
-          </button>
+          <Switch on={maintenance} tone="red" disabled={maintenanceSaving} onToggle={handleToggleMaintenance} label="Modo mantenimiento" />
         </div>
 
         {maintenance && (
-          <div className="mt-4 rounded-md border border-red-500/30 bg-red-950/40 p-3 text-xs text-red-300">
+          <div className="mt-4 rounded-xl border border-red-500/30 bg-red-950/40 p-3 text-xs text-red-300">
             <strong>Recordá desactivar</strong> el modo mantenimiento una vez resuelta la situación para que los pasajeros puedan volver a reservar.
           </div>
         )}

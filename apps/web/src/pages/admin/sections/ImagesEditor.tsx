@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react';
 import { adminApi, AdminApiError, type AdminImage, type AdminProductDetail } from '../../../lib/adminApi';
 import { supabase } from '../../../lib/supabase';
+import { confirmDialog, notifyError } from '../../../lib/dialogs';
+import IconBox from '../../../components/ui/IconBox';
+import { ArrowDown, ArrowUp, Image as ImageIcon } from 'lucide-react';
 
 interface Props {
   product: AdminProductDetail;
@@ -66,7 +69,7 @@ export default function ImagesEditor({ product, onChange }: Props) {
       await adminApi.products.images.update(img.id, { is_hero: true });
       await refresh();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     }
   };
 
@@ -75,17 +78,17 @@ export default function ImagesEditor({ product, onChange }: Props) {
       await adminApi.products.images.update(img.id, { display_order: img.display_order + delta });
       await refresh();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     }
   };
 
   const handleDelete = async (img: AdminImage) => {
-    if (!confirm('¿Eliminar esta imagen?')) return;
+    if (!await confirmDialog('¿Eliminar esta imagen?', { title: 'Eliminar imagen' })) return;
     try {
       await adminApi.products.images.delete(img.id);
       await refresh();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     }
   };
 
@@ -117,23 +120,24 @@ export default function ImagesEditor({ product, onChange }: Props) {
       </div>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
           {error}
         </div>
       )}
 
       {product.images.length === 0 ? (
-        <p className="text-sm text-cream/50 text-center py-8">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 text-center text-sm text-cream/55">
+          <IconBox icon={ImageIcon} />
           Sin imágenes todavía. Subí la primera para que aparezca en la card y el carousel.
-        </p>
+        </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {product.images.map((img) => (
-            <div key={img.id} className="rounded-lg overflow-hidden border border-gold/10 bg-ink-soft/40">
+            <div key={img.id} className="rounded-2xl overflow-hidden border border-gold/15 bg-ink-soft/40 shadow-md shadow-black/20">
               <div className="relative aspect-[4/3] bg-ink">
                 <img src={img.url} alt={img.alt_text ?? ''} className="absolute inset-0 h-full w-full object-cover" />
                 {img.is_hero && (
-                  <span className="absolute top-2 left-2 bg-gold/90 text-ink text-xs uppercase tracking-wider px-2 py-0.5 rounded">
+                  <span className="absolute top-2 left-2 inline-flex items-center gap-1 bg-gold/90 text-ink text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md">
                     Hero
                   </span>
                 )}
@@ -143,13 +147,13 @@ export default function ImagesEditor({ product, onChange }: Props) {
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex gap-1">
                     <button type="button" onClick={() => handleMove(img, -1)}
-                      className="text-xs px-2 py-1 rounded bg-ink/40 hover:bg-gold/10 text-cream/70"
-                      title="Subir orden"
-                    >↑</button>
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-cream/15 text-cream/65 hover:border-gold/45 hover:text-gold active:scale-95 transition"
+                      title="Subir orden" aria-label="Subir orden"
+                    ><ArrowUp className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
                     <button type="button" onClick={() => handleMove(img, 1)}
-                      className="text-xs px-2 py-1 rounded bg-ink/40 hover:bg-gold/10 text-cream/70"
-                      title="Bajar orden"
-                    >↓</button>
+                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-cream/15 text-cream/65 hover:border-gold/45 hover:text-gold active:scale-95 transition"
+                      title="Bajar orden" aria-label="Bajar orden"
+                    ><ArrowDown className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
                   </div>
                   <div className="flex gap-2 text-xs">
                     {!img.is_hero && (

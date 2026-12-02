@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ProductOption } from '../../types/api';
 import MenuBlock from '../MenuBlock';
 import Collapse from '../Collapse';
+import { ArrowRight, Bus, ChevronRight, Clock3, Drama, Sparkles, UtensilsCrossed } from 'lucide-react';
 
 const DAY = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -23,7 +24,7 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="rounded-xl border border-gold/15 bg-ink/40 p-4 space-y-3">
+    <div className="rounded-2xl border border-gold/15 bg-ink/40 p-4 space-y-3 shadow-md shadow-black/15">
       {/* Nombre + precio */}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
@@ -56,18 +57,18 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
       {(option.has_dinner || option.transfer_mode !== 'none') && (
         <div className="flex flex-wrap gap-1.5">
           {option.has_dinner && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-amber-700/40 bg-amber-900/20 text-amber-300">
-              🍽 Cena incluida
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-amber-400/30 bg-amber-400/10 text-amber-300 font-medium">
+              <UtensilsCrossed className="h-3 w-3" strokeWidth={2} aria-hidden /> Cena incluida
             </span>
           )}
           {option.transfer_mode === 'included' && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-sky-700/40 bg-sky-900/20 text-sky-300">
-              🚌 Traslado incluido
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-sky-400/30 bg-sky-400/10 text-sky-300 font-medium">
+              <Bus className="h-3 w-3" strokeWidth={2} aria-hidden /> Traslado incluido
             </span>
           )}
           {option.transfer_mode === 'optional' && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-sky-700/40 bg-sky-900/10 text-sky-300/80">
-              🚌 Traslado opcional
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border border-sky-400/25 bg-sky-400/5 text-sky-300/80 font-medium">
+              <Bus className="h-3 w-3" strokeWidth={2} aria-hidden /> Traslado opcional
             </span>
           )}
         </div>
@@ -75,22 +76,22 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
 
       {/* Horarios */}
       {hasTimes && (
-        <div className="rounded-lg border border-gold/10 bg-ink-soft/30 px-3 py-2 flex flex-wrap gap-x-5 gap-y-1.5">
+        <div className="rounded-xl border border-gold/10 bg-ink-soft/30 px-3 py-2 flex flex-wrap gap-x-5 gap-y-1.5">
           {option.pickup_window_es && (
-            <span className="text-xs text-cream/60">
-              ⏰ <span className="text-cream/40">Recogida:</span>{' '}
+            <span className="inline-flex items-center gap-1.5 text-xs text-cream/60">
+              <Clock3 className="h-3.5 w-3.5 text-gold/70" strokeWidth={1.8} aria-hidden /> <span className="text-cream/40">Recogida:</span>{' '}
               <span className="text-cream/80 font-medium">{option.pickup_window_es}</span>
             </span>
           )}
           {option.dinner_time_es && (
-            <span className="text-xs text-cream/60">
-              🍽 <span className="text-cream/40">Cena:</span>{' '}
+            <span className="inline-flex items-center gap-1.5 text-xs text-cream/60">
+              <UtensilsCrossed className="h-3.5 w-3.5 text-gold/70" strokeWidth={1.8} aria-hidden /> <span className="text-cream/40">Cena:</span>{' '}
               <span className="text-cream/80 font-medium">{option.dinner_time_es}</span>
             </span>
           )}
           {option.show_time_es && (
-            <span className="text-xs text-cream/60">
-              🎭 <span className="text-cream/40">Show:</span>{' '}
+            <span className="inline-flex items-center gap-1.5 text-xs text-cream/60">
+              <Drama className="h-3.5 w-3.5 text-gold/70" strokeWidth={1.8} aria-hidden /> <span className="text-cream/40">Show:</span>{' '}
               <span className="text-cream/80 font-medium">{option.show_time_es}</span>
             </span>
           )}
@@ -123,7 +124,7 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
           <ul className="space-y-1">
             {option.includes_es.map((item, i) => (
               <li key={i} className="flex items-start gap-2 text-xs text-cream/70 leading-relaxed">
-                <span className="text-gold mt-0.5 shrink-0">✦</span>
+                <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-gold" strokeWidth={2} aria-hidden />
                 <span dangerouslySetInnerHTML={{ __html: item }} />
               </li>
             ))}
@@ -140,7 +141,7 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
             onClick={() => setMenuOpen((v) => !v)}
             className="cursor-pointer flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gold-soft hover:text-gold"
           >
-            <span className={`transition-transform ${menuOpen ? 'rotate-90' : ''}`}>▸</span>
+            <ChevronRight className={`h-3.5 w-3.5 transition-transform ${menuOpen ? 'rotate-90' : ''}`} strokeWidth={2} aria-hidden />
             Ver menú
           </button>
           {menuOpen && (
@@ -156,9 +157,9 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
           <button
             type="button"
             onClick={onBook}
-            className="rounded-lg bg-gold px-5 py-2 text-sm font-semibold text-ink hover:bg-gold/90 transition-colors"
+            className="btn-primary"
           >
-            Reservar esta opción →
+            Reservar esta opción <ArrowRight className="h-4 w-4" strokeWidth={2.2} aria-hidden />
           </button>
         </div>
       )}

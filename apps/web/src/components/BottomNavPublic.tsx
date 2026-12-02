@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { CircleHelp, Ellipsis, FileText, House, Phone, Sparkles, Ticket } from 'lucide-react';
 import MoreSheet from './MoreSheet';
+import { NavIconBox, tabClass, tabLabelClass, tileClass, tileLabelClass } from './nav/navStyles';
 
 // Bandera del país de referencia de cada idioma (no una bandera "del idioma" en
 // abstracto — ES→Argentina, porque es el mercado principal del sitio).
@@ -24,64 +26,39 @@ export default function BottomNavPublic() {
   const lang = LANG_ORDER.includes(i18n.resolvedLanguage ?? 'es') ? (i18n.resolvedLanguage ?? 'es') : 'es';
   const moreActive = MORE_PATHS.some((p) => location.pathname.startsWith(p));
 
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    `flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 transition-colors ${
-      isActive ? 'text-gold' : 'text-cream/40 active:text-cream/60'
-    }`;
-
-  const tile = ({ isActive }: { isActive: boolean }) =>
-    `flex flex-col items-center justify-center gap-1.5 rounded-lg py-3.5 transition-colors ${
-      isActive ? 'text-gold bg-gold/10' : 'text-cream/70 active:bg-gold/5'
-    }`;
-
   return (
     <nav
       className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-ink/[0.97] backdrop-blur-xl border-t border-gold/20"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="flex h-16 items-stretch">
-        <NavLink to="/" end className={tab}>
-          <span className="text-xl leading-none">⌂</span>
-          <span className="text-[10px] leading-none mt-0.5">{t('nav.home')}</span>
+      <div className="flex h-[68px] items-stretch px-1">
+        <NavLink to="/" end className={({ isActive }) => tabClass(isActive)}>
+          {({ isActive }) => (<><NavIconBox icon={House} active={isActive} /><span className={tabLabelClass}>{t('nav.home')}</span></>)}
         </NavLink>
 
-        <NavLink to="/shows" className={tab}>
-          <span className="text-xl leading-none">✦</span>
-          <span className="text-[10px] leading-none mt-0.5">Shows</span>
+        <NavLink to="/shows" className={({ isActive }) => tabClass(isActive)}>
+          {({ isActive }) => (<><NavIconBox icon={Ticket} active={isActive} /><span className={tabLabelClass}>Shows</span></>)}
         </NavLink>
 
-        <button
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          aria-label="Más opciones"
-          className={`flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 transition-colors ${
-            moreActive ? 'text-gold' : 'text-cream/40 active:text-cream/60'
-          }`}
-        >
-          <span className="text-xl leading-none">⋯</span>
-          <span className="text-[10px] leading-none mt-0.5">{t('nav.more')}</span>
+        <button type="button" onClick={() => setMoreOpen(true)} aria-label="Más opciones" className={tabClass(moreActive)}>
+          <NavIconBox icon={Ellipsis} active={moreActive} />
+          <span className={tabLabelClass}>{t('nav.more')}</span>
         </button>
       </div>
 
       {moreOpen && (
         <MoreSheet title={t('nav.more')} onClose={() => setMoreOpen(false)}>
           <div className="px-3 pb-2 grid grid-cols-2 gap-1.5">
-            <NavLink to="/preguntas-frecuentes" className={tile}>
-              <span className="text-xl leading-none">?</span>
-              <span className="text-[11px] leading-none text-center px-1">{t('nav.faq_short')}</span>
-            </NavLink>
-            <NavLink to="/nosotros" className={tile}>
-              <span className="text-xl leading-none">✧</span>
-              <span className="text-[11px] leading-none text-center px-1">{t('nav.about')}</span>
-            </NavLink>
-            <NavLink to="/terminos-y-condiciones" className={tile}>
-              <span className="text-xl leading-none">§</span>
-              <span className="text-[11px] leading-none text-center px-1">{t('nav.terms_short')}</span>
-            </NavLink>
-            <NavLink to="/contacto" className={tile}>
-              <span className="text-xl leading-none">☏</span>
-              <span className="text-[11px] leading-none text-center px-1">{t('nav.contact')}</span>
-            </NavLink>
+            {[
+              { to: '/preguntas-frecuentes', icon: CircleHelp, label: t('nav.faq_short') },
+              { to: '/nosotros', icon: Sparkles, label: t('nav.about') },
+              { to: '/terminos-y-condiciones', icon: FileText, label: t('nav.terms_short') },
+              { to: '/contacto', icon: Phone, label: t('nav.contact') },
+            ].map((it) => (
+              <NavLink key={it.to} to={it.to} className={({ isActive }) => tileClass(isActive)}>
+                {({ isActive }) => (<><NavIconBox icon={it.icon} active={isActive} size="tile" /><span className={tileLabelClass}>{it.label}</span></>)}
+              </NavLink>
+            ))}
           </div>
 
           <div className="px-3 pb-3 pt-1">
@@ -92,10 +69,10 @@ export default function BottomNavPublic() {
                   key={code}
                   type="button"
                   onClick={() => i18n.changeLanguage(code)}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 border transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-1 rounded-2xl py-2.5 border transition-colors ${
                     lang === code
-                      ? 'text-gold bg-gold/10 border-gold/30'
-                      : 'text-cream/60 border-transparent active:bg-gold/5'
+                      ? 'text-gold bg-gold/15 border-gold/70'
+                      : 'text-cream/60 border-cream/15 bg-cream/[0.03] active:bg-gold/5'
                   }`}
                 >
                   <span className="text-lg leading-none">{LANG_FLAG[code]}</span>

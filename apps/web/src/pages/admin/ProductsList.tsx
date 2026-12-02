@@ -5,6 +5,10 @@ import { useExchangeRate } from '../../lib/useExchangeRate';
 import Checkbox from '../../components/Checkbox';
 import Collapse from '../../components/Collapse';
 import { useReturnHighlight } from '../../hooks/useReturnHighlight';
+import IconBox from '../../components/ui/IconBox';
+import { confirmDialog } from '../../lib/dialogs';
+import IconInput from '../../components/form/IconInput';
+import { CalendarDays, ChevronDown, ChevronRight, Plus, Search, Store } from 'lucide-react';
 
 const LAST_VIEWED_KEY = 'lastViewedProductId';
 
@@ -114,14 +118,14 @@ function ToggleButton({ p, toggling, onToggle }: Readonly<{
       onClick={onToggle}
       disabled={toggling}
       title={p.is_active ? 'Ocultar servicio' : 'Mostrar servicio'}
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium transition-all
-        ${toggling ? 'opacity-50 cursor-wait' : 'cursor-pointer hover:opacity-80'}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-all active:scale-95
+        ${toggling ? 'opacity-50 cursor-wait' : 'cursor-pointer hover:brightness-110'}
         ${p.is_active
-          ? 'bg-gold/15 text-gold border border-gold/30'
-          : 'bg-ink-soft/60 text-cream/40 border border-white/10'
+          ? 'bg-emerald-400/10 text-emerald-300 border border-emerald-400/30'
+          : 'bg-cream/[0.04] text-cream/45 border border-cream/15'
         }`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full ${p.is_active ? 'bg-gold' : 'bg-cream/30'}`} />
+      <span className={`w-1.5 h-1.5 rounded-full ${p.is_active ? 'bg-emerald-400' : 'bg-cream/30'}`} />
       {toggling ? '…' : p.is_active ? 'Visible' : 'Oculto'}
     </button>
   );
@@ -142,16 +146,16 @@ function ProductCard({ p, toggling, onToggle, expanded, onToggleExpand, rate, hi
   return (
     <div
       ref={cardRef}
-      className={`rounded-xl border transition duration-500 overflow-hidden ${
-        highlighted ? 'border-gold bg-gold/10 shadow-[inset_0_0_0_1.5px_rgba(200,168,90,0.55)]' : 'border-gold/10 bg-ink-soft/40 hover:bg-ink-soft/60'
+      className={`rounded-2xl border transition duration-500 overflow-hidden shadow-md shadow-black/20 ${
+        highlighted ? 'border-gold bg-gold/10 shadow-[inset_0_0_0_1.5px_rgba(200,168,90,0.55)]' : 'border-gold/15 bg-ink-soft/40 hover:bg-ink-soft/60'
       }`}
     >
       <div className="px-4 pt-3 pb-2 flex items-start gap-3">
         {/* Thumbnail hero */}
-        <div className="shrink-0 w-12 h-12 rounded-lg overflow-hidden bg-ink-soft/60 border border-gold/10">
+        <div className="shrink-0 w-12 h-12 rounded-xl overflow-hidden bg-ink-soft/60 border border-gold/15">
           {p.hero_image_url
             ? <img src={p.hero_image_url} alt="" className="w-full h-full object-cover" />
-            : <span className="w-full h-full flex items-center justify-center text-cream/20 text-lg">◈</span>}
+            : <span className="w-full h-full flex items-center justify-center text-cream/25"><Store className="h-5 w-5" strokeWidth={1.6} aria-hidden /></span>}
         </div>
         <div className="flex-1 min-w-0 flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -178,8 +182,8 @@ function ProductCard({ p, toggling, onToggle, expanded, onToggleExpand, rate, hi
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <ToggleButton p={p} toggling={toggling} onToggle={onToggle} />
-          <Link to={`/admin/products/${p.id}`} onClick={onNavigate} className="text-xs text-gold-soft hover:text-gold transition">
-            Editar →
+          <Link to={`/admin/products/${p.id}`} onClick={onNavigate} className="btn-ghost !px-3 !py-1 text-xs">
+            Editar <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
           </Link>
         </div>
       </div>
@@ -188,9 +192,10 @@ function ProductCard({ p, toggling, onToggle, expanded, onToggleExpand, rate, hi
         <button
           type="button"
           onClick={onToggleExpand}
-          className="w-full px-4 py-2 border-t border-gold/10 text-left text-xs text-gold-soft hover:text-gold hover:bg-gold/5 transition"
+          className="flex w-full items-center gap-1.5 px-4 py-2 border-t border-gold/10 text-left text-xs text-gold-soft hover:text-gold hover:bg-gold/5 transition"
         >
-          {expanded ? '▾ Ocultar precios' : `▸ Ver precios (${p.options.length} tier${p.options.length === 1 ? '' : 's'})`}
+          {expanded ? <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> : <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />}
+          {expanded ? 'Ocultar precios' : `Ver precios (${p.options.length} tier${p.options.length === 1 ? '' : 's'})`}
         </button>
       )}
       {expanded && (
@@ -230,6 +235,14 @@ export default function ProductsList() {
 
   const handleToggleVisibility = async (p: AdminProductSummary) => {
     if (toggling.has(p.id)) return;
+    const ocultar = p.is_active;
+    const ok = await confirmDialog(
+      ocultar
+        ? <p>Vas a <strong className="text-cream">ocultar</strong> <strong className="text-cream">{p.name}</strong> de la web pública: los clientes dejan de verla y de poder reservarla. Las órdenes existentes no se tocan y podés volver a mostrarla cuando quieras.</p>
+        : <p>Vas a <strong className="text-cream">mostrar</strong> <strong className="text-cream">{p.name}</strong> en la web pública: los clientes van a poder verla y reservarla.</p>,
+      { title: ocultar ? 'Ocultar casa' : 'Mostrar casa', confirmLabel: ocultar ? 'Ocultar' : 'Mostrar', danger: ocultar },
+    );
+    if (!ok) return;
     setToggling((prev) => new Set(prev).add(p.id));
     try {
       await adminApi.products.update(p.id, { is_active: !p.is_active });
@@ -260,15 +273,16 @@ export default function ProductsList() {
     mainContent = (
       <div className="space-y-3">
         {SKELETON_KEYS.map((k) => (
-          <div key={k} className="h-[72px] rounded-xl bg-ink-soft/60 animate-pulse" />
+          <div key={k} className="h-[72px] rounded-2xl bg-ink-soft/60 animate-pulse" />
         ))}
       </div>
     );
   } else if (filtered && filtered.length === 0) {
     mainContent = (
-      <p className="text-cream/60 text-sm">
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 text-center text-sm text-cream/55">
+        <IconBox icon={Store} />
         {products && products.length === 0 ? 'Todavía no hay productos. Creá el primero.' : 'No hay resultados.'}
-      </p>
+      </div>
     );
   } else if (filtered && filtered.length > 0) {
     mainContent = (
@@ -292,9 +306,9 @@ export default function ProductsList() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
+        <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
           <table className="w-full text-sm">
-            <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
+            <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="py-2.5 px-3 w-10" />
                 <th className="text-left py-2.5 px-3">Producto</th>
@@ -318,10 +332,10 @@ export default function ProductsList() {
                     }`}
                   >
                     <td className="py-2 px-3">
-                      <div className="w-10 h-10 rounded-lg overflow-hidden bg-ink-soft/60 border border-gold/10 shrink-0">
+                      <div className="w-10 h-10 rounded-xl overflow-hidden bg-ink-soft/60 border border-gold/15 shrink-0">
                         {p.hero_image_url
                           ? <img src={p.hero_image_url} alt="" className="w-full h-full object-cover" />
-                          : <span className="w-full h-full flex items-center justify-center text-cream/20 text-sm">◈</span>}
+                          : <span className="w-full h-full flex items-center justify-center text-cream/25"><Store className="h-4 w-4" strokeWidth={1.6} aria-hidden /></span>}
                       </div>
                     </td>
                     <td className="py-2.5 px-3">
@@ -351,7 +365,7 @@ export default function ProductsList() {
                       <ToggleButton p={p} toggling={toggling.has(p.id)} onToggle={() => handleToggleVisibility(p)} />
                     </td>
                     <td className="py-2.5 px-3 text-right">
-                      <Link to={`/admin/products/${p.id}`} onClick={() => markVisited(p.id)} className="text-gold-soft hover:text-gold text-xs">Editar →</Link>
+                      <Link to={`/admin/products/${p.id}`} onClick={() => markVisited(p.id)} className="btn-ghost !px-3 !py-1 text-xs">Editar <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></Link>
                     </td>
                   </tr>
                   {expanded.has(p.id) && p.options.length > 0 && (
@@ -379,20 +393,22 @@ export default function ProductsList() {
       <header className="flex flex-wrap items-center justify-between gap-3 mb-4 md:mb-8">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Catálogo</p>
-          <h1 className="mt-1 font-display text-3xl md:text-4xl text-cream">Productos</h1>
+          <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Productos</h1>
         </div>
         <div className="flex items-center gap-2 md:gap-3">
-          <Link to="/admin/products/bulk-capacity" className="btn-ghost text-sm">Cupos</Link>
-          <Link to="/admin/products/new" className="btn-primary text-sm">+ Nuevo</Link>
+          <Link to="/admin/products/bulk-capacity" className="btn-ghost"><CalendarDays className="h-4 w-4" strokeWidth={1.9} aria-hidden /> Cupos</Link>
+          <Link to="/admin/products/new" className="btn-primary"><Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden /> Nuevo</Link>
         </div>
       </header>
 
       <div className="flex flex-wrap gap-3 items-center mb-4">
-        <input
-          type="search" placeholder="Buscar por nombre, venue o slug..."
-          value={filter} onChange={(e) => setFilter(e.target.value)}
-          className="input max-w-sm"
-        />
+        <div className="w-full max-w-sm">
+          <IconInput
+            icon={Search}
+            type="search" placeholder="Buscar por nombre, venue o slug..."
+            value={filter} onChange={(e) => setFilter(e.target.value)}
+          />
+        </div>
         <label className="flex items-center gap-2 text-sm text-cream/70">
           <Checkbox checked={showInactive} onChange={setShowInactive} />
           Mostrar inactivos
@@ -400,7 +416,7 @@ export default function ProductsList() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {mainContent}

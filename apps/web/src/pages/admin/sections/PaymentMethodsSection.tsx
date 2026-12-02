@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminPaymentMethods, type PaymentMethodKey, type PaymentSwitches } from '../../../lib/adminApi';
 import ConfirmDialog from '../../../components/ConfirmDialog';
 import FormErrorBanner from '../../../components/admin/FormErrorBanner';
+import Switch from '../../../components/ui/Switch';
 
 const METHODS: { key: PaymentMethodKey; title: string; subtitle: string }[] = [
   { key: 'mercadopago', title: 'Tarjeta · Mercado Pago', subtitle: 'Tarjetas de crédito y débito, cobro en pesos (ARS).' },
@@ -63,14 +64,14 @@ export default function PaymentMethodsSection() {
     <>
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Cobros</p>
-        <h2 className="mt-1 font-display text-2xl text-cream">Medios de pago</h2>
+        <h2 className="mt-1 font-display text-xl md:text-2xl text-cream">Medios de pago</h2>
         <p className="mt-1 text-sm text-cream/50">
           Prendé o apagá los medios online para todo el sitio. Los botones y los textos que ve el cliente se adaptan solos.
           Si apagás un medio, los pagos que ya estaban en curso se siguen confirmando con normalidad.
         </p>
       </header>
 
-      <section className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6 max-w-2xl space-y-1">
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl space-y-1 shadow-md shadow-black/15">
         <FormErrorBanner messages={errors} onDismiss={() => setErrors(null)} />
 
         {METHODS.map((m) => {
@@ -89,7 +90,7 @@ export default function PaymentMethodsSection() {
                 <p className="text-sm font-medium text-cream/90">
                   {m.title}{' '}
                   <span className={`ml-1 align-middle rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                    configured ? 'bg-gold/15 text-gold' : 'bg-bordeaux-deep/40 text-bordeaux-light'
+                    configured ? 'bg-emerald-400/10 text-emerald-300 border border-emerald-400/30' : 'bg-bordeaux-light/10 text-bordeaux-light border border-bordeaux-light/35'
                   }`}>
                     {configured ? 'Credenciales cargadas' : 'Sin credenciales'}
                   </span>
@@ -104,21 +105,13 @@ export default function PaymentMethodsSection() {
                   <p className="mt-0.5 text-xs text-amber-300">Está prendido pero sin credenciales: el cliente no lo ve.</p>
                 )}
               </div>
-              <button
-                type="button"
+              <Switch
+                on={on}
                 disabled={disabled}
                 title={hint}
-                aria-pressed={on}
-                aria-label={`${on ? 'Apagar' : 'Prender'} ${m.title}`}
-                onClick={() => (on ? setConfirmOff(m.key) : apply(m.key, true))}
-                className={`relative inline-flex h-7 w-12 shrink-0 rounded-full border-2 transition-colors duration-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-40 ${
-                  on ? 'border-gold bg-gold' : 'border-gold/30 bg-ink-soft'
-                }`}
-              >
-                <span className={`inline-block h-5 w-5 transform rounded-full bg-cream shadow transition-transform duration-200 mt-0.5 ${
-                  on ? 'translate-x-5' : 'translate-x-0.5'
-                }`} />
-              </button>
+                label={`${on ? 'Apagar' : 'Prender'} ${m.title}`}
+                onToggle={() => (on ? setConfirmOff(m.key) : apply(m.key, true))}
+              />
             </div>
           );
         })}

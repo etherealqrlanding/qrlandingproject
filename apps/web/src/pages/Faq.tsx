@@ -27,11 +27,11 @@ export default function Faq() {
   })).filter((it) => it.q.trim() || it.a.trim());
 
   return (
-    <section className="container-narrow py-6 sm:py-16">
-      <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">
+    <section className="container-narrow py-5 sm:py-12 md:py-16">
+      <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] sm:tracking-[0.3em] text-gold-soft">
         {t('nav.faq')}
       </p>
-      <h1 className="mt-3 font-display text-5xl text-cream">
+      <h1 className="mt-2 md:mt-3 font-display text-[1.9rem] sm:text-4xl md:text-5xl leading-[1.1] text-cream">
         {t('faq.title')}
       </h1>
 

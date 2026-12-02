@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Combobox, ComboboxButton, ComboboxInput, ComboboxOption, ComboboxOptions } from '@headlessui/react';
+import { ChevronDown } from 'lucide-react';
+import { dropdownOption, dropdownPanel } from '../nav/navStyles';
 import { adminApi, type AdminSeller } from '../../lib/adminApi';
 
 interface Props {
@@ -59,20 +61,18 @@ export default function SellerFilterSelect({ value, onChange, className }: Props
             onChange={(e) => setQuery(e.target.value)}
           />
           <ComboboxButton className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-cream/40 hover:text-cream/70">
-            <svg aria-hidden viewBox="0 0 20 20" fill="none" className="h-4 w-4">
-              <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <ChevronDown aria-hidden className="h-4 w-4" strokeWidth={1.8} />
           </ComboboxButton>
         </div>
 
         <ComboboxOptions
           transition
           anchor="bottom start"
-          className="z-50 w-[var(--input-width)] mt-2 max-h-80 overflow-auto rounded-lg border border-gold/25 bg-ink-soft py-1.5 shadow-2xl shadow-black/50 focus:outline-none transition duration-150 ease-out data-[closed]:opacity-0 data-[closed]:-translate-y-1 empty:invisible"
+          className={`z-50 w-[var(--input-width)] mt-2 max-h-80 overflow-auto empty:invisible ${dropdownPanel}`}
         >
           <ComboboxOption
             value=""
-            className="cursor-pointer select-none px-4 py-2 text-sm text-cream/70 data-[focus]:bg-gold/10 data-[selected]:text-gold"
+            className={`${dropdownOption} px-3 py-2 text-sm text-cream/70`}
           >
             Todos los recomendadores
           </ComboboxOption>
@@ -80,7 +80,7 @@ export default function SellerFilterSelect({ value, onChange, className }: Props
             <ComboboxOption
               key={s.code}
               value={s.code}
-              className={`cursor-pointer select-none px-4 py-2 flex items-center gap-2.5 text-sm data-[focus]:bg-gold/10 data-[selected]:text-gold ${
+              className={`${dropdownOption} px-3 py-2 flex items-center gap-2.5 text-sm ${
                 s.is_active ? 'text-cream/90' : 'text-cream/40'
               }`}
             >
@@ -98,7 +98,7 @@ export default function SellerFilterSelect({ value, onChange, className }: Props
           {exactUnknown && (
             <ComboboxOption
               value={exactUnknown}
-              className="cursor-pointer select-none px-4 py-2 text-sm text-cream/60 italic data-[focus]:bg-gold/10 data-[selected]:text-gold border-t border-gold/10 mt-1 pt-2"
+              className={`${dropdownOption} px-3 py-2 text-sm text-cream/60 italic border-t border-gold/10 mt-1`}
             >
               Usar código exacto: <span className="font-mono not-italic">{exactUnknown}</span>
             </ComboboxOption>

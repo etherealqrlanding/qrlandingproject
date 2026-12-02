@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import Spinner from './Spinner';
 import BackClose from './BackClose';
 
@@ -11,6 +12,10 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   /** Estilo rojo de acción destructiva (default true). */
   danger?: boolean;
+  /** Tono del cartel: define ícono y colores. Si se indica, tiene prioridad sobre `danger`. */
+  tone?: 'danger' | 'info' | 'success' | 'error';
+  /** Sin botón de cancelar (avisos con un solo "Entendido"). */
+  hideCancel?: boolean;
   /**
    * Si se define, el usuario debe escribir exactamente este texto para habilitar el botón.
    * Pensado para borrados irreversibles (ej: el nombre del recurso o "ELIMINAR").
@@ -29,6 +34,8 @@ export default function ConfirmDialog({
   confirmLabel = 'Eliminar',
   cancelLabel = 'Cancelar',
   danger = true,
+  tone: toneProp,
+  hideCancel = false,
   requireText,
   loading = false,
   onConfirm,
@@ -52,10 +59,18 @@ export default function ConfirmDialog({
 
   const textOk = !requireText || typed.trim() === requireText.trim();
   const confirmDisabled = loading || !textOk;
+  const tone = toneProp ?? (danger ? 'danger' : 'info');
+  const TONES: Record<string, { Icon: LucideIcon; box: string; border: string; destructive: boolean }> = {
+    danger: { Icon: TriangleAlert, box: 'border-bordeaux-light/50 bg-bordeaux-light/10 text-bordeaux-light', border: 'border-bordeaux-light/30', destructive: true },
+    error: { Icon: CircleAlert, box: 'border-bordeaux-light/50 bg-bordeaux-light/10 text-bordeaux-light', border: 'border-bordeaux-light/30', destructive: false },
+    success: { Icon: CircleCheck, box: 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300', border: 'border-emerald-400/25', destructive: false },
+    info: { Icon: Info, box: 'border-gold/45 bg-gold/10 text-gold', border: 'border-gold/25', destructive: false },
+  };
+  const t = TONES[tone];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-modal-backdrop"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-modal-backdrop"
       onClick={() => { if (!loading) onCancel(); }}
     >
       <BackClose onClose={() => { if (loading) return false; onCancel(); }} />
@@ -63,23 +78,23 @@ export default function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-xl border border-bordeaux-light/30 bg-ink-soft shadow-2xl animate-modal-panel"
+        className={`w-full max-w-md rounded-2xl border ${t.border} bg-ink-soft shadow-2xl shadow-black/60 ring-1 ring-inset ring-white/[0.04] animate-modal-panel`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-6">
-          <div className="flex items-start gap-3">
-            <span className={`mt-0.5 text-2xl ${danger ? 'text-bordeaux-light' : 'text-gold'}`} aria-hidden>
-              {danger ? '⚠' : 'ℹ'}
+        <div className="p-5 sm:p-6">
+          <div className="flex items-start gap-3.5">
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${t.box}`} aria-hidden>
+              <t.Icon className="h-5 w-5" strokeWidth={1.9} />
             </span>
-            <div className="min-w-0">
-              <h2 className="font-display text-xl text-cream">{title}</h2>
-              <div className="mt-2 text-sm text-cream/70 space-y-2">{message}</div>
+            <div className="min-w-0 pt-0.5">
+              <h2 className="font-display text-xl text-cream leading-tight">{title}</h2>
+              <div className="mt-1.5 text-sm text-cream/70 leading-relaxed space-y-2">{message}</div>
             </div>
           </div>
 
           {requireText && (
             <label className="mt-4 block">
-              <span className="block text-xs text-cream/50 mb-1.5">
+              <span className="block text-xs font-medium text-cream/60 mb-1">
                 Para confirmar, escribí <span className="font-mono text-cream/80">{requireText}</span>
               </span>
               <input
@@ -95,19 +110,20 @@ export default function ConfirmDialog({
           )}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-white/5 px-6 py-4">
-          <button type="button" onClick={onCancel} disabled={loading} className="btn-ghost text-sm disabled:opacity-50">
-            {cancelLabel}
-          </button>
+        <div className="flex gap-2 border-t border-white/5 px-5 py-3.5 sm:px-6 sm:justify-end">
+          {!hideCancel && (
+            <button type="button" onClick={onCancel} disabled={loading} className="btn-ghost flex-1 sm:flex-none">
+              {cancelLabel}
+            </button>
+          )}
           <button
             type="button"
             onClick={onConfirm}
             disabled={confirmDisabled}
-            className={`inline-flex items-center justify-center px-5 py-2.5 rounded-md text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
-              danger
-                ? 'bg-bordeaux-light text-cream hover:bg-bordeaux-light/85'
-                : 'bg-gold text-ink hover:bg-gold-soft'
-            }`}
+            autoFocus={!requireText}
+            className={`${t.destructive
+              ? 'inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold text-cream transition duration-150 bg-gradient-to-b from-bordeaux-light to-bordeaux shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_6px_16px_-8px_rgba(178,58,46,0.8)] hover:brightness-110 active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-bordeaux-light/50'
+              : 'btn-primary'} flex-1 sm:flex-none disabled:opacity-40 disabled:cursor-not-allowed`}
           >
             {loading && <Spinner size="sm" className="mr-2" />}
             {confirmLabel}

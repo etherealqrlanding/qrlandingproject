@@ -3,6 +3,9 @@ import { sellerApi, SellerApiError, SELLER_NOTIFICATION_EVENT, type SellerCommis
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import Collapse from '../../components/Collapse';
 import { paymentLabel } from '../../lib/paymentLabels';
+import Pagination from '../../components/ui/Pagination';
+import IconBox from '../../components/ui/IconBox';
+import { ChevronRight, Hourglass, Wallet } from 'lucide-react';
 
 const PAGE_SIZE = 10;
 const SKELETON_KEYS = ['sk-a', 'sk-b', 'sk-c', 'sk-d'];
@@ -19,7 +22,7 @@ type DetailState = { loading: boolean; orders: SellerCommissionOrder[] | null; e
 // ── Mobile card: una orden dentro de una liquidación ──────────────────────────
 function OrderCard({ o }: Readonly<{ o: SellerCommissionOrder }>) {
   return (
-    <div className="rounded-lg border border-gold/10 bg-ink/30 p-3 space-y-2">
+    <div className="rounded-xl border border-gold/15 bg-ink/30 p-3 space-y-2">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-cream/90 text-sm font-medium truncate">{o.customer_name}</p>
@@ -56,7 +59,7 @@ function CommissionCard({
   detailState: DetailState | undefined;
 }>) {
   return (
-    <div className={`rounded-xl border transition-colors overflow-hidden ${isOpen ? 'border-gold/25 bg-ink-soft/60' : 'border-gold/10 bg-ink-soft/40'}`}>
+    <div className={`rounded-2xl border transition-colors overflow-hidden shadow-md shadow-black/20 ${isOpen ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/40'}`}>
       <button type="button" onClick={onToggle}
         className="w-full flex items-center gap-3 px-4 py-4 text-left hover:bg-gold/5 transition">
         <div className="flex-1 min-w-0">
@@ -68,7 +71,7 @@ function CommissionCard({
         <div className="text-right shrink-0">
           <p className="text-gold font-mono font-medium text-sm">{fmt(c.total_ars)}</p>
         </div>
-        <span className={`text-gold/50 text-xs transition-transform inline-block shrink-0 ${isOpen ? 'rotate-90' : ''}`}>▶</span>
+        <ChevronRight aria-hidden className={`h-4 w-4 shrink-0 text-gold/60 transition-transform ${isOpen ? 'rotate-90' : ''}`} strokeWidth={2} />
       </button>
 
       {isOpen && (
@@ -76,7 +79,7 @@ function CommissionCard({
           {detailState?.loading && (
             <div className="space-y-2">
               {['det-a', 'det-b'].map((k) => (
-                <div key={k} className="h-20 rounded-lg bg-ink-soft/60 animate-pulse" />
+                <div key={k} className="h-20 rounded-xl bg-ink-soft/60 animate-pulse" />
               ))}
             </div>
           )}
@@ -113,7 +116,7 @@ function DetailTable({ d }: Readonly<{ d: DetailState | undefined }>) {
   if (d?.orders?.length === 0) return <p className="text-sm text-cream/40 py-2">No se encontraron órdenes para esta liquidación.</p>;
   if ((d?.orders?.length ?? 0) === 0) return null;
   return (
-    <div className="rounded-lg border border-gold/10 overflow-x-auto">
+    <div className="rounded-xl border border-gold/15 overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b border-gold/10 text-cream/40 uppercase tracking-wider">
@@ -150,24 +153,6 @@ function DetailTable({ d }: Readonly<{ d: DetailState | undefined }>) {
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-// ── Paginación compartida ─────────────────────────────────────────────────────
-function Pagination({ page, totalPages, onChange }: Readonly<{ page: number; totalPages: number; onChange: (p: number) => void }>) {
-  if (totalPages <= 1) return null;
-  return (
-    <div className="flex items-center gap-2">
-      <button type="button" onClick={() => onChange(page - 1)} disabled={page === 0}
-        className="px-3 py-1.5 rounded-md border border-gold/20 text-xs text-cream/60 hover:text-cream hover:border-gold/40 disabled:opacity-30 disabled:cursor-not-allowed transition">
-        ← Anterior
-      </button>
-      <span className="text-xs text-cream/40">{page + 1} / {totalPages}</span>
-      <button type="button" onClick={() => onChange(page + 1)} disabled={page + 1 >= totalPages}
-        className="px-3 py-1.5 rounded-md border border-gold/20 text-xs text-cream/60 hover:text-cream hover:border-gold/40 disabled:opacity-30 disabled:cursor-not-allowed transition">
-        Siguiente →
-      </button>
     </div>
   );
 }
@@ -223,7 +208,7 @@ export default function SellerCommissions() {
     mainContent = (
       <div className="space-y-3">
         {SKELETON_KEYS.map((k) => (
-          <div key={k} className="h-[72px] rounded-xl bg-ink-soft/60 animate-pulse" />
+          <div key={k} className="h-[72px] rounded-2xl bg-ink-soft/60 animate-pulse" />
         ))}
       </div>
     );
@@ -232,7 +217,8 @@ export default function SellerCommissions() {
       ? <p className="mt-2 text-cream/30 text-sm">Tu primera liquidación aparecerá aquí cuando sea procesada.</p>
       : null;
     mainContent = (
-      <div className="rounded-xl border border-gold/10 bg-ink-soft/30 p-10 text-center text-cream/40">
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 md:p-10 text-center text-cream/50">
+        <IconBox icon={Wallet} />
         Todavía no hay liquidaciones registradas.
         {pendingNote}
       </div>
@@ -255,10 +241,10 @@ export default function SellerCommissions() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden md:block rounded-xl border border-gold/10 mb-4 overflow-hidden">
+        <div className="hidden md:block rounded-2xl border border-gold/15 mb-4 overflow-hidden bg-ink-soft/20 shadow-lg shadow-black/20">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gold/10 text-cream/50 text-xs uppercase tracking-wider">
+              <tr className="border-b border-gold/15 bg-ink-soft/50 text-cream/55 text-[11px] font-medium uppercase tracking-wider">
                 <th className="text-left px-4 py-3">Fecha de pago</th>
                 <th className="text-center px-4 py-3">Ventas</th>
                 <th className="text-right px-4 py-3">Incentivo</th>
@@ -280,7 +266,7 @@ export default function SellerCommissions() {
                       </td>
                       <td className="px-4 py-3 text-right text-gold font-mono font-medium whitespace-nowrap">{fmt(c.total_ars)}</td>
                       <td className="px-4 py-3 text-right">
-                        <span className={`text-gold/60 text-xs transition-transform inline-block ${isOpen ? 'rotate-90' : ''}`}>▶</span>
+                        <ChevronRight aria-hidden className={`ml-auto h-4 w-4 text-gold/60 transition-transform ${isOpen ? 'rotate-90' : ''}`} strokeWidth={2} />
                       </td>
                     </tr>
                     {isOpen && (
@@ -326,23 +312,26 @@ export default function SellerCommissions() {
   return (
     <div className="p-4 md:p-8 max-w-5xl">
       <header className="mb-4 md:mb-6">
-        <h1 className="font-display text-3xl md:text-4xl text-cream">Liquidaciones</h1>
+        <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Liquidaciones</h1>
         <p className="mt-0.5 text-xs md:text-sm text-cream/50">
           Historial de pagos de incentivos por recomendación acreditados a tu cuenta
         </p>
       </header>
 
       {me && me.commission_pending_usd > 0 && (
-        <div className="rounded-xl border border-amber-700/30 bg-amber-900/10 p-3 md:p-4 mb-4 md:mb-6 text-sm">
-          <p className="text-amber-400 font-medium mb-1">Incentivo en proceso</p>
+        <div className="flex gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-3 md:p-4 mb-4 md:mb-6 text-sm">
+          <IconBox icon={Hourglass} size="sm" />
+          <div className="min-w-0">
+          <p className="text-amber-300 font-medium mb-0.5">Incentivo en proceso</p>
           <p className="text-cream/70 text-xs md:text-sm">
             Tenés {fmt(me.commission_pending_ars)} pendientes de liquidar. El equipo de Tango QR lo procesa periódicamente.
           </p>
+          </div>
         </div>
       )}
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">{error}</div>
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">{error}</div>
       )}
 
       {mainContent}

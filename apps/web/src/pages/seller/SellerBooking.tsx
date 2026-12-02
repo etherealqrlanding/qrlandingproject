@@ -8,6 +8,8 @@ import SellerQuickSettings from '../../components/seller/SellerQuickSettings';
 import AvailabilityCheckModal from '../../components/AvailabilityCheckModal';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { buildHouseScheduleSummary } from '../../lib/schedule';
+import IconBox from '../../components/ui/IconBox';
+import { CalendarSearch, ChevronDown, Clock3, Info, MapPin, Store } from 'lucide-react';
 
 export default function SellerBooking() {
   const { me } = useSellerAuth();
@@ -61,14 +63,14 @@ export default function SellerBooking() {
       <header className="mb-4 md:mb-6 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Portal de Recomendadores</p>
-          <h1 className="mt-1 font-display text-3xl md:text-4xl text-cream">Nueva Reserva</h1>
+          <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Nueva Reserva</h1>
           <p className="mt-0.5 text-xs md:text-sm text-cream/50">Ingresá una reserva en nombre de un pasajero</p>
         </div>
         <SellerQuickSettings />
       </header>
 
-      <div className="mb-4 md:mb-6 rounded-xl border border-gold/20 bg-gold/5 p-3 md:p-4 flex gap-3">
-        <span className="text-gold text-lg mt-0.5" aria-hidden>✦</span>
+      <div className="mb-4 md:mb-6 rounded-2xl border border-gold/20 bg-gold/5 p-3 md:p-4 flex items-start gap-3">
+        <IconBox icon={Info} size="sm" />
         <div className="text-sm text-cream/70 leading-relaxed">
           <strong className="text-cream/90">Reservas manuales:</strong> elegí el show y la opción, completá los datos
           del pasajero y seleccioná la forma de pago.
@@ -79,7 +81,7 @@ export default function SellerBooking() {
       </div>
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">
+        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">
           {error}
         </div>
       )}
@@ -87,11 +89,11 @@ export default function SellerBooking() {
       {loading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-20 rounded-xl bg-ink-soft/60 animate-pulse" />
+            <div key={i} className="h-20 rounded-2xl bg-ink-soft/60 animate-pulse" />
           ))}
         </div>
       ) : products.length === 0 ? (
-        <p className="text-cream/40 text-sm py-10 text-center">No hay shows disponibles.</p>
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 text-center text-sm text-cream/55"><IconBox icon={Store} />No hay shows disponibles.</div>
       ) : (
         <div className="space-y-3">
           {products.map((product) => {
@@ -99,8 +101,8 @@ export default function SellerBooking() {
             return (
               <div
                 key={product.id}
-                className={`rounded-xl border overflow-hidden transition-colors ${
-                  isExpanded ? 'border-gold/25 bg-ink-soft/60' : 'border-gold/10 bg-ink-soft/40'
+                className={`rounded-2xl border overflow-hidden transition-colors shadow-md shadow-black/20 ${
+                  isExpanded ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/40'
                 }`}
               >
                 {/* Header del producto */}
@@ -114,7 +116,7 @@ export default function SellerBooking() {
                       <img
                         src={product.hero_image}
                         alt=""
-                        className="h-14 w-14 rounded-lg object-cover shrink-0 border border-gold/10"
+                        className="h-14 w-14 rounded-xl object-cover shrink-0 border border-gold/15"
                       />
                     )}
                     <div className="flex-1 min-w-0">
@@ -128,16 +130,16 @@ export default function SellerBooking() {
                       {product.starting_price_usd != null && (
                         <span className="text-gold text-sm font-display">desde USD {product.starting_price_usd}</span>
                       )}
-                      <span className={`text-cream/40 text-sm transition-transform inline-block ${isExpanded ? 'rotate-180' : ''}`}>▾</span>
+                      <ChevronDown aria-hidden className={`h-4 w-4 text-gold/60 transition-transform ${isExpanded ? 'rotate-180' : ''}`} strokeWidth={2} />
                     </div>
-                    <span className={`sm:hidden text-cream/40 text-sm transition-transform inline-block shrink-0 ${isExpanded ? 'rotate-180' : ''}`}>▾</span>
+                    <ChevronDown aria-hidden className={`sm:hidden h-4 w-4 shrink-0 text-gold/60 transition-transform ${isExpanded ? 'rotate-180' : ''}`} strokeWidth={2} />
                   </button>
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setCheckingAvailability({ slug: product.slug, name: product.name }); }}
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-md border border-gold/25 bg-gold/5 px-3 py-1.5 text-xs text-gold-soft hover:bg-gold/15 transition whitespace-nowrap"
+                    className="btn-ghost shrink-0 !px-3 !py-1.5 text-xs whitespace-nowrap"
                   >
-                    <span aria-hidden>🗓</span>
+                    <CalendarSearch className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden />
                     <span className="hidden sm:inline">Verificar disponibilidad</span>
                   </button>
                 </div>
@@ -149,17 +151,17 @@ export default function SellerBooking() {
                     {expandedDetail && (expandedDetail.address_es || buildHouseScheduleSummary(expandedDetail)) && (
                       <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-cream/55 border-b border-gold/10 pb-3">
                         {expandedDetail.address_es && (
-                          <span>📍 {expandedDetail.address_es}</span>
+                          <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-gold/70" strokeWidth={1.9} aria-hidden /> {expandedDetail.address_es}</span>
                         )}
                         {buildHouseScheduleSummary(expandedDetail) && (
-                          <span>🗓 {buildHouseScheduleSummary(expandedDetail)}</span>
+                          <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 text-gold/70" strokeWidth={1.9} aria-hidden /> {buildHouseScheduleSummary(expandedDetail)}</span>
                         )}
                       </div>
                     )}
 
                     {loadingDetail ? (
                       <div className="space-y-2">
-                        {[1, 2].map((i) => <div key={i} className="h-32 rounded-xl bg-ink-soft/60 animate-pulse" />)}
+                        {[1, 2].map((i) => <div key={i} className="h-32 rounded-2xl bg-ink-soft/60 animate-pulse" />)}
                       </div>
                     ) : expandedDetail ? (
                       expandedDetail.options.length === 0 ? (

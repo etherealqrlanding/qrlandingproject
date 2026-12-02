@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import SimpleSelect from '../../../components/SimpleSelect';
 import { adminApi, AdminApiError, type AdminCategory, type AdminProductDetail } from '../../../lib/adminApi';
 import Checkbox from '../../../components/Checkbox';
 import FormErrorBanner from '../../../components/admin/FormErrorBanner';
@@ -73,6 +74,8 @@ export default function GeneralSection({ product, categories, isNew, onCreated, 
       ...validateMaxLength('Descripción corta', form.short_description_es, LIMITS.shortDescription),
       ...validateMaxLength('Descripción larga', form.long_description_es, LIMITS.longDescription),
     ];
+    // La categoría es obligatoria (antes lo exigía el <select> nativo con `required`).
+    if (!form.category_id) problems.push('Elegí una categoría.');
     if (problems.length > 0) { setErrors(problems); return; }
     setErrors(null);
     setSaving(true);
@@ -133,17 +136,12 @@ export default function GeneralSection({ product, categories, isNew, onCreated, 
           />
         </Field>
         <Field label="Categoría" required>
-          <select
-            required
-            value={form.category_id || ''}
-            onChange={(e) => update('category_id', Number(e.target.value))}
-            className="input"
-          >
-            <option value="" disabled>Seleccionar...</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name_es}</option>
-            ))}
-          </select>
+          <SimpleSelect
+            placeholder="Seleccionar..."
+            value={form.category_id ? String(form.category_id) : ''}
+            onChange={(v) => update('category_id', Number(v))}
+            options={categories.map((c) => ({ value: String(c.id), label: c.name_es }))}
+          />
         </Field>
       </div>
 
@@ -365,7 +363,7 @@ function Field({ label, hint, required, children }: {
 }) {
   return (
     <label className="block">
-      <span className="block text-sm text-cream/80 mb-1.5">
+      <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">
         {label} {required && <span className="text-gold">*</span>}
       </span>
       {children}

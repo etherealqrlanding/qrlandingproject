@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import SimpleSelect from '../../../components/SimpleSelect';
 import { Link } from 'react-router-dom';
 import { adminApi, AdminApiError, type AdminSeller, type AdminSellerOrder } from '../../../lib/adminApi';
 import Checkbox from '../../../components/Checkbox';
@@ -7,6 +8,7 @@ import ExpandToggle from '../../../components/ExpandToggle';
 import { paymentLabel, settlementConfirmText } from '../../../lib/paymentLabels';
 import { cashNetArs } from '../../../lib/cashNet';
 import { fechaCorta } from '../../../lib/formato';
+import { confirmDialog, notify, notifyError } from '../../../lib/dialogs';
 
 interface Props { seller: AdminSeller; }
 
@@ -124,19 +126,19 @@ export default function SellerOrdersSection({ seller }: Props) {
     const byId = new Map(orders.map((o) => [o.order_id, o]));
     const mpIds = selectedOrderIds.filter((id) => byId.get(id)?.payment_method !== 'cash');
     const cashIds = selectedOrderIds.filter((id) => byId.get(id)?.payment_method === 'cash');
-    if (!confirm(settlementConfirmText({
+    if (!await confirmDialog(settlementConfirmText({
       onlineCount: mpIds.length, onlineArs: selectedTotal.mpArs,
       cashCount: cashIds.length, cashArs: selectedTotal.cashArs,
-    }))) return;
+    }), { title: 'Confirmar liquidación', confirmLabel: 'Sí, confirmar', danger: false })) return;
     try {
       setProcessing(true);
       let updated = 0;
       if (mpIds.length > 0) updated += (await adminApi.sellers.markCommissionsPaid(seller.id, mpIds)).updated;
       if (cashIds.length > 0) updated += (await adminApi.sellers.markNetSettled(seller.id, cashIds)).updated;
-      alert(`✓ ${updated} venta(s) liquidadas.`);
+      notify(`✓ ${updated} venta(s) liquidadas.`);
       await load();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     } finally {
       setProcessing(false);
     }
@@ -156,17 +158,14 @@ export default function SellerOrdersSection({ seller }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <label className="text-sm text-cream/60">Estado:</label>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input max-w-xs">
-            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          <SimpleSelect className="min-w-[11rem] max-w-xs" value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
           <label className="text-sm text-cream/60">Liquidación:</label>
-          <select
+          <SimpleSelect
+            className="min-w-[11rem] max-w-xs"
             value={settlementFilter}
-            onChange={(e) => setSettlementFilter(e.target.value as '' | 'pending' | 'settled')}
-            className="input max-w-xs"
-          >
-            {SETTLEMENT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+            onChange={(v) => setSettlementFilter(v as '' | 'pending' | 'settled')}
+            options={SETTLEMENT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          />
         </div>
         {selectedOrderIds.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">

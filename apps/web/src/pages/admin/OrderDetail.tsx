@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import SimpleSelect from '../../components/SimpleSelect';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { adminApi, AdminApiError, type PendingAddon } from '../../lib/adminApi';
 
@@ -21,6 +22,9 @@ import Checkbox from '../../components/Checkbox';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 import BackClose from '../../components/BackClose';
 import { fechaCorta, montoUsd } from '../../lib/formato';
+import { confirmDialog, notify, notifyError } from '../../lib/dialogs';
+import { CircleCheck, Undo2, Check } from 'lucide-react';
+import BackLink from '../../components/ui/BackLink';
 
 interface AddonHistoryItem {
   public_id: string;
@@ -145,39 +149,39 @@ export default function OrderDetail() {
   const handleCollectCash = async (currency: 'ARS' | 'USD') => {
     if (!order || !publicId) return;
     const currencyLabel = currency === 'USD' ? 'dólares' : 'pesos';
-    if (!confirm(`¿Confirmar que se cobró en efectivo (en ${currencyLabel}) la orden de ${order.customer_name}?\n\nSugerido: ARS ${order.total_ars.toLocaleString('es-AR')} (el monto lo define el recomendador)\n\nQuedará registrado como cobrado por el admin.`)) return;
+    if (!await confirmDialog(`¿Confirmar que se cobró en efectivo (en ${currencyLabel}) la orden de ${order.customer_name}?\n\nSugerido: ARS ${order.total_ars.toLocaleString('es-AR')} (el monto lo define el recomendador)\n\nQuedará registrado como cobrado por el admin.`, { title: 'Confirmar cobro en efectivo', confirmLabel: 'Sí, se cobró', danger: false })) return;
     try {
       setCollectingCash(true);
       await adminApi.orders.collectCash(publicId, currency);
       await load();
     } catch (err) {
-      alert(`Error al confirmar cobro: ${(err as AdminApiError).message}`);
+      notify(`Error al confirmar cobro: ${(err as AdminApiError).message}`);
     } finally {
       setCollectingCash(false);
     }
   };
 
   const handleCollectAddon = async (addonPublicId: string) => {
-    if (!confirm('¿Confirmás que cobraste el dinero de esta ampliación en efectivo?')) return;
+    if (!await confirmDialog('¿Confirmás que cobraste el dinero de esta ampliación en efectivo?', { title: 'Confirmar cobro de la ampliación', confirmLabel: 'Sí, se cobró', danger: false })) return;
     setAddonBusy(addonPublicId);
     try {
       await adminApi.orders.collectAddon(addonPublicId);
       await load();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     } finally {
       setAddonBusy(null);
     }
   };
 
   const handleCancelAddon = async (addonPublicId: string) => {
-    if (!confirm('¿Cancelar esta ampliación pendiente? Se libera el cupo reservado.')) return;
+    if (!await confirmDialog('¿Cancelar esta ampliación pendiente? Se libera el cupo reservado.', { title: 'Cancelar ampliación', confirmLabel: 'Cancelar ampliación', cancelLabel: 'Volver', danger: true })) return;
     setAddonBusy(addonPublicId);
     try {
       await adminApi.orders.cancelAddon(addonPublicId);
       await load();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     } finally {
       setAddonBusy(null);
     }
@@ -190,7 +194,7 @@ export default function OrderDetail() {
 
   const handleStatusUpdate = async () => {
     if (!order || !publicId || newStatus === order.status) return;
-    if (!confirm(`¿Cambiar estado de "${order.status}" a "${newStatus}"?`)) return;
+    if (!await confirmDialog(`¿Cambiar estado de "${order.status}" a "${newStatus}"?`, { title: 'Cambiar estado de la orden', confirmLabel: 'Cambiar estado', danger: false })) return;
     // El servidor puede pedir dos confirmaciones: cerrar sin reintegro (pago online) y cerrar una
     // venta ya saldada con el recomendador. Se preguntan de a una y se reintenta.
     let withoutRefund = false;
@@ -207,17 +211,17 @@ export default function OrderDetail() {
         const needsRefundOk = code === 'REFUND_REQUIRED' && !withoutRefund;
         const needsSettledOk = code === 'SETTLED_CONFIRM_REQUIRED' && !confirmSettled;
         if (!needsRefundOk && !needsSettledOk) {
-          alert(e.message);
+          notify(e.message);
           return;
         }
         if (!note.trim()) {
-          alert(`${e.message}\n\n${needsRefundOk ? 'Si el dinero ya se devolvió por fuera del sistema, escribí' : 'Para continuar, escribí'} el motivo en la nota y volvé a intentarlo.`);
+          notify(`${e.message}\n\n${needsRefundOk ? 'Si el dinero ya se devolvió por fuera del sistema, escribí' : 'Para continuar, escribí'} el motivo en la nota y volvé a intentarlo.`);
           return;
         }
         const question = needsRefundOk
           ? '¿Confirmás que el dinero YA se le devolvió al cliente por fuera del sistema? La orden se cierra sin reintegrar nada.'
           : '¿Confirmás el cambio igual? Queda registrado para ajustar las cuentas con el recomendador.';
-        if (!confirm(`${e.message}\n\n${question}`)) return;
+        if (!await confirmDialog(`${e.message}\n\n${question}`, { title: 'Confirmación requerida', confirmLabel: 'Sí, continuar', danger: true })) return;
         if (needsRefundOk) withoutRefund = true; else confirmSettled = true;
       }
     }
@@ -232,9 +236,9 @@ export default function OrderDetail() {
       setSyncing(true);
       const r = await adminApi.orders.syncMp(publicId);
       await load();
-      alert(`✓ Sincronizado.\nEstado de la orden: ${r.status}.`);
+      notify(`✓ Sincronizado.\nEstado de la orden: ${r.status}.`);
     } catch (err) {
-      alert(`No se pudo sincronizar: ${(err as AdminApiError).message}`);
+      notify(`No se pudo sincronizar: ${(err as AdminApiError).message}`);
     } finally {
       setSyncing(false);
     }
@@ -242,8 +246,9 @@ export default function OrderDetail() {
 
   const handleMarkCommissionPaid = async () => {
     if (!order || !order.seller_id) return;
-    const confirm1 = confirm(
+    const confirm1 = await confirmDialog(
       `¿Marcar el incentivo por recomendación de esta orden como liquidado al recomendador?\n\nRecomendador: ${order.seller_name}\nIncentivo: ${fmtArs(order.commission_amount_ars ?? 0)}\n\nSe notificará al recomendador automáticamente.`,
+      { title: 'Confirmar liquidación', confirmLabel: 'Sí, liquidar', danger: false },
     );
     if (!confirm1) return;
     try {
@@ -251,7 +256,7 @@ export default function OrderDetail() {
       await adminApi.sellers.markCommissionsPaid(order.seller_id, [order.id]);
       await load();
     } catch (err) {
-      alert(`Error al marcar liquidación: ${(err as AdminApiError).message}`);
+      notify(`Error al marcar liquidación: ${(err as AdminApiError).message}`);
     } finally {
       setLiquidating(false);
     }
@@ -259,8 +264,9 @@ export default function OrderDetail() {
 
   const handleMarkNetSettled = async () => {
     if (!order || !order.seller_id) return;
-    const confirm1 = confirm(
+    const confirm1 = await confirmDialog(
       `¿Confirmar que ${order.seller_name} ya nos liquidó el neto de esta venta en efectivo?\n\nNeto: ${fmtArs(cashNetArs(order))}\n\nQueda registrado con fecha.`,
+      { title: 'Confirmar rendición', confirmLabel: 'Sí, rendido', danger: false },
     );
     if (!confirm1) return;
     try {
@@ -268,7 +274,7 @@ export default function OrderDetail() {
       await adminApi.sellers.markNetSettled(order.seller_id, [order.id]);
       await load();
     } catch (err) {
-      alert(`Error al marcar el neto como cobrado: ${(err as AdminApiError).message}`);
+      notify(`Error al marcar el neto como cobrado: ${(err as AdminApiError).message}`);
     } finally {
       setLiquidating(false);
     }
@@ -280,11 +286,11 @@ export default function OrderDetail() {
     if (refundMode === 'partial') {
       const n = Number(refundAmount);
       if (!Number.isFinite(n) || n <= 0) {
-        alert('Ingresá un monto válido a reintegrar.');
+        notify('Ingresá un monto válido a reintegrar.');
         return;
       }
       if (n > order.total_usd) {
-        alert(`El monto no puede superar el total de la orden (USD ${order.total_usd}).`);
+        notify(`El monto no puede superar el total de la orden (USD ${order.total_usd}).`);
         return;
       }
       if (n === order.total_usd) {
@@ -304,13 +310,13 @@ export default function OrderDetail() {
       const msg = result.is_partial
         ? `✓ Reintegro PARCIAL procesado en ${gatewayName}.\nMonto: USD ${result.amount_usd}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden sigue como "Pagada".\nEl cliente verá el crédito en 2-5 días hábiles.`
         : `✓ Reintegro TOTAL procesado en ${gatewayName}.\nMonto: USD ${result.amount_usd}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden pasó a "Reintegrada".\nEl cliente verá el crédito en 2-5 días hábiles.`;
-      alert(msg + (refundNotify ? '\n\nSe enviaron emails de notificación.' : ''));
+      notify(msg + (refundNotify ? '\n\nSe enviaron emails de notificación.' : ''));
       setRefundOpen(false);
       setRefundMode('total');
       setRefundAmount('');
       await load();
     } catch (err) {
-      alert(`Error al procesar reintegro: ${(err as AdminApiError).message}`);
+      notify(`Error al procesar reintegro: ${(err as AdminApiError).message}`);
     } finally {
       setRefundProcessing(false);
     }
@@ -330,16 +336,16 @@ export default function OrderDetail() {
     }
   };
 
-  if (error) return <div className="p-8"><div className="text-bordeaux-light">{error}</div></div>;
-  if (!order) return <div className="p-8"><div className="h-32 rounded bg-ink-soft/60 animate-pulse" /></div>;
+  if (error) return <div className="p-4 md:p-8"><div className="text-bordeaux-light">{error}</div></div>;
+  if (!order) return <div className="p-4 md:p-8"><div className="h-32 rounded bg-ink-soft/60 animate-pulse" /></div>;
 
   return (
-    <div className="p-8 max-w-5xl">
-      <Link to={`/admin/orders?highlight=${publicId}`} className="text-sm text-gold-soft hover:text-gold">← Volver al listado</Link>
+    <div className="p-4 md:p-8 max-w-5xl">
+      <BackLink to={`/admin/orders?highlight=${publicId}`}>Volver al listado</BackLink>
 
-      <header className="mt-3 mb-8">
+      <header className="mt-3 mb-5 md:mb-8">
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Orden</p>
-        <h1 className="mt-1 font-display text-3xl text-cream font-mono break-all">{order.public_id}</h1>
+        <h1 className="mt-1 font-display text-2xl md:text-3xl text-cream font-mono break-all">{order.public_id}</h1>
         <p className="mt-1 text-sm text-cream/50">Creada el {new Date(order.created_at).toLocaleString()}</p>
       </header>
 
@@ -348,7 +354,7 @@ export default function OrderDetail() {
         const serviceDate = order.items[0]?.service_date;
         const blocked = isWindowBlocked(cancelWindow, serviceDate);
         return (
-          <div className="mb-8 rounded-xl border-2 border-bordeaux-light/50 bg-bordeaux-deep/20 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mb-5 md:mb-8 rounded-2xl border border-bordeaux-light/50 bg-gradient-to-br from-bordeaux-deep/30 to-bordeaux-deep/10 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg shadow-black/20">
             <div>
               <p className="text-xs uppercase tracking-widest text-bordeaux-light">Sin cupo / cancelación</p>
               <p className="mt-1 font-display text-xl text-cream">Reintegrar el dinero al cliente</p>
@@ -363,9 +369,9 @@ export default function OrderDetail() {
               onClick={() => setRefundOpen(true)}
               disabled={blocked}
               title={blocked ? windowBlockMsg(cancelWindow) : undefined}
-              className="btn-primary shrink-0 bg-bordeaux-light hover:bg-bordeaux-light/90 focus:ring-bordeaux-light/40 px-6 py-3 text-base disabled:opacity-40 disabled:cursor-not-allowed"
+              className="btn-danger-solid shrink-0 !px-5 !py-2.5"
             >
-              ↩ Reintegrar al cliente
+              <Undo2 className="h-4 w-4" strokeWidth={2} aria-hidden /> Reintegrar al cliente
             </button>
           </div>
         );
@@ -373,7 +379,7 @@ export default function OrderDetail() {
 
       {/* PIX: los reintegros no son automáticos (Nautt no expone refund) — se hacen a mano. */}
       {order.status === 'paid' && order.payment_method === 'pix' && (
-        <div className="mb-8 rounded-xl border border-[#32BCAD]/40 bg-[#32BCAD]/5 p-5 text-sm">
+        <div className="mb-5 md:mb-8 rounded-2xl border border-[#32BCAD]/40 bg-[#32BCAD]/5 p-4 md:p-5 text-sm">
           <p className="text-xs uppercase tracking-widest text-[#5fd9cb]">Pago con PIX (reales)</p>
           <p className="mt-1 text-cream/70">
             Los reintegros de PIX <strong className="text-cream/90">no se procesan automáticamente</strong>. Para devolver el
@@ -383,7 +389,7 @@ export default function OrderDetail() {
       )}
 
       {order.status === 'pending' && order.payment_method === 'cash' && (
-        <div className="mb-8 rounded-xl border-2 border-emerald-500/50 bg-emerald-950/20 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="mb-5 md:mb-8 rounded-2xl border border-emerald-500/50 bg-gradient-to-br from-emerald-900/25 to-emerald-950/10 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg shadow-black/20">
           <div>
             <p className="text-xs uppercase tracking-widest text-emerald-400">Cobro en efectivo pendiente</p>
             <p className="mt-1 font-display text-xl text-cream">Confirmar cobro en nombre del recomendador</p>
@@ -397,30 +403,31 @@ export default function OrderDetail() {
               type="button"
               onClick={() => handleCollectCash('ARS')}
               disabled={collectingCash}
-              className="btn-primary bg-emerald-600 hover:bg-emerald-500 focus:ring-emerald-500/40 px-5 py-3 text-sm disabled:opacity-50"
+              className="btn-success-solid"
             >
-              {collectingCash ? 'Guardando...' : '✓ Cobrado en pesos'}
+              {collectingCash ? 'Guardando...' : <><Check className="h-4 w-4" strokeWidth={2.4} aria-hidden /> Cobrado en pesos</>}
             </button>
             <button
               type="button"
               onClick={() => handleCollectCash('USD')}
               disabled={collectingCash}
-              className="btn-primary bg-emerald-600 hover:bg-emerald-500 focus:ring-emerald-500/40 px-5 py-3 text-sm disabled:opacity-50"
+              className="btn-success-solid"
             >
-              {collectingCash ? 'Guardando...' : '✓ Cobrado en dólares'}
+              {collectingCash ? 'Guardando...' : <><Check className="h-4 w-4" strokeWidth={2.4} aria-hidden /> Cobrado en dólares</>}
             </button>
           </div>
         </div>
       )}
 
       {order.status === 'refunded' && (
-        <div className="mb-8 rounded-xl border border-gold/25 bg-gold/5 p-4 text-sm text-cream/80">
-          ✓ Esta orden ya fue <strong className="text-gold">reintegrada</strong>. El cliente recibió el crédito en su medio de pago original.
+        <div className="mb-5 md:mb-8 flex items-start gap-2.5 rounded-2xl border border-gold/25 bg-gold/5 p-4 text-sm text-cream/80">
+          <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold" strokeWidth={2} aria-hidden />
+          <span>Esta orden ya fue <strong className="text-gold">reintegrada</strong>. El cliente recibió el crédito en su medio de pago original.</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5 md:gap-8">
+        <div className="space-y-4 md:space-y-6">
           <Section title="Cliente" twoColumn>
             <Row label="Nombre">{order.customer_name}</Row>
             <Row label="Email">{order.customer_email}</Row>
@@ -472,7 +479,7 @@ export default function OrderDetail() {
         </div>
 
         <aside className="space-y-6">
-          <div className="rounded-lg border border-gold/20 bg-ink-soft/70 p-5">
+          <div className="rounded-2xl border border-gold/20 bg-ink-soft/70 p-4 md:p-5">
             <p className="text-xs uppercase tracking-widest text-gold-soft">Estado</p>
             <StatusBadge status={order.status} large />
             <div className="mt-4 space-y-2">
@@ -492,7 +499,7 @@ export default function OrderDetail() {
             const serviceDate = order.items[0]?.service_date;
             const blocked = isWindowBlocked(modifyWindow, serviceDate);
             return (
-              <div className="rounded-lg border border-gold/20 bg-ink-soft/70 p-5">
+              <div className="rounded-2xl border border-gold/20 bg-ink-soft/70 p-4 md:p-5">
                 <p className="text-xs uppercase tracking-widest text-gold-soft">Modificar reserva</p>
                 <p className="mt-2 text-sm text-cream/60">
                   Sumá o bajá pasajeros / traslado. {order.payment_method === 'mercadopago'
@@ -570,7 +577,7 @@ export default function OrderDetail() {
                         />
                       )}
                       <button type="button" onClick={() => handleCancelAddon(ad.public_id)} disabled={addonBusy === ad.public_id}
-                        className="w-full rounded-md border border-red-500/30 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 transition disabled:opacity-40">
+                        className="btn-danger w-full">
                         Cancelar ampliación
                       </button>
                     </div>
@@ -581,7 +588,7 @@ export default function OrderDetail() {
           )}
 
           {order.seller_name ? (
-            <div className="rounded-lg border border-gold/20 bg-gold/5 p-5">
+            <div className="rounded-2xl border border-gold/20 bg-gold/5 p-4 md:p-5">
               <p className="text-xs uppercase tracking-widest text-gold-soft">Atribución</p>
               <Link to={`/admin/sellers/${order.seller_id}`} className="block mt-1 font-display text-xl text-cream hover:text-gold">
                 {order.seller_name}
@@ -594,7 +601,7 @@ export default function OrderDetail() {
 
               {['refunded', 'cancelled', 'expired', 'failed'].includes(order.status) ? (
                 // Venta anulada: antes seguía diciendo "le liquidamos … pendiente" y se podía pagar de más.
-                <p className="mt-3 rounded-md bg-ink/40 px-3 py-2 text-xs text-cream/70">
+                <p className="mt-3 rounded-xl bg-ink/40 px-3 py-2 text-xs text-cream/70">
                   {order.paid_to_seller_at
                     ? <>➜ Venta anulada, pero <strong>ya se le había liquidado el incentivo</strong> el {new Date(order.paid_to_seller_at).toLocaleDateString()}: descontalo en la próxima liquidación (el monto está en el historial).</>
                     : order.net_settled_at
@@ -612,7 +619,7 @@ export default function OrderDetail() {
                       </Row>
                     )}
                   </div>
-                  <p className="mt-3 rounded-md bg-ink/40 px-3 py-2 text-xs text-cream/70">
+                  <p className="mt-3 rounded-xl bg-ink/40 px-3 py-2 text-xs text-cream/70">
                     ➜ El recomendador le cobra al pasajero el monto que define (no lo registramos) y <strong>nos rinde el neto ({cashNetDisplay(order)})</strong>.
                   </p>
                   <div className="mt-2">
@@ -627,7 +634,7 @@ export default function OrderDetail() {
                       type="button"
                       onClick={handleMarkNetSettled}
                       disabled={liquidating}
-                      className="mt-4 w-full rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-400 hover:bg-emerald-500/20 transition disabled:opacity-40"
+                      className="btn-success mt-4 w-full"
                     >
                       {liquidating ? 'Guardando...' : '✓ Marcar neto cobrado'}
                     </button>
@@ -641,7 +648,7 @@ export default function OrderDetail() {
                     <Row label="Incentivo">{Number(order.commission_percent_snapshot ?? 0).toFixed(1)}%</Row>
                     <Row label="Le liquidamos" highlight>{fmtArs(order.commission_amount_ars ?? 0)}</Row>
                   </div>
-                  <p className="mt-3 rounded-md bg-ink/40 px-3 py-2 text-xs text-cream/70">
+                  <p className="mt-3 rounded-xl bg-ink/40 px-3 py-2 text-xs text-cream/70">
                     ➜ Cobramos por {order.payment_method === 'pix' ? 'PIX' : 'tarjeta'} y <strong>le liquidamos su incentivo por recomendación ({fmtArs(order.commission_amount_ars ?? 0)})</strong> al recomendador.
                   </p>
                   <div className="mt-2">
@@ -656,7 +663,7 @@ export default function OrderDetail() {
                       type="button"
                       onClick={handleMarkCommissionPaid}
                       disabled={liquidating}
-                      className="mt-4 w-full rounded-md border border-gold/30 bg-gold/10 px-3 py-2 text-sm text-gold-soft hover:bg-gold/20 transition disabled:opacity-40"
+                      className="btn-ghost mt-4 w-full"
                     >
                       {liquidating ? 'Guardando...' : '✓ Marcar como liquidado'}
                     </button>
@@ -665,7 +672,7 @@ export default function OrderDetail() {
               )}
             </div>
           ) : (
-            <div className="rounded-lg border border-cream/10 bg-ink-soft/40 p-5">
+            <div className="rounded-2xl border border-cream/10 bg-ink-soft/40 p-4 md:p-5">
               <p className="text-xs uppercase tracking-widest text-cream/40">Atribución</p>
               <p className="mt-2 text-sm text-cream/50">Sin recomendador atribuido</p>
               {order.ref_code && (
@@ -675,7 +682,7 @@ export default function OrderDetail() {
           )}
 
           {order.status === 'pending' && order.payment_method === 'mercadopago' && order.mp_init_point && (
-            <div className="rounded-lg border border-gold/20 bg-ink-soft/70 p-5">
+            <div className="rounded-2xl border border-gold/20 bg-ink-soft/70 p-4 md:p-5">
               <p className="text-xs uppercase tracking-widest text-gold-soft mb-3">Link de pago (re-compartir)</p>
               <p className="text-sm text-cream/60 mb-3">La reserva está pendiente de pago. Reenviale el link al pasajero.</p>
               <PaymentLinkShare
@@ -687,7 +694,7 @@ export default function OrderDetail() {
           )}
 
           {order.payment_method === 'mercadopago' && (order.status === 'pending' || (order.status === 'paid' && !order.mp_payment_id)) && (
-            <div className="rounded-lg border border-gold/25 bg-gold/5 p-5">
+            <div className="rounded-2xl border border-gold/25 bg-gold/5 p-4 md:p-5">
               <p className="text-xs uppercase tracking-widest text-gold-soft">Sincronizar el pago con tarjeta</p>
               <p className="mt-2 text-sm text-cream/70">
                 {order.status === 'pending'
@@ -702,15 +709,15 @@ export default function OrderDetail() {
             </div>
           )}
 
-          <div className="rounded-lg border border-gold/10 bg-ink-soft/40 p-5">
+          <div className="rounded-2xl border border-gold/10 bg-ink-soft/40 p-4 md:p-5">
             <p className="text-xs uppercase tracking-widest text-gold-soft mb-3">Cambiar estado manual</p>
             <p className="text-xs text-cream/40 mb-3">Para casos especiales (cancelaciones sin reintegro, marcar como pagada fuera del sistema, etc.)</p>
-            <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)} className="input mb-2">
-              <option value="pending">Pendiente</option>
-              <option value="paid">Pagada</option>
-              <option value="failed">Fallida</option>
-              <option value="cancelled">Cancelada</option>
-            </select>
+            <SimpleSelect className="mb-2" value={newStatus} onChange={setNewStatus} options={[
+              { value: 'pending', label: 'Pendiente' },
+              { value: 'paid', label: 'Pagada' },
+              { value: 'failed', label: 'Fallida' },
+              { value: 'cancelled', label: 'Cancelada' },
+            ]} />
             <p className="text-[10px] text-cream/40 mb-2">
               Para "Reintegrada" usá el botón <strong>"Cancelar y reintegrar"</strong>: solo así se procesa el reintegro real.
             </p>
@@ -726,20 +733,20 @@ export default function OrderDetail() {
           </div>
 
           {order.internal_notes && (
-            <div className="rounded-lg border border-gold/10 bg-ink-soft/40 p-5">
+            <div className="rounded-2xl border border-gold/10 bg-ink-soft/40 p-4 md:p-5">
               <p className="text-xs uppercase tracking-widest text-gold-soft">Notas internas</p>
               <p className="mt-2 text-sm text-cream/80 whitespace-pre-wrap">{order.internal_notes}</p>
             </div>
           )}
 
           {/* Archivar orden */}
-          <div className="rounded-lg border border-gold/15 bg-ink-soft/30 p-5">
+          <div className="rounded-2xl border border-gold/15 bg-ink-soft/30 p-4 md:p-5">
             <p className="text-xs uppercase tracking-widest text-gold-soft">Archivar orden</p>
             <p className="mt-2 text-sm text-cream/60">
               Mueve esta orden al archivo. Desaparece del panel activo pero nunca se borra — podés restaurarla cuando quieras desde el archivo.
             </p>
             <button type="button" onClick={() => setDeleteOpen(true)}
-              className="mt-4 w-full rounded-md border border-gold/25 px-3 py-2 text-sm text-cream/60 hover:bg-gold/10 hover:text-cream transition"
+              className="btn-ghost mt-4 w-full"
             >
               Archivar orden
             </button>
@@ -842,7 +849,7 @@ export default function OrderDetail() {
 
               {refundMode === 'partial' && (
                 <label className="block">
-                  <span className="block text-sm text-cream/80 mb-1.5">
+                  <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">
                     Monto manual en USD (entre 0 y {order.total_usd})
                   </span>
                   <input
@@ -864,7 +871,7 @@ export default function OrderDetail() {
               )}
 
               <label className="block">
-                <span className="block text-sm text-cream/80 mb-1.5">
+                <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">
                   Motivo (lo verá el cliente en el email)
                 </span>
                 <textarea
@@ -880,7 +887,7 @@ export default function OrderDetail() {
                 <span className="text-sm text-cream/80">Notificar por email a cliente, admin y recomendador</span>
               </label>
 
-              <div className="rounded-md border border-gold/15 bg-gold/5 p-3 text-xs text-cream/70 space-y-1">
+              <div className="rounded-xl border border-gold/15 bg-gold/5 p-3 text-xs text-cream/70 space-y-1">
                 <p>💡 El cliente verá el crédito en su medio de pago en 2-5 días hábiles.</p>
                 {refundMode === 'total' && (
                   <p>⚠ Refund total: la orden pasa a <strong className="text-cream">"Reintegrada"</strong>, el incentivo por recomendación al recomendador (si lo había) deja de aplicar.</p>
@@ -898,7 +905,7 @@ export default function OrderDetail() {
                 Cancelar
               </button>
               <button type="button" onClick={handleRefund} disabled={refundProcessing}
-                className="btn-primary text-sm bg-bordeaux-light hover:bg-bordeaux-light/90 disabled:opacity-40"
+                className="btn-danger-solid text-sm"
               >
                 {refundProcessing
                   ? 'Procesando...'
@@ -932,8 +939,8 @@ function cashNetDisplay(order: OrderFull): string {
 
 function Section({ title, twoColumn, children }: { title: string; twoColumn?: boolean; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-gold/10 bg-ink-soft/40 p-5">
-      <h2 className="text-xs uppercase tracking-widest text-gold-soft mb-3">{title}</h2>
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 md:p-5 shadow-md shadow-black/15">
+      <h2 className="text-[11px] font-medium uppercase tracking-widest text-gold-soft mb-3 pb-2 border-b border-gold/10">{title}</h2>
       <div className={twoColumn ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2' : 'space-y-2'}>{children}</div>
     </section>
   );
@@ -950,16 +957,16 @@ function Row({ label, children, highlight, full }: { label: string; children: Re
 
 function StatusBadge({ status, large }: { status: string; large?: boolean }) {
   const color = {
-    paid: 'text-gold border-gold/40 bg-gold/10',
-    pending: 'text-gold-soft border-gold-soft/30 bg-gold-soft/5',
-    failed: 'text-bordeaux-light border-bordeaux-light/40 bg-bordeaux-deep/20',
-    cancelled: 'text-cream/50 border-cream/20 bg-cream/5',
-    expired: 'text-cream/40 border-cream/15 bg-cream/5',
-    refunded: 'text-cream/60 border-cream/20 bg-cream/5',
+    paid: 'text-emerald-300 border-emerald-400/30 bg-emerald-400/10',
+    pending: 'text-amber-300 border-amber-400/30 bg-amber-400/10',
+    failed: 'text-bordeaux-light border-bordeaux-light/35 bg-bordeaux-light/10',
+    cancelled: 'text-cream/50 border-cream/15 bg-cream/[0.04]',
+    expired: 'text-cream/45 border-cream/15 bg-cream/[0.04]',
+    refunded: 'text-blue-300 border-blue-400/30 bg-blue-400/10',
   }[status] ?? 'text-cream/60 border-cream/20';
   const label = { paid: 'Pagada', pending: 'Pendiente', failed: 'Fallida', cancelled: 'Cancelada', expired: 'Caducada', refunded: 'Reintegrada' }[status] ?? status;
   return (
-    <span className={`inline-block mt-2 px-3 rounded-full border ${color} ${large ? 'py-1.5 text-sm' : 'py-0.5 text-xs'}`}>
+    <span className={`inline-block mt-2 px-3 rounded-full border font-medium ${color} ${large ? 'py-1.5 text-sm' : 'py-0.5 text-xs'}`}>
       {label}
     </span>
   );

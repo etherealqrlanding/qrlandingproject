@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminOption } from '../../../lib/adminApi';
 import { LoadingBlock } from '../../../components/Spinner';
 import BackClose from '../../../components/BackClose';
+import { confirmDialog, notifyError } from '../../../lib/dialogs';
 
 interface AvailabilityEntry {
   id: number;
@@ -57,19 +58,19 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
       setNewNotes('');
       await load();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('¿Eliminar este override?')) return;
+    if (!await confirmDialog('¿Eliminar este override?', { title: 'Eliminar override' })) return;
     try {
       await adminApi.options.availability.delete(id);
       await load();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     }
   };
 
@@ -145,12 +146,12 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
 
           <div className="grid sm:grid-cols-[160px_1fr_auto] gap-3 items-end">
             <label className="block">
-              <span className="block text-xs text-cream/60 mb-1">Fecha</span>
+              <span className="block text-xs font-medium text-cream/65 mb-1">Fecha</span>
               <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="input" />
             </label>
             {!newClosed ? (
               <label className="block">
-                <span className="block text-xs text-cream/60 mb-1">Cupo para ese día</span>
+                <span className="block text-xs font-medium text-cream/65 mb-1">Cupo para ese día</span>
                 <input
                   type="number" min={0}
                   value={newCapacity}
@@ -161,7 +162,7 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
               </label>
             ) : (
               <label className="block">
-                <span className="block text-xs text-cream/60 mb-1">Motivo (interno)</span>
+                <span className="block text-xs font-medium text-cream/65 mb-1">Motivo (interno)</span>
                 <input
                   type="text" maxLength={300}
                   value={newNotes}
@@ -183,7 +184,7 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
           {!newClosed && (
             <div className="mt-2">
               <label className="block">
-                <span className="block text-xs text-cream/60 mb-1">Motivo (interno)</span>
+                <span className="block text-xs font-medium text-cream/65 mb-1">Motivo (interno)</span>
                 <input
                   type="text" maxLength={300}
                   value={newNotes}

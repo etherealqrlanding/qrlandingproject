@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Logo from '../components/Logo';
+import { BrandSpinner } from '../components/Spinner';
 import { sellerApi, SellerApiError } from '../lib/sellerApi';
 
 // Página pública (sin login) donde el administrador de una cuenta de vendedor que se
@@ -52,7 +53,7 @@ export default function ResetAdminPinPage() {
 
         {phase === 'loading' && (
           <div className="rounded-2xl border border-gold/15 bg-ink-soft/60 p-8 text-center">
-            <div className="h-8 w-8 rounded-full border-2 border-gold/40 border-t-gold animate-spin mx-auto mb-4" />
+            <BrandSpinner size="sm" className="mb-4" />
             <p className="text-sm text-cream/60">Validando el link...</p>
           </div>
         )}
@@ -73,7 +74,7 @@ export default function ResetAdminPinPage() {
             <p className="text-sm text-cream/60 mb-6">Elegí el PIN nuevo (4 a 6 dígitos).</p>
 
             <label className="block mb-4">
-              <span className="block text-sm text-cream/80 mb-1.5">PIN nuevo</span>
+              <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">PIN nuevo</span>
               <input
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -83,7 +84,7 @@ export default function ResetAdminPinPage() {
               />
             </label>
             <label className="block mb-5">
-              <span className="block text-sm text-cream/80 mb-1.5">Confirmar PIN</span>
+              <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Confirmar PIN</span>
               <input
                 value={pinConfirm}
                 onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 6))}

@@ -120,12 +120,12 @@ export default function CheckoutReturn({ variant }: Props) {
   };
 
   return (
-    <section className="container-narrow py-24">
+    <section className="container-narrow py-12 md:py-24">
       <div className="max-w-xl mx-auto text-center">
         <div className={`mx-auto h-16 w-16 rounded-full flex items-center justify-center text-3xl ${config.iconBg}`}>
           {config.icon}
         </div>
-        <h1 className="mt-6 font-display text-4xl text-cream">
+        <h1 className="mt-5 md:mt-6 font-display text-3xl md:text-4xl text-cream">
           {t(config.titleKey)}
         </h1>
         <p className="mt-3 text-cream/70">

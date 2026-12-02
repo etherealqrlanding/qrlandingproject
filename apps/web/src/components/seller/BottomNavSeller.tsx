@@ -2,28 +2,30 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import MoreSheet from '../MoreSheet';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
+import { Archive, Bell, CircleHelp, CirclePlus, ClipboardList, Ellipsis, LayoutDashboard, Settings, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { NavIconBox, tabClass, tabLabelClass, tileClass, tileLabelClass } from '../nav/navStyles';
 
 interface Props {
   unread: number;
 }
 
-const PINNED = [
-  { to: '/seller', label: 'Resumen', icon: '◆', end: true },
-  { to: '/seller/catalogo', label: 'Catálogo', icon: '◈' },
-  { to: '/seller/nueva-reserva', label: 'Nueva', icon: '＋' },
-  { to: '/seller/ventas', label: 'Órdenes', icon: '✦' },
-  { to: '/seller/notificaciones', label: 'Alertas', icon: '🔔', notif: true },
+const PINNED: { to: string; label: string; icon: LucideIcon; end?: boolean; notif?: boolean }[] = [
+  { to: '/seller', label: 'Resumen', icon: LayoutDashboard, end: true },
+  { to: '/seller/catalogo', label: 'Catálogo', icon: Ticket },
+  { to: '/seller/nueva-reserva', label: 'Nueva', icon: CirclePlus },
+  { to: '/seller/ventas', label: 'Órdenes', icon: ClipboardList },
+  { to: '/seller/notificaciones', label: 'Alertas', icon: Bell, notif: true },
 ];
 
-const MORE_BASE = [
-  { to: '/seller/configuracion', label: 'Configuración', icon: '⚙' },
-  { to: '/seller/liquidaciones', label: 'Liquidaciones', icon: '⬡' },
-  { to: '/seller/archivo', label: 'Archivo', icon: '📁' },
-  { to: '/seller/ayuda', label: 'Ayuda', icon: '?' },
+const MORE_BASE: { to: string; label: string; icon: LucideIcon }[] = [
+  { to: '/seller/configuracion', label: 'Configuración', icon: Settings },
+  { to: '/seller/liquidaciones', label: 'Liquidaciones', icon: Wallet },
+  { to: '/seller/archivo', label: 'Archivo', icon: Archive },
+  { to: '/seller/ayuda', label: 'Ayuda', icon: CircleHelp },
 ];
 
 // Solo si el admin habilitó "Mi equipo" para esta cuenta — ver SellerLayout.
-const NAV_TEAM = { to: '/seller/equipo', label: 'Mi Equipo', icon: '👥' };
+const NAV_TEAM = { to: '/seller/equipo', label: 'Mi Equipo', icon: Users };
 
 export default function BottomNavSeller({ unread }: Readonly<Props>) {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -42,42 +44,21 @@ export default function BottomNavSeller({ unread }: Readonly<Props>) {
       className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-ink/[0.97] backdrop-blur-xl border-t border-gold/20"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="flex h-16 items-stretch">
+      <div className="flex h-[68px] items-stretch px-1">
         {PINNED.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              `relative flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 transition-colors ${
-                isActive ? 'text-gold' : 'text-cream/40 active:text-cream/60'
-              }`
-            }
-          >
-            <span className="relative text-xl leading-none">
-              {item.icon}
-              {item.notif && unread > 0 && (
-                <span className="absolute -top-1 -right-2 min-w-[14px] h-3.5 rounded-full bg-red-500 text-white text-[8px] font-bold flex items-center justify-center px-0.5 leading-none">
-                  {unread > 99 ? '99+' : unread}
-                </span>
-              )}
-            </span>
-            <span className="text-[10px] leading-none mt-0.5 truncate w-full text-center px-0.5">
-              {item.label}
-            </span>
+          <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => tabClass(isActive)}>
+            {({ isActive }) => (
+              <>
+                <NavIconBox icon={item.icon} active={isActive} badge={item.notif ? unread : undefined} />
+                <span className={tabLabelClass}>{item.label}</span>
+              </>
+            )}
           </NavLink>
         ))}
 
-        <button
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          aria-label="Más opciones"
-          className={`flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2 transition-colors ${
-            moreActive ? 'text-gold' : 'text-cream/40 active:text-cream/60'
-          }`}
-        >
-          <span className="text-xl leading-none">⋯</span>
-          <span className="text-[10px] leading-none mt-0.5">Más</span>
+        <button type="button" onClick={() => setMoreOpen(true)} aria-label="Más opciones" className={tabClass(moreActive)}>
+          <NavIconBox icon={Ellipsis} active={moreActive} />
+          <span className={tabLabelClass}>Más</span>
         </button>
       </div>
 
@@ -85,17 +66,13 @@ export default function BottomNavSeller({ unread }: Readonly<Props>) {
         <MoreSheet title="Más" onClose={() => setMoreOpen(false)}>
           <div className="px-3 pb-2 grid grid-cols-3 gap-1.5">
             {MORE.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  `flex flex-col items-center justify-center gap-1.5 rounded-lg py-3.5 transition-colors ${
-                    isActive ? 'text-gold bg-gold/10' : 'text-cream/70 active:bg-gold/5'
-                  }`
-                }
-              >
-                <span className="text-xl leading-none">{item.icon}</span>
-                <span className="text-[11px] leading-none text-center px-1">{item.label}</span>
+              <NavLink key={item.to} to={item.to} className={({ isActive }) => tileClass(isActive)}>
+                {({ isActive }) => (
+                  <>
+                    <NavIconBox icon={item.icon} active={isActive} size="tile" />
+                    <span className={tileLabelClass}>{item.label}</span>
+                  </>
+                )}
               </NavLink>
             ))}
           </div>

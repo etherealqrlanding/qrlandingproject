@@ -1,21 +1,24 @@
 // Fuente única del menú del admin — la usan tanto el sidebar de desktop
 // (AdminLayout) como la barra inferior de mobile (BottomNavAdmin), para que
 // una sección nueva se agregue en un solo lugar y aparezca en los dos.
-export interface AdminNavItem { to: string; label: string; icon: string; end?: boolean }
+import { CalendarDays, ClipboardList, Hourglass, LayoutDashboard, PencilLine, Settings, ShieldCheck, Store, UserRoundCheck, type LucideIcon } from 'lucide-react';
+
+// `Icon` (lucide) lo usan el sidebar de desktop y la barra inferior de mobile.
+export interface AdminNavItem { to: string; label: string; Icon: LucideIcon; end?: boolean }
 
 export const ADMIN_NAV: AdminNavItem[] = [
-  { to: '/admin', label: 'Dashboard', icon: '◆', end: true },
-  { to: '/admin/products', label: 'Productos', icon: '⌂' },
-  { to: '/admin/products/bulk-capacity', label: 'Cupos', icon: '▦' },
-  { to: '/admin/orders', label: 'Órdenes', icon: '✦' },
-  { to: '/admin/sellers', label: 'Recomendadores', icon: '☉' },
-  { to: '/admin/holds', label: 'Cupos en espera', icon: '⏳' },
-  { to: '/admin/content', label: 'Contenido', icon: '✎' },
-  { to: '/admin/settings', label: 'Settings', icon: '⚙' },
+  { to: '/admin', label: 'Dashboard', Icon: LayoutDashboard, end: true },
+  { to: '/admin/products', label: 'Productos', Icon: Store },
+  { to: '/admin/products/bulk-capacity', label: 'Cupos', Icon: CalendarDays },
+  { to: '/admin/orders', label: 'Órdenes', Icon: ClipboardList },
+  { to: '/admin/sellers', label: 'Recomendadores', Icon: UserRoundCheck },
+  { to: '/admin/holds', label: 'Cupos en espera', Icon: Hourglass },
+  { to: '/admin/content', label: 'Contenido', Icon: PencilLine },
+  { to: '/admin/settings', label: 'Settings', Icon: Settings },
 ];
 
 // Solo super_admin puede otorgar/quitar acceso admin — el resto ni ve el link.
-export const ADMIN_SUPER_NAV: AdminNavItem = { to: '/admin/admins', label: 'Admins', icon: '🛡' };
+export const ADMIN_SUPER_NAV: AdminNavItem = { to: '/admin/admins', label: 'Admins', Icon: ShieldCheck };
 
 // Items fijos en la barra inferior de mobile (BottomNavAdmin) — solo las 3
 // secciones de uso más frecuente/operativo. Todo lo demás (Dashboard, Cupos,

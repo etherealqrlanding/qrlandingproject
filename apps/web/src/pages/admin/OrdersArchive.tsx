@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { Archive } from 'lucide-react';
+import IconBox from '../../components/ui/IconBox';
 import { adminApi, type ArchivedOrderItem } from '../../lib/adminApi';
 import Checkbox from '../../components/Checkbox';
 import DetailRow from '../../components/DetailRow';
@@ -200,7 +202,7 @@ export default function OrdersArchive() {
         </div>
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <h1 className="font-display text-3xl md:text-4xl text-cream">Archivo</h1>
+            <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Archivo</h1>
             <p className="mt-1 text-xs text-cream/50">
               Órdenes archivadas manualmente. Nunca se borran — pueden restaurarse en cualquier momento.
             </p>
@@ -280,7 +282,7 @@ export default function OrdersArchive() {
         </div>
       ) : orders.length === 0 ? (
         <div className="rounded-xl border border-gold/10 bg-ink-soft/30 p-12 text-center">
-          <p className="text-4xl mb-3">📁</p>
+          <IconBox icon={Archive} tone="neutral" className="mx-auto mb-3" />
           <p className="text-cream/50 text-sm">
             {search || status || ref || from || to ? 'Sin resultados para ese filtro.' : 'El archivo está vacío.'}
           </p>

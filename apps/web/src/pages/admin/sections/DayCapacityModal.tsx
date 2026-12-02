@@ -4,6 +4,7 @@ import { adminApi, AdminApiError, type AdminDateAvailabilityRow } from '../../..
 import Checkbox from '../../../components/Checkbox';
 import InlineNumberInput from '../../../components/admin/InlineNumberInput';
 import BackClose from '../../../components/BackClose';
+import { X } from 'lucide-react';
 
 interface Props {
   date: string;
@@ -84,22 +85,22 @@ export default function DayCapacityModal({ date, productId, productName, onClose
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
       <BackClose onClose={onClose} />
-      <div className="relative w-full max-w-lg rounded-2xl bg-ink-soft border border-gold/20 my-8 animate-modal-panel">
+      <div className="relative w-full max-w-lg rounded-2xl bg-ink-soft border border-gold/20 my-4 sm:my-8 shadow-2xl shadow-black/60 animate-modal-panel">
         <button
           type="button" onClick={onClose} aria-label="Cerrar"
-          className="absolute right-4 top-4 h-9 w-9 rounded-full bg-ink/60 text-cream hover:bg-ink transition"
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
         >
-          ×
+          <X className="h-4 w-4" strokeWidth={2} aria-hidden />
         </button>
-        <header className="p-6 border-b border-gold/10">
+        <header className="p-4 sm:p-6 border-b border-gold/10">
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Cupo del día</p>
           <h2 className="mt-2 font-display text-2xl text-cream pr-10">{productName}</h2>
           <p className="mt-1 text-sm text-cream/50">{date}</p>
         </header>
 
-        <div className="p-6 space-y-4">
+        <div className="p-4 sm:p-6 space-y-4">
           {error && (
-            <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{error}</div>
+            <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{error}</div>
           )}
 
           {!rows && !error && (
@@ -113,7 +114,7 @@ export default function DayCapacityModal({ date, productId, productName, onClose
           )}
 
           {houseClosedThisWeekday && (
-            <div className="rounded-md border border-gold/25 bg-gold/5 p-3 text-sm text-gold-soft">
+            <div className="rounded-xl border border-gold/25 bg-gold/5 p-3 text-sm text-gold-soft">
               La casa no trabaja los <span className="text-gold font-medium">{WEEKDAY_NAMES[dow - 1]}</span> —
               está configurado así para todos los tiers, no se puede abrir tier por tier desde acá. Para
               cambiarlo, andá a{' '}
@@ -130,7 +131,7 @@ export default function DayCapacityModal({ date, productId, productName, onClose
                 const dirty = isDirty(r);
                 const remainingNow = Math.max(0, eff.capacity - r.booked);
                 return (
-                  <div key={r.option_id} className="rounded-lg border border-gold/10 bg-ink/30 p-3.5">
+                  <div key={r.option_id} className="rounded-xl border border-gold/15 bg-ink/30 p-3.5">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-sm text-cream truncate">{r.option_name}</p>

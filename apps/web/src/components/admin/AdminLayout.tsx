@@ -8,6 +8,10 @@ import BottomNavAdmin from './BottomNavAdmin';
 import AssistantWidget from './AssistantWidget';
 import { useScrollToHash } from '../../lib/useUrlTarget';
 import Logo from '../Logo';
+import { ChevronLeft, ExternalLink, LogOut } from 'lucide-react';
+import { NavIconBox } from '../nav/navStyles';
+import { useSideTip } from '../nav/SideTip';
+import { notify } from '../../lib/dialogs';
 
 const SSE_RECONNECT_MS = 5_000;
 
@@ -29,6 +33,7 @@ export default function AdminLayout() {
   const [previewLoading, setPreviewLoading] = useState(false);
   // Sidebar colapsable — preferencia persistida para que no se resetee al navegar/recargar.
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('admin_sidebar_collapsed') === '1');
+  const sideTip = useSideTip(collapsed);
   useEffect(() => {
     localStorage.setItem('admin_sidebar_collapsed', collapsed ? '1' : '0');
   }, [collapsed]);
@@ -48,7 +53,7 @@ export default function AdminLayout() {
       url.searchParams.set('ref', ref_code);
       window.open(url.toString(), '_blank', 'noopener');
     } catch {
-      alert('No se pudo abrir la vista previa del sitio. Probá de nuevo en un momento.');
+      notify('No se pudo abrir la vista previa del sitio. Probá de nuevo en un momento.');
     } finally {
       setPreviewLoading(false);
     }
@@ -156,10 +161,11 @@ export default function AdminLayout() {
           type="button"
           onClick={() => setCollapsed((c) => !c)}
           aria-label={collapsed ? 'Expandir menú' : 'Colapsar menú'}
-          title={collapsed ? 'Expandir menú' : 'Colapsar menú'}
+          title={collapsed ? undefined : 'Colapsar menú'}
+          {...sideTip.bind('Expandir menú')}
           className="absolute -right-3 top-6 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-gold/30 bg-ink-soft text-cream/60 hover:text-gold hover:border-gold/50 shadow transition"
         >
-          <span className={`inline-block text-xs transition-transform ${collapsed ? 'rotate-180' : ''}`}>‹</span>
+          <ChevronLeft className={`h-3.5 w-3.5 transition-transform ${collapsed ? 'rotate-180' : ''}`} strokeWidth={2} aria-hidden />
         </button>
 
         <div className={`border-b border-gold/10 ${collapsed ? 'px-3 py-3 flex justify-center' : 'px-5 py-3.5'}`}>
@@ -177,7 +183,7 @@ export default function AdminLayout() {
           {navIndicator && (
             <div
               aria-hidden
-              className="absolute inset-x-0 rounded-md bg-gold/15 transition-[top,height] duration-300 ease-out"
+              className="absolute inset-x-0 rounded-xl bg-gold/10 transition-[top,height] duration-300 ease-out"
               style={{ top: navIndicator.top, height: navIndicator.height }}
             />
           )}
@@ -186,32 +192,29 @@ export default function AdminLayout() {
               key={item.to}
               to={item.to}
               end={item.end}
-              title={collapsed ? item.label : undefined}
+              {...sideTip.bind(item.label)}
               className={({ isActive }) =>
-                `relative z-10 flex items-center gap-3 px-3 py-1.5 rounded-md text-sm transition ${collapsed ? 'justify-center' : ''} ${
+                `relative z-10 flex items-center gap-3 px-2 py-1.5 rounded-xl text-sm transition ${collapsed ? 'justify-center' : ''} ${
                   isActive
-                    ? 'text-gold'
+                    ? 'text-gold font-medium'
                     : 'text-cream/70 hover:bg-gold/5 hover:text-cream'
                 }`
               }
             >
-              <span className="w-5 text-center shrink-0 relative">
-                {item.icon}
-                {collapsed && item.to === '/admin/orders' && newOrdersCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-ink leading-none">
-                    {newOrdersCount > 9 ? '9+' : newOrdersCount}
-                  </span>
-                )}
-              </span>
-              {!collapsed && (
-                <span className="flex-1 flex items-center gap-2">
-                  {item.label}
-                  {item.to === '/admin/orders' && newOrdersCount > 0 && (
-                    <span className="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-bold text-ink leading-none">
-                      {newOrdersCount > 9 ? '9+' : newOrdersCount}
+              {({ isActive }) => (
+                <>
+                  <NavIconBox icon={item.Icon} active={isActive} size="side" badge={collapsed && item.to === '/admin/orders' ? newOrdersCount : undefined} />
+                  {!collapsed && (
+                    <span className="flex-1 flex items-center gap-2">
+                      {item.label}
+                      {item.to === '/admin/orders' && newOrdersCount > 0 && (
+                        <span className="rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-bold text-ink leading-none">
+                          {newOrdersCount > 9 ? '9+' : newOrdersCount}
+                        </span>
+                      )}
                     </span>
                   )}
-                </span>
+                </>
               )}
             </NavLink>
           ))}
@@ -222,10 +225,10 @@ export default function AdminLayout() {
             type="button"
             onClick={handlePreviewSite}
             disabled={previewLoading}
-            title={collapsed ? 'Ver sitio' : undefined}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 mb-2 rounded-md border border-gold/25 bg-gold/5 text-sm text-gold-soft hover:bg-gold/15 transition disabled:opacity-50"
+            {...sideTip.bind('Ver sitio')}
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 mb-2 rounded-xl border border-gold/30 bg-gold/[0.06] text-sm text-gold-soft shadow-sm shadow-black/20 hover:bg-gold/15 active:scale-[0.98] transition disabled:opacity-50"
           >
-            {collapsed ? '↗' : (previewLoading ? 'Abriendo...' : <>Ver sitio ↗</>)}
+            {collapsed ? <ExternalLink className="h-4 w-4" strokeWidth={1.8} aria-hidden /> : (previewLoading ? 'Abriendo...' : <>Ver sitio <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden /></>)}
           </button>
           {me && !collapsed && (
             <div className="px-3 mb-2">
@@ -236,37 +239,44 @@ export default function AdminLayout() {
           <button
             type="button"
             onClick={handleSignOut}
-            title={collapsed ? 'Cerrar sesión' : undefined}
-            className={`w-full px-3 py-1.5 rounded-md text-sm text-cream/60 hover:bg-bordeaux-deep/30 hover:text-cream transition ${collapsed ? 'text-center' : 'text-left'}`}
+            {...sideTip.bind('Cerrar sesión')}
+            className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm text-cream/60 hover:bg-bordeaux-deep/30 hover:text-cream transition ${collapsed ? 'justify-center' : ''}`}
           >
-            {collapsed ? '⏻' : 'Cerrar sesión'}
+            <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden />
+            {!collapsed && 'Cerrar sesión'}
           </button>
         </div>
+        {sideTip.node}
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Header móvil */}
-        <header className="md:hidden sticky top-0 z-30 bg-ink-soft/90 backdrop-blur border-b border-gold/10 flex items-center justify-between px-4 h-12">
-          <Logo className="h-8 w-auto" />
-          <div className="flex items-center gap-3">
-            {me && <p className="text-xs text-cream/50 truncate max-w-[100px]">{me.admin.email}</p>}
-            <button
-              type="button"
-              onClick={handlePreviewSite}
-              disabled={previewLoading}
-              aria-label="Ver sitio"
-              className="tap whitespace-nowrap text-xs text-gold-soft hover:text-gold transition disabled:opacity-50"
-            >
-              {previewLoading ? '...' : 'Ver sitio ↗'}
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="tap text-xs text-cream/60 hover:text-cream transition"
-            >
-              Salir
-            </button>
+        <header className="md:hidden sticky top-0 z-30 border-b border-gold/15 bg-ink/80 backdrop-blur-xl" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+          <div className="flex h-[52px] items-center justify-between gap-2 px-4">
+            <Logo className="h-9 w-auto shrink-0" />
+            <div className="flex min-w-0 items-center gap-2">
+              {me && <p className="truncate max-w-[88px] text-[11px] text-cream/50">{me.admin.email}</p>}
+              <button
+                type="button"
+                onClick={handlePreviewSite}
+                disabled={previewLoading}
+                aria-label="Ver sitio"
+                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border border-gold/35 bg-gold/[0.06] px-3 text-xs font-medium text-gold-soft active:scale-95 transition disabled:opacity-50"
+              >
+                {previewLoading ? '...' : <>Sitio <ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden /></>}
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                aria-label="Cerrar sesión"
+                title="Cerrar sesión"
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-cream/15 text-cream/60 active:scale-95 active:bg-gold/10 transition"
+              >
+                <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+              </button>
+            </div>
           </div>
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
         </header>
 
         <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden pb-24 md:pb-0">

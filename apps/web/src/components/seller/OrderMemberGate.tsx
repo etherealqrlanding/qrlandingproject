@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { sellerApi, SellerApiError, type SellerMember } from '../../lib/sellerApi';
 import SimpleSelect from '../SimpleSelect';
+import { Check, TriangleAlert } from 'lucide-react';
 
 interface Props {
   members: SellerMember[];
@@ -42,7 +43,7 @@ export default function OrderMemberGate({ members, unlocked, onUnlock, onRelock,
     const name = members.find((m) => m.id === unlocked.memberId)?.name ?? 'vos';
     return (
       <p className="mb-4 pb-3 border-b border-gold/10 text-xs text-cream/60">
-        ✓ Ingresaste como <span className="text-cream font-medium">{name}</span>
+        <Check className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2.4} aria-hidden /> Ingresaste como <span className="text-cream font-medium">{name}</span>
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onRelock(); }}
@@ -57,7 +58,7 @@ export default function OrderMemberGate({ members, unlocked, onUnlock, onRelock,
   if (adminUnlocked) {
     return (
       <p className="mb-4 pb-3 border-b border-gold/10 text-xs text-cream/60">
-        ✓ Autorizaste como <span className="text-cream font-medium">administrador</span>
+        <Check className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2.4} aria-hidden /> Autorizaste como <span className="text-cream font-medium">administrador</span>
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onAdminRelock(); }}
@@ -120,8 +121,8 @@ export default function OrderMemberGate({ members, unlocked, onUnlock, onRelock,
         <button
           type="button"
           onClick={() => { setMode('member'); setError(null); }}
-          className={`px-2.5 py-1 rounded-full text-[10px] border transition ${
-            mode === 'member' ? 'border-gold bg-gold/15 text-gold' : 'border-cream/15 text-cream/50 hover:border-cream/30'
+          className={`px-3 py-1 rounded-xl text-[11px] border transition active:scale-95 ${
+            mode === 'member' ? 'border-gold/50 bg-gold/15 text-gold' : 'border-cream/15 text-cream/55 hover:border-gold/30'
           }`}
         >
           Soy del equipo
@@ -129,8 +130,8 @@ export default function OrderMemberGate({ members, unlocked, onUnlock, onRelock,
         <button
           type="button"
           onClick={() => { setMode('admin'); setError(null); }}
-          className={`px-2.5 py-1 rounded-full text-[10px] border transition ${
-            mode === 'admin' ? 'border-gold bg-gold/15 text-gold' : 'border-cream/15 text-cream/50 hover:border-cream/30'
+          className={`px-3 py-1 rounded-xl text-[11px] border transition active:scale-95 ${
+            mode === 'admin' ? 'border-gold/50 bg-gold/15 text-gold' : 'border-cream/15 text-cream/55 hover:border-gold/30'
           }`}
         >
           Soy administrador
@@ -160,13 +161,13 @@ export default function OrderMemberGate({ members, unlocked, onUnlock, onRelock,
             onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="Tu PIN"
             inputMode="numeric"
-            className="w-24 rounded-md border border-gold/20 bg-ink/60 px-2 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+            className="input !px-2.5 !py-1.5 !text-xs font-mono w-24"
           />
           <button
             type="button"
             onClick={handleValidateMember}
             disabled={verifying}
-            className="rounded-md bg-gold px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+            className="btn-primary !px-3 !py-1.5 !text-xs"
           >
             {verifying ? '...' : 'Validar'}
           </button>
@@ -178,19 +179,19 @@ export default function OrderMemberGate({ members, unlocked, onUnlock, onRelock,
             onChange={(e) => setAdminPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="PIN de administrador"
             inputMode="numeric"
-            className="w-32 rounded-md border border-gold/20 bg-ink/60 px-2 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+            className="input !px-2.5 !py-1.5 !text-xs font-mono w-32"
           />
           <button
             type="button"
             onClick={handleValidateAdmin}
             disabled={verifying}
-            className="rounded-md bg-gold px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+            className="btn-primary !px-3 !py-1.5 !text-xs"
           >
             {verifying ? '...' : 'Validar'}
           </button>
         </div>
       )}
-      {error && <p className="mt-1.5 text-[10px] text-bordeaux-light">⚠ {error}</p>}
+      {error && <p className="mt-1.5 text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
     </div>
   );
 }

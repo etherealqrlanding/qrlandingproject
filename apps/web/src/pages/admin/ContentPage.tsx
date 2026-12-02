@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AboutContent, type TermsContent, type FaqItem, type SellerFaqItem } from '../../lib/adminApi';
-import Spinner from '../../components/Spinner';
+import Spinner, { LoadingBlock } from '../../components/Spinner';
 import { useTabFromUrl } from '../../lib/useUrlTarget';
+import Tabs from '../../components/ui/Tabs';
+import { ArrowDown, ArrowUp, CircleHelp, FileText, Plus, Trash2, UserRoundCheck, Users } from 'lucide-react';
 
 type Tab = 'about' | 'terms' | 'faq' | 'seller-faq';
 
@@ -11,37 +13,28 @@ export default function ContentPage() {
 
   return (
     <div className="p-4 md:p-8 max-w-3xl">
-      <h1 className="font-display text-3xl text-cream">Contenido</h1>
+      <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Contenido</h1>
       <p className="mt-1 text-sm text-cream/50">Editá las secciones del sitio y del portal de recomendadores.</p>
 
-      <div className="mt-6 flex gap-2 flex-wrap">
-        <TabButton active={tab === 'about'} onClick={() => setTab('about')}>Nosotros</TabButton>
-        <TabButton active={tab === 'terms'} onClick={() => setTab('terms')}>Términos y Condiciones</TabButton>
-        <TabButton active={tab === 'faq'} onClick={() => setTab('faq')}>FAQ Clientes</TabButton>
-        <TabButton active={tab === 'seller-faq'} onClick={() => setTab('seller-faq')}>FAQ Recomendadores</TabButton>
-      </div>
+      <Tabs
+        className="mt-4 md:mt-6"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'about', label: 'Nosotros', icon: Users },
+          { id: 'terms', label: 'Términos y Condiciones', icon: FileText },
+          { id: 'faq', label: 'FAQ Clientes', icon: CircleHelp },
+          { id: 'seller-faq', label: 'FAQ Recomendadores', icon: UserRoundCheck },
+        ]}
+      />
 
-      <div className="mt-6">
+      <div className="mt-4 md:mt-6">
         {tab === 'about' && <AboutEditor />}
         {tab === 'terms' && <TermsEditor />}
         {tab === 'faq' && <FaqEditor />}
         {tab === 'seller-faq' && <SellerFaqEditor />}
       </div>
     </div>
-  );
-}
-
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`px-4 py-2 rounded-md text-sm transition ${
-        active ? 'bg-gold text-ink font-medium' : 'border border-gold/30 text-cream/70 hover:bg-gold/10'
-      }`}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -95,7 +88,7 @@ function AboutEditor() {
     }
   };
 
-  if (!form) return error ? <ErrorMsg msg={error} /> : <Spinner />;
+  if (!form) return error ? <ErrorMsg msg={error} /> : <LoadingBlock />;
 
   return (
     <form onSubmit={save} className="space-y-5">
@@ -145,7 +138,7 @@ function TermsEditor() {
     }
   };
 
-  if (!form) return error ? <ErrorMsg msg={error} /> : <Spinner />;
+  if (!form) return error ? <ErrorMsg msg={error} /> : <LoadingBlock />;
 
   return (
     <form onSubmit={save} className="space-y-5">
@@ -217,7 +210,7 @@ function FaqEditor() {
     }
   };
 
-  if (!items) return error ? <ErrorMsg msg={error} /> : <Spinner />;
+  if (!items) return error ? <ErrorMsg msg={error} /> : <LoadingBlock />;
 
   return (
     <div className="space-y-4">
@@ -226,13 +219,13 @@ function FaqEditor() {
       )}
 
       {items.map((it, i) => (
-        <div key={i} className="rounded-xl border border-gold/15 bg-ink-soft/40 p-4 space-y-3">
+        <div key={i} className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 space-y-3 shadow-md shadow-black/15">
           <div className="flex items-center justify-between">
-            <span className="text-xs uppercase tracking-widest text-cream/40">Pregunta {i + 1}</span>
+            <span className="text-[11px] font-medium uppercase tracking-widest text-gold-soft">Pregunta {i + 1}</span>
             <div className="flex items-center gap-1">
-              <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="px-2 py-1 text-cream/60 hover:text-gold disabled:opacity-30" aria-label="Subir">↑</button>
-              <button type="button" onClick={() => move(i, 1)} disabled={i === items.length - 1} className="px-2 py-1 text-cream/60 hover:text-gold disabled:opacity-30" aria-label="Bajar">↓</button>
-              <button type="button" onClick={() => remove(i)} className="px-2 py-1 text-bordeaux-light hover:text-bordeaux" aria-label="Eliminar">✕</button>
+              <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="flex h-8 w-8 items-center justify-center rounded-lg border border-cream/15 text-cream/60 hover:border-gold/45 hover:text-gold active:scale-95 transition disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Subir"><ArrowUp className="h-4 w-4" strokeWidth={2} aria-hidden /></button>
+              <button type="button" onClick={() => move(i, 1)} disabled={i === items.length - 1} className="flex h-8 w-8 items-center justify-center rounded-lg border border-cream/15 text-cream/60 hover:border-gold/45 hover:text-gold active:scale-95 transition disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Bajar"><ArrowDown className="h-4 w-4" strokeWidth={2} aria-hidden /></button>
+              <button type="button" onClick={() => remove(i)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-500/30 text-red-300 hover:bg-red-500/15 active:scale-95 transition" aria-label="Eliminar"><Trash2 className="h-4 w-4" strokeWidth={1.9} aria-hidden /></button>
             </div>
           </div>
           <div className="space-y-3">
@@ -246,7 +239,7 @@ function FaqEditor() {
         </div>
       ))}
 
-      <button type="button" onClick={add} className="btn-ghost text-sm">+ Agregar pregunta</button>
+      <button type="button" onClick={add} className="btn-ghost"><Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden /> Agregar pregunta</button>
 
       <ErrorMsg msg={error} />
       <div className="flex items-center gap-3 pt-2">
@@ -305,7 +298,7 @@ function SellerFaqEditor() {
     }
   };
 
-  if (!items) return error ? <ErrorMsg msg={error} /> : <Spinner />;
+  if (!items) return error ? <ErrorMsg msg={error} /> : <LoadingBlock />;
 
   return (
     <div className="space-y-4">
@@ -318,13 +311,13 @@ function SellerFaqEditor() {
       )}
 
       {items.map((it, i) => (
-        <div key={i} className="rounded-xl border border-gold/15 bg-ink-soft/40 p-4 space-y-3">
+        <div key={i} className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 space-y-3 shadow-md shadow-black/15">
           <div className="flex items-center justify-between">
-            <span className="text-xs uppercase tracking-widest text-cream/40">Pregunta {i + 1}</span>
+            <span className="text-[11px] font-medium uppercase tracking-widest text-gold-soft">Pregunta {i + 1}</span>
             <div className="flex items-center gap-1">
-              <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="px-2 py-1 text-cream/60 hover:text-gold disabled:opacity-30" aria-label="Subir">↑</button>
-              <button type="button" onClick={() => move(i, 1)} disabled={i === items.length - 1} className="px-2 py-1 text-cream/60 hover:text-gold disabled:opacity-30" aria-label="Bajar">↓</button>
-              <button type="button" onClick={() => remove(i)} className="px-2 py-1 text-bordeaux-light hover:text-bordeaux" aria-label="Eliminar">✕</button>
+              <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="flex h-8 w-8 items-center justify-center rounded-lg border border-cream/15 text-cream/60 hover:border-gold/45 hover:text-gold active:scale-95 transition disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Subir"><ArrowUp className="h-4 w-4" strokeWidth={2} aria-hidden /></button>
+              <button type="button" onClick={() => move(i, 1)} disabled={i === items.length - 1} className="flex h-8 w-8 items-center justify-center rounded-lg border border-cream/15 text-cream/60 hover:border-gold/45 hover:text-gold active:scale-95 transition disabled:opacity-30 disabled:cursor-not-allowed" aria-label="Bajar"><ArrowDown className="h-4 w-4" strokeWidth={2} aria-hidden /></button>
+              <button type="button" onClick={() => remove(i)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-500/30 text-red-300 hover:bg-red-500/15 active:scale-95 transition" aria-label="Eliminar"><Trash2 className="h-4 w-4" strokeWidth={1.9} aria-hidden /></button>
             </div>
           </div>
           <Field label="Pregunta">
@@ -336,7 +329,7 @@ function SellerFaqEditor() {
         </div>
       ))}
 
-      <button type="button" onClick={add} className="btn-ghost text-sm">+ Agregar pregunta</button>
+      <button type="button" onClick={add} className="btn-ghost"><Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden /> Agregar pregunta</button>
 
       <ErrorMsg msg={error} />
       <div className="flex items-center gap-3 pt-2">

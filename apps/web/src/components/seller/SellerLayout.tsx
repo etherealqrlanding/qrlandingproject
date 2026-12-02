@@ -7,6 +7,9 @@ import { buildShareUrl } from '../../lib/shareLinks';
 import { useSupportWhatsapp } from '../../lib/useSupportWhatsapp';
 import BottomNavSeller from './BottomNavSeller';
 import Logo from '../Logo';
+import { Archive, Bell, ChevronLeft, CircleHelp, CirclePlus, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Settings, Ticket, Users, Wallet, type LucideIcon, Check } from 'lucide-react';
+import { NavIconBox } from '../nav/navStyles';
+import { useSideTip } from '../nav/SideTip';
 
 const WhatsAppIcon = (
   <svg viewBox="0 0 24 24" className="h-7 w-7 fill-current" aria-hidden="true">
@@ -14,23 +17,23 @@ const WhatsAppIcon = (
   </svg>
 );
 
-interface NavItem { to: string; label: string; icon: string; end?: boolean }
+interface NavItem { to: string; label: string; Icon: LucideIcon; end?: boolean }
 
 const NAV: NavItem[] = [
-  { to: '/seller', label: 'Resumen', icon: '◆', end: true },
-  { to: '/seller/catalogo', label: 'Catálogo', icon: '◈' },
-  { to: '/seller/nueva-reserva', label: 'Nueva Reserva', icon: '＋' },
-  { to: '/seller/ventas', label: 'Órdenes', icon: '✦' },
-  { to: '/seller/configuracion', label: 'Configuración', icon: '⚙' },
-  { to: '/seller/liquidaciones', label: 'Liquidaciones', icon: '⬡' },
-  { to: '/seller/notificaciones', label: 'Notificaciones', icon: '🔔' },
-  { to: '/seller/archivo', label: 'Archivo', icon: '📁' },
-  { to: '/seller/ayuda', label: 'Ayuda', icon: '?' },
+  { to: '/seller', label: 'Resumen', Icon: LayoutDashboard, end: true },
+  { to: '/seller/catalogo', label: 'Catálogo', Icon: Ticket },
+  { to: '/seller/nueva-reserva', label: 'Nueva Reserva', Icon: CirclePlus },
+  { to: '/seller/ventas', label: 'Órdenes', Icon: ClipboardList },
+  { to: '/seller/configuracion', label: 'Configuración', Icon: Settings },
+  { to: '/seller/liquidaciones', label: 'Liquidaciones', Icon: Wallet },
+  { to: '/seller/notificaciones', label: 'Notificaciones', Icon: Bell },
+  { to: '/seller/archivo', label: 'Archivo', Icon: Archive },
+  { to: '/seller/ayuda', label: 'Ayuda', Icon: CircleHelp },
 ];
 
 // Solo aparece si el admin habilitó "Mi equipo" (sub-vendedores) para esta cuenta
 // desde el panel interno — sellers.team_enabled, ver GET /api/seller/me.
-const NAV_TEAM: NavItem = { to: '/seller/equipo', label: 'Mi Equipo', icon: '👥' };
+const NAV_TEAM: NavItem = { to: '/seller/equipo', label: 'Mi Equipo', Icon: Users };
 
 const FALLBACK_POLL_MS = 10_000;
 const SSE_RECONNECT_MS = 5_000;
@@ -44,6 +47,7 @@ export default function SellerLayout() {
   const [toast, setToast] = useState<SellerNotification | null>(null);
   // Sidebar colapsable — preferencia persistida para que no se resetee al navegar/recargar.
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('seller_sidebar_collapsed') === '1');
+  const sideTip = useSideTip(collapsed);
   useEffect(() => {
     localStorage.setItem('seller_sidebar_collapsed', collapsed ? '1' : '0');
   }, [collapsed]);
@@ -221,10 +225,11 @@ export default function SellerLayout() {
           type="button"
           onClick={() => setCollapsed((c) => !c)}
           aria-label={collapsed ? 'Expandir menú' : 'Colapsar menú'}
-          title={collapsed ? 'Expandir menú' : 'Colapsar menú'}
+          title={collapsed ? undefined : 'Colapsar menú'}
+          {...sideTip.bind('Expandir menú')}
           className="absolute -right-3 top-6 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-gold/30 bg-ink-soft text-cream/60 hover:text-gold hover:border-gold/50 shadow transition"
         >
-          <span className={`inline-block text-xs transition-transform ${collapsed ? 'rotate-180' : ''}`}>‹</span>
+          <ChevronLeft className={`h-3.5 w-3.5 transition-transform ${collapsed ? 'rotate-180' : ''}`} strokeWidth={2} aria-hidden />
         </button>
 
         <div className={`border-b border-gold/10 ${collapsed ? 'px-3 py-3 flex justify-center' : 'px-5 py-3.5'}`}>
@@ -242,7 +247,7 @@ export default function SellerLayout() {
           {navIndicator && (
             <div
               aria-hidden
-              className="absolute inset-x-0 rounded-md bg-gold/15 transition-[top,height] duration-300 ease-out"
+              className="absolute inset-x-0 rounded-xl bg-gold/10 transition-[top,height] duration-300 ease-out"
               style={{ top: navIndicator.top, height: navIndicator.height }}
             />
           )}
@@ -253,26 +258,25 @@ export default function SellerLayout() {
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                title={collapsed ? item.label : undefined}
+                {...sideTip.bind(item.label)}
                 className={({ isActive }) =>
-                  `relative z-10 flex items-center gap-3 px-3 py-1.5 rounded-md text-sm transition ${collapsed ? 'justify-center' : ''} ${
+                  `relative z-10 flex items-center gap-3 px-2 py-1.5 rounded-xl text-sm transition ${collapsed ? 'justify-center' : ''} ${
                     isActive
-                      ? 'text-gold'
+                      ? 'text-gold font-medium'
                       : 'text-cream/70 hover:bg-gold/5 hover:text-cream'
                   }`
                 }
               >
-                <span className="w-5 text-center shrink-0 relative">
-                  {item.icon}
-                  {collapsed && isNotifItem && unread > 0 && (
-                    <span className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-gold" />
-                  )}
-                </span>
-                {!collapsed && <span className="flex-1">{item.label}</span>}
-                {!collapsed && isNotifItem && unread > 0 && (
-                  <span className="rounded-full bg-gold text-ink text-[10px] font-bold px-1.5 py-0.5 leading-none min-w-[18px] text-center">
-                    {unread > 99 ? '99+' : unread}
-                  </span>
+                {({ isActive }) => (
+                  <>
+                    <NavIconBox icon={item.Icon} active={isActive} size="side" badge={collapsed && isNotifItem ? unread : undefined} />
+                    {!collapsed && <span className="flex-1">{item.label}</span>}
+                    {!collapsed && isNotifItem && unread > 0 && (
+                      <span className="rounded-full bg-gold text-ink text-[10px] font-bold px-1.5 py-0.5 leading-none min-w-[18px] text-center">
+                        {unread > 99 ? '99+' : unread}
+                      </span>
+                    )}
+                  </>
                 )}
               </NavLink>
             );
@@ -283,10 +287,10 @@ export default function SellerLayout() {
           <button
             type="button"
             onClick={handlePreviewSite}
-            title={collapsed ? 'Ver sitio' : undefined}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 mb-2 rounded-md border border-gold/25 bg-gold/5 text-sm text-gold-soft hover:bg-gold/15 transition"
+            {...sideTip.bind('Ver sitio')}
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 mb-2 rounded-xl border border-gold/30 bg-gold/[0.06] text-sm text-gold-soft shadow-sm shadow-black/20 hover:bg-gold/15 active:scale-[0.98] transition"
           >
-            {collapsed ? '↗' : <>Ver sitio ↗</>}
+            {collapsed ? <ExternalLink className="h-4 w-4" strokeWidth={1.8} aria-hidden /> : <>Ver sitio <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden /></>}
           </button>
           {me && !collapsed && (
             <div className="px-3 mb-2 flex items-baseline justify-between gap-2">
@@ -297,44 +301,52 @@ export default function SellerLayout() {
           <button
             type="button"
             onClick={handleSignOut}
-            title={collapsed ? 'Cerrar sesión' : undefined}
-            className={`w-full px-3 py-1.5 rounded-md text-sm text-cream/60 hover:bg-bordeaux-deep/30 hover:text-cream transition ${collapsed ? 'text-center' : 'text-left'}`}
+            {...sideTip.bind('Cerrar sesión')}
+            className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm text-cream/60 hover:bg-bordeaux-deep/30 hover:text-cream transition ${collapsed ? 'justify-center' : ''}`}
           >
-            {collapsed ? '⏻' : 'Cerrar sesión'}
+            <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden />
+            {!collapsed && 'Cerrar sesión'}
           </button>
         </div>
+        {sideTip.node}
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Header móvil */}
-        <header className="md:hidden sticky top-0 z-30 bg-ink-soft/90 backdrop-blur border-b border-gold/10 flex items-center justify-between px-4 h-12">
-          <Logo className="h-8 w-auto" />
-          <div className="flex items-center gap-3">
-            {me && (
+        <header className="md:hidden sticky top-0 z-30 border-b border-gold/15 bg-ink/80 backdrop-blur-xl" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+          <div className="flex h-[52px] items-center justify-between gap-2 px-4">
+            <Logo className="h-9 w-auto shrink-0" />
+            <div className="flex min-w-0 items-center gap-2">
+              {me && (
+                <button
+                  type="button"
+                  onClick={handleShareCode}
+                  title="Compartir tu código"
+                  className="inline-flex h-8 items-center gap-1 rounded-full border border-cream/15 bg-cream/[0.03] px-3 font-mono text-[10px] uppercase tracking-wider text-gold-soft active:scale-95 transition"
+                >
+                  {codeCopied ? <><Check className="h-3 w-3" strokeWidth={2.4} aria-hidden /> Copiado</> : <>{me.code} <ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden /></>}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleShareCode}
-                title="Compartir tu código"
-                className="flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-gold-soft hover:text-gold transition-colors"
+                onClick={handlePreviewSite}
+                aria-label="Ver sitio"
+                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border border-gold/35 bg-gold/[0.06] px-3 text-xs font-medium text-gold-soft active:scale-95 transition"
               >
-                {codeCopied ? '✓ Copiado' : <>{me.code} <span aria-hidden>↗</span></>}
+                Sitio <ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={handlePreviewSite}
-              className="tap whitespace-nowrap text-xs text-gold-soft hover:text-gold transition"
-            >
-              Ver sitio ↗
-            </button>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="tap text-xs text-cream/60 hover:text-cream transition"
-            >
-              Salir
-            </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                aria-label="Cerrar sesión"
+                title="Cerrar sesión"
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-cream/15 text-cream/60 active:scale-95 active:bg-gold/10 transition"
+              >
+                <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+              </button>
+            </div>
           </div>
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
         </header>
 
         <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden pb-24 md:pb-0">
@@ -344,9 +356,7 @@ export default function SellerLayout() {
             aria-label="Notificaciones"
             className="hidden md:flex fixed top-7 right-8 z-30 group p-2 rounded-full hover:bg-gold/10 transition"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-cream/60 group-hover:text-cream/90 transition" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-            </svg>
+            <Bell className="h-5 w-5 text-cream/60 group-hover:text-cream/90 transition" strokeWidth={1.6} aria-hidden />
             {unread > 0 && (
               <span className="absolute top-1 right-1 min-w-[16px] h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center px-0.5 leading-none">
                 {unread > 99 ? '99+' : unread}

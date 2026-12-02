@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sellerApi, SellerApiError, type PendingAttributionRequest } from '../../lib/sellerApi';
+import { TriangleAlert } from 'lucide-react';
 
 interface Props {
   // Se usa para forzar un refetch cuando algo externo puede haber sumado un reclamo
@@ -60,13 +61,13 @@ export default function PendingAttributionRequests({ refreshKey, onResolved }: P
   if (!loaded || requests.length === 0) return null;
 
   return (
-    <div className="mb-4 rounded-lg border border-gold/25 bg-gold/5 p-3 md:p-4">
+    <div className="mb-4 rounded-2xl border border-gold/25 bg-gold/5 p-3 md:p-4 shadow-md shadow-black/15">
       <p className="text-xs md:text-sm font-medium text-gold-soft mb-2">
         {requests.length} reclamo{requests.length !== 1 ? 's' : ''} pendiente{requests.length !== 1 ? 's' : ''} de aprobar
       </p>
       <div className="space-y-2">
         {requests.map((r) => (
-          <div key={r.request_id} className="rounded-md bg-ink/40 border border-gold/10 px-3 py-2">
+          <div key={r.request_id} className="rounded-xl bg-ink/40 border border-gold/10 px-3 py-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs md:text-sm text-cream/90">
                 <span className="text-gold">{r.seller_member_name}</span> dice que suya es la venta de{' '}
@@ -75,11 +76,11 @@ export default function PendingAttributionRequests({ refreshKey, onResolved }: P
               {activeId !== r.request_id && (
                 <div className="flex gap-1.5 shrink-0">
                   <button type="button" onClick={() => startDecision(r.request_id, 'approve')}
-                    className="rounded-md bg-gold px-2.5 py-1 text-xs font-semibold text-ink hover:bg-gold/90 transition">
+                    className="btn-primary !px-3 !py-1.5 !text-xs">
                     Aprobar
                   </button>
                   <button type="button" onClick={() => startDecision(r.request_id, 'reject')}
-                    className="rounded-md border border-cream/20 px-2.5 py-1 text-xs text-cream/60 hover:text-cream/90 transition">
+                    className="btn-ghost !px-3 !py-1.5 !text-xs">
                     Rechazar
                   </button>
                 </div>
@@ -96,10 +97,10 @@ export default function PendingAttributionRequests({ refreshKey, onResolved }: P
                   placeholder="PIN de administrador"
                   inputMode="numeric"
                   autoFocus
-                  className="w-32 rounded-md border border-gold/20 bg-ink/60 px-2 py-1 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                  className="input !px-2.5 !py-1.5 !text-xs font-mono w-32"
                 />
                 <button type="button" onClick={confirmDecision} disabled={saving}
-                  className="rounded-md bg-gold px-2.5 py-1 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50">
+                  className="btn-primary !px-3 !py-1.5 !text-xs">
                   Confirmar
                 </button>
                 <button type="button" onClick={() => { setActiveId(null); setDecision(null); }}
@@ -108,7 +109,7 @@ export default function PendingAttributionRequests({ refreshKey, onResolved }: P
                 </button>
               </div>
             )}
-            {activeId === r.request_id && error && <p className="mt-1 text-[10px] text-bordeaux-light">⚠ {error}</p>}
+            {activeId === r.request_id && error && <p className="mt-1 text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
           </div>
         ))}
       </div>

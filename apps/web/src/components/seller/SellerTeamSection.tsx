@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { sellerApi, SellerApiError, type SellerMemberStats, type SellerAdminPinInfo } from '../../lib/sellerApi';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import Collapse from '../Collapse';
+import { Check, TriangleAlert, X } from 'lucide-react';
 
 function fmtArs(n: number) {
   return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
@@ -23,10 +24,10 @@ type RowAction = { id: number; kind: 'pin' | 'toggle' | 'forgot' | 'delete' } | 
 // interna: no cambia mi comisión ni mi liquidación con el operador.
 //
 // Dos niveles de permiso sobre esta sección, ambos por PIN (nunca por sesión):
-//  - Crear a alguien nuevo, o activar/desactivar a alguien: exige el PIN de
-//    administrador (lo carga el equipo/soporte, no es autogestionable).
-//  - Cambiar el propio PIN o nombre: cualquiera puede hacerlo con SU PROPIO PIN
-//    actual — o también con el PIN de administrador si lo tiene a mano.
+// - Crear a alguien nuevo, o activar/desactivar a alguien: exige el PIN de
+//  administrador (lo carga el equipo/soporte, no es autogestionable).
+// - Cambiar el propio PIN o nombre: cualquiera puede hacerlo con SU PROPIO PIN
+//  actual — o también con el PIN de administrador si lo tiene a mano.
 export default function SellerTeamSection() {
   const { me } = useSellerAuth();
   // Modo abierto (sellers.team_pin_required = false): nadie pide ni usa PIN acá —
@@ -388,24 +389,24 @@ export default function SellerTeamSection() {
                   type="email"
                   placeholder="Confirmá el email"
                   autoFocus
-                  className="w-full sm:w-64 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                  className="input !px-2.5 !py-1.5 !text-xs w-full sm:w-64"
                 />
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleAdminForgotPin}
                     disabled={adminForgotBusy}
-                    className="rounded-lg bg-gold px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+                    className="btn-primary !px-3 !py-1.5 !text-xs"
                   >
                     Enviar
                   </button>
-                  <button type="button" onClick={closeAdminForgot} className="text-xs text-cream/40 hover:text-cream/70 transition">✕</button>
+                  <button type="button" onClick={closeAdminForgot} className="text-xs text-cream/40 hover:text-cream/70 transition"><X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-emerald-400">✓ {adminForgotSuccess}</p>
+              <p className="text-xs text-emerald-400"><Check className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2.4} aria-hidden /> {adminForgotSuccess}</p>
             )}
-            {adminForgotError && <p className="text-[10px] text-bordeaux-light mt-2">⚠ {adminForgotError}</p>}
+            {adminForgotError && <p className="text-[10px] text-bordeaux-light mt-2"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {adminForgotError}</p>}
           </Collapse>
         )}
 
@@ -420,14 +421,14 @@ export default function SellerTeamSection() {
                   placeholder="Nuevo PIN (opcional)"
                   inputMode="numeric"
                   autoFocus
-                  className="w-full sm:w-40 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                  className="input !px-2.5 !py-1.5 !text-xs font-mono w-full sm:w-40"
                 />
                 <input
                   value={adminEmail}
                   onChange={(e) => setAdminEmail(e.target.value)}
                   type="email"
                   placeholder="Email (opcional)"
-                  className="flex-1 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                  className="input !px-2.5 !py-1.5 !text-xs flex-1"
                 />
               </div>
               {adminEmail.trim() !== '' && adminEmail.trim() !== (adminInfo?.email ?? '') && (
@@ -438,7 +439,7 @@ export default function SellerTeamSection() {
                   type="email"
                   placeholder="Confirmar email"
                   autoComplete="off"
-                  className="w-full rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                  className="input !px-2.5 !py-1.5 !text-xs w-full"
                 />
               )}
               {!adminInfo?.email && (
@@ -454,16 +455,16 @@ export default function SellerTeamSection() {
                   onChange={(e) => setAdminCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="PIN de administrador actual"
                   inputMode="numeric"
-                  className="w-full sm:w-56 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                  className="input !px-2.5 !py-1.5 !text-xs font-mono w-full sm:w-56"
                 />
               )}
-              {adminSaveError && <p className="text-[10px] text-bordeaux-light">⚠ {adminSaveError}</p>}
+              {adminSaveError && <p className="text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {adminSaveError}</p>}
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleSaveAdminPin}
                   disabled={adminSaving}
-                  className="rounded-lg bg-gold px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+                  className="btn-primary !px-3 !py-1.5 !text-xs"
                 >
                   {adminSaving ? 'Guardando...' : 'Guardar'}
                 </button>
@@ -473,7 +474,7 @@ export default function SellerTeamSection() {
           );
         })()}
 
-        {adminSaveSuccess && <p className="text-xs text-emerald-400 mt-2">✓ Actualizado.</p>}
+        {adminSaveSuccess && <p className="text-xs text-emerald-400 mt-2"><Check className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2.4} aria-hidden /> Actualizado.</p>}
       </div>
       )}
 
@@ -485,7 +486,7 @@ export default function SellerTeamSection() {
               onChange={(e) => setName(e.target.value)}
               placeholder="Nombre"
               maxLength={60}
-              className="flex-1 rounded-lg border border-gold/20 bg-ink/60 px-3 py-2 text-sm text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+              className="input !text-sm flex-1"
             />
             {pinRequired && (
               <input
@@ -493,7 +494,7 @@ export default function SellerTeamSection() {
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="Su PIN (4-6 dígitos)"
                 inputMode="numeric"
-                className="sm:w-40 rounded-lg border border-gold/20 bg-ink/60 px-3 py-2 text-sm font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                className="input !text-sm font-mono sm:w-40"
               />
             )}
           </div>
@@ -503,7 +504,7 @@ export default function SellerTeamSection() {
             type="tel"
             placeholder="Teléfono (con WhatsApp), ej: +54 9 11 1234-5678"
             maxLength={40}
-            className="w-full rounded-lg border border-gold/20 bg-ink/60 px-3 py-2 text-sm text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+            className="input !text-sm w-full"
           />
           <p className="text-[11px] text-cream/35 -mt-1.5">
             📱 Es el teléfono con el que te vamos a contactar por WhatsApp si hace falta — asegurate de que sea correcto y tenga WhatsApp activo.
@@ -514,7 +515,7 @@ export default function SellerTeamSection() {
             type="email"
             placeholder={pinRequired ? 'Email (opcional — para que pueda resetear su PIN solo)' : 'Email (opcional)'}
             maxLength={160}
-            className="w-full rounded-lg border border-gold/20 bg-ink/60 px-3 py-2 text-sm text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+            className="input !text-sm w-full"
           />
           {email.trim() !== '' && (
             <input
@@ -525,7 +526,7 @@ export default function SellerTeamSection() {
               placeholder="Confirmar email"
               maxLength={160}
               autoComplete="off"
-              className="w-full rounded-lg border border-gold/20 bg-ink/60 px-3 py-2 text-sm text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+              className="input !text-sm w-full"
             />
           )}
           {pinRequired && (
@@ -534,15 +535,15 @@ export default function SellerTeamSection() {
               onChange={(e) => setAdminPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="PIN de administrador"
               inputMode="numeric"
-              className="w-full sm:w-56 rounded-lg border border-gold/20 bg-ink/60 px-3 py-2 text-sm font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+              className="input !text-sm font-mono w-full sm:w-56"
             />
           )}
-          {addError && <p className="text-xs text-bordeaux-light">⚠ {addError}</p>}
+          {addError && <p className="text-xs text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {addError}</p>}
           <button
             type="button"
             onClick={handleAdd}
             disabled={saving}
-            className="rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+            className="btn-primary !py-2"
           >
             {saving ? 'Guardando...' : 'Guardar'}
           </button>
@@ -609,7 +610,7 @@ export default function SellerTeamSection() {
                         setRowError(null);
                         setToggleAdminPin('');
                       }}
-                      className="rounded-lg border border-gold/20 px-2.5 py-1.5 text-xs text-cream/60 hover:border-gold/40 transition"
+                      className="btn-ghost !px-3 !py-1.5 !text-xs"
                     >
                       {m.is_active ? 'Desactivar' : 'Activar'}
                     </button>
@@ -655,7 +656,7 @@ export default function SellerTeamSection() {
                           placeholder="Nuevo PIN (opcional)"
                           inputMode="numeric"
                           autoFocus
-                          className="w-full sm:w-40 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                          className="input !px-2.5 !py-1.5 !text-xs font-mono w-full sm:w-40"
                         />
                       )}
                       <input
@@ -664,7 +665,7 @@ export default function SellerTeamSection() {
                         type="email"
                         placeholder="Email (opcional)"
                         autoFocus={!pinRequired}
-                        className="flex-1 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                        className="input !px-2.5 !py-1.5 !text-xs flex-1"
                       />
                     </div>
                     <input
@@ -672,7 +673,7 @@ export default function SellerTeamSection() {
                       onChange={(e) => setEditPhone(e.target.value)}
                       type="tel"
                       placeholder="Teléfono (con WhatsApp)"
-                      className="w-full rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                      className="input !px-2.5 !py-1.5 !text-xs w-full"
                     />
                     <p className="text-[10px] text-cream/30">
                       📱 Es el teléfono con el que te contactamos por WhatsApp si hace falta.
@@ -685,7 +686,7 @@ export default function SellerTeamSection() {
                         type="email"
                         placeholder="Confirmar email"
                         autoComplete="off"
-                        className="w-full rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                        className="input !px-2.5 !py-1.5 !text-xs w-full"
                       />
                     )}
                     {pinRequired && !m.email && (
@@ -702,7 +703,7 @@ export default function SellerTeamSection() {
                           onChange={(e) => setAuthPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                           placeholder="Tu PIN actual (o el de administrador)"
                           inputMode="numeric"
-                          className="w-full sm:w-56 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                          className="input !px-2.5 !py-1.5 !text-xs font-mono w-full sm:w-56"
                         />
                       </div>
                     )}
@@ -711,11 +712,11 @@ export default function SellerTeamSection() {
                           type="button"
                           onClick={() => handleEditMember(m)}
                           disabled={busyId === m.id}
-                          className="rounded-lg bg-gold px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+                          className="btn-primary !px-3 !py-1.5 !text-xs"
                         >
-                          ✓
+                          <Check className="h-4 w-4" strokeWidth={2.2} aria-hidden />
                         </button>
-                        <button type="button" onClick={closeRowAction} className="text-xs text-cream/40 hover:text-cream/70 transition">✕</button>
+                        <button type="button" onClick={closeRowAction} className="text-xs text-cream/40 hover:text-cream/70 transition"><X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
                     </div>
                   </Collapse>
                   );
@@ -730,7 +731,7 @@ export default function SellerTeamSection() {
                         placeholder="PIN de administrador"
                         inputMode="numeric"
                         autoFocus
-                        className="w-full sm:w-56 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                        className="input !px-2.5 !py-1.5 !text-xs font-mono w-full sm:w-56"
                       />
                     )}
                     <div className="flex items-center gap-1.5">
@@ -738,11 +739,11 @@ export default function SellerTeamSection() {
                         type="button"
                         onClick={() => handleToggleActive(m)}
                         disabled={busyId === m.id}
-                        className="rounded-lg bg-gold px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+                        className="btn-primary !px-3 !py-1.5 !text-xs"
                       >
                         {m.is_active ? 'Desactivar' : 'Activar'}
                       </button>
-                      <button type="button" onClick={closeRowAction} className="text-xs text-cream/40 hover:text-cream/70 transition">✕</button>
+                      <button type="button" onClick={closeRowAction} className="text-xs text-cream/40 hover:text-cream/70 transition"><X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
                     </div>
                   </Collapse>
                 )}
@@ -757,22 +758,22 @@ export default function SellerTeamSection() {
                           type="email"
                           placeholder="Confirmá su email"
                           autoFocus
-                          className="w-full sm:w-64 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                          className="input !px-2.5 !py-1.5 !text-xs w-full sm:w-64"
                         />
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleForgotPin(m)}
                             disabled={busyId === m.id}
-                            className="rounded-lg bg-gold px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+                            className="btn-primary !px-3 !py-1.5 !text-xs"
                           >
                             Enviar
                           </button>
-                          <button type="button" onClick={closeRowAction} className="text-xs text-cream/40 hover:text-cream/70 transition">✕</button>
+                          <button type="button" onClick={closeRowAction} className="text-xs text-cream/40 hover:text-cream/70 transition"><X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
                         </div>
                       </div>
                     ) : (
-                      <p className="text-xs text-emerald-400">✓ {rowSuccess}</p>
+                      <p className="text-xs text-emerald-400"><Check className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2.4} aria-hidden /> {rowSuccess}</p>
                     )}
                   </Collapse>
                 )}
@@ -790,7 +791,7 @@ export default function SellerTeamSection() {
                           placeholder="PIN de administrador"
                           inputMode="numeric"
                           autoFocus
-                          className="w-full sm:w-56 rounded-lg border border-gold/20 bg-ink/60 px-2.5 py-1.5 text-xs font-mono text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+                          className="input !px-2.5 !py-1.5 !text-xs font-mono w-full sm:w-56"
                         />
                       )}
                       <div className="flex items-center gap-1.5">
@@ -798,18 +799,18 @@ export default function SellerTeamSection() {
                           type="button"
                           onClick={() => handleDeleteMember(m)}
                           disabled={busyId === m.id}
-                          className="rounded-lg bg-bordeaux-light/90 px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-bordeaux-light transition disabled:opacity-50"
+                          className="btn-danger-solid !px-3 !py-1.5 !text-xs"
                         >
                           {busyId === m.id ? 'Eliminando...' : 'Confirmar borrado'}
                         </button>
-                        <button type="button" onClick={closeRowAction} className="text-xs text-cream/40 hover:text-cream/70 transition">✕</button>
+                        <button type="button" onClick={closeRowAction} className="text-xs text-cream/40 hover:text-cream/70 transition"><X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
                       </div>
                     </div>
                   </Collapse>
                 )}
 
                 {isOpen && rowError && (
-                  <p className="text-[10px] text-bordeaux-light mt-2">⚠ {rowError}</p>
+                  <p className="text-[10px] text-bordeaux-light mt-2"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {rowError}</p>
                 )}
               </div>
             );

@@ -43,18 +43,18 @@ export default function ShowsList() {
   }, [products]);
 
   return (
-    <section className="container-narrow pt-6 pb-8 sm:py-16">
+    <section className="container-narrow pt-5 pb-6 sm:py-12 md:py-16">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">
+          <p className="text-[11px] sm:text-xs font-medium uppercase tracking-[0.2em] sm:tracking-[0.3em] text-gold-soft">
             {t('categories.shows')}
           </p>
-          <h1 className="mt-3 font-display text-5xl text-cream">
+          <h1 className="mt-2 md:mt-3 font-display text-[1.9rem] sm:text-4xl md:text-5xl leading-[1.1] text-cream">
             {products && products.length > 0
               ? t('shows.title', { count: products.length })
               : t('shows.title_fallback')}
           </h1>
-          <p className="mt-3 max-w-xl text-cream/70">
+          <p className="mt-2 md:mt-3 max-w-xl text-sm md:text-base text-cream/70">
             {t('shows.subtitle')}
           </p>
         </div>

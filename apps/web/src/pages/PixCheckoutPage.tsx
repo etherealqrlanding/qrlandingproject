@@ -115,7 +115,7 @@ export default function PixCheckoutPage() {
 
   if (loading) {
     return (
-      <section className="container-narrow py-24 text-center">
+      <section className="container-narrow py-12 md:py-24 text-center">
         <BrandSpinner size="lg" className="mx-auto" />
         <p className="mt-4 text-cream/60">{t('pix.loading')}</p>
       </section>
@@ -124,8 +124,8 @@ export default function PixCheckoutPage() {
 
   if (notFound || !order) {
     return (
-      <section className="container-narrow py-24 text-center">
-        <h1 className="font-display text-3xl text-cream">{t('pix.not_found_title')}</h1>
+      <section className="container-narrow py-12 md:py-24 text-center">
+        <h1 className="font-display text-2xl md:text-3xl text-cream">{t('pix.not_found_title')}</h1>
         <p className="mt-3 text-cream/60">{t('pix.not_found_subtitle')}</p>
         <div className="mt-8"><Link to="/shows" className="btn-primary">{t('return.back_to_shows')}</Link></div>
       </section>
@@ -157,13 +157,13 @@ export default function PixCheckoutPage() {
   const brl = order.pix_fiat_amount_brl;
 
   return (
-    <section className="container-narrow py-16">
+    <section className="container-narrow py-8 md:py-16">
       <div className="max-w-lg mx-auto">
         <div className="text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#32BCAD]/30 bg-[#32BCAD]/10 px-4 py-1.5 text-sm text-[#32BCAD]">
             <PixGlyph /> PIX
           </span>
-          <h1 className="mt-5 font-display text-3xl text-cream">{t('pix.title')}</h1>
+          <h1 className="mt-5 font-display text-2xl md:text-3xl text-cream">{t('pix.title')}</h1>
           <p className="mt-2 text-cream/60 text-sm">{t('pix.subtitle')}</p>
         </div>
 
@@ -261,10 +261,10 @@ function PixCenteredCard({ icon, tone, title, subtitle, children }: {
     ? 'bg-gold/20 text-gold border border-gold/40'
     : 'bg-bordeaux-light/20 text-bordeaux-light border border-bordeaux-light/40';
   return (
-    <section className="container-narrow py-24">
+    <section className="container-narrow py-12 md:py-24">
       <div className="max-w-md mx-auto text-center">
         <div className={`mx-auto h-16 w-16 rounded-full flex items-center justify-center text-3xl ${toneClass}`}>{icon}</div>
-        <h1 className="mt-6 font-display text-3xl text-cream">{title}</h1>
+        <h1 className="mt-6 font-display text-2xl md:text-3xl text-cream">{title}</h1>
         <p className="mt-3 text-cream/70">{subtitle}</p>
         {children}
       </div>

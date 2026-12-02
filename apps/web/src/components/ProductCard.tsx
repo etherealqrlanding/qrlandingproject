@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ArrowRight, MapPin, Star } from 'lucide-react';
 import type { ProductSummary } from '../types/api';
 import { localized, localizedArray } from '../lib/i18nFields';
 import { useExchangeRate } from '../lib/useExchangeRate';
@@ -40,10 +41,10 @@ const ProductCard = forwardRef<HTMLAnchorElement, Props>(function ProductCard(
       ref={ref}
       to={`/shows/${product.slug}`}
       onClick={onNavigate}
-      className={`group block rounded-lg overflow-hidden border bg-ink-soft transition duration-500 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/30 active:translate-y-0 active:scale-[0.99] sm:relative sm:aspect-[4/5] ${
+      className={`group block rounded-2xl overflow-hidden border bg-ink-soft shadow-lg shadow-black/20 transition duration-500 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/30 active:translate-y-0 active:scale-[0.99] sm:relative sm:aspect-[4/5] ${
         highlighted
           ? 'border-gold ring-2 ring-gold ring-offset-2 ring-offset-ink shadow-[0_0_28px_rgba(200,168,90,0.35)]'
-          : 'border-gold/10 hover:border-gold/40'
+          : 'border-gold/15 hover:border-gold/45'
       } ${className ?? ''}`}
     >
       {/* Foto: tira arriba en mobile (flujo normal, no se corta nada del texto), overlay completo desde sm+ */}
@@ -61,21 +62,18 @@ const ProductCard = forwardRef<HTMLAnchorElement, Props>(function ProductCard(
         <div className="hidden sm:block absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-transparent" />
         {neighborhood && (
           <div className="absolute left-2 top-2 sm:left-3 sm:top-3 z-10 max-w-[70%]">
-            <span className="block truncate text-[10px] sm:text-xs font-medium px-2 sm:px-2.5 py-1 rounded-md bg-ink/75 backdrop-blur-md border border-cream/10 text-cream shadow-md">
-              📍 {neighborhood}
+            <span className="flex items-center gap-1 truncate text-[10px] sm:text-xs font-medium px-2 sm:px-2.5 py-1 rounded-full bg-ink/75 backdrop-blur-md border border-cream/15 text-cream shadow-md">
+              <MapPin className="h-3 w-3 shrink-0 text-gold" strokeWidth={2} aria-hidden />
+              <span className="truncate">{neighborhood}</span>
             </span>
           </div>
         )}
         {badge && (
-          // Cinta diagonal en la esquina en vez de un pill al lado del pin de
-          // ubicación — con nombres de barrio largos, los dos badges en fila
-          // terminaban pisándose en mobile. El wrapper recorta la cinta para
-          // que quede prolija en la esquina sin invadir la foto.
-          <div className="absolute -right-0.5 -top-0.5 z-10 h-[74px] w-[74px] sm:h-[90px] sm:w-[90px] overflow-hidden pointer-events-none">
-            <span className="absolute left-[-6px] top-[13px] sm:left-[-8px] sm:top-[16px] w-[104px] sm:w-[130px] rotate-45 block truncate text-center px-1 py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide bg-gradient-to-b from-gold-soft to-gold text-ink shadow-md">
-              {badge}
-            </span>
-          </div>
+          // Píldora dorada arriba a la derecha (antes era una cinta diagonal en la esquina).
+          <span className="absolute right-2 top-2 sm:right-3 sm:top-3 z-10 inline-flex max-w-[45%] items-center gap-1 rounded-full bg-gradient-to-b from-gold-soft to-gold px-2 sm:px-2.5 py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide text-ink shadow-md pointer-events-none">
+            <Star className="h-3 w-3 shrink-0" fill="currentColor" strokeWidth={0} aria-hidden />
+            <span className="truncate">{badge}</span>
+          </span>
         )}
       </div>
 
@@ -131,8 +129,9 @@ const ProductCard = forwardRef<HTMLAnchorElement, Props>(function ProductCard(
               </div>
             </div>
           )}
-          <span className="shrink-0 inline-flex items-center rounded-lg bg-gold px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-ink shadow-md transition group-hover:bg-gold-soft">
-            {t('product.view_more')} →
+          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-gold px-3 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-ink shadow-md transition group-hover:bg-gold-soft">
+            {t('product.view_more')}
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2.2} aria-hidden />
           </span>
         </div>
       </div>

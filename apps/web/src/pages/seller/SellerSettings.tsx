@@ -1,4 +1,5 @@
 import { hoyBuenosAires } from '../../lib/fechas';
+import SimpleSelect from '../../components/SimpleSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
 import { fmtArs } from '../../lib/useExchangeRate';
@@ -6,17 +7,24 @@ import { useSellerSettings, windowLabel as windowLabelShort } from '../../lib/us
 import AvailabilityCalendar from '../../components/AvailabilityCalendar';
 import type { ProductSummary, ProductDetail } from '../../types/api';
 import SellerBrandingSection from '../../components/seller/SellerBrandingSection';
+import IconBox from '../../components/ui/IconBox';
+import { Archive, CalendarDays, CircleDollarSign, CircleX, Clock3, PencilLine, type LucideIcon } from 'lucide-react';
 
 function windowLabel(hours: number | null): string {
   return hours == null ? windowLabelShort(hours) : `${windowLabelShort(hours)} antes del servicio`;
 }
 
-function InfoCard({ label, value, hint }: { label: string; value: string; hint: string }) {
+function InfoCard({ label, value, hint, icon }: { label: string; value: string; hint: string; icon: LucideIcon }) {
   return (
-    <div className="rounded-xl border border-gold/15 bg-ink-soft/40 p-5">
-      <p className="text-xs uppercase tracking-widest text-gold-soft mb-2">{label}</p>
-      <p className="text-cream text-xl font-display mb-1.5">{value}</p>
-      <p className="text-cream/50 text-xs leading-relaxed">{hint}</p>
+    <div className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 md:p-5 shadow-md shadow-black/15">
+      <div className="flex items-start gap-3">
+        <IconBox icon={icon} size="sm" />
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-gold-soft mb-1">{label}</p>
+          <p className="text-cream text-xl font-display mb-1">{value}</p>
+          <p className="text-cream/55 text-xs leading-relaxed">{hint}</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -55,16 +63,16 @@ export default function SellerSettings() {
   }, [productSlug]);
 
   return (
-    <div className="p-4 md:p-8 max-w-4xl space-y-10">
+    <div className="p-4 md:p-8 max-w-4xl space-y-7 md:space-y-10">
       <header>
-        <h1 className="font-display text-3xl md:text-4xl text-cream">Configuración</h1>
+        <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Configuración</h1>
         <p className="mt-1 text-sm text-cream/50">Valores definidos por el equipo que afectan tus reservas — siempre actualizados.</p>
       </header>
 
       {loading && (
         <div className="grid sm:grid-cols-2 gap-3">
           {['a', 'b', 'c', 'd', 'e'].map((k) => (
-            <div key={k} className="h-28 rounded-xl bg-ink-soft/40 animate-pulse" />
+            <div key={k} className="h-28 rounded-2xl bg-ink-soft/40 animate-pulse" />
           ))}
         </div>
       )}
@@ -74,6 +82,7 @@ export default function SellerSettings() {
       {!loading && settings && (
         <section className="grid sm:grid-cols-2 gap-3">
           <InfoCard
+            icon={CircleDollarSign}
             label="Tipo de cambio"
             value={settings.exchange_rate != null ? `${fmtArs(settings.exchange_rate)} / USD` : 'No configurado'}
             hint={
@@ -83,16 +92,19 @@ export default function SellerSettings() {
             }
           />
           <InfoCard
+            icon={PencilLine}
             label="Anticipación mínima para modificar"
             value={windowLabel(settings.modify_window_hours)}
             hint="Si falta menos que esto para el servicio, no vas a poder modificar pasajeros ni traslado de una reserva."
           />
           <InfoCard
+            icon={CircleX}
             label="Anticipación mínima para cancelar"
             value={windowLabel(settings.cancel_window_hours)}
             hint="Si falta menos que esto para el servicio, no vas a poder cancelar la reserva desde el portal."
           />
           <InfoCard
+            icon={Archive}
             label="Archivado automático"
             value={settings.auto_archive_enabled ? `Activo — ${settings.archive_retention_days} días` : 'Inactivo'}
             hint={
@@ -102,6 +114,7 @@ export default function SellerSettings() {
             }
           />
           <InfoCard
+            icon={Clock3}
             label="Horario límite de reservas"
             value={settings.same_day_booking_cutoff ?? 'Sin límite'}
             hint={
@@ -118,32 +131,15 @@ export default function SellerSettings() {
 
       {/* ── Cupo por fecha ── */}
       <section>
-        <h2 className="text-xs uppercase tracking-widest text-gold-soft mb-1">Cupo por fecha</h2>
+        <h2 className="flex items-center gap-2 text-[11px] md:text-xs font-medium uppercase tracking-widest text-gold-soft mb-1"><CalendarDays className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Cupo por fecha</h2>
         <p className="text-cream/50 text-xs mb-5">Elegí una casa y una experiencia para ver qué días tienen pocos lugares o están completos.</p>
 
         <div className="flex flex-col sm:flex-row gap-3 mb-4">
-          <select
-            value={productSlug}
-            onChange={(e) => setProductSlug(e.target.value)}
-            className="flex-1 rounded-lg border border-gold/20 bg-ink-soft/40 px-3 py-2.5 text-sm text-cream focus:outline-none focus:border-gold/50"
-          >
-            {products.map((p) => (
-              <option key={p.slug} value={p.slug}>{p.name}</option>
-            ))}
-          </select>
-          <select
-            value={optionId ?? ''}
-            onChange={(e) => setOptionId(Number(e.target.value))}
-            disabled={!productDetail || productDetail.options.length === 0}
-            className="flex-1 rounded-lg border border-gold/20 bg-ink-soft/40 px-3 py-2.5 text-sm text-cream focus:outline-none focus:border-gold/50 disabled:opacity-40"
-          >
-            {productDetail?.options.map((o) => (
-              <option key={o.id} value={o.id}>{o.name_es}</option>
-            ))}
-          </select>
+          <SimpleSelect className="flex-1" value={productSlug} onChange={setProductSlug} options={products.map((p) => ({ value: p.slug, label: p.name }))} />
+          <SimpleSelect className="flex-1" value={optionId != null ? String(optionId) : ''} onChange={(v) => setOptionId(Number(v))} disabled={!productDetail || productDetail.options.length === 0} options={(productDetail?.options ?? []).map((o) => ({ value: String(o.id), label: o.name_es }))} />
         </div>
 
-        {loadingDetail && <div className="h-72 rounded-lg bg-ink-soft/40 animate-pulse" />}
+        {loadingDetail && <div className="h-72 rounded-2xl bg-ink-soft/40 animate-pulse" />}
 
         {!loadingDetail && optionId != null && (
           <div className="max-w-sm">
@@ -157,7 +153,7 @@ export default function SellerSettings() {
         )}
 
         {!loadingDetail && optionId == null && (
-          <div className="rounded-xl border border-gold/10 bg-ink-soft/20 p-6 text-center text-cream/40 text-sm">
+          <div className="rounded-2xl border border-gold/15 bg-ink-soft/20 p-6 text-center text-cream/50 text-sm">
             Esta casa todavía no tiene experiencias cargadas.
           </div>
         )}

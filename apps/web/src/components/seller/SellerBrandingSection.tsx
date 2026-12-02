@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { sellerApi, SellerApiError } from '../../lib/sellerApi';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { supabase } from '../../lib/supabase';
+import { Check, TriangleAlert, Hotel } from 'lucide-react';
 
 const LOGO_BUCKET = 'seller-logos';
 const MAX_LOGO_BYTES = 4 * 1024 * 1024;
@@ -101,16 +102,16 @@ export default function SellerBrandingSection() {
         del sitio mientras un cliente llegue con tu código. Todo es opcional.
       </p>
 
-      <div className="rounded-xl border border-gold/15 bg-ink-soft/30 p-4 sm:p-5 space-y-5">
+      <div className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 sm:p-5 space-y-5 shadow-md shadow-black/15">
         {/* Logo */}
         <div>
           <span className="block text-sm text-cream/80 mb-2">Logo</span>
           <div className="flex items-center gap-4">
-            <div className="h-16 w-16 rounded-lg border border-gold/20 bg-ink/40 flex items-center justify-center overflow-hidden shrink-0">
+            <div className="h-16 w-16 rounded-xl border border-gold/20 bg-ink/40 flex items-center justify-center overflow-hidden shrink-0">
               {logoUrl ? (
                 <img src={logoUrl} alt="Logo" className="h-full w-full object-contain" />
               ) : (
-                <span className="text-cream/20 text-2xl">🏨</span>
+                <Hotel className="h-7 w-7 text-cream/25" strokeWidth={1.5} aria-hidden />
               )}
             </div>
             <div>
@@ -126,7 +127,7 @@ export default function SellerBrandingSection() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  className="rounded-lg border border-gold/25 px-3 py-2 text-xs text-gold-soft hover:bg-gold/10 transition disabled:opacity-50"
+                  className="btn-ghost !px-3 !py-1.5 !text-xs"
                 >
                   {uploading ? 'Subiendo...' : logoUrl ? 'Cambiar logo' : 'Subir logo'}
                 </button>
@@ -148,7 +149,7 @@ export default function SellerBrandingSection() {
 
         {/* Lema — campo elástico, crece con lo que se escribe */}
         <label className="block">
-          <span className="block text-sm text-cream/80 mb-1.5">Lema <span className="text-cream/40">(opcional)</span></span>
+          <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Lema <span className="text-cream/40">(opcional)</span></span>
           <textarea
             ref={taglineRef}
             value={tagline}
@@ -156,33 +157,33 @@ export default function SellerBrandingSection() {
             maxLength={240}
             rows={1}
             placeholder="Ej: Tu estadía, con la mejor selección de tango de Buenos Aires"
-            className="w-full rounded-lg border border-gold/20 bg-ink/60 px-3 py-2.5 text-sm text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40 resize-none overflow-hidden"
+            className="input !text-sm !py-2.5 w-full resize-none overflow-hidden"
           />
         </label>
 
         {/* Teléfono público */}
         <label className="block">
-          <span className="block text-sm text-cream/80 mb-1.5">Teléfono de contacto <span className="text-cream/40">(opcional)</span></span>
+          <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Teléfono de contacto <span className="text-cream/40">(opcional)</span></span>
           <input
             value={publicPhone}
             onChange={(e) => setPublicPhone(e.target.value)}
             maxLength={40}
             placeholder="Ej: +54 9 11 3236-8312"
-            className="w-full rounded-lg border border-gold/20 bg-ink/60 px-3 py-2.5 text-sm text-cream placeholder:text-cream/25 focus:outline-none focus:border-gold/40"
+            className="input !text-sm !py-2.5 w-full"
           />
           <p className="mt-1 text-[10px] text-cream/35">
             Se muestra a tus clientes en el sitio — puede ser distinto del teléfono con el que nos contactamos internamente.
           </p>
         </label>
 
-        {error && <p className="text-xs text-bordeaux-light">⚠ {error}</p>}
-        {saved && <p className="text-xs text-emerald-400">✓ Guardado</p>}
+        {error && <p className="text-xs text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
+        {saved && <p className="text-xs text-emerald-400"><Check className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2.4} aria-hidden /> Guardado</p>}
 
         <button
           type="button"
           onClick={handleSaveText}
           disabled={saving}
-          className="rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-ink hover:bg-gold/90 transition disabled:opacity-50"
+          className="btn-primary !py-2"
         >
           {saving ? 'Guardando...' : 'Guardar cambios'}
         </button>

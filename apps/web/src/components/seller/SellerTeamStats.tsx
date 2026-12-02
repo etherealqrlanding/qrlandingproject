@@ -148,7 +148,7 @@ export default function SellerTeamStats() {
           {selectedMember && unlockedAs && (
             <div className="flex items-center justify-between text-xs text-cream/40">
               <span>
-                {unlockedAs.type === 'admin' ? '✓ Viendo como administrador' : `✓ Viendo como ${selectedMember.name}`}
+                {unlockedAs.type === 'admin' ? 'Viendo como administrador' : `Viendo como ${selectedMember.name}`}
               </span>
               <button type="button" onClick={() => setUnlockedAs(null)} className="text-gold-soft hover:text-gold transition underline underline-offset-2">
                 cambiar

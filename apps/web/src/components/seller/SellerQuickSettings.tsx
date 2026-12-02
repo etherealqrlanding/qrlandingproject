@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useSellerSettings, windowLabel } from '../../lib/useSellerSettings';
 import { fmtArs } from '../../lib/useExchangeRate';
+import { CircleDollarSign, CircleX, Clock3, PencilLine } from 'lucide-react';
 
 // Franja compacta con los datos que el vendedor necesita tener a mano al armar una
 // reserva (tipo de cambio, ventanas de modificar/cancelar, horario límite). Va en el
@@ -12,21 +13,21 @@ export default function SellerQuickSettings() {
   if (!data) return null;
 
   const chips = [
-    { icon: '💱', label: data.exchange_rate != null ? `${fmtArs(data.exchange_rate)} / USD` : '—' },
-    { icon: '🕐', label: data.same_day_booking_cutoff ? `Reservas hasta las ${data.same_day_booking_cutoff}` : 'Sin horario límite' },
-    { icon: '✎', label: `Modificar: ${windowLabel(data.modify_window_hours)}` },
-    { icon: '✕', label: `Cancelar: ${windowLabel(data.cancel_window_hours)}` },
+    { Icon: CircleDollarSign, label: data.exchange_rate != null ? `${fmtArs(data.exchange_rate)} / USD` : '—' },
+    { Icon: Clock3, label: data.same_day_booking_cutoff ? `Reservas hasta las ${data.same_day_booking_cutoff}` : 'Sin horario límite' },
+    { Icon: PencilLine, label: `Modificar: ${windowLabel(data.modify_window_hours)}` },
+    { Icon: CircleX, label: `Cancelar: ${windowLabel(data.cancel_window_hours)}` },
   ];
 
   return (
     <Link
       to="/seller/configuracion"
-      className="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-gold/15 bg-ink-soft/40 px-4 py-2.5 hover:border-gold/30 transition-colors"
+      className="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-gold/15 bg-ink-soft/40 px-4 py-2.5 shadow-md shadow-black/15 hover:border-gold/35 transition-colors"
       title="Ver configuración completa"
     >
       {chips.map((c) => (
         <span key={c.label} className="flex items-center gap-1.5 text-xs text-cream/70 whitespace-nowrap">
-          <span aria-hidden>{c.icon}</span>
+          <c.Icon className="h-3.5 w-3.5 text-gold/80" strokeWidth={1.9} aria-hidden />
           {c.label}
         </span>
       ))}

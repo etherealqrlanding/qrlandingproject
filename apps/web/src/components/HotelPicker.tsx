@@ -156,7 +156,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
       )}
 
       <label className="block">
-        <span className="block text-xs text-cream/60 mb-1">
+        <span className="block text-xs font-medium text-cream/65 mb-1">
           {t('transfer_ui.room')}
         </span>
         <input

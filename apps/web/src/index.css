@@ -37,6 +37,50 @@
   ::-webkit-scrollbar-corner {
     background: #1a1414;
   }
+
+  /* Sombreado mínimo de los títulos (tipografía de display): una sombra oscura fina y un resplandor dorado casi
+     imperceptible, para que se despeguen del fondo sin recargar. */
+  .font-display {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 22px rgba(200, 168, 90, 0.09);
+  }
+
+  /* Campos de formulario: mismo carácter en toda la app (esquinas, transición y foco dorado). La especificidad
+     alta es a propósito: hay ~165 campos con clases propias y todos tienen que verse parejos. No toca tamaños. */
+  input[class]:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="color"]),
+  select[class],
+  textarea[class] {
+    border-radius: 0.75rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  }
+  input[class]:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="color"]):focus,
+  select[class]:focus,
+  textarea[class]:focus {
+    outline: none;
+    border-color: rgba(200, 168, 90, 0.65);
+    box-shadow: 0 0 0 3px rgba(200, 168, 90, 0.12);
+  }
+  input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
+  input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: #c8a85a; }
+  input, select, textarea { color-scheme: dark; }
+
+  /* Botones y chips dorados que no usan .btn-primary (hay muchos sueltos en el panel y en el portal): mismo
+     degradé y brillo suaves. Está en la capa base, así que cualquier utilidad de Tailwind lo pisa. */
+  [class~="bg-gold"][class~="text-ink"] {
+    background-image: linear-gradient(to bottom, #e0c787, #c8a85a);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 12px -6px rgba(200, 168, 90, 0.6);
+  }
+
+  /* Botones y enlaces-botón con esquinas chicas (rounded-md/lg) que todavía no usan las clases .btn-*: se llevan al
+     mismo radio que el resto, para que ningún botón quede "cuadrado" al lado de los nuevos. */
+  button[class~="rounded-md"], button[class~="rounded-lg"],
+  a[class~="rounded-md"][class*="border"], a[class~="rounded-lg"][class*="border"] {
+    border-radius: 0.75rem;
+  }
+
+  /* Tarjetas y paneles (fondo ink-soft con borde): una sombra baja y un filo de luz arriba, muy suaves. */
+  [class*="bg-ink-soft"][class*="border"]:not(aside):not([class*="shadow"]) {
+    box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
 }
 
 @layer utilities {
@@ -146,20 +190,71 @@
 }
 
 @layer components {
+  /* Botones: compactos, con un degradé y un brillo mínimos. Pensados para verse bien en todo el sitio, en el
+     portal del recomendador y en el panel admin. Las clases de tamaño (text-base, px-8…) siguen pudiendo
+     sobreescribirlos porque las utilidades de Tailwind van después de esta capa. */
   .btn-primary {
-    @apply inline-flex items-center justify-center px-6 py-3 rounded-md bg-gold text-ink font-medium tracking-wide transition hover:bg-gold-soft active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-gold/60;
+    @apply inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold tracking-wide text-ink transition duration-150
+           bg-gradient-to-b from-gold-soft to-gold
+           shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_16px_-8px_rgba(200,168,90,0.75)]
+           hover:brightness-105 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-8px_rgba(200,168,90,0.9)]
+           active:scale-[0.97] active:brightness-95
+           focus:outline-none focus:ring-2 focus:ring-gold/60
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center px-5 py-2.5 rounded-md border border-gold/40 text-cream hover:bg-gold/10 active:scale-[0.97] transition;
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium text-cream transition duration-150
+           border border-gold/35 bg-gold/[0.04] shadow-sm shadow-black/25
+           hover:bg-gold/10 hover:border-gold/55
+           active:scale-[0.97]
+           focus:outline-none focus:ring-2 focus:ring-gold/40
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center px-6 py-3 rounded-md bg-navy text-cream font-medium tracking-wide transition hover:bg-navy-light active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-navy/60;
+    @apply inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold tracking-wide text-cream transition duration-150
+           bg-gradient-to-b from-navy-light to-navy
+           shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_6px_16px_-8px_rgba(58,77,115,0.85)]
+           hover:brightness-110 active:scale-[0.97] active:brightness-95
+           focus:outline-none focus:ring-2 focus:ring-navy/60
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+  /* Botones con tono: rojo (acciones destructivas) y verde (confirmaciones de cobro), con borde. */
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium text-red-300 transition duration-150
+           border border-red-500/35 bg-red-500/[0.05] shadow-sm shadow-black/20
+           hover:bg-red-500/15 hover:border-red-400/55 active:scale-[0.97]
+           focus:outline-none focus:ring-2 focus:ring-red-400/30
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+  .btn-success {
+    @apply inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium text-emerald-300 transition duration-150
+           border border-emerald-500/35 bg-emerald-500/[0.06] shadow-sm shadow-black/20
+           hover:bg-emerald-500/15 hover:border-emerald-400/55 active:scale-[0.97]
+           focus:outline-none focus:ring-2 focus:ring-emerald-400/30
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+  /* Botones sólidos con tono (acciones principales rojas o verdes, p. ej. reintegrar o confirmar un cobro). */
+  .btn-danger-solid {
+    @apply inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-cream transition duration-150
+           bg-gradient-to-b from-bordeaux-light to-bordeaux
+           shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_6px_16px_-8px_rgba(178,58,46,0.85)]
+           hover:brightness-110 active:scale-[0.97] active:brightness-95
+           focus:outline-none focus:ring-2 focus:ring-bordeaux-light/50
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+  .btn-success-solid {
+    @apply inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white transition duration-150
+           bg-gradient-to-b from-emerald-500 to-emerald-700
+           shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_6px_16px_-8px_rgba(16,185,129,0.8)]
+           hover:brightness-110 active:scale-[0.97] active:brightness-95
+           focus:outline-none focus:ring-2 focus:ring-emerald-400/50
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
   }
   .container-narrow {
     @apply mx-auto max-w-6xl px-6;
   }
   .input {
-    @apply w-full rounded-md border border-gold/20 bg-ink/40 px-3 py-2 text-base text-cream placeholder:text-cream/30 focus:outline-none focus:border-gold/60 focus:ring-1 focus:ring-gold/30 transition;
+    @apply w-full rounded-xl border border-gold/20 bg-ink/40 px-3 py-2 text-base text-cream placeholder:text-cream/30 shadow-inner shadow-black/20 focus:outline-none focus:border-gold/60 focus:ring-1 focus:ring-gold/30 transition;
   }
 }
 
@@ -172,6 +267,16 @@
     font-size: 16px !important;
   }
   /* Agranda la zona que responde al dedo sin mover el diseño. */
+  /* Primera pantalla de la portada: ocupa exactamente el alto visible (sin header ni barra inferior), así
+     toda la información de arranque se ve sin scrollear y "Cómo reservás" aparece recién al bajar.
+     100vh de respaldo para navegadores sin dvh. */
+  .hero-fold {
+    min-height: calc(100vh - 128px);
+    min-height: calc(100dvh - 128px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  @media (min-width: 768px) {
+    .hero-fold { min-height: calc(100vh - 64px); min-height: calc(100dvh - 64px); }
+  }
   .tap { position: relative; }
   .tap::after { content: ''; position: absolute; top: -12px; bottom: -12px; left: -7px; right: -7px; }
 }

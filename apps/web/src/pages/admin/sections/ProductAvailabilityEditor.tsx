@@ -2,6 +2,8 @@ import { hoyBuenosAires } from '../../../lib/fechas';
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminProductDetail } from '../../../lib/adminApi';
 import { LoadingBlock } from '../../../components/Spinner';
+import { confirmDialog, notifyError } from '../../../lib/dialogs';
+import { Ban } from 'lucide-react';
 
 interface DateOverride {
   date: string;
@@ -56,19 +58,19 @@ export default function ProductAvailabilityEditor({ product }: Props) {
       setNewNotes('');
       await load();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     } finally {
       setSaving(false);
     }
   };
 
   const handleClear = async (date: string) => {
-    if (!confirm(`¿Quitar el override del ${date}? Cada tier vuelve a su cupo por defecto ese día.`)) return;
+    if (!await confirmDialog(`¿Quitar el override del ${date}? Cada tier vuelve a su cupo por defecto ese día.`, { title: 'Quitar override', confirmLabel: 'Quitar' })) return;
     try {
       await adminApi.products.availability.clear(product.id, date);
       await load();
     } catch (err) {
-      alert((err as AdminApiError).message);
+      notifyError((err as AdminApiError).message);
     }
   };
 
@@ -111,7 +113,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
 
         <div className="grid sm:grid-cols-[160px_1fr_auto] gap-3 items-end">
           <label className="block">
-            <span className="block text-xs text-cream/60 mb-1">Fecha</span>
+            <span className="block text-xs font-medium text-cream/65 mb-1">Fecha</span>
             <input
               type="date" value={newDate}
               onChange={(e) => setNewDate(e.target.value)}
@@ -120,7 +122,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
           </label>
           {!newClosed ? (
             <label className="block">
-              <span className="block text-xs text-cream/60 mb-1">Cupo para ese día (todos los tiers)</span>
+              <span className="block text-xs font-medium text-cream/65 mb-1">Cupo para ese día (todos los tiers)</span>
               <input
                 type="number" min={0}
                 value={newCapacity}
@@ -131,7 +133,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
             </label>
           ) : (
             <label className="block">
-              <span className="block text-xs text-cream/60 mb-1">Motivo (interno)</span>
+              <span className="block text-xs font-medium text-cream/65 mb-1">Motivo (interno)</span>
               <input
                 type="text" maxLength={300}
                 value={newNotes}
@@ -153,7 +155,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
         {!newClosed && (
           <div className="mt-3">
             <label className="block">
-              <span className="block text-xs text-cream/60 mb-1">Motivo (interno)</span>
+              <span className="block text-xs font-medium text-cream/65 mb-1">Motivo (interno)</span>
               <input
                 type="text" maxLength={300}
                 value={newNotes}
@@ -202,7 +204,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
                     <td className="py-2.5">
                       {o.is_closed ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-bordeaux-deep/30 border border-bordeaux-light/30 px-2 py-0.5 text-xs text-bordeaux-light">
-                          ✕ Cerrada
+                          <Ban className="h-3 w-3" strokeWidth={2} aria-hidden /> Cerrada
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-gold/10 border border-gold/20 px-2 py-0.5 text-xs text-gold">
