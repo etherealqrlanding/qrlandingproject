@@ -230,7 +230,7 @@ sellerRouter.get('/me', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT
-         s.id, s.code, s.name, s.contact_email, s.contact_phone, s.kind,
+         s.id, s.code, s.alias, s.name, s.contact_email, s.contact_phone, s.kind,
          s.is_permanent, s.card_enabled, s.team_pin_required,
          s.landing_customization_enabled, s.logo_url, s.tagline, s.public_phone,
          s.whatsapp_button_enabled,
@@ -671,14 +671,14 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
 // GET /api/seller/me/qr — QR PNG del link de referido del vendedor autenticado
 sellerRouter.get('/me/qr', async (req, res, next) => {
   try {
-    const { rows } = await pool.query<{ code: string }>(
-      `SELECT code FROM sellers WHERE id = $1 LIMIT 1`,
+    const { rows } = await pool.query<{ code: string; alias: string }>(
+      `SELECT code, alias FROM sellers WHERE id = $1 LIMIT 1`,
       [req.seller!.sellerId],
     );
     const seller = rows[0];
     if (!seller) return res.status(404).json({ error: 'Not found' });
 
-    const target = `${config.WEB_ORIGIN.replace(/\/$/, '')}/?ref=${encodeURIComponent(seller.code)}`;
+    const target = `${config.WEB_ORIGIN.replace(/\/$/, '')}/${seller.alias}`;
     const size = Math.min(1024, Math.max(128, Number(req.query.size ?? 512)));
     const buf = await QRCode.toBuffer(target, {
       errorCorrectionLevel: 'M',
@@ -687,7 +687,7 @@ sellerRouter.get('/me/qr', async (req, res, next) => {
       color: { dark: '#0d0a0a', light: '#ffffff' },
     });
     res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Content-Disposition', `inline; filename="qr-${seller.code}.png"`);
+    res.setHeader('Content-Disposition', `inline; filename="qr-${seller.alias}.png"`);
     res.send(buf);
   } catch (err) { next(err); }
 });

@@ -34,7 +34,7 @@ export default function SellerFilterSelect({ value, onChange, className }: Props
     const q = query.trim().toLowerCase();
     const list = !q
       ? (sellers ?? [])
-      : (sellers ?? []).filter((s) => s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
+      : (sellers ?? []).filter((s) => s.code.toLowerCase().includes(q) || s.alias.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
     // Activos primero — son los que se van a filtrar casi siempre; los inactivos
     // quedan más abajo pero visibles (una orden vieja puede seguir referenciándolos).
     return [...list].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name));
@@ -57,7 +57,7 @@ export default function SellerFilterSelect({ value, onChange, className }: Props
           <ComboboxInput
             className="input font-mono text-sm pr-8"
             placeholder="Todos los recomendadores"
-            displayValue={() => (selected ? `${selected.code} — ${selected.name}` : value ? value : '')}
+            displayValue={() => (selected ? `${selected.alias} — ${selected.name}` : value ? value : '')}
             onChange={(e) => setQuery(e.target.value)}
           />
           <ComboboxButton className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-cream/40 hover:text-cream/70">
@@ -92,7 +92,7 @@ export default function SellerFilterSelect({ value, onChange, className }: Props
                 {s.name}
                 {!s.is_active && <span className="ml-1.5 text-[10px] text-cream/30">(inactivo)</span>}
               </span>
-              <span className="shrink-0 font-mono text-[11px] text-gold-soft/80">{s.code}</span>
+              <span className="shrink-0 font-mono text-[11px] text-gold-soft/80">{s.alias}</span>
             </ComboboxOption>
           ))}
           {exactUnknown && (

@@ -232,7 +232,7 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
             {o.seller_name ? (
               <p className="text-[10px] text-cream/50 truncate">
                 <Link to={`/admin/sellers/${o.seller_id}`} className="hover:text-cream/80 transition">{o.seller_name}</Link>
-                {' '}<span className="font-mono text-cream/30">{o.seller_code}</span>
+                {' '}<span className="font-mono text-cream/30">{o.seller_alias ?? o.seller_code}</span>
               </p>
             ) : (
               <p className="text-[10px] text-cream/25">Sin recomendador</p>
@@ -586,7 +586,7 @@ export default function OrdersList() {
                     {o.seller_name ? (
                       <>
                         <Link to={`/admin/sellers/${o.seller_id}`} className="text-cream/80 hover:text-gold">{o.seller_name}</Link>
-                        <p className="font-mono text-[10px] text-cream/40">{o.seller_code}</p>
+                        <p className="font-mono text-[10px] text-cream/40">{o.seller_alias ?? o.seller_code}</p>
                       </>
                     ) : <span className="text-cream/30">—</span>}
                   </td>

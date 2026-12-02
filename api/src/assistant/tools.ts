@@ -147,7 +147,7 @@ export const assistantTools: AssistantTool[] = [
         texto: { type: 'string', description: 'Nombre o email del cliente, o los primeros caracteres del código de la orden.' },
         estado: { type: 'string', enum: [...ESTADOS] },
         fecha_servicio: { type: 'string', description: 'Fecha del show YYYY-MM-DD.' },
-        recomendador: { type: 'string', description: 'Código o nombre del recomendador.' },
+        recomendador: { type: 'string', description: 'Alias (foco.toro), código o nombre del recomendador.' },
       },
     },
     run: async (raw) => {
@@ -301,11 +301,11 @@ export const assistantTools: AssistantTool[] = [
       const { texto } = z.object({ texto: z.string().min(2).max(80) }).parse(raw);
       return withReadOnly(async (db) => {
         const { rows: sellers } = await db.query(
-          `SELECT id, code AS codigo, name AS nombre, kind AS perfil, is_active AS activo, is_permanent AS puede_cobrar_efectivo
-             FROM sellers WHERE LOWER(code) LIKE $1 OR LOWER(name) LIKE $1 ORDER BY is_active DESC, name LIMIT 5`,
+          `SELECT id, alias, code AS codigo, name AS nombre, kind AS perfil, is_active AS activo, is_permanent AS puede_cobrar_efectivo
+             FROM sellers WHERE LOWER(code) LIKE $1 OR LOWER(alias) LIKE $1 OR LOWER(name) LIKE $1 ORDER BY is_active DESC, name LIMIT 5`,
           [`%${texto.toLowerCase()}%`],
         );
-        if (sellers.length === 0) return { error: 'No encontré ningún recomendador con ese código o nombre.' };
+        if (sellers.length === 0) return { error: 'No encontré ningún recomendador con ese alias, código o nombre.' };
         if (sellers.length > 1) return { varios: sellers.map(({ id: _id, ...s }) => s), nota: 'Hay varios: decime cuál.' };
         const { id, ...datos } = sellers[0];
         const seller = { ...datos, enlace: `/admin/sellers/${id}`, enlace_ventas_y_liquidacion: `/admin/sellers/${id}?tab=orders` };

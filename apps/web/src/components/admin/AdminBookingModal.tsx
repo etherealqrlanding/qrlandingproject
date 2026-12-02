@@ -134,7 +134,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
   const filteredSellers = (sellers ?? []).filter((s) => {
     const q = sellerFilter.trim().toLowerCase();
     if (!q) return true;
-    return s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q);
+    return s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q) || s.alias.toLowerCase().includes(q);
   });
 
   // ── Éxito ──────────────────────────────────────────────────
@@ -153,7 +153,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
             Ref. <span className="font-mono text-gold-soft">{result.order_public_id.slice(0, 8).toUpperCase()}</span>
           </p>
           <p className="text-sm text-cream/70 mb-6">
-            Quedó asignada a <strong className="text-cream/90">{result.seller.name} ({result.seller.code})</strong>.{' '}
+            Quedó asignada a <strong className="text-cream/90">{result.seller.name} ({result.seller.alias ?? result.seller.code})</strong>.{' '}
             {result.payment_method === 'cash'
               ? 'El recomendador va a coordinar el cobro en efectivo y marcarla como Cobrada desde su portal.'
               : 'Le enviamos el link de pago al pasajero — el incentivo se acredita cuando pague.'}
@@ -223,7 +223,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="font-medium text-cream truncate">{s.name}</span>
-                        <span className="text-xs font-mono text-gold-soft shrink-0">{s.code}</span>
+                        <span className="text-xs font-mono text-gold-soft shrink-0">{s.alias}</span>
                       </div>
                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-cream/50">
                         <span>{baseCommissionFor(s.kind).toFixed(1)}% incentivo</span>
@@ -249,7 +249,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
       <div className="min-w-0">
         <p className="text-[10px] uppercase tracking-widest text-gold-soft">Recomendador asignado</p>
         <p className="text-sm text-cream font-medium truncate">
-          {selectedSeller.name} <span className="font-mono text-gold-soft">({selectedSeller.code})</span>
+          {selectedSeller.name} <span className="font-mono text-gold-soft">({selectedSeller.alias})</span>
         </p>
       </div>
       <button
@@ -411,7 +411,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
                 <div className="rounded-lg border border-gold/40 bg-gold/10 px-4 py-3">
                   <p className="text-[10px] uppercase tracking-widest text-gold-soft">Recomendador asignado</p>
                   <p className="font-display text-xl text-gold">
-                    {selectedSeller.name} <span className="text-sm font-mono text-gold-soft">({selectedSeller.code})</span>
+                    {selectedSeller.name} <span className="text-sm font-mono text-gold-soft">({selectedSeller.alias})</span>
                   </p>
                 </div>
 

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Logo from './Logo';
 import LanguageSwitcher from './LanguageSwitcher';
 import { api, ApiError } from '../lib/api';
-import { isValidRef } from '../lib/referral';
+import { asAlias, isValidRef } from '../lib/referral';
 
 /**
  * Muro de acceso: la plataforma es exclusiva de la red de vendedores.
@@ -26,14 +26,18 @@ export default function AccessGate({
     e.preventDefault();
     const value = code.trim();
     setError(null);
-    if (!isValidRef(value)) {
+    // Acepta el alias (foco.toro, como se lo dictan) o el código de siempre.
+    const alias = asAlias(value);
+    if (!alias && !isValidRef(value)) {
       setError(t('gate.code_invalid'));
       return;
     }
     setSubmitting(true);
     try {
-      await api.checkout.sellerInfo(value);
-      onValid(value);
+      // El alias se traduce al código: todo el circuito de ventas sigue trabajando con el código.
+      const real = alias ? (await api.checkout.resolveRef(alias)).code : value;
+      await api.checkout.sellerInfo(real);
+      onValid(real);
     } catch (err) {
       if (err instanceof ApiError && err.status === 410) setError(t('gate.code_inactive'));
       else if (err instanceof ApiError && err.status === 404) setError(t('gate.code_invalid'));
@@ -79,9 +83,11 @@ export default function AccessGate({
                 value={code}
                 onChange={(e) => { setCode(e.target.value); if (error) setError(null); }}
                 placeholder={t('gate.placeholder')}
-                autoCapitalize="characters"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 autoComplete="off"
-                className="input text-center tracking-widest"
+                className="input text-center"
                 aria-label={t('gate.placeholder')}
               />
               <button type="submit" disabled={submitting} className="btn-primary shrink-0 disabled:opacity-50">

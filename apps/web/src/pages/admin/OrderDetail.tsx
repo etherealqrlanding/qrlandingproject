@@ -68,6 +68,7 @@ interface OrderFull {
   created_at: string;
   seller_id: number | null;
   seller_code: string | null;
+  seller_alias?: string | null;
   seller_name: string | null;
   commission_percent_snapshot: string | null;
   commission_amount_usd: number | null;
@@ -593,7 +594,7 @@ export default function OrderDetail() {
               <Link to={`/admin/sellers/${order.seller_id}`} className="block mt-1 font-display text-xl text-cream hover:text-gold">
                 {order.seller_name}
               </Link>
-              <p className="text-xs text-gold-soft font-mono">{order.seller_code}</p>
+              <p className="text-xs text-gold-soft font-mono">{order.seller_alias ?? order.seller_code}</p>
 
               <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-cream/15 px-2.5 py-0.5 text-[11px] text-cream/70">
                 {order.payment_method === 'cash' ? 'Pago en efectivo' : order.payment_method === 'pix' ? 'Pago por PIX (reales)' : `Pago con tarjeta · ${gatewayName}`}

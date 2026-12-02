@@ -20,7 +20,14 @@ código. Las fuentes están citadas para poder verificarlas.
 
 ## Atribución
 
-- La landing guarda el `ref` en la cookie `et_ref` por 30 días (`useRefCapture`). En el checkout
+- **Alias del recomendador** (migr. 077, `sellers.alias`): dos palabras con un punto, `foco.toro`. Es lo que el recomendador
+  le dice al cliente: `tangoqr.net/foco.toro` (también `?ref=foco.toro`). Se asigna solo al crear (trigger) y a todos los
+  existentes en la migración; el admin lo edita o pide una sugerencia (cambiarlo deja de valer el anterior, con confirmación).
+  Un alias nunca lleva guion y siempre lleva punto, así no se confunde con un código ni choca con una pantalla (`/shows`…).
+  **El código viejo (`sellers.code`) sigue valiendo siempre** (QR impresos, cookies de 30 días) y es el que usa por dentro todo el
+  circuito de ventas: la web traduce el alias al código una sola vez (`GET /api/ref/:token`, solo devuelve el código y solo de un
+  recomendador activo). Panel, portal, QR y listados muestran el alias. Lógica y lista de palabras: `sellerAliasLogic.ts`.
+- La landing guarda el `ref` (siempre el código) en la cookie `et_ref` por 30 días (`useRefCapture`). En el checkout
   se persiste en `order_attributions`.
 - **Reclamo de atribución** (migr. 053): un sub-vendedor puede reclamar una venta online sin
   vendedor usando su PIN. Queda `pending` hasta que el admin del vendedor la aprueba con su PIN.

@@ -342,6 +342,8 @@ export interface AdminInviteResult {
 export interface AdminSeller {
   id: number;
   code: string;
+  /** Alias `palabra.palabra` (foco.toro): lo que se comparte con el cliente. El código sigue valiendo para los QR viejos. */
+  alias: string;
   name: string;
   contact_email: string | null;
   contact_phone: string | null;
@@ -453,6 +455,7 @@ export interface AdminOrderListItem {
   transfer_room: string | null;
   seller_id: number | null;
   seller_code: string | null;
+  seller_alias?: string | null;
   seller_name: string | null;
   seller_member_id: number | null;
   seller_member_name: string | null;
@@ -502,7 +505,7 @@ export interface AdminBookingResult {
   payment_method: 'mercadopago' | 'cash' | 'pix';
   total_usd: number;
   total_ars?: number;
-  seller: { id: number; code: string; name: string };
+  seller: { id: number; code: string; alias?: string; name: string };
 }
 
 export interface ArchivedOrderItem {
@@ -526,6 +529,7 @@ export interface ArchivedOrderItem {
   paid_to_seller_at: string | null;
   seller_name: string | null;
   seller_code: string | null;
+  seller_alias?: string | null;
   product_name: string | null;
   option_name: string | null;
   service_date: string | null;
@@ -811,6 +815,8 @@ export const adminApi = {
       request<AdminSeller>(`/api/admin/sellers/${id}`, {
         method: 'PATCH', body: JSON.stringify(input),
       }),
+    // Sugiere un alias libre (no lo guarda: se aplica al guardar el formulario).
+    suggestAlias: () => request<{ alias: string }>('/api/admin/sellers/alias/suggest'),
     delete: (id: number) =>
       request<{ ok: true }>(`/api/admin/sellers/${id}`, { method: 'DELETE' }),
     // Sin force → 409 si tiene ventas (details.order_count trae el conteo).

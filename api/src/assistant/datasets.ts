@@ -37,7 +37,7 @@ export const DATASETS: Record<string, Dataset> = {
          WHERE a.seller_id = s.id
       ) st ON TRUE`,
     columnas: {
-      codigo: ['s.code', 'texto'], nombre: ['s.name', 'texto'], perfil: ['s.kind', 'texto'],
+      codigo: ['s.code', 'texto'], nombre: ['s.name', 'texto'], alias: ['s.alias', 'texto'], perfil: ['s.kind', 'texto'],
       enlace: [`'/admin/sellers/' || s.id`, 'texto'],
       activo: ['s.is_active', 'si_no'], de_la_casa: ['s.is_house', 'si_no'],
       puede_cobrar_efectivo: ['s.is_permanent', 'si_no'], tarjeta_habilitada: ['s.card_enabled', 'si_no'],

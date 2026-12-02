@@ -25,7 +25,7 @@ export default function SellerQrSection({ seller }: Props) {
   }, []);
   const baseCommission = kindBaseCommissions?.[seller.kind ?? 'sin_especificar'] ?? 10;
 
-  const targetUrl = `${window.location.origin}/?ref=${seller.code}`;
+  const targetUrl = `${window.location.origin}/${seller.alias}`;
 
   // Carga el QR con el token de auth (no se puede usar <img src> directo porque
   // los endpoints admin requieren Bearer token).
@@ -64,7 +64,7 @@ export default function SellerQrSection({ seller }: Props) {
     if (!url) return;
     const a = document.createElement('a');
     a.href = url;
-    a.download = `qr-${seller.code}.${format}`;
+    a.download = `qr-${seller.alias}.${format}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -116,7 +116,7 @@ export default function SellerQrSection({ seller }: Props) {
             {loading || !pngBlobUrl ? (
               <div className="aspect-square w-full max-w-xs bg-ink-soft/30 animate-pulse" />
             ) : (
-              <img src={pngBlobUrl} alt={`QR ${seller.code}`} className="w-full max-w-xs h-auto" />
+              <img src={pngBlobUrl} alt={`QR ${seller.alias}`} className="w-full max-w-xs h-auto" />
             )}
           </div>
           <div className="space-y-3">

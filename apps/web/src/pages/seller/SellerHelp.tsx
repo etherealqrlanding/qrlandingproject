@@ -15,7 +15,7 @@ const BENEFITS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: QrCode,
     title: 'QR y link propios',
-    body: 'Tu código QR y link de referido son únicos. Mostralo en pantalla, imprimilo o envialo por WhatsApp — cualquier venta que venga de ahí es tuya.',
+    body: 'Tu alias (por ejemplo foco.toro), tu código QR y tu link de referido son únicos. Decile al cliente que entre a tangoqr.net/tu.alias, o mostrá el QR, imprimilo o envialo por WhatsApp — cualquier venta que venga de ahí es tuya.',
   },
   {
     icon: Banknote,

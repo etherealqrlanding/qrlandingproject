@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { sellerApi } from '../../lib/sellerApi';
 import ShareButton from '../../components/ShareButton';
-import { buildShareUrl } from '../../lib/shareLinks';
+import { buildAliasUrl, buildShareUrl } from '../../lib/shareLinks';
 import { sellerKindLabel } from '../../lib/sellerKinds';
 import StatCard from '../../components/seller/StatCard';
 import IconBox from '../../components/ui/IconBox';
@@ -89,8 +89,8 @@ export default function SellerDashboard() {
   const earned = me.commission_earned_ars;
   const paid = me.commission_paid_ars;
   const netToSettle = me.net_pending_settlement_ars ?? 0;
-  const refLink = buildShareUrl('/', me.code);
-  const showsLink = buildShareUrl('/shows', me.code);
+  const refLink = buildAliasUrl(me.alias);
+  const showsLink = buildShareUrl('/shows', me.alias);
 
   const handleDownloadQr = async () => {
     try {
@@ -98,7 +98,7 @@ export default function SellerDashboard() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `qr-${me.code}.png`;
+      a.download = `qr-${me.alias}.png`;
       a.click();
       URL.revokeObjectURL(url);
     } catch { /* ignore */ }
@@ -115,7 +115,7 @@ export default function SellerDashboard() {
             Incentivo base (online) <b className="font-semibold text-gold">{baseCommissionRate}</b>
           </span>
           <span className="rounded-full border border-cream/15 bg-cream/[0.03] px-2.5 py-1 text-cream/60">
-            Código <span className="font-mono text-gold-soft">{me.code}</span>
+            Alias <span className="font-mono text-gold-soft">{me.alias}</span>
           </span>
         </div>
       </header>
@@ -166,7 +166,7 @@ export default function SellerDashboard() {
           <div className="p-4 space-y-2.5 min-w-0 overflow-hidden order-2 md:order-1 border-t md:border-t-0 md:border-r border-gold/10">
             <InfoRow label="Nombre">{me.name}</InfoRow>
             <InfoRow label="Código">
-              <span className="font-mono text-gold-soft">{me.code}</span>
+              <span className="font-mono text-gold-soft">{me.alias}</span>
             </InfoRow>
             {me.kind && <InfoRow label="Perfil">{sellerKindLabel(me.kind)}</InfoRow>}
             <InfoRow label="Incentivo base (online)"><span className="text-gold">{baseCommissionRate}</span></InfoRow>
@@ -206,7 +206,7 @@ export default function SellerDashboard() {
           <div className="p-4 flex flex-col items-center gap-3 order-1 md:order-2">
             <p className="self-start text-xs uppercase tracking-widest text-cream/40">Tu QR</p>
             <div className="rounded-2xl border border-gold/20 bg-white p-2 shadow-lg shadow-black/30">
-              <QrImage url={qrUrl} error={qrError} code={me.code} />
+              <QrImage url={qrUrl} error={qrError} code={me.alias} />
             </div>
             <div className="flex gap-2 w-full">
               <button

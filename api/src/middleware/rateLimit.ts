@@ -40,6 +40,16 @@ export const pinLimiter = rateLimit({
   message: jsonMessage('Demasiados intentos. Esperá unos minutos e intentá de nuevo.'),
 });
 
+// Traducción de alias a recomendador (cada vez que alguien abre tangoqr.net/foco.toro). Es una consulta liviana que
+// hace el cliente al escanear un QR: 120 por 15 min por IP es holgado y corta el barrido de alias (hay ~21 mil).
+export const refLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: jsonMessage('Demasiadas solicitudes. Esperá unos minutos e intentá de nuevo.'),
+});
+
 // Webhook de Mercado Pago: es un endpoint público sin auth (lo llama MP, identificado
 // solo por firma opcional), así que cualquiera puede pegarle igual que a cualquier otra
 // ruta pública. Antes quedaba exento a propósito asumiendo que "solo MP lo llama", pero

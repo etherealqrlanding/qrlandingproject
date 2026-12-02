@@ -215,6 +215,9 @@ export const api = {
         `/api/checkout/orders/${encodeURIComponent(publicId)}/sync`,
         { method: 'POST' },
       ),
+    // Traduce el alias del recomendador (foco.toro) o su código viejo al código que usa todo el circuito de ventas.
+    resolveRef: (token: string) =>
+      request<{ code: string }>(`/api/ref/${encodeURIComponent(token)}`, { cache: 'no-store' }),
     sellerInfo: (code: string) =>
       request<SellerPublicInfo>(`/api/checkout/seller-info?code=${encodeURIComponent(code)}`, { cache: 'no-store' }),
     verify: (publicId: string) =>

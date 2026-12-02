@@ -40,8 +40,9 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 
 ## 2. Venta pública (landing y checkout)
 
-- Toda venta pública necesita el **código de un recomendador**: llega por el QR (`?ref=CODIGO`) y
-  queda guardado en el navegador 30 días. Sin código válido no se puede comprar.
+- Toda venta pública necesita un **recomendador**: llega por el QR o por su **alias** (`tangoqr.net/foco.toro`, que el
+  recomendador le dice al cliente) o por su código de siempre (`?ref=CODIGO`, los QR ya impresos siguen andando), y queda
+  guardado en el navegador 30 días. Sin un alias o código válido no se puede comprar: el muro de acceso acepta cualquiera de los dos.
 - El cliente elige casa → servicio (tier) → fecha en el calendario → adultos, menores e infantes →
   traslado (si el tier lo ofrece) → datos personales (la nacionalidad es obligatoria) y acepta los
   términos.
@@ -213,7 +214,8 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 
 ## 7. Recomendadores
 
-- **Alta y edición** (pantalla Recomendadores): código del QR, perfil (recepción, choferes, guías,
+- **Alta y edición** (pantalla Recomendadores): **alias** (se genera solo; "Sugerir otro" propone uno al azar; cambiarlo deja de valer
+  el anterior y pide confirmación), código del QR (histórico: sigue valiendo), perfil (recepción, choferes, guías,
   agencias, freelance, comercios), contacto, y permisos:
   - **Permanente:** puede vender en **efectivo**;
   - **Tarjeta habilitada:** puede generar ventas con link de tarjeta o PIX desde su portal;

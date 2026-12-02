@@ -5,6 +5,8 @@ import { pool } from '../db.js';
 import { getSameDayCutoff, getExchangeRate, getSupportWhatsapp, getBookingHorizonMonths, getActiveSwitches } from '../services/settings.js';
 import { toPublicView } from '../services/paymentMethodsLogic.js';
 import { getAbout, getFaq, getTerms } from '../services/content.js';
+import { refLimiter } from '../middleware/rateLimit.js';
+import { resolveSellerRef } from '../repos/sellers.js';
 
 export const catalogRouter = Router();
 
@@ -307,4 +309,16 @@ catalogRouter.get('/options/:optionId/availability', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// GET /api/ref/:token — traduce el alias del recomendador (foco.toro) o su código viejo al código que usa todo el
+// circuito de ventas. Público: el alias va en el QR y en lo que el recomendador le dice al cliente. Devuelve solo el
+// código y solo si el recomendador está activo; si no existe, 404 sin más datos.
+catalogRouter.get('/ref/:token', refLimiter, async (req, res, next) => {
+  try {
+    const token = String(req.params.token).slice(0, 60);
+    const code = await resolveSellerRef(token);
+    if (!code) return res.status(404).json({ error: 'No encontramos ese enlace.' });
+    res.json({ data: { code } });
+  } catch (err) { next(err); }
 });

@@ -5,6 +5,7 @@ import { SELLER_KINDS, sellerKindSuggestsCash } from '../../../lib/sellerKinds';
 import InvitePortalSection from './InvitePortalSection';
 import Checkbox from '../../../components/Checkbox';
 import { confirmDialog } from '../../../lib/dialogs';
+import { asAlias } from '../../../lib/referral';
 
 interface Props {
   seller: AdminSeller | null;
@@ -16,7 +17,7 @@ interface Props {
 }
 
 const empty = {
-  code: '', name: '',
+  code: '', alias: '', name: '',
   contact_email: '', contact_phone: '',
   kind: '',
   notes: '', is_active: true, is_permanent: false, card_enabled: true, is_house: false,
@@ -63,12 +64,35 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
     update('code', `${prefix}-${random}`);
   };
 
+  const suggestAlias = async () => {
+    try {
+      const { alias } = await adminApi.sellers.suggestAlias();
+      update('alias', alias);
+    } catch (err) {
+      setError((err as AdminApiError).message);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (emailMismatch) {
       setError('El email y su confirmación no coinciden.');
       return;
+    }
+    // El alias se escribe como se dicte ("Foco Toró") y se guarda en su forma canónica.
+    const alias = form.alias ? asAlias(form.alias) : null;
+    if (form.alias && !alias) {
+      setError('El alias son dos palabras en minúsculas separadas por un punto, por ejemplo foco.toro.');
+      return;
+    }
+    // Cambiar el alias de alguien que ya lo repartió deja de valer el anterior: se confirma antes.
+    if (!isNew && seller && alias && alias !== seller.alias) {
+      const ok = await confirmDialog(
+        <p>Vas a cambiar el alias de <strong className="text-cream">{seller.name}</strong> de <strong className="text-cream">{seller.alias}</strong> a <strong className="text-cream">{alias}</strong>. Si ya se lo pasó a sus clientes, <strong className="text-cream">el alias anterior deja de funcionar</strong> (su código y los QR ya impresos siguen andando).</p>,
+        { title: 'Cambiar alias', confirmLabel: 'Cambiar alias', danger: true },
+      );
+      if (!ok) return;
     }
     setSaving(true);
     try {
@@ -78,6 +102,7 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
       delete formWithoutCommission.commission_percent;
       const payload = {
         ...formWithoutCommission,
+        alias: alias ?? undefined,
         contact_email: form.contact_email || null,
         contact_phone: form.contact_phone || null,
         kind: form.kind || null,
@@ -124,9 +149,29 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
           />
         </Field>
         <Field
-          label="Código del QR"
+          label="Alias"
+          hint={isNew
+            ? 'Dos palabras con un punto, para dictarlo fácil: tangoqr.net/foco.toro. Si lo dejás vacío se genera uno solo.'
+            : 'Lo que el recomendador le dice al cliente: tangoqr.net/' + (form.alias || 'foco.toro') + '. Cambiarlo deja de valer el anterior.'}
+        >
+          <div className="flex gap-2">
+            <input
+              type="text" maxLength={30}
+              value={form.alias ?? ''}
+              onChange={(e) => update('alias', e.target.value)}
+              placeholder="foco.toro"
+              autoCapitalize="none" autoCorrect="off" spellCheck={false}
+              className="input font-mono"
+            />
+            <button type="button" onClick={suggestAlias} className="btn-ghost text-xs whitespace-nowrap">
+              Sugerir otro
+            </button>
+          </div>
+        </Field>
+        <Field
+          label="Código del QR (histórico)"
           required
-          hint="Va en la URL: tangoqr.net/?ref=CODIGO. Solo letras, números, guion y guion bajo."
+          hint="Sigue funcionando para los QR ya impresos: tangoqr.net/?ref=CODIGO. Solo letras, números, guion y guion bajo."
         >
           <div className="flex gap-2">
             <input

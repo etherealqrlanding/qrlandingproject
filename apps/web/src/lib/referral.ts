@@ -10,6 +10,44 @@ export function isValidRef(value: string): boolean {
   return VALID_REF.test(value);
 }
 
+// Alias del recomendador: dos palabras con un punto ("foco.toro"). Es lo que se dicta y va en tangoqr.net/foco.toro.
+// Copia de la regla del servidor (api/src/services/sellerAliasLogic.ts): un test exige que coincidan.
+const VALID_ALIAS = /^[a-z]{3,10}\.[a-z]{3,10}$/;
+
+/** Lleva lo escrito o dictado ("Foco Toró", "foco-toro") a la forma canónica del alias. */
+export function normalizeAlias(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\s/]+/g, '.')
+    .replace(/[^a-z.]/g, '')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^\.|\.$/g, '');
+}
+
+// Extensiones de archivo: no pueden ser la segunda palabra de un alias (copia de FILE_EXTENSIONS del servidor).
+const FILE_EXTENSIONS = ['css', 'js', 'mjs', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'ico', 'webp', 'avif', 'json', 'html', 'htm', 'txt', 'xml', 'pdf', 'map', 'mp4', 'webm', 'woff', 'woff2', 'ttf', 'otf', 'zip', 'csv'];
+
+export function isAlias(value: string): boolean {
+  return VALID_ALIAS.test(value) && !FILE_EXTENSIONS.includes(value.split('.')[1]);
+}
+
+/**
+ * Si lo que llegó (de un link, un QR o lo que tipeó la persona) es un alias, devuelve su forma canónica; si es un
+ * código viejo (HOT-123) o cualquier otra cosa, null.
+ */
+export function asAlias(value: string): string | null {
+  const alias = normalizeAlias(value);
+  return isAlias(alias) ? alias : null;
+}
+
+/** Alias en el que termina la ruta (`/foco.toro`), o null si la ruta no es de un alias. */
+export function aliasFromPath(pathname: string): string | null {
+  const m = /^\/([^/]+)\/?$/.exec(pathname);
+  return m && m[1].includes('.') ? asAlias(decodeURIComponent(m[1])) : null;
+}
+
 export function getStoredRef(): string | null {
   return Cookies.get(REF_COOKIE) ?? null;
 }

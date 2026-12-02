@@ -120,6 +120,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export interface SellerMe {
   id: number;
   code: string;
+  /** Alias `palabra.palabra`: lo que le dice al cliente (tangoqr.net/foco.toro). */
+  alias: string;
   name: string;
   contact_email: string | null;
   contact_phone: string | null;

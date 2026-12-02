@@ -138,12 +138,12 @@ export default function SellerCatalog() {
                     <CalendarSearch className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden />
                     <span className="hidden sm:inline">Verificar disponibilidad</span>
                   </button>
-                  {me?.code && (
+                  {me?.alias && (
                     <ShareButton
                       className="shrink-0"
-                      url={buildShareUrl(`/shows/${product.slug}`, me.code)}
+                      url={buildShareUrl(`/shows/${product.slug}`, me.alias)}
                       title={product.name}
-                      waMessage={`Hola! Te paso el link para reservar la experiencia: ${buildShareUrl(`/shows/${product.slug}`, me.code)}`}
+                      waMessage={`Hola! Te paso el link para reservar la experiencia: ${buildShareUrl(`/shows/${product.slug}`, me.alias)}`}
                       label="Compartir"
                     />
                   )}

@@ -1,8 +1,11 @@
 import { pool } from '../db.js';
 import { getArchiveRetentionDays } from '../services/settings.js';
+import { generateAlias, isValidAlias, normalizeAlias } from '../services/sellerAliasLogic.js';
 
 export interface SellerInput {
   code: string;
+  /** Alias `palabra.palabra`. Si no se manda al crear, la base asigna uno sola (trigger de la migración 077). */
+  alias?: string;
   name: string;
   contact_email?: string | null;
   contact_phone?: string | null;
@@ -18,6 +21,7 @@ export interface SellerInput {
 export interface SellerWithStats {
   id: number;
   code: string;
+  alias: string;
   name: string;
   contact_email: string | null;
   contact_phone: string | null;
@@ -52,7 +56,7 @@ export interface SellerWithStats {
 export async function listSellersWithStats(): Promise<SellerWithStats[]> {
   const { rows } = await pool.query<SellerWithStats>(
     `SELECT
-       s.id, s.code, s.name, s.contact_email, s.contact_phone, s.kind,
+       s.id, s.code, s.alias, s.name, s.contact_email, s.contact_phone, s.kind,
        s.commission_percent::text AS commission_percent,
        s.notes, s.is_active, s.is_permanent, s.card_enabled, s.is_house, (s.admin_pin_hash IS NOT NULL) AS has_admin_pin,
        s.landing_customization_enabled, s.team_enabled, s.team_pin_required,
@@ -117,11 +121,11 @@ export async function getSeller(id: number) {
 
 export async function createSeller(input: SellerInput): Promise<number> {
   const { rows } = await pool.query<{ id: number }>(
-    `INSERT INTO sellers (code, name, contact_email, contact_phone, kind, commission_percent, notes, is_active, is_house)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    `INSERT INTO sellers (code, alias, name, contact_email, contact_phone, kind, commission_percent, notes, is_active, is_house)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
      RETURNING id`,
     [
-      input.code, input.name,
+      input.code, input.alias ?? null, input.name,
       input.contact_email ?? null, input.contact_phone ?? null,
       input.kind ?? null, input.commission_percent ?? 10,
       input.notes ?? null, input.is_active ?? true, input.is_house ?? false,
@@ -472,4 +476,24 @@ export async function markNetSettled(sellerId: number, orderIds: number[]): Prom
     totalUsd: round2(rows.reduce((s, r) => s + (r.usd ?? 0), 0)),
     totalArs: round2(rows.reduce((s, r) => s + (r.ars ?? 0), 0)),
   };
+}
+
+/** Alias libre al azar. Se traen los existentes de una vez: son pocos (cientos) y evita un viaje por intento. */
+export async function generateFreeSellerAlias(): Promise<string> {
+  const { rows } = await pool.query<{ alias: string }>(`SELECT alias FROM sellers`);
+  const taken = new Set(rows.map((r) => r.alias));
+  return generateAlias((a) => taken.has(a));
+}
+
+/**
+ * Traduce lo que trae un link o un QR (alias, o el código viejo) al código del recomendador ACTIVO. Es el único dato que
+ * devuelve: el código ya es público (va en el QR) y todo el circuito de ventas sigue funcionando con él.
+ */
+export async function resolveSellerRef(token: string): Promise<string | null> {
+  const alias = normalizeAlias(token);
+  const { rows } = await pool.query<{ code: string }>(
+    `SELECT code FROM sellers WHERE is_active = TRUE AND (alias = $1 OR code = $2) ORDER BY (alias = $1) DESC LIMIT 1`,
+    [isValidAlias(alias) ? alias : '', token],
+  );
+  return rows[0]?.code ?? null;
 }

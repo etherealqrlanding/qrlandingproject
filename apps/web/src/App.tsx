@@ -172,7 +172,7 @@ function MaintenanceScreen() {
 type GateState = 'checking' | 'ok' | 'missing' | 'invalid' | 'offline';
 
 function PublicApp() {
-  const { freshCode, freshTick } = useRefCapture();
+  const { freshCode, freshTick, resolving } = useRefCapture();
   const location = useLocation();
   const [welcomeCode, setWelcomeCode] = useState<string | null>(null);
   const [gate, setGate] = useState<GateState>('checking');
@@ -227,7 +227,8 @@ function PublicApp() {
   const isVerifyPage = location.pathname.startsWith('/verificar');
   if (!isCheckoutReturn && !isVerifyPage) {
     if (maintenance) return <MaintenanceScreen />;
-    if (gate === 'checking') return <LoadingScreen />;
+    // Mientras se traduce el alias del link, no se muestra el muro de acceso (parpadearía pidiendo un código).
+    if (gate === 'checking' || resolving) return <LoadingScreen />;
     if (gate === 'offline') return <ConnectionScreen onRetry={() => setReintento((n) => n + 1)} />;
     if (gate === 'missing' || gate === 'invalid') {
       return (

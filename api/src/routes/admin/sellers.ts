@@ -3,7 +3,7 @@ import { z } from 'zod';
 import QRCode from 'qrcode';
 import {
   createSeller, deactivateSeller, deleteSeller, getSeller, listSellerOrders,
-  listSellersWithStats, markCommissionsPaid, markNetSettled, ordersWithPendingAddon, updateSeller,
+  generateFreeSellerAlias, listSellersWithStats, markCommissionsPaid, markNetSettled, ordersWithPendingAddon, updateSeller,
 } from '../../repos/sellers.js';
 import { config } from '../../config.js';
 import { supabaseAdmin } from '../../services/supabase.js';
@@ -14,11 +14,15 @@ import { requireRole } from '../../middleware/requireAdmin.js';
 import { sendSellerPortalInvite, sendSellerPasswordReset, sendSellerCommissionPaid, sendNetSettledConfirmation } from '../../services/email.js';
 import { createCommissionPaidNotification, createNetSettledNotification } from '../../repos/notifications.js';
 import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
+import { isValidAlias, normalizeAlias } from '../../services/sellerAliasLogic.js';
 
 export const adminSellersRouter = Router();
 
 const sellerSchema = z.object({
   code: z.string().regex(/^[A-Za-z0-9_-]{3,32}$/, 'Solo letras, números, guion y guion bajo (3-32)'),
+  // Lo que se escribe o dicta ("Foco Toró") se lleva a la forma canónica antes de validar.
+  alias: z.string().max(40).transform(normalizeAlias)
+    .refine(isValidAlias, 'El alias son dos palabras en minúsculas separadas por un punto, por ejemplo foco.toro').optional(),
   name: z.string().min(2).max(160),
   contact_email: z.string().email().max(160).optional().nullable(),
   contact_phone: z.string().max(40).optional().nullable(),
@@ -44,6 +48,15 @@ adminSellersRouter.get('/', async (_req, res, next) => {
   try {
     const rows = await listSellersWithStats();
     res.json({ data: rows });
+  } catch (err) { next(err); }
+});
+
+// Sugiere un alias libre al azar. NO lo guarda: el admin lo ve en el formulario y recién se aplica al guardar (cambiarle
+// el alias a un recomendador que ya lo repartió deja de valer el anterior; por eso va con confirmación en el panel).
+// Va antes de '/:id' para que "alias" no se tome como un id.
+adminSellersRouter.get('/alias/suggest', async (_req, res, next) => {
+  try {
+    res.json({ data: { alias: await generateFreeSellerAlias() } });
   } catch (err) { next(err); }
 });
 
@@ -76,6 +89,13 @@ async function findEmailOwner(
   return null;
 }
 
+// 23505 = valor repetido: dice cuál (alias o código) para que el admin sepa qué cambiar.
+function uniqueViolationMessage(err: unknown): string {
+  return /alias/.test((err as { constraint?: string }).constraint ?? '')
+    ? 'Ese alias ya lo usa otro recomendador. Probá con otro o pedí una sugerencia.'
+    : 'Ya existe un recomendador con ese código';
+}
+
 adminSellersRouter.post('/', async (req, res, next) => {
   try {
     const parsed = sellerSchema.safeParse(req.body);
@@ -91,7 +111,7 @@ adminSellersRouter.post('/', async (req, res, next) => {
     res.status(201).json({ data: seller });
   } catch (err) {
     if ((err as { code?: string }).code === '23505') {
-      return res.status(409).json({ error: 'Ya existe un recomendador con ese código' });
+      return res.status(409).json({ error: uniqueViolationMessage(err) });
     }
     next(err);
   }
@@ -130,7 +150,10 @@ adminSellersRouter.patch('/:id', async (req, res, next) => {
     if (!ok) return res.status(404).json({ error: 'Not found' });
     const seller = await getSeller(id);
     res.json({ data: seller });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') return res.status(409).json({ error: uniqueViolationMessage(err) });
+    next(err);
+  }
 });
 
 adminSellersRouter.delete('/:id', async (req, res, next) => {
@@ -469,10 +492,10 @@ adminSellersRouter.get('/:id/qr', async (req, res, next) => {
     const format = req.query.format === 'svg' ? 'svg' : 'png';
     const size = Math.min(2048, Math.max(128, Number(req.query.size ?? 512)));
 
-    // URL pública con el code del vendedor. Siempre WEB_ORIGIN (no el origin del browser del
+    // URL pública con el alias del vendedor (tangoqr.net/foco.toro). Siempre WEB_ORIGIN (no el origin del browser del
     // admin): así un QR generado durante una migración de dominio nunca queda apuntando al
     // dominio viejo solo porque el admin todavía tenía esa pestaña abierta.
-    const target = `${config.WEB_ORIGIN.replace(/\/$/, '')}/?ref=${encodeURIComponent(seller.code)}`;
+    const target = `${config.WEB_ORIGIN.replace(/\/$/, '')}/${seller.alias}`;
 
     const qrOptions: QRCode.QRCodeToBufferOptions = {
       errorCorrectionLevel: 'M',
@@ -484,13 +507,13 @@ adminSellersRouter.get('/:id/qr', async (req, res, next) => {
     if (format === 'svg') {
       const svg = await QRCode.toString(target, { ...qrOptions, type: 'svg' });
       res.setHeader('Content-Type', 'image/svg+xml');
-      res.setHeader('Content-Disposition', `inline; filename="qr-${seller.code}.svg"`);
+      res.setHeader('Content-Disposition', `inline; filename="qr-${seller.alias}.svg"`);
       return res.send(svg);
     }
 
     const buf = await QRCode.toBuffer(target, qrOptions);
     res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Content-Disposition', `inline; filename="qr-${seller.code}.png"`);
+    res.setHeader('Content-Disposition', `inline; filename="qr-${seller.alias}.png"`);
     res.send(buf);
   } catch (err) { next(err); }
 });

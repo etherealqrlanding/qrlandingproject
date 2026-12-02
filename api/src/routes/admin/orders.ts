@@ -92,8 +92,8 @@ adminOrdersRouter.post('/', async (req, res, next) => {
 
     // Revalidamos el vendedor server-side: el selector del admin solo lista activos,
     // pero no podemos confiar únicamente en lo que mandó el cliente.
-    const { rows: sellerRows } = await pool.query<{ id: number; code: string; name: string; is_permanent: boolean; card_enabled: boolean }>(
-      `SELECT id, code, name, is_permanent, card_enabled FROM sellers WHERE id = $1 AND is_active = TRUE LIMIT 1`,
+    const { rows: sellerRows } = await pool.query<{ id: number; code: string; alias: string; name: string; is_permanent: boolean; card_enabled: boolean }>(
+      `SELECT id, code, alias, name, is_permanent, card_enabled FROM sellers WHERE id = $1 AND is_active = TRUE LIMIT 1`,
       [input.seller_id],
     );
     const seller = sellerRows[0];
@@ -253,7 +253,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
       return res.status(201).json({
         data: {
           order_public_id: order.public_id, payment_method: 'cash', total_usd: subtotalUsd,
-          seller: { id: seller.id, code: seller.code, name: seller.name },
+          seller: { id: seller.id, code: seller.code, alias: seller.alias, name: seller.name },
         },
       });
     }
@@ -282,7 +282,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
           data: {
             order_public_id: order.public_id, payment_method: 'pix',
             total_usd: subtotalUsd, total_ars: totalArs,
-            seller: { id: seller.id, code: seller.code, name: seller.name },
+            seller: { id: seller.id, code: seller.code, alias: seller.alias, name: seller.name },
           },
         });
       } catch (err) {
@@ -340,7 +340,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
       data: {
         order_public_id: order.public_id, payment_method: 'mercadopago',
         total_usd: subtotalUsd, total_ars: totalArs,
-        seller: { id: seller.id, code: seller.code, name: seller.name },
+        seller: { id: seller.id, code: seller.code, alias: seller.alias, name: seller.name },
       },
     });
   } catch (err) { next(err); }
@@ -383,7 +383,7 @@ adminOrdersRouter.get('/', async (req, res, next) => {
          to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
          oi.adults, oi.children, oi.infants,
          oi.transfer_qty, oi.transfer_hotel, oi.transfer_room,
-         a.seller_id, s.code AS seller_code, s.name AS seller_name,
+         a.seller_id, s.code AS seller_code, s.alias AS seller_alias, s.name AS seller_name,
          a.seller_member_id, m.name AS seller_member_name,
          a.commission_amount_usd::float AS commission_amount_usd,
          a.commission_amount_ars::float AS commission_amount_ars,
@@ -450,9 +450,9 @@ adminOrdersRouter.get('/archive/download', async (req, res, next) => {
     const result = await listAdminArchive({ ...parsed.data, page: 1, limit: 5000 });
 
     const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const header = ['public_id', 'status', 'customer_name', 'customer_email', 'total_usd', 'total_ars', 'payment_method', 'product_name', 'option_name', 'service_date', 'adults', 'children', 'infants', 'seller_name', 'seller_code', 'created_at', 'archived_at'].join(',');
+    const header = ['public_id', 'status', 'customer_name', 'customer_email', 'total_usd', 'total_ars', 'payment_method', 'product_name', 'option_name', 'service_date', 'adults', 'children', 'infants', 'seller_name', 'seller_code', 'created_at', 'archived_at', 'seller_alias'].join(',');
     const lines = result.orders.map((r) =>
-      [r.public_id, r.status, r.customer_name, r.customer_email, r.total_usd, r.total_ars, r.payment_method, r.product_name, r.option_name, r.service_date, r.adults, r.children, r.infants, r.seller_name, r.seller_code, r.created_at, r.archived_at]
+      [r.public_id, r.status, r.customer_name, r.customer_email, r.total_usd, r.total_ars, r.payment_method, r.product_name, r.option_name, r.service_date, r.adults, r.children, r.infants, r.seller_name, r.seller_code, r.created_at, r.archived_at, r.seller_alias]
         .map(escape).join(','),
     );
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -491,7 +491,7 @@ adminOrdersRouter.get('/:publicId', async (req, res, next) => {
     const { rows: orderRows } = await pool.query(
       `SELECT
          o.*,
-         a.seller_id, s.code AS seller_code, s.name AS seller_name,
+         a.seller_id, s.code AS seller_code, s.alias AS seller_alias, s.name AS seller_name,
          a.commission_percent_snapshot, a.commission_amount_usd::float AS commission_amount_usd,
          a.commission_amount_ars::float AS commission_amount_ars,
          a.net_total_usd_snapshot::float AS net_total_usd,

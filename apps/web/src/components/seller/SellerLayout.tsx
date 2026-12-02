@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { useNavIndicator } from '../../hooks/useNavIndicator';
 import { sellerApi, getNotificationStreamUrl, SELLER_NOTIFICATION_EVENT, type SellerNotification } from '../../lib/sellerApi';
-import { buildShareUrl } from '../../lib/shareLinks';
+import { buildAliasUrl } from '../../lib/shareLinks';
 import { useSupportWhatsapp } from '../../lib/useSupportWhatsapp';
 import BottomNavSeller from './BottomNavSeller';
 import Logo from '../Logo';
@@ -149,7 +149,7 @@ export default function SellerLayout() {
   // generado por el backend), el vendedor ya tiene el suyo a mano.
   const handlePreviewSite = () => {
     if (!me) return;
-    window.open(buildShareUrl('/', me.code), '_blank', 'noopener');
+    window.open(buildAliasUrl(me.alias), '_blank', 'noopener');
   };
 
   // Compartir el código propio a un click desde el header móvil: comparte el link
@@ -158,7 +158,7 @@ export default function SellerLayout() {
   const [codeCopied, setCodeCopied] = useState(false);
   const handleShareCode = async () => {
     if (!me) return;
-    const refLink = buildShareUrl('/', me.code);
+    const refLink = buildAliasUrl(me.alias);
     const waMessage = `Hola! Te paso el link para reservar la experiencia: ${refLink}`;
     if (typeof navigator.share === 'function') {
       try { await navigator.share({ title: 'Tango QR', text: waMessage, url: refLink }); } catch { /* cancelado */ }
@@ -295,7 +295,7 @@ export default function SellerLayout() {
           {me && !collapsed && (
             <div className="px-3 mb-2 flex items-baseline justify-between gap-2">
               <p className="text-sm text-cream truncate">{me.name}</p>
-              <p className="text-[10px] font-mono uppercase tracking-wider text-gold-soft shrink-0">{me.code}</p>
+              <p className="text-[10px] font-mono uppercase tracking-wider text-gold-soft shrink-0">{me.alias}</p>
             </div>
           )}
           <button
@@ -321,10 +321,10 @@ export default function SellerLayout() {
                 <button
                   type="button"
                   onClick={handleShareCode}
-                  title="Compartir tu código"
+                  title="Compartir tu alias"
                   className="inline-flex h-8 items-center gap-1 rounded-full border border-cream/15 bg-cream/[0.03] px-3 font-mono text-[10px] uppercase tracking-wider text-gold-soft active:scale-95 transition"
                 >
-                  {codeCopied ? <><Check className="h-3 w-3" strokeWidth={2.4} aria-hidden /> Copiado</> : <>{me.code} <ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden /></>}
+                  {codeCopied ? <><Check className="h-3 w-3" strokeWidth={2.4} aria-hidden /> Copiado</> : <>{me.alias} <ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden /></>}
                 </button>
               )}
               <button

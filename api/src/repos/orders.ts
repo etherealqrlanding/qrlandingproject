@@ -1002,6 +1002,7 @@ export interface ArchivedOrder {
   paid_to_seller_at: string | null;
   seller_name: string | null;
   seller_code: string | null;
+  seller_alias: string | null;
   product_name: string | null;
   option_name: string | null;
   service_date: string | null;
@@ -1029,7 +1030,7 @@ const ARCHIVE_SELECT = `
   o.created_at, o.archived_at,
   o.cancelled_by, o.cancel_reason, o.cancelled_at,
   a.net_settled_at, a.commission_amount_ars::float AS commission_amount_ars, a.paid_to_seller_at,
-  s.name AS seller_name, s.code AS seller_code,
+  s.name AS seller_name, s.code AS seller_code, s.alias AS seller_alias,
   oi.product_name_snapshot AS product_name,
   oi.option_name_snapshot AS option_name,
   to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,

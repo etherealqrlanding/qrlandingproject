@@ -136,7 +136,7 @@ export default function SellerForm() {
         </div>
         {seller && (
           <p className="mt-1 text-sm text-cream/50">
-            Código <span className="font-mono text-gold-soft">{seller.code}</span>
+            Alias <span className="font-mono text-gold-soft">{seller.alias}</span>
             {' · '}{sellerKindLabel(seller.kind) ?? 'Sin perfil'}
             {kindBaseCommissions && (
               <> ({kindBaseCommissions[seller.kind ?? 'sin_especificar'] ?? 10}% base)</>

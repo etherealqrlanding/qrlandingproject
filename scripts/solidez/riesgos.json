@@ -932,6 +932,22 @@
       "area": "emails",
       "descripcion": "Un mail aceptado por Resend podía rebotar o ir a spam sin que nadie se enterara (el registro solo decía 'enviado'). Corregido en local el 2026-12-02: webhook de entrega, historial de la orden y alerta al admin. Falta crear el webhook en Resend y cargar RESEND_WEBHOOK_SECRET en Render",
       "accion": "Crear el webhook en Resend, cargar el secreto en develop y prod y probar con un mail a una casilla inexistente"
+    },
+    {
+      "id": "alias-anterior-deja-de-valer",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "recomendadores",
+      "descripcion": "Si el admin cambia el alias de un recomendador que ya lo repartió, el alias anterior deja de funcionar (el código y los QR impresos siguen andando). El panel lo avisa y pide confirmación",
+      "accion": "Guardar el historial de alias de cada recomendador para que los anteriores sigan traduciéndose"
+    },
+    {
+      "id": "mails-muestran-codigo-no-alias",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "Los mails al admin y al recomendador todavía muestran el código del recomendador y no su alias (el panel, el portal, el QR y las listas ya usan el alias)",
+      "accion": "Mostrar el alias en la fila 'Código' de los mails de reserva"
     }
   ]
 }

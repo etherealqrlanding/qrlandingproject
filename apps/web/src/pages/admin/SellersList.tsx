@@ -46,7 +46,7 @@ function SellerCard({
 
       <div className="px-4 pb-3 space-y-1.5">
         <div className="flex items-center gap-3 text-[10px] text-cream/50 flex-wrap">
-          <span className="font-mono text-gold-soft">{s.code}</span>
+          <span className="font-mono text-gold-soft">{s.alias}</span>
           {s.kind && (
             <>
               <span>·</span>
@@ -117,6 +117,7 @@ export default function SellersList() {
       const q = filter.toLowerCase();
       return s.name.toLowerCase().includes(q)
         || s.code.toLowerCase().includes(q)
+        || s.alias.toLowerCase().includes(q)
         || (s.contact_email ?? '').toLowerCase().includes(q);
     });
   }, [sellers, filter, showInactive]);
@@ -160,7 +161,7 @@ export default function SellersList() {
             <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="text-left py-2.5 px-3">Recomendador</th>
-                <th className="text-left py-2.5 px-3">Código</th>
+                <th className="text-left py-2.5 px-3">Alias</th>
                 <th className="text-right py-2.5 px-3">Base %</th>
                 <th className="text-right py-2.5 px-3">Ventas</th>
                 <th className="text-left py-2.5 px-3">Perfil</th>
@@ -191,7 +192,7 @@ export default function SellersList() {
                     </div>
                     <p className="text-xs text-cream/40 truncate max-w-[130px]">{s.contact_email ?? '—'}</p>
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-xs text-gold-soft whitespace-nowrap">{s.code}</td>
+                  <td className="py-2.5 px-3 font-mono text-xs text-gold-soft whitespace-nowrap">{s.alias}</td>
                   <td className="py-2.5 px-3 text-right text-cream/80 tabular-nums text-xs">{baseCommissionFor(s.kind).toFixed(1)}%</td>
                   <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs">{s.orders_paid ?? 0}</td>
                   <td className="py-2.5 px-3 text-left text-xs whitespace-nowrap">
