@@ -158,7 +158,7 @@ export default function App() {
 
 function MaintenanceScreen() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-ink px-6 text-center">
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center bg-ink px-6 text-center">
       <p className="text-5xl mb-6">🔧</p>
       <h1 className="font-display text-3xl md:text-4xl text-cream mb-3">Sitio en mantenimiento</h1>
       <p className="text-cream/60 max-w-sm text-sm leading-relaxed">
@@ -240,7 +240,7 @@ function PublicApp() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col pb-24 md:pb-0">
+    <div className="min-h-[100dvh] flex flex-col pb-24 md:pb-0">
       <Navbar />
       <main className="flex-1">
         <div key={location.pathname} className="animate-page-enter">

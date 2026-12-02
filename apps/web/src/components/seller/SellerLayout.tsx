@@ -184,7 +184,7 @@ export default function SellerLayout() {
           rel="noopener noreferrer"
           aria-label="Contactar por WhatsApp"
           title="Contactar por WhatsApp"
-          className="fixed z-40 bottom-20 right-4 md:bottom-10 md:right-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-[#0d0a0a] shadow-xl shadow-black/30 hover:bg-[#22c55e] transition-colors"
+          className="fixed z-40 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-10 md:right-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-[#0d0a0a] shadow-xl shadow-black/30 hover:bg-[#22c55e] transition-colors"
         >
           {WhatsAppIcon}
         </a>
@@ -194,7 +194,7 @@ export default function SellerLayout() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 max-w-sm rounded-xl border border-gold/30 bg-ink-soft shadow-xl px-4 py-3 flex items-start gap-3 animate-toast-in"
+          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-50 max-w-sm rounded-xl border border-gold/30 bg-ink-soft shadow-xl px-4 py-3 flex items-start gap-3 animate-toast-in"
         >
           <span className="text-xl leading-none mt-0.5">🔔</span>
           <div className="flex-1 min-w-0">

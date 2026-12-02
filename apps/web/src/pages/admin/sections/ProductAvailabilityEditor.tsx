@@ -183,7 +183,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
           </p>
         )}
         {overrides && overrides.length > 0 && (
-          <table className="mt-3 w-full text-sm">
+          <div className="overflow-x-auto"><table className="mt-3 w-full text-sm">
             <thead className="text-xs uppercase tracking-wider text-cream/40">
               <tr>
                 <th className="text-left pb-3">Fecha</th>
@@ -226,7 +226,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         )}
       </div>
     </div>

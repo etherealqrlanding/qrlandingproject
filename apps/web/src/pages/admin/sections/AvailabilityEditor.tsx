@@ -207,7 +207,7 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
             </p>
           )}
           {entries && entries.length > 0 && (
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead className="text-xs uppercase tracking-wider text-cream/40">
                 <tr>
                   <th className="text-left pb-3">Fecha</th>
@@ -252,7 +252,7 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
                   );
                 })}
               </tbody>
-            </table>
+            </table></div>
           )}
         </div>
       </div>

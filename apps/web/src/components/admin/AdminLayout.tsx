@@ -126,7 +126,7 @@ export default function AdminLayout() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-4 md:bottom-6 md:right-6 z-50 max-w-sm rounded-xl border border-gold/30 bg-ink-soft shadow-xl px-4 py-3 flex items-start gap-3 animate-toast-in"
+          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-50 max-w-sm rounded-xl border border-gold/30 bg-ink-soft shadow-xl px-4 py-3 flex items-start gap-3 animate-toast-in"
         >
           <span className="text-xl leading-none mt-0.5">🎉</span>
           <div className="flex-1 min-w-0">

@@ -291,7 +291,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
             ) : products.length === 0 ? (
               <p className="text-cream/40 text-sm py-10 text-center">No hay shows disponibles.</p>
             ) : (
-              <div className="space-y-3 max-h-[60vh] overflow-y-auto">
+              <div className="space-y-3 max-h-[60dvh] overflow-y-auto">
                 {products.map((product) => {
                   const isExpanded = expandedSlug === product.slug;
                   return (

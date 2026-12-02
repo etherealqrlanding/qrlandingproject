@@ -18,7 +18,7 @@ export default function ProtectedRoute({ children }: { readonly children: React.
   // (es decir: el backend respondió 401/403 → realmente no tenemos permisos).
   if (!me && !hasTransientError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-ink text-cream/80 px-6">
+      <div className="min-h-[100dvh] flex items-center justify-center bg-ink text-cream/80 px-6">
         <div className="max-w-md text-center">
           <p className="text-2xl font-display text-bordeaux-light">Acceso denegado</p>
           <p className="mt-3 text-sm text-cream/70">
@@ -32,7 +32,7 @@ export default function ProtectedRoute({ children }: { readonly children: React.
   // Caso: nunca cargamos me y hay error transitorio → cargando con retry
   if (!me && hasTransientError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-ink px-6">
+      <div className="min-h-[100dvh] flex items-center justify-center bg-ink px-6">
         <div className="max-w-md text-center">
           <p className="text-2xl font-display text-gold-soft">Reconectando...</p>
           <p className="mt-3 text-sm text-cream/60">{error ?? 'Problema temporal de conexión.'}</p>
