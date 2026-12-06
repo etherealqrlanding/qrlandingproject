@@ -170,6 +170,14 @@ function numeroRow(d: { order_number?: number | null }): string {
     : '';
 }
 
+// Referencia que lee la gente: el número de reserva corto (#1042). El código largo (UUID) no se muestra: queda solo en los
+// links (voucher, verificación). Si la orden no trae número (dato viejo en memoria), cae al código largo.
+function referenciaRow(d: { order_number?: number | null; public_id: string }): string {
+  return d.order_number != null
+    ? numeroRow(d)
+    : `<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${d.public_id}</span></div>`;
+}
+
 // ─── Templates ───────────────────────────────────────────
 // HTML simple, dark theme inline-style para que se vea correcto en Gmail/Outlook.
 
@@ -406,14 +414,14 @@ function reservationCard(d: OrderEmailData, opts?: { showAmounts?: boolean; show
   if (showAmounts) {
     rows.push(emailRow('Total', chargedTotalStr(d), true));
   }
-  rows.push(`${numeroRow(d)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${d.public_id}</span></div>`);
+  rows.push(`${referenciaRow(d)}`);
 
   const includesBlock = (d.includes && d.includes.length > 0)
     ? `<div style="${baseStyles.card}"><p style="${baseStyles.eyebrow}">Qué incluye tu experiencia</p><ul style="margin:0;padding-left:18px;line-height:1.8;color:#f5efe6">${d.includes.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul></div>`
     : '';
 
   const contactBlock = (opts?.showContact && d.seller_name)
-    ? `<p style="font-size:13px;color:rgba(245,239,230,0.6)">Tu reserva fue gestionada por <strong style="color:#e0c787">${escapeHtml(d.seller_name)}</strong>. Ante cualquier duda podés contactarnos y mencionar tu número de referencia.</p>`
+    ? `<p style="font-size:13px;color:rgba(245,239,230,0.6)">Tu reserva fue gestionada por <strong style="color:#e0c787">${escapeHtml(d.seller_name)}</strong>. Ante cualquier duda podés contactarnos y mencionar tu número de reserva.</p>`
     : '';
 
   return `<div style="${baseStyles.card}"><p style="${baseStyles.eyebrow}">Detalles de tu reserva</p>${rows.join('')}</div>${includesBlock}${contactBlock}`;
@@ -469,9 +477,9 @@ function htmlForCustomer(data: OrderEmailData): string {
   ${reservationCard(data, { showContact: true })}
   ${voucherButtonBlock(data.public_id)}
   <div style="background:rgba(200,168,90,0.08);border:1px solid rgba(200,168,90,0.25);border-radius:10px;padding:16px 18px;margin:20px 0">
-    <p style="margin:0;font-size:13px;line-height:1.6"><strong style="color:#c8a85a">¿Necesitás cancelar o modificar tu reserva?</strong> Como pagaste online (${isPixOrder(data) ? 'PIX' : 'Tarjeta'}), cualquier gestión relacionada con tu cobro (cancelación, cambio de fecha, sumar o quitar pasajeros, reintegros) la manejamos nosotros directamente — escribinos por WhatsApp con tu número de referencia y te ayudamos al instante.</p>
+    <p style="margin:0;font-size:13px;line-height:1.6"><strong style="color:#c8a85a">¿Necesitás cancelar o modificar tu reserva?</strong> Como pagaste online (${isPixOrder(data) ? 'PIX' : 'Tarjeta'}), cualquier gestión relacionada con tu cobro (cancelación, cambio de fecha, sumar o quitar pasajeros, reintegros) la manejamos nosotros directamente — escribinos por WhatsApp con tu número de reserva y te ayudamos al instante.</p>
   </div>
-  <p>Guardá este email como comprobante. Si tenés cualquier consulta, respondé este mismo correo o escribinos por WhatsApp con tu número de referencia.</p>
+  <p>Guardá este email como comprobante. Si tenés cualquier consulta, respondé este mismo correo o escribinos por WhatsApp con tu número de reserva.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
@@ -493,7 +501,7 @@ function htmlForAdmin(data: OrderEmailData & { seller_name?: string | null; sell
     <div style="${baseStyles.row}"><span>Total</span><strong style="color:#c8a85a">${chargedTotalStr(data)}${isPixOrder(data) ? ` <span style="opacity:.55;font-size:11px">(≈ ${fmtArs(data.total_ars)})</span>` : ''}</strong></div>
     <div style="${baseStyles.row}"><span>Método</span><strong>${data.payment_method === 'pix' ? 'PIX (reales)' : data.payment_method === 'cash' ? 'Efectivo' : 'Tarjeta'}</strong></div>
     <div style="${baseStyles.row}"><span>${isPixOrder(data) ? 'Orden Nautt' : 'MP Payment'}</span><span style="font-family:monospace;font-size:11px">${data.mp_payment_id ?? '—'}</span></div>
-    ${numeroRow(data)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${data.public_id}</span></div>
+    ${referenciaRow(data)}
   </div>
   ${data.seller_name ? `
   <div style="${baseStyles.card}">
@@ -542,7 +550,7 @@ function htmlForRefund(data: OrderEmailData & { reason?: string | null; isPartia
   <p>Hola ${escapeHtml(data.customer_name)}, ajustamos tu reserva${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}. <strong>Tu reserva sigue vigente.</strong></p>
   <p><strong style="color:#c8a85a">Te reintegramos ARS ${data.total_ars.toLocaleString('es-AR')}</strong> al mismo medio de pago con el que abonaste. El reintegro tarda entre 2 y 5 días hábiles en aparecer.</p>
   ${reservationCard(data, { showAmounts: false })}
-  <p>Cualquier duda, escribinos por WhatsApp con tu número de referencia.</p>
+  <p>Cualquier duda, escribinos por WhatsApp con tu número de reserva.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
@@ -582,7 +590,7 @@ function htmlForSeller(data: OrderEmailData & { seller_name: string; commission_
     ${emailRow('Fecha', data.service_date)}
     ${emailRow('Pasajeros', `${data.adults} adulto(s)${data.children > 0 ? ` · ${data.children} menor(es)` : ''}${(data.infants ?? 0) > 0 ? ` · ${data.infants} infante(s)` : ''}`)}
     ${data.transfer_qty != null && data.transfer_qty > 0 ? emailRow('Traslado', `Para los ${data.adults + data.children + (data.infants ?? 0)} pasajero(s) de la reserva${data.transfer_hotel ? ` — retiro en ${escapeHtml(data.transfer_hotel)}` : ''}`) : ''}
-    ${numeroRow(data)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${data.public_id}</span></div>
+    ${referenciaRow(data)}
   </div>
   <p>Vamos a procesar el pago de tu incentivo por recomendación junto con los del próximo período. Cualquier consulta sobre tus ventas o pagos, escribinos.</p>
   ${supportBlock()}
@@ -708,7 +716,7 @@ export async function sendPaymentLinkEmail(orderId: number, initPoint: string): 
   ${reservationCard(orderData, { showContact: true })}
   <p style="font-size:13px;color:rgba(245,239,230,0.6)">El lugar queda reservado hasta que completes el pago; si no lo hacés a tiempo, la reserva caduca. ${isPix
     ? 'El código QR dura unos 30 minutos: si vence, podés generar otro desde el mismo botón.'
-    : `Tenés ${ORDER_LINK_EXPIRY_HOURS} horas para pagarlo.`} Si necesitás que te reenviemos este link, escribinos por WhatsApp con tu número de referencia.</p>
+    : `Tenés ${ORDER_LINK_EXPIRY_HOURS} horas para pagarlo.`} Si necesitás que te reenviemos este link, escribinos por WhatsApp con tu número de reserva.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
@@ -874,7 +882,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
     <div style="${baseStyles.row}"><span>Fecha</span><strong>${baseData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Pax</span><strong>${paxText(baseData.adults, baseData.children, baseData.infants ?? 0)}</strong></div>
     <div style="${baseStyles.row}"><span>Sugerido</span><strong>${fmtArs(baseData.total_ars)}</strong></div>
-    ${numeroRow(baseData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${baseData.public_id}</span></div>
+    ${referenciaRow(baseData)}
   </div>
   ${data.seller_name ? `
   <div style="${baseStyles.card}">
@@ -925,7 +933,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   <h1 style="${baseStyles.title}">Tenés una reserva para cobrar</h1>
   <p>Hola ${escapeHtml(data.seller_name)}, registramos una reserva a tu nombre. Coordiná el cobro con el cliente.</p>
   <div style="${baseStyles.card}">
-    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(baseData.option_name)}</strong></div>
+    ${numeroRow(baseData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(baseData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Casa</span><strong>${escapeHtml(baseData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${baseData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Pasajeros</span><strong>${paxText(baseData.adults, baseData.children, baseData.infants ?? 0)}</strong></div>
@@ -976,7 +984,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   ${reservationCard(baseData, { showContact: true, showAmounts: false })}
   ${addonNote(false)}
   ${voucherButtonBlock(baseData.public_id)}
-  <p>Guardá este email como comprobante. Si tenés alguna consulta, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
+  <p>Guardá este email como comprobante. Si tenés alguna consulta, respondé este correo o escribinos por WhatsApp con tu número de reserva.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
@@ -1000,7 +1008,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
     <div style="${baseStyles.row}"><span>Fecha</span><strong>${baseData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Pax</span><strong>${paxText(baseData.adults, baseData.children, baseData.infants ?? 0)}</strong></div>
     <div style="${baseStyles.row}"><span>Sugerido</span><strong>${fmtArs(baseData.total_ars)}</strong></div>
-    ${numeroRow(baseData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${baseData.public_id}</span></div>
+    ${referenciaRow(baseData)}
   </div>
   ${data.seller_name ? `
   <div style="${baseStyles.card}">
@@ -1027,7 +1035,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   <h1 style="${baseStyles.title}">¡Cobro registrado!</h1>
   <p>${sellerIntro}</p>
   <div style="${baseStyles.card}">
-    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(baseData.option_name)}</strong></div>
+    ${numeroRow(baseData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(baseData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Casa</span><strong>${escapeHtml(baseData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${baseData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Pasajeros</span><strong>${paxText(baseData.adults, baseData.children, baseData.infants ?? 0)}</strong></div>
@@ -1356,7 +1364,7 @@ export async function sendOrderModifiedNotifications(
   <p style="color:rgba(245,239,230,0.7)">Así queda tu reserva actualizada:</p>
   ${reservationCard(orderData, { showContact: true })}
   ${voucherBlock(orderData)}
-  <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
+  <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de reserva.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
@@ -1378,7 +1386,7 @@ export async function sendOrderModifiedNotifications(
     ${dateChange ? `<div style="${baseStyles.row}"><span>Fecha reprogramada</span><strong>${dateChange.prevDate} → ${dateChange.newDate}</strong></div>` : ''}
     <div style="${baseStyles.row}"><span>Reintegrado</span><strong style="color:#c8a85a">${nothingToReturn ? 'Nada' : `ARS ${arsStr}`}</strong></div>
     <div style="${baseStyles.row}"><span>Nuevo total</span><strong>${fmtArs(orderData.total_ars)}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
@@ -1407,7 +1415,7 @@ export async function sendOrderModifiedNotifications(
   ${sellerAction}
   ${dateChangeLine}
   <div style="${baseStyles.card}">
-    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
     ${isCash
       ? `<div style="${baseStyles.row}"><span>Neto a rendir ahora</span><strong style="color:#c8a85a">${cashNetDisplay(data, orderData)}</strong></div>`
@@ -1462,6 +1470,7 @@ export async function sendCashAddonPendingNotifications(
   <h1 style="${baseStyles.title}">Ampliamos tu reserva — falta el pago</h1>
   <p>Hola ${escapeHtml(orderData.customer_name)}, registramos cambios en tu reserva para pago en efectivo. Tu reserva original sigue vigente tal cual estaba; esta ampliación todavía <strong>no está confirmada</strong>: para confirmarla, acercate a <strong style="color:#e0c787">${sellerLabel}</strong> y coordiná el pago de la ampliación.</p>
   <p>Tenés <strong>${CASH_ORDER_EXPIRY_HOURS} horas</strong> para pagarla: si no se confirma en ese plazo, la ampliación se anula y se libera el lugar.</p>
+  <div style="${baseStyles.card}">${referenciaRow(orderData)}</div>
   ${breakdownBlock}
   ${extraChangeLines(opts)}
   <p>Ni bien se confirme el pago te vamos a enviar otro email con la reserva actualizada y tu comprobante — ese es el que tenés que presentar en la casa de tango.</p>
@@ -1490,7 +1499,7 @@ export async function sendCashAddonPendingNotifications(
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Se agrega</span><strong>${changeSummary || '—'}</strong></div>
     <div style="${baseStyles.row}"><span>A cobrar</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   <p style="color:rgba(245,239,230,0.7);">⚠ El pasajero ya recibió un aviso de que la ampliación está pendiente de pago. El email con la <strong>confirmación</strong> se enviará automáticamente cuando el recomendador confirme el cobro.</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
@@ -1509,7 +1518,7 @@ export async function sendCashAddonPendingNotifications(
   <p>Hola ${escapeHtml(data.seller_name)}, el equipo registró una ampliación en una reserva en efectivo a tu nombre. Coordiná el cobro con el pasajero.</p>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Pasajero</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
-    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Se agrega</span><strong>${changeSummary || '—'}</strong></div>
     <div style="${baseStyles.row}"><span>Sugerido de la ampliación</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
   </div>
@@ -1551,7 +1560,7 @@ export async function sendFreeOrderUpdateNotifications(orderId: number, transfer
   ${extraChangeLines(opts)}
   ${reservationCard(orderData, { showContact: true })}
   ${voucherBlock(orderData)}
-  <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
+  <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de reserva.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
@@ -1571,7 +1580,7 @@ export async function sendFreeOrderUpdateNotifications(orderId: number, transfer
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Composición actual</span><strong>${orderData.adults} ad · ${orderData.children} men${orderData.infants != null && orderData.infants > 0 ? ` · ${orderData.infants} inf` : ''}</strong></div>
     ${orderData.transfer_hotel ? `<div style="${baseStyles.row}"><span>Hotel</span><strong>${escapeHtml(orderData.transfer_hotel)}</strong></div>` : ''}
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
@@ -1619,7 +1628,7 @@ export async function sendOrderIncreasedNotifications(
   ${isCash ? '' : `<p>Cargo adicional: <strong style="color:#c8a85a">ARS ${arsStr}</strong>.</p>`}
   ${reservationCard(orderData, { showContact: true })}
   ${voucherBlock(orderData)}
-  <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
+  <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de reserva.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
@@ -1638,7 +1647,7 @@ export async function sendOrderIncreasedNotifications(
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
     <div style="${baseStyles.row}"><span>Cobro adicional</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
     <div style="${baseStyles.row}"><span>Nuevo total</span><strong>${fmtArs(orderData.total_ars)}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
@@ -1654,7 +1663,7 @@ export async function sendOrderIncreasedNotifications(
   <h1 style="${baseStyles.title}">Una venta tuya se amplió</h1>
   <p>Hola ${escapeHtml(data.seller_name)}, una reserva ${isCash ? 'en efectivo a tu nombre' : 'atribuida a tu alias'} sumó pasajeros.${isCash ? ' Quedó registrada la ampliación cobrada.' : ' Tu incentivo por recomendación se ajustó al nuevo total.'}</p>
   <div style="${baseStyles.card}">
-    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
     ${isCash
       ? `<div style="${baseStyles.row}"><span>Neto a rendir ahora</span><strong style="color:#c8a85a">${cashNetDisplay(data, orderData)}</strong></div>`
@@ -1700,7 +1709,7 @@ export async function sendOrderRescheduledNotifications(
   <p><strong style="color:#c8a85a">Nueva fecha: ${newDate}</strong> (antes era ${prevDate}).</p>
   ${reservationCard(orderData, { showAmounts: false })}
   ${voucherBlock(orderData)}
-  <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de referencia.</p>
+  <p>Guardá este email como comprobante actualizado. Cualquier duda, respondé este correo o escribinos por WhatsApp con tu número de reserva.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;
@@ -1721,7 +1730,7 @@ export async function sendOrderRescheduledNotifications(
     <div style="${baseStyles.row}"><span>Fecha anterior</span><strong>${prevDate}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha nueva</span><strong style="color:#c8a85a">${newDate}</strong></div>
     <div style="${baseStyles.row}"><span>Reprogramado por</span><strong>${actor === 'seller' ? 'Recomendador' : 'Admin'}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
@@ -1737,7 +1746,7 @@ export async function sendOrderRescheduledNotifications(
   <h1 style="${baseStyles.title}">Una venta tuya se reprogramó</h1>
   <p>Hola ${escapeHtml(data.seller_name)}, una reserva atribuida a tu alias cambió de fecha${reason ? ` — ${escapeHtml(reason)}` : ''}.</p>
   <div style="${baseStyles.card}">
-    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha anterior</span><strong>${prevDate}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha nueva</span><strong style="color:#c8a85a">${newDate}</strong></div>
   </div>
@@ -1810,7 +1819,7 @@ export async function sendSellerCancelledNotifications(
     <div style="${baseStyles.row}"><span>Email pasajero</span><span>${escapeHtml(orderData.customer_email)}</span></div>
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   <p style="color:rgba(245,239,230,0.6);font-size:13px;">Si necesitás asistencia para coordinar la devolución, escribinos por WhatsApp.</p>
   ${supportBlock()}
@@ -1838,7 +1847,7 @@ export async function sendSellerCancelledNotifications(
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha servicio</span><strong>${orderData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Total</span><strong style="color:#c8a85a">${fmtArs(orderData.total_ars)}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   ${data.seller_name ? `
   <div style="${baseStyles.card}">
@@ -1917,7 +1926,7 @@ export async function sendAdminCancelledNotifications(
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Total</span><strong style="color:#c8a85a">${fmtArs(orderData.total_ars)}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   ${reasonLine}
   <p style="color:rgba(245,239,230,0.6);font-size:13px;">El pasajero fue notificado. Si tenés dudas escribinos por WhatsApp.</p>
@@ -1940,7 +1949,7 @@ export async function sendAdminCancelledNotifications(
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha servicio</span><strong>${orderData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Total</span><strong style="color:#c8a85a">${fmtArs(orderData.total_ars)}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
     ${data.seller_name ? `<div style="${baseStyles.row}"><span>Recomendador</span><strong>${escapeHtml(data.seller_name)}</strong></div>` : ''}
   </div>
   ${reason ? `<p style="color:rgba(245,239,230,0.7)"><strong>Motivo:</strong> ${escapeHtml(reason)}</p>` : ''}
@@ -2107,7 +2116,7 @@ export async function sendCashOrderExpiredNotifications(orderId: number): Promis
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">Tu reserva caducó</h1>
   <p>Hola ${escapeHtml(orderData.customer_name)}, no se confirmó el pago de tu reserva dentro de las ${CASH_ORDER_EXPIRY_HOURS} horas, así que la reserva quedó sin efecto y el lugar se liberó. <strong>Este email no es una entrada.</strong></p>
-  <p>Si ya le pagaste a <strong style="color:#e0c787">${sellerLabel}</strong>, escribinos por WhatsApp con tu número de referencia y la revisamos enseguida.</p>
+  <p>Si ya le pagaste a <strong style="color:#e0c787">${sellerLabel}</strong>, escribinos por WhatsApp con tu número de reserva y la revisamos enseguida.</p>
   ${reservationCard(orderData, { showAmounts: false })}
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
@@ -2124,7 +2133,7 @@ export async function sendCashOrderExpiredNotifications(orderId: number): Promis
     <div style="${baseStyles.row}"><span>Pasajero</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   <p><strong style="color:#c8a85a">Si ya la cobraste, escribinos por WhatsApp:</strong> la reactivamos si todavía hay lugar. Si no la cobraste, no tenés que hacer nada.</p>
   ${supportBlock()}
@@ -2143,7 +2152,7 @@ export async function sendCashOrderExpiredNotifications(orderId: number): Promis
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Recomendador</span><strong>${escapeHtml(data.seller_name ?? '—')}</strong></div>
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${referenciaRow(orderData)}
   </div>
   <p style="color:rgba(245,239,230,0.7)">No se confirmó el cobro en ${CASH_ORDER_EXPIRY_HOURS} horas. Cliente y recomendador fueron avisados. Si el recomendador sí cobró, se reactiva desde el detalle de la orden (estado "Pendiente") y se confirma el cobro.</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>

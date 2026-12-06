@@ -286,6 +286,9 @@ try {
   await nueva(CON, 'cash');
   ms = await nuevos(m);
   const mailAdmin = de(ms, 'ADMIN');
+  const todos = ['CLIENTE', 'VENDEDOR', 'ADMIN'].map((a) => de(ms, a)).join(' ');
+  const numeroOrden = (await pool.query(`SELECT order_number FROM orders ORDER BY id DESC LIMIT 1`)).rows[0].order_number as number;
+  check('los mails muestran el número de reserva corto y no el código largo (UUID)', todos.includes(`#${numeroOrden}`) && !/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(todos), `#${numeroOrden}`);
   check('el mail de venta al admin muestra el alias del recomendador y no su código viejo', new RegExp(`Alias\\s*${aliasVend.replace('.', '\\.')}`).test(mailAdmin) && !mailAdmin.includes(CODIGO), `${aliasVend} | ${(mailAdmin.match(/Alias.{0,40}/) ?? ['sin fila Alias'])[0]}`);
 
 } catch (e) {
