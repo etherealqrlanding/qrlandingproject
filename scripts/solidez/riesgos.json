@@ -817,16 +817,18 @@
     {
       "id": "mail-entrada-sin-pago",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "Una reserva en efectivo todavía sin cobrar recibía, al reprogramarla, reducirla o ampliarla, un mail que decía 'este email es tu entrada' con el voucher: el cliente podía presentarse sin haber pagado. Corregido en local el 2026-12-01"
+      "descripcion": "Una reserva en efectivo sin cobrar recibía un mail que decía 'este email es tu entrada' con el voucher. Ahora la entrada y el voucher salen solo con la reserva cobrada. Verificado en producción el 2026-12-06 con mails reales (reservas de prueba #1004 y #1005, canceladas).",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "ampliacion-cobrada-sin-reserva-cobrada",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Una ampliación en efectivo se podía cobrar con la reserva original sin cobrar: a las 24 h la reserva caducaba con esa plata ya cobrada y sin aviso. Ahora la ampliación se carga igual pero se cobra aparte, después de la reserva, y el detalle del admin las muestra por separado. Corregido en local el 2026-12-01"
+      "descripcion": "Una ampliación en efectivo se podía cobrar con la reserva original sin cobrar. Ahora se carga igual pero se cobra aparte, después de la reserva (el cobro anticipado se rechaza con 409), y el detalle del admin las muestra separadas. Verificado en producción el 2026-12-06 con mails reales (reservas de prueba #1004 y #1005, canceladas).",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "mail-reintegro-parcial-incorrecto",
@@ -845,9 +847,10 @@
     {
       "id": "mail-efectivo-sin-instruccion-al-recomendador",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "Al modificar una venta en efectivo, el recomendador no recibía qué hacer con el pasajero ni su neto a rendir; los mails de efectivo mostraban importes de lista aunque el recomendador cobra el que define. Corregido en local el 2026-12-01"
+      "descripcion": "Al modificar una venta en efectivo, el recomendador no recibía qué hacer con el pasajero. Ahora el mail le dice cuánto devolverle. Verificado en producción el 2026-12-06 con mails reales (reservas de prueba #1004 y #1005, canceladas).",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "no-avisar-al-cliente-apagaba-todo",
@@ -880,18 +883,18 @@
     {
       "id": "mails-sin-registro",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "Los mails no dejan registro: si uno falla solo queda un error en los logs de Render (30 días) y el admin no puede ver si salió Corregido en local el 2026-12-01",
-      "accion": "Registrar cada envío (y su falla) en el historial de la orden"
+      "descripcion": "Los mails no dejaban registro: si uno fallaba solo quedaba un error en los logs de Render. Ahora cada mail queda en el historial de la orden (enviado, entregado o fallido). Verificado en producción el 2026-12-06 con mails reales (reservas de prueba #1004 y #1005, canceladas).",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "rendicion-en-dolares-informada-en-pesos",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "liquidaciones",
-      "descripcion": "Una venta cobrada en dólares muestra el neto en USD en el mail de cobro, pero el mail de rendición lo informa en pesos. Corregido en local el 2026-12-01 (rendición y liquidación informan dólares y pesos)",
-      "accion": "Informar la rendición en la moneda en que se cobró"
+      "descripcion": "El mail de rendición informaba el neto solo en pesos. Ahora informa dólares y pesos (USD 17.63 · ARS 29.001 en la prueba). Verificado en producción el 2026-12-06 con mails reales (reservas de prueba #1004 y #1005, canceladas).",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "reset-link-vencido-sin-explicacion",
@@ -912,10 +915,10 @@
     {
       "id": "reset-link-consumido-por-antivirus-de-mail",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "acceso",
-      "descripcion": "Algunos servicios de correo (Outlook, antivirus) abren los links para revisarlos y los gastan: la persona llegaba con un link 'ya usado'. Corregido en local el 2026-12-02: el mail lleva a una pantalla propia con botón Continuar que recién ahí consume el link. Falta probarlo con un mail real en develop",
-      "accion": "Probar en develop con un mail real (invitación y recuperación) antes de cerrarlo"
+      "descripcion": "Los antivirus de correo abrían el link de contraseña y lo gastaban antes que la persona. Ahora el mail lleva a una pantalla de Tango QR con botón Continuar: abrirlo (GET) no consume el código y el canje funciona una sola vez (200 y luego 403). Verificado en producción el 2026-12-06 con mails reales (reservas de prueba #1004 y #1005, canceladas).",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "supabase-contrasenas-filtradas-desactivado",
@@ -928,10 +931,10 @@
     {
       "id": "mails-sin-aviso-de-entrega",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "Un mail aceptado por Resend podía rebotar o ir a spam sin que nadie se enterara (el registro solo decía 'enviado'). Corregido en local el 2026-12-02: webhook de entrega, historial de la orden y alerta al admin. Falta crear el webhook en Resend y cargar RESEND_WEBHOOK_SECRET en Render",
-      "accion": "Crear el webhook en Resend, cargar el secreto en develop y prod y probar con un mail a una casilla inexistente"
+      "descripcion": "Un mail aceptado por Resend podía rebotar o ir a spam sin que nadie se enterara. Ahora el webhook de entrega anota 'Mail entregado' o 'Mail rebotó' en el historial de la orden y avisa al admin con '[URGENTE] Mail que no llegó' (alerta enviada y entregada en la prueba). Verificado en producción el 2026-12-06 con mails reales (reservas de prueba #1004 y #1005, canceladas).",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "alias-anterior-deja-de-valer",
@@ -944,10 +947,10 @@
     {
       "id": "mails-muestran-codigo-no-alias",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "Los mails al admin y al recomendador mostraban el código del recomendador y no su alias. Corregido en local el 2026-12-06: los mails muestran el alias (fila \"Alias\") y le hablan de \"tu alias\"; falta subirlo",
-      "accion": "Subir y cerrar"
+      "descripcion": "Los mails mostraban el código del recomendador y no su alias. Ahora muestran el alias (oveja.claro) y el N° de reserva, sin el código largo. Verificado en producción el 2026-12-06 con mails reales (reservas de prueba #1004 y #1005, canceladas).",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "id-de-orden-ilegible",
