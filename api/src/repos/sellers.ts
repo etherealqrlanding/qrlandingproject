@@ -176,7 +176,7 @@ export async function deleteSeller(
   const orderCount = parseInt(check[0].cnt, 10);
   if (orderCount > 0 && !opts.force) {
     const err = new Error(
-      `El vendedor tiene ${orderCount} venta(s) asociada(s). Eliminarlo borrará también esas ventas. Confirmá para continuar o desactivalo en su lugar.`,
+      `El recomendador tiene ${orderCount} venta(s) asociada(s): no se puede borrar. Desactivalo: sus ventas, liquidaciones y QR se conservan.`,
     );
     (err as Error & { code: string; orderCount: number }).code = 'HAS_ORDERS';
     (err as Error & { code: string; orderCount: number }).orderCount = orderCount;
@@ -481,7 +481,7 @@ export async function markNetSettled(sellerId: number, orderIds: number[]): Prom
 
 /** Alias libre al azar. Se traen los existentes de una vez: son pocos (cientos) y evita un viaje por intento. */
 export async function generateFreeSellerAlias(): Promise<string> {
-  const { rows } = await pool.query<{ alias: string }>(`SELECT alias FROM sellers`);
+  const { rows } = await pool.query<{ alias: string }>(`SELECT alias FROM sellers UNION SELECT alias FROM seller_alias_history`);
   const taken = new Set(rows.map((r) => r.alias));
   return generateAlias((a) => taken.has(a));
 }
@@ -492,8 +492,12 @@ export async function generateFreeSellerAlias(): Promise<string> {
  */
 export async function resolveSellerRef(token: string): Promise<string | null> {
   const alias = normalizeAlias(token);
+  // También valen los alias anteriores (seller_alias_history): un link o un flyer con un alias viejo no deja de andar.
   const { rows } = await pool.query<{ code: string }>(
-    `SELECT code FROM sellers WHERE is_active = TRUE AND (alias = $1 OR code = $2) ORDER BY (alias = $1) DESC LIMIT 1`,
+    `SELECT s.code FROM sellers s
+      WHERE s.is_active = TRUE
+        AND (s.alias = $1 OR s.code = $2 OR s.id = (SELECT seller_id FROM seller_alias_history WHERE alias = $1))
+      ORDER BY (s.alias = $1) DESC, (s.code = $2) DESC LIMIT 1`,
     [isValidAlias(alias) ? alias : '', token],
   );
   return rows[0]?.code ?? null;

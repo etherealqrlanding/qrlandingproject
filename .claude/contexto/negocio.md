@@ -22,9 +22,13 @@ código. Las fuentes están citadas para poder verificarlas.
 
 - **Alias del recomendador** (migr. 077, `sellers.alias`): dos palabras con un punto, `foco.toro`. Es lo que el recomendador
   le dice al cliente: `tangoqr.net/foco.toro` (también `?ref=foco.toro`). Se asigna solo al crear (trigger) y a todos los
-  existentes en la migración; el admin lo edita o pide una sugerencia (cambiarlo deja de valer el anterior, con confirmación).
+  existentes en la migración; el admin lo edita o pide una sugerencia. **Los alias anteriores siguen valiendo para siempre**
+  (`seller_alias_history`, migr. 079) y nadie más puede tomarlos.
   Un alias nunca lleva guion y siempre lleva punto, así no se confunde con un código ni choca con una pantalla (`/shows`…).
-  **El código viejo (`sellers.code`) sigue valiendo siempre** (QR impresos, cookies de 30 días) y es el que usa por dentro todo el
+  **El QR impreso apunta al CÓDIGO** (`/?ref=CODIGO`, `sellerQrLogic.ts`), nunca al alias, para que flyers y panfletos no se
+  reimpriman jamás: el código **no se puede cambiar** (ni por la API), un recomendador **con ventas no se puede borrar** (se desactiva) y
+  el código de uno borrado queda **retirado** (`retired_seller_codes`) para que un QR impreso no le acredite ventas a otra persona.
+  **El código (`sellers.code`) sigue valiendo siempre** (QR impresos, cookies de 30 días) y es el que usa por dentro todo el
   circuito de ventas: la web traduce el alias al código una sola vez (`GET /api/ref/:token`, solo devuelve el código y solo de un
   recomendador activo). Panel, portal, QR y listados muestran el alias. Lógica y lista de palabras: `sellerAliasLogic.ts`.
 - La landing guarda el `ref` (siempre el código) en la cookie `et_ref` por 30 días (`useRefCapture`). En el checkout

@@ -89,8 +89,8 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
     // Cambiar el alias de alguien que ya lo repartió deja de valer el anterior: se confirma antes.
     if (!isNew && seller && alias && alias !== seller.alias) {
       const ok = await confirmDialog(
-        <p>Vas a cambiar el alias de <strong className="text-cream">{seller.name}</strong> de <strong className="text-cream">{seller.alias}</strong> a <strong className="text-cream">{alias}</strong>. Si ya se lo pasó a sus clientes, <strong className="text-cream">el alias anterior deja de funcionar</strong> (su código y los QR ya impresos siguen andando).</p>,
-        { title: 'Cambiar alias', confirmLabel: 'Cambiar alias', danger: true },
+        <p>Vas a cambiar el alias de <strong className="text-cream">{seller.name}</strong> de <strong className="text-cream">{seller.alias}</strong> a <strong className="text-cream">{alias}</strong>. Si ya se lo pasó a sus clientes, el alias anterior <strong className="text-cream">sigue funcionando</strong> (igual que su código y sus QR impresos), pero ya no se va a mostrar.</p>,
+        { title: 'Cambiar alias', confirmLabel: 'Cambiar alias', danger: false },
       );
       if (!ok) return;
     }
@@ -152,7 +152,7 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
           label="Alias"
           hint={isNew
             ? 'Dos palabras con un punto, para dictarlo fácil: tangoqr.net/foco.toro. Si lo dejás vacío se genera uno solo.'
-            : 'Lo que el recomendador le dice al cliente: tangoqr.net/' + (form.alias || 'foco.toro') + '. Cambiarlo deja de valer el anterior.'}
+            : 'Lo que el recomendador le dice al cliente: tangoqr.net/' + (form.alias || 'foco.toro') + '. El anterior sigue funcionando.'}
         >
           <div className="flex gap-2">
             <input

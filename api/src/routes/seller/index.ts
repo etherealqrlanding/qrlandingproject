@@ -43,6 +43,7 @@ import { planReschedule, moveOrderDate, type DatePlan } from '../../repos/resche
 import { logDateChange } from '../../repos/reschedule.js';
 import { announceAddonClosed } from '../../services/addonClosed.js';
 import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
+import { sellerQrUrl } from '../../services/sellerQrLogic.js';
 
 export const sellerRouter = Router();
 
@@ -678,7 +679,8 @@ sellerRouter.get('/me/qr', async (req, res, next) => {
     const seller = rows[0];
     if (!seller) return res.status(404).json({ error: 'Not found' });
 
-    const target = `${config.WEB_ORIGIN.replace(/\/$/, '')}/${seller.alias}`;
+    // El QR se imprime: apunta al CÓDIGO (permanente), no al alias (editable). Ver sellerQrLogic.ts.
+    const target = sellerQrUrl(config.WEB_ORIGIN, seller.code);
     const size = Math.min(1024, Math.max(128, Number(req.query.size ?? 512)));
     const buf = await QRCode.toBuffer(target, {
       errorCorrectionLevel: 'M',

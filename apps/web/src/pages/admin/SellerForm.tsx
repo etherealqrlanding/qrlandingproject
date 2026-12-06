@@ -15,7 +15,7 @@ import WhatsAppButton from '../../components/admin/WhatsAppButton';
 import { QrCode, ReceiptText, UserRound, Users } from 'lucide-react';
 
 type Tab = 'data' | 'qr' | 'orders' | 'team';
-type DeleteDialog = 'deactivate' | 'permanent' | 'permanent-force';
+type DeleteDialog = 'deactivate' | 'permanent';
 
 export default function SellerForm() {
   const { id } = useParams<{ id: string }>();
@@ -29,7 +29,6 @@ export default function SellerForm() {
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DeleteDialog | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [forceCount, setForceCount] = useState(0);
   // Compartido entre el roster de "Su equipo" (TeamAdminPinSection) y las tarjetas de
   // estadísticas (SellerTeamStatsSection) — clickear a alguien en el roster filtra
   // directo las tarjetas de abajo, sin tener que ir a buscarlo de nuevo en el select.
@@ -77,8 +76,7 @@ export default function SellerForm() {
     }
   };
 
-  // Primer intento sin force: si hay ventas, el backend responde 409 y escalamos
-  // al diálogo reforzado que avisa que también se borrarán esas ventas.
+  // Con ventas no se puede borrar (409): el backend lo rechaza y se sugiere desactivarlo.
   const runPermanentDelete = async () => {
     if (!seller) return;
     setDeleting(true);
@@ -86,27 +84,7 @@ export default function SellerForm() {
       await adminApi.sellers.permanentDelete(seller.id);
       navigate('/admin/sellers');
     } catch (err) {
-      const apiErr = err as AdminApiError;
-      if (apiErr.status === 409) {
-        const count = (apiErr.details as { order_count?: number } | undefined)?.order_count ?? 0;
-        setForceCount(count);
-        setDialog('permanent-force');
-      } else {
-        setError(apiErr.message);
-        setDialog(null);
-      }
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  const runPermanentDeleteForce = async () => {
-    if (!seller) return;
-    setDeleting(true);
-    try {
-      await adminApi.sellers.permanentDelete(seller.id, { force: true });
-      navigate('/admin/sellers');
-    } catch (err) {
+      // Con ventas no se puede borrar (se perderían sus ventas y liquidaciones): se muestra el motivo y se sugiere desactivarlo.
       setError((err as AdminApiError).message);
       setDialog(null);
     } finally {
@@ -220,25 +198,6 @@ export default function SellerForm() {
         confirmLabel="Eliminar"
         loading={deleting}
         onConfirm={runPermanentDelete}
-        onCancel={() => setDialog(null)}
-      />
-
-      <ConfirmDialog
-        open={dialog === 'permanent-force'}
-        title="Este recomendador tiene ventas"
-        message={
-          <>
-            <p>
-              <strong className="text-cream">{seller?.name}</strong> tiene{' '}
-              <strong className="text-bordeaux-light">{forceCount} venta(s)</strong> asociada(s).
-            </p>
-            <p>Si continuás, se eliminarán <strong className="text-cream">el recomendador y todas esas ventas</strong> (con sus pagos e items). Esta acción es <strong>irreversible</strong>.</p>
-          </>
-        }
-        confirmLabel={`Eliminar recomendador y ${forceCount} venta(s)`}
-        requireText="ELIMINAR"
-        loading={deleting}
-        onConfirm={runPermanentDeleteForce}
         onCancel={() => setDialog(null)}
       />
     </div>

@@ -217,8 +217,12 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 
 ## 7. Recomendadores
 
-- **Alta y edición** (pantalla Recomendadores): **alias** (se genera solo; "Sugerir otro" propone uno al azar; cambiarlo deja de valer
-  el anterior y pide confirmación), código del QR (histórico: sigue valiendo), perfil (recepción, choferes, guías,
+- **QR permanente:** el QR de cada recomendador lleva su código, que no cambia nunca: un flyer impreso no hay que reimprimirlo
+  aunque se cambie el alias, el diseño o la landing. El código no se puede editar, y un recomendador con ventas no se puede borrar
+  (se desactiva: sus ventas, liquidaciones y QR se conservan). La excepción es el dominio: si `tangoqr.net` cambiara, los QR dejarían
+  de funcionar, por eso hay que mantenerlo con renovación automática.
+- **Alta y edición** (pantalla Recomendadores): **alias** (se genera solo; "Sugerir otro" propone uno al azar; cambiarlo pide confirmación y el
+  anterior sigue funcionando), código del QR (histórico: sigue valiendo), perfil (recepción, choferes, guías,
   agencias, freelance, comercios), contacto, y permisos:
   - **Permanente:** puede vender en **efectivo**;
   - **Tarjeta habilitada:** puede generar ventas con link de tarjeta o PIX desde su portal;

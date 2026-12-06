@@ -15,6 +15,7 @@ import { sendSellerPortalInvite, sendSellerPasswordReset, sendSellerCommissionPa
 import { createCommissionPaidNotification, createNetSettledNotification } from '../../repos/notifications.js';
 import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
 import { isValidAlias, normalizeAlias } from '../../services/sellerAliasLogic.js';
+import { sellerQrUrl } from '../../services/sellerQrLogic.js';
 
 export const adminSellersRouter = Router();
 
@@ -91,7 +92,10 @@ async function findEmailOwner(
 
 // 23505 = valor repetido: dice cuál (alias o código) para que el admin sepa qué cambiar.
 function uniqueViolationMessage(err: unknown): string {
-  return /alias/.test((err as { constraint?: string }).constraint ?? '')
+  const c = (err as { constraint?: string }).constraint ?? '';
+  if (/historial/.test(c)) return 'Ese alias lo tuvo otro recomendador y no se puede reutilizar (sus links viejos siguen funcionando). Probá con otro o pedí una sugerencia.';
+  if (/retirado/.test(c)) return 'Ese código perteneció a un recomendador borrado y no se puede reutilizar: sus QR impresos le acreditarían las ventas a otra persona.';
+  return /alias/.test(c)
     ? 'Ese alias ya lo usa otro recomendador. Probá con otro o pedí una sugerencia.'
     : 'Ya existe un recomendador con ese código';
 }
@@ -123,6 +127,16 @@ adminSellersRouter.patch('/:id', async (req, res, next) => {
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid id' });
     const parsed = sellerSchema.partial().safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+    // El código va en los QR ya impresos: cambiarlo los rompería todos. El panel no lo permite y la API tampoco (si llega
+    // el mismo valor que ya tiene, se ignora).
+    if (parsed.data.code !== undefined) {
+      const actual = await getSeller(id);
+      if (!actual) return res.status(404).json({ error: 'Not found' });
+      if (actual.code !== parsed.data.code) {
+        return res.status(400).json({ error: 'El código del recomendador no se puede cambiar: está impreso en sus QR y dejarían de funcionar. Si hace falta uno nuevo, desactivalo y creá otro recomendador.' });
+      }
+      delete parsed.data.code;
+    }
     // Solo valida si el email realmente está cambiando — evita falsos positivos al re-guardar
     // sin tocarlo (ej. alguien con doble rol admin+vendedor por el mismo email, ya aceptado).
     if (parsed.data.contact_email) {
@@ -173,9 +187,13 @@ adminSellersRouter.delete('/:id/permanent', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid id' });
-    const force = req.query.force === 'true';
+    // Borrar a un recomendador con ventas borraba también esas ventas (y sus liquidaciones): ya no se permite por la API. Hay que
+    // desactivarlo; sus QR y sus ventas históricas se conservan.
+    if (req.query.force === 'true') {
+      return res.status(403).json({ error: 'No se puede borrar un recomendador junto con sus ventas. Desactivalo: sus ventas, liquidaciones y QR se conservan.' });
+    }
 
-    const result = await deleteSeller(id, { force });
+    const result = await deleteSeller(id, { force: false });
     if (!result.deleted) return res.status(404).json({ error: 'Not found' });
 
     // Si tenía cuenta en Supabase Auth, la eliminamos también
@@ -189,7 +207,7 @@ adminSellersRouter.delete('/:id/permanent', async (req, res, next) => {
   } catch (err) {
     if ((err as Error & { code?: string }).code === 'HAS_ORDERS') {
       const orderCount = (err as Error & { orderCount?: number }).orderCount ?? 0;
-      return res.status(409).json({ error: (err as Error).message, details: { order_count: orderCount } });
+      return res.status(409).json({ error: (err as Error).message, details: { order_count: orderCount } });  // el front muestra el motivo y sugiere desactivar
     }
     next(err);
   }
@@ -495,7 +513,8 @@ adminSellersRouter.get('/:id/qr', async (req, res, next) => {
     // URL pública con el alias del vendedor (tangoqr.net/foco.toro). Siempre WEB_ORIGIN (no el origin del browser del
     // admin): así un QR generado durante una migración de dominio nunca queda apuntando al
     // dominio viejo solo porque el admin todavía tenía esa pestaña abierta.
-    const target = `${config.WEB_ORIGIN.replace(/\/$/, '')}/${seller.alias}`;
+    // El QR se imprime: apunta al CÓDIGO (permanente), no al alias (editable). Ver sellerQrLogic.ts.
+    const target = sellerQrUrl(config.WEB_ORIGIN, seller.code);
 
     const qrOptions: QRCode.QRCodeToBufferOptions = {
       errorCorrectionLevel: 'M',

@@ -58,6 +58,7 @@ const api = async (metodo: string, ruta: string, cuerpo?: unknown, quien: 'admin
 async function limpiar() {
   await pool.query(`DELETE FROM seller_notifications WHERE seller_id IN (SELECT id FROM sellers WHERE code LIKE $1)`, [`${MARCA}%`]).catch(() => {});
   await pool.query(`DELETE FROM sellers WHERE code LIKE $1`, [`${MARCA}%`]);
+  await pool.query(`DELETE FROM retired_seller_codes WHERE code LIKE $1`, [`${MARCA}%`]);
   await pool.query(`DELETE FROM admin_users WHERE email='als-admin@ejemplo.com'`);
   await pool.query(`DELETE FROM auth.users WHERE id=$1`, [idVend]);
 }
@@ -103,7 +104,7 @@ try {
   check('editar el alias: queda canónico', ed.status === 200 && ed.data?.alias === 'mar.faro', `${ed.status} ${ed.data?.alias}`);
   const viejo = await api('GET', '/ref/poder.rocio', undefined, 'nadie');
   const nuevo = await api('GET', '/ref/mar.faro', undefined, 'nadie');
-  check('el alias anterior deja de valer y el nuevo vale', viejo.status === 404 && nuevo.data?.code === `${MARCA}-B`);
+  check('el alias anterior SIGUE valiendo (no hay que reimprimir) y el nuevo también', viejo.data?.code === `${MARCA}-B` && nuevo.data?.code === `${MARCA}-B`, `${viejo.status}/${nuevo.status}`);
   const edRep = await api('PATCH', `/admin/sellers/${idB}`, { alias: aliasA });
   check('editar a un alias ocupado: 409', edRep.status === 409, `${edRep.status}`);
   const sinCambio = await api('PATCH', `/admin/sellers/${idB}`, { name: 'Alias B renombrado', alias: 'mar.faro' });
@@ -134,6 +135,29 @@ try {
   check('el portal ve su alias', me.status === 200 && me.data?.alias === 'mar.faro', `${me.status} ${me.data?.alias}`);
   const mqr = await api('GET', '/seller/me/qr', undefined, 'vendedor');
   check('el QR del portal sale con el alias', mqr.status === 200 && /qr-mar\.faro\.png/.test(mqr.headers.get('content-disposition') ?? ''));
+
+
+  // 11) QR permanente: el alias viejo no se puede reusar, el código no se cambia y no se borra a la fuerza
+  const otro = await api('POST', '/admin/sellers', { code: `${MARCA}-E`, name: 'Otro recomendador' });
+  const idE = otro.data?.id;
+  const tomarViejo = await api('PATCH', `/admin/sellers/${idE}`, { alias: 'poder.rocio' });
+  check('otro recomendador no puede tomar un alias que ya tuvo B (409)', tomarViejo.status === 409, `${tomarViejo.status} ${tomarViejo.json.error ?? ''}`.slice(0, 120));
+  const cambiarCodigo = await api('PATCH', `/admin/sellers/${idB}`, { code: `${MARCA}-ZZ` });
+  check('🔴 la API NO deja cambiar el código (está impreso en los QR): 400', cambiarCodigo.status === 400 && /no se puede cambiar/.test(cambiarCodigo.json.error ?? ''), `${cambiarCodigo.status}`);
+  const mismoCodigo = await api('PATCH', `/admin/sellers/${idB}`, { code: `${MARCA}-B`, notes: 'mismo código' });
+  check('mandar el mismo código no da error y no cambia nada', mismoCodigo.status === 200 && mismoCodigo.data?.code === `${MARCA}-B`, `${mismoCodigo.status}`);
+  const aunValeElCodigo = await api('GET', `/ref/${MARCA}-B`, undefined, 'nadie');
+  check('el código sigue traduciéndose', aunValeElCodigo.data?.code === `${MARCA}-B`);
+  const forzoso = await api('DELETE', `/admin/sellers/${idE}/permanent?force=true`);
+  check('🔴 borrar con force=true está bloqueado (403): no se borran ventas', forzoso.status === 403, `${forzoso.status}`);
+  const aunExiste = (await pool.query(`SELECT 1 FROM sellers WHERE id=$1`, [idE])).rowCount === 1;
+  check('el recomendador sigue existiendo tras el intento', aunExiste);
+  const borrar = await api('DELETE', `/admin/sellers/${idE}/permanent`);
+  check('un recomendador sin ventas sí se puede borrar', borrar.status === 200, `${borrar.status}`);
+  const reutilizar = await api('POST', '/admin/sellers', { code: `${MARCA}-E`, name: 'Otro con el mismo código' });
+  check('🔴 el código de uno borrado NO se puede reutilizar (409)', reutilizar.status === 409 && /no se puede reutilizar/.test(reutilizar.json.error ?? ''), `${reutilizar.status} ${reutilizar.json.error ?? ''}`.slice(0, 110));
+  const hist = (await pool.query(`SELECT alias FROM seller_alias_history WHERE seller_id=$1`, [idB])).rows.map((r: any) => r.alias);
+  check('el historial guarda el alias anterior de B (poder.rocio)', hist.length === 1 && hist[0] === 'poder.rocio', hist.join(','));
 
   // 10) Una orden del admin trae el alias del recomendador
   check('los alias de los recomendadores de la base son todos únicos y válidos',

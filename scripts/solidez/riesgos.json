@@ -278,7 +278,7 @@
       "severidad": "alta",
       "estado": "abierto",
       "area": "catalogo",
-      "descripcion": "57 tiers con precio de menor FAKE (50 % del adulto, migración 067)",
+      "descripcion": "57 tiers con precio de menor FAKE (50 % del adulto, migración 067). En carga: Agus está cargando los precios reales casa por casa (2026-12-06); se cierra cuando no quede ninguno con el valor provisorio",
       "accion": "Cargar los precios reales de menores casa por casa en el admin"
     },
     {
@@ -840,9 +840,10 @@
     {
       "id": "estado-pagada-manual-en-efectivo",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Marcar 'Pagada' a mano una venta en efectivo la dejaba sin marca de cobro y mandaba mails de pago con tarjeta. Ahora se usa 'Confirmar cobro'. Corregido en local el 2026-12-01"
+      "descripcion": "Marcar 'Pagada' a mano una venta en efectivo la dejaba sin marca de cobro y mandaba mails equivocados. Ahora el sistema la rechaza (409) y manda a usar 'Confirmar cobro'. Verificado en producción el 2026-12-06 con una reserva de prueba (#1006, cancelada), sin pagos reales.",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "mail-efectivo-sin-instruccion-al-recomendador",
@@ -855,9 +856,10 @@
     {
       "id": "no-avisar-al-cliente-apagaba-todo",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "Destildar 'notificar al cliente' dejaba sin mail también al admin y al recomendador (reducir, reprogramar, reintegrar). Corregido en local el 2026-12-01"
+      "descripcion": "Destildar 'notificar al cliente' dejaba sin mail también al admin y al recomendador. Ahora solo se apaga el del cliente: en la prueba el cliente no recibió nada y el admin y el recomendador sí. Verificado en producción el 2026-12-06 con una reserva de prueba (#1006, cancelada), sin pagos reales.",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "caducidad-efectivo-sin-mail",
@@ -869,9 +871,10 @@
     {
       "id": "ampliacion-del-admin-sin-mail-al-recomendador",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "Cuando el admin creaba una ampliación en efectivo, el recomendador (quien la cobra) solo recibía un aviso dentro del portal. Corregido en local el 2026-12-01"
+      "descripcion": "Cuando el admin creaba una ampliación en efectivo, el recomendador (quien la cobra) no recibía un mail propio. Ahora recibe 'Ampliación para cobrar' con el número de reserva. Verificado en producción el 2026-12-06 con una reserva de prueba (#1006, cancelada), sin pagos reales.",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "link-de-accion-se-quema",
@@ -941,8 +944,8 @@
       "severidad": "baja",
       "estado": "abierto",
       "area": "recomendadores",
-      "descripcion": "Si el admin cambia el alias de un recomendador que ya lo repartió, el alias anterior deja de funcionar (el código y los QR impresos siguen andando). El panel lo avisa y pide confirmación",
-      "accion": "Guardar el historial de alias de cada recomendador para que los anteriores sigan traduciéndose"
+      "descripcion": "Si el admin cambiaba el alias de un recomendador que ya lo repartió, el anterior dejaba de funcionar. Corregido en local el 2026-12-06 (migración 079): el alias viejo sigue valiendo y nadie más puede tomarlo; falta subirlo",
+      "accion": "Subir y cerrar"
     },
     {
       "id": "mails-muestran-codigo-no-alias",
@@ -967,6 +970,14 @@
       "area": "pagos",
       "descripcion": "Un reintegro parcial cuyo monto tenía centavos (USD 12,50 o pesos con decimales) fallaba al guardarse en el sistema DESPUÉS de que la pasarela ya devolvió la plata (Postgres inferia un parametro como entero). Corregido con ::numeric y un test que lo impide, en producción desde el 2026-12-06. Un reintegro parcial real anterior que haya fallado asi hay que reconciliarlo a mano.",
       "cerrado": "2026-12-06"
+    },
+    {
+      "id": "qr-impreso-podia-romperse",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "recomendadores",
+      "descripcion": "Los QR nuevos apuntaban al alias (editable) en lugar del código, la API aceptaba cambiar el código por una llamada directa y se podía borrar a un recomendador junto con todas sus ventas; además el código de uno borrado se podía reutilizar. Cualquiera de esas cosas obligaba a reimprimir flyers o le acreditaba ventas a otro. Corregido en local el 2026-12-06 (migración 079, QR siempre con el código, código inmutable, borrado con ventas bloqueado); falta subirlo",
+      "accion": "Subir y cerrar; mantener el dominio tangoqr.net con renovación automática"
     }
   ]
 }
