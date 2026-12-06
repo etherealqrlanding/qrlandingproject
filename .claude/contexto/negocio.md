@@ -127,6 +127,19 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
     parcial o de otro día, y tarjeta extranjera.
 - **Efectivo** no es un interruptor global: es un permiso por vendedor (`sellers.is_permanent`).
 
+## Número de reserva (#1042)
+
+- Cada orden tiene un **número de reserva** correlativo desde 1000 (`orders.order_number`, migr. 078): es la forma de nombrarla
+  de palabra (admin, recomendador, cliente, asistente). Lo asigna la base sola al crear la orden (secuencia); las órdenes
+  anteriores recibieron el suyo por orden de creación (la más vieja es la #1000). Puede haber saltos: identifica, no cuenta.
+- **No reemplaza al UUID** (`public_id`): ése sigue siendo la referencia con Mercado Pago/Nautt/Payway, el link y el QR del
+  voucher y la URL del detalle. Como el número es correlativo y adivinable, **ninguna ruta pública lo acepta como acceso**: es
+  solo una etiqueta (un test del escenario `numero-reserva` lo exige).
+- Se ve en: listados y detalle del admin (buscable con `#1042` o `1042`), archivo, portal del recomendador, confirmaciones de
+  reserva, página de pago PIX, verificación del voucher, el voucher PDF (y el nombre del archivo) y todos los mails
+  (fila "N° de reserva"; la "Referencia" larga queda debajo). El CSV de órdenes trae la columna `order_number`.
+- El asistente identifica las órdenes por número (`buscar_ordenes` y `detalle_orden` aceptan `#1042`; el código corto sigue valiendo).
+
 ## Estados de orden (`order_status`)
 
 `pending` → `paid` | `failed` | `cancelled` | `refunded` | `expired`

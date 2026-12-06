@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.js';
 import { withReadOnly } from './readOnly.js';
-import { parseDate, parseOrderRef, sanitizePayload } from './assistantLogic.js';
+import { parseDate, parseOrderNumber, parseOrderRef, sanitizePayload } from './assistantLogic.js';
 import { buildDataQuery, OPERADORES, LIMITE_MAXIMO } from './dataQuery.js';
 import { DATASETS, datasetsHelp } from './datasets.js';
 import { ticketSchema, ticketInputSchema } from './ticket.js';
@@ -140,7 +140,7 @@ export const assistantTools: AssistantTool[] = [
   },
   {
     name: 'buscar_ordenes',
-    description: 'Busca órdenes por nombre o email del cliente, código de orden, estado, fecha del servicio o código de recomendador. Devuelve hasta 25 resultados resumidos (código corto, estado, medio, cliente, servicio, fecha, pax, total, recomendador). Para el detalle completo de una, usá detalle_orden.',
+    description: 'Busca órdenes por nombre o email del cliente, número de reserva (#1042), código de orden, estado, fecha del servicio o código de recomendador. Devuelve hasta 25 resultados resumidos (número de reserva, estado, medio, cliente, servicio, fecha, pax, total, recomendador). Para el detalle completo de una, usá detalle_orden.',
     input_schema: {
       type: 'object',
       properties: {
@@ -161,6 +161,11 @@ export const assistantTools: AssistantTool[] = [
         params.push(`%${input.texto.toLowerCase()}%`);
         const likeIdx = params.length;
         const conds = [`LOWER(o.customer_name) LIKE $${likeIdx}`, `LOWER(o.customer_email) LIKE $${likeIdx}`];
+        const numero = parseOrderNumber(input.texto);
+        if (numero != null) {
+          params.push(numero);
+          conds.push(`o.order_number = $${params.length}`);
+        }
         const ref = parseOrderRef(input.texto);
         if (ref) {
           params.push(`${ref}%`);
@@ -173,11 +178,11 @@ export const assistantTools: AssistantTool[] = [
       if (fecha) { params.push(fecha); where.push(`oi.service_date = $${params.length}::date`); }
       if (input.recomendador) {
         params.push(`%${input.recomendador.toLowerCase()}%`);
-        where.push(`(LOWER(s.code) LIKE $${params.length} OR LOWER(s.name) LIKE $${params.length})`);
+        where.push(`(LOWER(s.code) LIKE $${params.length} OR LOWER(s.alias) LIKE $${params.length} OR LOWER(s.name) LIKE $${params.length})`);
       }
       return withReadOnly(async (db) => {
         const { rows } = await db.query(
-          `SELECT LEFT(o.public_id::text, 8) AS codigo, o.status::text AS estado, o.payment_method AS medio,
+          `SELECT o.order_number AS numero, o.status::text AS estado, o.payment_method AS medio,
                   '/admin/orders/' || o.public_id AS enlace,
                   o.customer_name AS cliente, oi.product_name_snapshot AS casa, oi.option_name_snapshot AS servicio,
                   to_char(oi.service_date, 'YYYY-MM-DD') AS fecha_servicio, oi.adults AS adultos, oi.children AS menores,
@@ -198,19 +203,21 @@ export const assistantTools: AssistantTool[] = [
   },
   {
     name: 'detalle_orden',
-    description: 'Detalle completo de UNA orden por su código (o sus primeros 8 caracteres): estado, montos, reintegros, pasajeros, traslado, recomendador y su comisión/liquidación, ampliaciones, y el historial de eventos (pagos, webhooks, modificaciones, avisos). Es la herramienta clave para investigar un reclamo o un posible bug.',
+    description: 'Detalle completo de UNA orden por su número de reserva (#1042) o por su código (o sus primeros 8 caracteres): estado, montos, reintegros, pasajeros, traslado, recomendador y su comisión/liquidación, ampliaciones, y el historial de eventos (pagos, webhooks, modificaciones, avisos). Es la herramienta clave para investigar un reclamo o un posible bug.',
     input_schema: {
       type: 'object',
-      properties: { codigo: { type: 'string', description: 'Código de la orden o sus primeros 8+ caracteres.' } },
+      properties: { codigo: { type: 'string', description: 'Número de reserva (#1042) o código de la orden (sus primeros 8+ caracteres).' } },
       required: ['codigo'],
     },
     run: async (raw) => {
       const { codigo } = z.object({ codigo: z.string() }).parse(raw);
+      const numero = parseOrderNumber(codigo);
+      // Un prefijo de UUID de 8 dígitos también parece un número: si se pueden leer las dos formas, se prueban las dos.
       const ref = parseOrderRef(codigo);
-      if (!ref) return { error: 'Código inválido: pasá al menos los primeros 8 caracteres de la orden.' };
+      if (numero == null && !ref) return { error: 'Pasá el número de reserva (por ejemplo #1042) o al menos los primeros 8 caracteres del código de la orden.' };
       return withReadOnly(async (db) => {
         const { rows: found } = await db.query(
-          `SELECT o.id, o.public_id::text AS codigo, o.status::text AS estado, o.payment_method AS medio,
+          `SELECT o.id, o.order_number AS numero, o.public_id::text AS codigo, o.status::text AS estado, o.payment_method AS medio,
                   '/admin/orders/' || o.public_id AS enlace,
                   CASE WHEN a.seller_id IS NOT NULL THEN '/admin/sellers/' || a.seller_id || '?tab=orders' END AS enlace_liquidacion,
                   o.customer_name AS cliente, o.customer_nationality AS nacionalidad,
@@ -233,9 +240,9 @@ export const assistantTools: AssistantTool[] = [
              JOIN order_items oi ON oi.order_id = o.id
              LEFT JOIN order_attributions a ON a.order_id = o.id
              LEFT JOIN sellers s ON s.id = a.seller_id
-            WHERE o.public_id::text LIKE $1
+            WHERE ${numero != null && ref ? '(o.order_number = $1 OR o.public_id::text LIKE $2)' : numero != null ? 'o.order_number = $1' : 'o.public_id::text LIKE $1'}
             ORDER BY o.created_at DESC LIMIT 2`,
-          [`${ref}%`],
+          numero != null && ref ? [numero, `${ref}%`] : [numero ?? `${ref}%`],
         );
         if (found.length === 0) return { error: 'No encontré ninguna orden con ese código.' };
         if (found.length > 1) return { error: 'Hay más de una orden que empieza así: pasame más caracteres del código.' };
@@ -320,7 +327,7 @@ export const assistantTools: AssistantTool[] = [
           [id],
         );
         const { rows: ultimas } = await db.query(
-          `SELECT LEFT(o.public_id::text, 8) AS codigo, o.status::text AS estado, o.payment_method AS medio,
+          `SELECT o.order_number AS numero, o.status::text AS estado, o.payment_method AS medio,
                   to_char(oi.service_date, 'YYYY-MM-DD') AS fecha_servicio, o.total_usd::float AS total_usd,
                   a.commission_amount_usd::float AS comision_usd
              FROM order_attributions a JOIN orders o ON o.id = a.order_id JOIN order_items oi ON oi.order_id = o.id
@@ -342,7 +349,7 @@ export const assistantTools: AssistantTool[] = [
       const { horas } = z.object({ horas: z.number().int().min(1).max(720).optional() }).parse(raw ?? {});
       return withReadOnly(async (db) => {
         const { rows } = await db.query(
-          `SELECT e.event_type AS tipo, e.created_at AS cuando, LEFT(o.public_id::text, 8) AS orden, e.payload
+          `SELECT e.event_type AS tipo, e.created_at AS cuando, '#' || o.order_number AS orden, e.payload
              FROM payment_events e LEFT JOIN orders o ON o.id = e.order_id
             WHERE e.created_at > NOW() - make_interval(hours => $1)
               AND (e.event_type = ANY($2::text[]) OR e.event_type LIKE 'webhook_ignored_%')

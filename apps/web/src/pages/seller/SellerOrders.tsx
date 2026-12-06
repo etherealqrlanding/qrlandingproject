@@ -39,6 +39,7 @@ import BackClose from '../../components/BackClose';
 import { notifyError } from '../../lib/dialogs';
 import { ChevronRight, ClipboardList } from 'lucide-react';
 import IconBox from '../../components/ui/IconBox';
+import { numeroReserva } from '../../lib/formato';
 
 // Estado mostrado al vendedor según método de pago + sub-estado real de la orden:
 //  - Pendiente: reservó, todavía no se cobró.
@@ -1308,7 +1309,7 @@ export default function SellerOrders() {
                                         : <span className="text-cream/30">—</span>}
                                   </DetailRow>
                                 )}
-                                <DetailRow label="N° orden"><span className="font-mono text-cream/50">{o.public_id.slice(0, 12).toUpperCase()}</span></DetailRow>
+                                <DetailRow label="N° de reserva"><span className="font-mono font-semibold text-gold-soft">{numeroReserva(o.order_number, o.public_id)}</span></DetailRow>
                               </div>
                             </div>
                             {o.status === 'pending' && o.payment_method !== 'cash' && (

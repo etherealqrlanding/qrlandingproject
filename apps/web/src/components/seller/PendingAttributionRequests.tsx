@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { sellerApi, SellerApiError, type PendingAttributionRequest } from '../../lib/sellerApi';
 import { TriangleAlert } from 'lucide-react';
+import { numeroReserva } from '../../lib/formato';
 
 interface Props {
   // Se usa para forzar un refetch cuando algo externo puede haber sumado un reclamo
@@ -71,7 +72,7 @@ export default function PendingAttributionRequests({ refreshKey, onResolved }: P
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs md:text-sm text-cream/90">
                 <span className="text-gold">{r.seller_member_name}</span> dice que suya es la venta de{' '}
-                <span className="font-mono">{r.order_public_id}</span> ({r.customer_name}, {r.service_date})
+                <span className="font-mono">{numeroReserva(r.order_number, r.order_public_id)}</span> ({r.customer_name}, {r.service_date})
               </span>
               {activeId !== r.request_id && (
                 <div className="flex gap-1.5 shrink-0">

@@ -162,6 +162,7 @@ export interface SellerMe {
 export interface SellerOrder {
   order_id: number;
   public_id: string;
+  order_number?: number;
   status: string;
   customer_name: string;
   customer_email: string;
@@ -211,6 +212,7 @@ export interface PendingAttributionRequest {
   request_id: number;
   order_id: number;
   order_public_id: string;
+  order_number?: number;
   customer_name: string;
   total_ars: number;
   service_date: string;
@@ -278,6 +280,7 @@ export interface SellerBookingInput {
 
 export interface SellerBookingResult {
   order_public_id: string;
+  order_number?: number;
   payment_method: 'mercadopago' | 'cash' | 'pix';
   total_usd: number;
   total_ars?: number;
@@ -327,6 +330,7 @@ export interface SellerCommissionOrder {
 export interface SellerArchivedOrder {
   id: number;
   public_id: string;
+  order_number?: number;
   status: string;
   customer_name: string;
   customer_email: string;

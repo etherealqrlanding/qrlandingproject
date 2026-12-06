@@ -77,7 +77,7 @@ export const DATASETS: Record<string, Dataset> = {
       LEFT JOIN sellers s ON s.id = a.seller_id
       LEFT JOIN seller_members m ON m.id = a.seller_member_id`,
     columnas: {
-      codigo: ['LEFT(o.public_id::text, 8)', 'texto'], estado: ['o.status', 'texto'], medio: ['o.payment_method', 'texto'], pasarela_tarjeta: ['o.card_provider', 'texto'],
+      numero: ['o.order_number', 'numero'], codigo: ['LEFT(o.public_id::text, 8)', 'texto'], estado: ['o.status', 'texto'], medio: ['o.payment_method', 'texto'], pasarela_tarjeta: ['o.card_provider', 'texto'],
       enlace: [`'/admin/orders/' || o.public_id`, 'texto'],
       cliente: ['o.customer_name', 'texto'], email: ['o.customer_email', 'texto'], telefono: ['o.customer_phone', 'texto'],
       nacionalidad: ['o.customer_nationality', 'texto'],
@@ -108,7 +108,7 @@ export const DATASETS: Record<string, Dataset> = {
     descripcion: 'Ampliaciones de reservas (sumar pasajeros o traslado). estado: pending, paid, expired, cancelled.',
     from: 'order_addons ad JOIN orders o ON o.id = ad.order_id',
     columnas: {
-      orden: ['LEFT(o.public_id::text, 8)', 'texto'], estado: ['ad.status', 'texto'], medio: ['ad.payment_method', 'texto'],
+      orden: [`'#' || o.order_number`, 'texto'], estado: ['ad.status', 'texto'], medio: ['ad.payment_method', 'texto'],
       cliente: ['o.customer_name', 'texto'], fecha_servicio: ['ad.service_date', 'fecha'],
       adultos_extra: ['ad.extra_adults', 'numero'], menores_extra: ['ad.extra_children', 'numero'], infantes_extra: ['ad.extra_infants', 'numero'],
       agrega_traslado: ['ad.add_transfer', 'si_no'], cargo_usd: ['ad.charge_usd', 'numero'], cargo_ars: ['ad.charge_ars', 'numero'],
@@ -136,7 +136,7 @@ export const DATASETS: Record<string, Dataset> = {
     from: `order_attribution_requests r JOIN orders o ON o.id = r.order_id
       JOIN seller_members m ON m.id = r.seller_member_id JOIN sellers s ON s.id = m.seller_id`,
     columnas: {
-      orden: ['LEFT(o.public_id::text, 8)', 'texto'], recomendador_codigo: ['s.code', 'texto'], recomendador: ['s.name', 'texto'],
+      orden: [`'#' || o.order_number`, 'texto'], recomendador_codigo: ['s.code', 'texto'], recomendador: ['s.name', 'texto'],
       persona: ['m.name', 'texto'], estado: ['r.status', 'texto'], creado: ['r.created_at', 'momento'], resuelto: ['r.resolved_at', 'momento'],
     },
     porDefecto: ['orden', 'recomendador', 'persona', 'estado', 'creado'],
@@ -145,7 +145,7 @@ export const DATASETS: Record<string, Dataset> = {
   historial_de_eventos: {
     descripcion: 'Historial de todo lo que pasó con las órdenes (tipo de evento y cuándo). El detalle de una orden está en detalle_orden.',
     from: 'payment_events e LEFT JOIN orders o ON o.id = e.order_id',
-    columnas: { orden: ['LEFT(o.public_id::text, 8)', 'texto'], tipo: ['e.event_type', 'texto'], cuando: ['e.created_at', 'momento'] },
+    columnas: { orden: [`'#' || o.order_number`, 'texto'], tipo: ['e.event_type', 'texto'], cuando: ['e.created_at', 'momento'] },
     porDefecto: ['orden', 'tipo', 'cuando'],
     orden: { columna: 'cuando', descendente: true },
   },

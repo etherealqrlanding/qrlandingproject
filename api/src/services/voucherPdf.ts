@@ -90,6 +90,7 @@ export async function generateVoucherPdf(orderId: number): Promise<Buffer | null
   }
   row(doc, 'Pasajero', order.customer_name);
   row(doc, 'Estado', 'Pagado');
+  if (order.order_number != null) row(doc, 'N° de reserva', `#${order.order_number}`);
   row(doc, 'Referencia', order.public_id);
   row(doc, 'Generado el', generatedAt);
 

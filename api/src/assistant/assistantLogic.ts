@@ -40,6 +40,12 @@ export function sanitizePayload(value: unknown, depth = 0): unknown {
   return String(value);
 }
 
+/** Número de reserva ("#1042" o "1042"): la forma corta de nombrar una orden. null si no tiene esa forma. */
+export function parseOrderNumber(input: string): number | null {
+  const m = /^#?\s*(\d{3,9})$/.exec(input.trim());
+  return m ? Number(m[1]) : null;
+}
+
 /** Un public_id (uuid) o su prefijo: lo que el admin suele copiar de la pantalla (8+ caracteres hex). */
 export function parseOrderRef(input: string): string | null {
   const s = input.trim().toLowerCase().replace(/^#/, '');

@@ -217,6 +217,7 @@ export async function deleteSeller(
 export interface SellerOrder {
   order_id: number;
   public_id: string;
+  order_number: number;
   status: string;
   customer_name: string;
   customer_email: string;
@@ -341,7 +342,7 @@ export async function listSellerOrders(
   }
   const { rows } = await pool.query<SellerOrder>(
     `SELECT
-       o.id AS order_id, o.public_id, o.status::text AS status,
+       o.id AS order_id, o.public_id, o.order_number, o.status::text AS status,
        o.customer_name, o.customer_email, o.customer_phone, o.customer_nationality,
        oi.adults, oi.children,
        o.total_usd::float AS total_usd,
@@ -435,7 +436,7 @@ export async function markCommissionsPaid(sellerId: number, orderIds: number[]):
  */
 export async function ordersWithPendingAddon(sellerId: number, orderIds: number[]): Promise<string[]> {
   const { rows } = await pool.query<{ codigo: string }>(
-    `SELECT LEFT(o.public_id::text, 8) AS codigo
+    `SELECT '#' || o.order_number AS codigo
        FROM order_attributions a
        JOIN orders o ON o.id = a.order_id
       WHERE a.seller_id = $1 AND a.order_id = ANY($2::int[]) AND o.payment_method = 'cash'

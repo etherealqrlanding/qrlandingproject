@@ -7,6 +7,7 @@ import SimpleSelect from '../SimpleSelect';
 import { getLastMemberId, setLastMemberId } from '../../lib/lastMember';
 import BackClose from '../BackClose';
 import { X, Info } from 'lucide-react';
+import { numeroReserva } from '../../lib/formato';
 
 interface Props {
   product: ProductDetail;
@@ -107,7 +108,7 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
             <>
               <h2 className="font-display text-2xl text-cream mb-2">¡Reserva creada!</h2>
               <p className="text-sm text-cream/60 mb-1">
-                Ref. <span className="font-mono text-gold-soft">{result.order_public_id.slice(0, 8).toUpperCase()}</span>
+                Reserva <span className="font-mono text-gold-soft">{numeroReserva(result.order_number, result.order_public_id)}</span>
               </p>
               <p className="text-sm text-cream/70 mb-6">
                 {result.payment_method === 'pix'
@@ -135,7 +136,7 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
             <>
               <h2 className="font-display text-2xl text-cream mb-2">¡Reserva ingresada!</h2>
               <p className="text-sm text-cream/60 mb-1">
-                Ref. <span className="font-mono text-gold-soft">{result.order_public_id.slice(0, 8).toUpperCase()}</span>
+                Reserva <span className="font-mono text-gold-soft">{numeroReserva(result.order_number, result.order_public_id)}</span>
               </p>
               <p className="text-sm text-cream/70 mb-6">
                 La reserva fue registrada como <strong className="text-cream/90">ingresada manualmente por el recomendador</strong>.

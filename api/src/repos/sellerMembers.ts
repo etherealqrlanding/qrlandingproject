@@ -607,6 +607,7 @@ export interface PendingAttributionRequest {
   request_id: number;
   order_id: number;
   order_public_id: string;
+  order_number: number;
   customer_name: string;
   total_ars: number;
   service_date: string;
@@ -618,7 +619,7 @@ export interface PendingAttributionRequest {
 export async function listPendingAttributionRequests(sellerId: number): Promise<PendingAttributionRequest[]> {
   const { rows } = await pool.query<PendingAttributionRequest>(
     `SELECT
-       r.id AS request_id, o.id AS order_id, o.public_id AS order_public_id,
+       r.id AS request_id, o.id AS order_id, o.public_id AS order_public_id, o.order_number,
        o.customer_name, o.total_ars::float AS total_ars,
        to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
        r.seller_member_id, m.name AS seller_member_name, r.created_at

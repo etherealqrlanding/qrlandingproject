@@ -9,6 +9,7 @@ import { OptionInfoCard } from '../seller/OptionInfoCard';
 import Spinner from '../Spinner';
 import BackClose from '../BackClose';
 import { X } from 'lucide-react';
+import { numeroReserva } from '../../lib/formato';
 
 interface Props {
   onClose: () => void;
@@ -150,7 +151,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
           </div>
           <h2 className="font-display text-2xl text-cream mb-2">¡Reserva creada!</h2>
           <p className="text-sm text-cream/60 mb-1">
-            Ref. <span className="font-mono text-gold-soft">{result.order_public_id.slice(0, 8).toUpperCase()}</span>
+            Reserva <span className="font-mono text-gold-soft">{numeroReserva(result.order_number, result.order_public_id)}</span>
           </p>
           <p className="text-sm text-cream/70 mb-6">
             Quedó asignada a <strong className="text-cream/90">{result.seller.name} ({result.seller.alias ?? result.seller.code})</strong>.{' '}

@@ -590,7 +590,7 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
         console.error('[email] sendCashOrderNotifications failed for seller order', order.id, err),
       );
       return res.status(201).json({
-        data: { order_public_id: order.public_id, payment_method: 'cash', total_usd: subtotalUsd },
+        data: { order_public_id: order.public_id, order_number: order.order_number, payment_method: 'cash', total_usd: subtotalUsd },
       });
     }
 
@@ -612,7 +612,7 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
           console.error('[email] sendPaymentLinkEmail (PIX) failed for seller order', order.id, err),
         );
         return res.json({
-          data: { order_public_id: order.public_id, payment_method: 'pix', total_usd: subtotalUsd, total_ars: totalArs },
+          data: { order_public_id: order.public_id, order_number: order.order_number, payment_method: 'pix', total_usd: subtotalUsd, total_ars: totalArs },
         });
       } catch (err) {
         await failOrderWithoutCharge(order.id, (err as Error).message).catch(() => {});
@@ -659,7 +659,7 @@ sellerRouter.post('/me/checkout', async (req, res, next) => {
 
     res.json({
       data: {
-        order_public_id: order.public_id,
+        order_public_id: order.public_id, order_number: order.order_number,
         payment_method: 'mercadopago',
         total_usd: subtotalUsd,
         total_ars: totalArs,
@@ -701,7 +701,7 @@ sellerRouter.get('/me/commissions/:date/orders', async (req, res, next) => {
     }
     const { rows } = await pool.query(
       `SELECT
-         o.public_id,
+         o.public_id, o.order_number,
          oi.product_name_snapshot  AS product_name,
          oi.option_name_snapshot   AS option_name,
          to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,

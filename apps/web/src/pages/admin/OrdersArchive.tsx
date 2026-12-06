@@ -10,6 +10,7 @@ import SellerFilterSelect from '../../components/admin/SellerFilterSelect';
 import DateRangePicker from '../../components/DateRangePicker';
 import { useReturnHighlight } from '../../hooks/useReturnHighlight';
 import { paymentLabel } from '../../lib/paymentLabels';
+import { numeroReserva } from '../../lib/formato';
 
 const LAST_VIEWED_KEY = 'lastViewedArchivedOrderId';
 
@@ -78,7 +79,7 @@ function ArchivedOrderExtraDetails({ o }: Readonly<{ o: ArchivedOrderItem }>) {
       {o.cancel_reason && <DetailRow label="Motivo">{o.cancel_reason}</DetailRow>}
       <DetailRow label="Creada">{fmtDateTime(o.created_at)}</DetailRow>
       {o.archived_at && <DetailRow label="Archivada">{fmtDate(o.archived_at)}</DetailRow>}
-      <DetailRow label="Referencia"><span className="font-mono">{o.public_id.slice(0, 12).toUpperCase()}</span></DetailRow>
+      <DetailRow label="N° de reserva"><span className="font-mono font-semibold text-gold-soft">{numeroReserva(o.order_number, o.public_id)}</span></DetailRow>
     </div>
   );
 }

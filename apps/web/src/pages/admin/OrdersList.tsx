@@ -16,6 +16,7 @@ import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 import BackClose from '../../components/BackClose';
 import { fechaCorta } from '../../lib/formato';
 import { Archive, Plus, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { numeroReserva } from '../../lib/formato';
 
 
 
@@ -141,7 +142,7 @@ function OrderExtraDetails({ o, events, twoColumns }: Readonly<{ o: AdminOrderLi
       )}
       <DetailRow label="Creada">{fmtShortDateTime(o.created_at)}</DetailRow>
       {o.paid_at && <DetailRow label="Pagada">{fmtShortDateTime(o.paid_at)}</DetailRow>}
-      <DetailRow label="Referencia"><span className="font-mono">{o.public_id.slice(0, 12).toUpperCase()}</span></DetailRow>
+      <DetailRow label="N° de reserva"><span className="font-mono font-semibold text-gold-soft">{numeroReserva(o.order_number, o.public_id)}</span></DetailRow>
     </div>
   );
 }

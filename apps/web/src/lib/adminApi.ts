@@ -404,6 +404,7 @@ export interface AdminSellerPeriodStats {
 export interface AdminSellerOrder {
   order_id: number;
   public_id: string;
+  order_number?: number;
   status: string;
   customer_name: string;
   customer_email: string;
@@ -433,6 +434,7 @@ export interface AdminSellerOrder {
 export interface AdminOrderListItem {
   id: number;
   public_id: string;
+  order_number?: number;
   status: 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded' | 'expired';
   customer_name: string;
   customer_email: string;
@@ -502,6 +504,7 @@ export interface AdminBookingInput {
 
 export interface AdminBookingResult {
   order_public_id: string;
+  order_number?: number;
   payment_method: 'mercadopago' | 'cash' | 'pix';
   total_usd: number;
   total_ars?: number;
@@ -511,6 +514,7 @@ export interface AdminBookingResult {
 export interface ArchivedOrderItem {
   id: number;
   public_id: string;
+  order_number?: number;
   status: string;
   customer_name: string;
   customer_email: string;

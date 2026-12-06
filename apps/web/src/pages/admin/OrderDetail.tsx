@@ -47,6 +47,7 @@ interface OrderFull {
   card_provider?: 'mercadopago' | 'payway' | null;
   id: number;
   public_id: string;
+  order_number?: number;
   status: string;
   customer_name: string;
   customer_email: string;
@@ -345,8 +346,9 @@ export default function OrderDetail() {
       <BackLink to={`/admin/orders?highlight=${publicId}`}>Volver al listado</BackLink>
 
       <header className="mt-3 mb-5 md:mb-8">
-        <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Orden</p>
-        <h1 className="mt-1 font-display text-2xl md:text-3xl text-cream font-mono break-all">{order.public_id}</h1>
+        <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Reserva</p>
+        <h1 className="mt-1 font-display text-2xl md:text-3xl text-cream font-mono break-all">{order.order_number != null ? `#${order.order_number}` : order.public_id}</h1>
+        {order.order_number != null && <p className="mt-0.5 text-[11px] font-mono text-cream/35 break-all">Código: {order.public_id}</p>}
         <p className="mt-1 text-sm text-cream/50">Creada el {new Date(order.created_at).toLocaleString()}</p>
       </header>
 

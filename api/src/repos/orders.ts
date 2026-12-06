@@ -58,6 +58,8 @@ export interface CreateOrderInput {
 export interface CreatedOrder {
   id: number;
   public_id: string;
+  /** Número de reserva (#1042), lo asigna la base al crear la orden. */
+  order_number: number;
 }
 
 /**
@@ -172,7 +174,7 @@ export async function createPendingOrder(input: CreateOrderInput): Promise<Creat
       input.item.adults + input.item.children,
     );
 
-    const { rows: orderRows } = await client.query<{ id: number; public_id: string }>(
+    const { rows: orderRows } = await client.query<{ id: number; public_id: string; order_number: number }>(
       `INSERT INTO orders (
          status, customer_name, customer_email, customer_phone, customer_nationality, customer_dni,
          total_usd, total_ars, exchange_rate_used, commission_exchange_rate_used, currency,
@@ -180,7 +182,7 @@ export async function createPendingOrder(input: CreateOrderInput): Promise<Creat
        ) VALUES (
          'pending', $1, $2, $3, $4, $5, $6, $7, $8, $9, 'ARS', $10, $11, $12, $13, $14
        )
-       RETURNING id, public_id`,
+       RETURNING id, public_id, order_number`,
       [
         input.customer.name, input.customer.email, input.customer.phone ?? null,
         input.customer.nationality ?? null, input.customer.dni ?? null,
@@ -256,7 +258,7 @@ export async function createOrderFromHold(
     // campo todavía. No debería pasar en la práctica (los holds duran minutos).
     const commissionRateUsed = payload.commission_exchange_rate_used ?? payload.exchange_rate_used;
 
-    const { rows: orderRows } = await client.query<{ id: number; public_id: string }>(
+    const { rows: orderRows } = await client.query<{ id: number; public_id: string; order_number: number }>(
       `INSERT INTO orders (
          public_id, status, customer_name, customer_email, customer_phone, customer_nationality, customer_dni,
          total_usd, total_ars, exchange_rate_used, commission_exchange_rate_used, currency,
@@ -267,7 +269,7 @@ export async function createOrderFromHold(
          $1::uuid, 'paid', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ARS', $11, $12, $13, $14, $15,
          $16, $17, $18, NOW(), $19, $20, $21
        )
-       RETURNING id, public_id`,
+       RETURNING id, public_id, order_number`,
       [
         holdId,
         payload.customer.name, payload.customer.email, payload.customer.phone ?? null,
@@ -984,6 +986,7 @@ export async function logPaymentEvent(
 export interface ArchivedOrder {
   id: number;
   public_id: string;
+  order_number: number;
   status: string;
   customer_name: string;
   customer_email: string;
@@ -1022,7 +1025,7 @@ export interface ArchivePage {
 }
 
 const ARCHIVE_SELECT = `
-  o.id, o.public_id, o.status::text AS status,
+  o.id, o.public_id, o.order_number, o.status::text AS status,
   o.customer_name, o.customer_email, o.customer_phone, o.customer_nationality,
   o.total_usd::float AS total_usd,
   o.total_ars::float AS total_ars,
@@ -1256,6 +1259,7 @@ export async function archiveBySeller(publicId: string, sellerId: number): Promi
 
 export interface OrderVerificationInfo {
   public_id: string;
+  order_number: number;
   status: string;
   customer_name: string;
   product_name: string;
@@ -1274,7 +1278,7 @@ export interface OrderVerificationInfo {
 // comprobante muestre el pasajero en la puerta, escanear el QR dice la verdad.
 export async function getOrderVerificationInfo(publicId: string): Promise<OrderVerificationInfo | null> {
   const { rows } = await pool.query<OrderVerificationInfo>(
-    `SELECT o.public_id, o.status::text AS status, o.customer_name,
+    `SELECT o.public_id, o.order_number, o.status::text AS status, o.customer_name,
             oi.product_name_snapshot AS product_name,
             oi.option_name_snapshot AS option_name,
             to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,
@@ -1292,6 +1296,7 @@ export async function getOrderVerificationInfo(publicId: string): Promise<OrderV
 
 export async function findOrderByPublicId(publicId: string): Promise<{
   id: number;
+  order_number: number;
   status: string;
   total_usd: number;
   total_ars: number;
@@ -1306,7 +1311,7 @@ export async function findOrderByPublicId(publicId: string): Promise<{
   pix_fiat_amount_brl: number | null;
 } | null> {
   const { rows } = await pool.query(
-    `SELECT id, status::text AS status, total_usd::float AS total_usd,
+    `SELECT id, order_number, status::text AS status, total_usd::float AS total_usd,
             total_ars::float AS total_ars, customer_email, customer_name,
             mp_preference_id, mp_payment_id, payment_method,
             nautt_order_uuid, pix_qrcode, pix_expires_at,

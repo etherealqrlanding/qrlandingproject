@@ -948,6 +948,22 @@
       "area": "emails",
       "descripcion": "Los mails al admin y al recomendador todavía muestran el código del recomendador y no su alias (el panel, el portal, el QR y las listas ya usan el alias)",
       "accion": "Mostrar el alias en la fila 'Código' de los mails de reserva"
+    },
+    {
+      "id": "id-de-orden-ilegible",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "ordenes",
+      "descripcion": "La única forma de nombrar una orden era un pedazo de su UUID (3F9A27C1…), ilegible y fácil de confundir al dictarlo. Corregido en local el 2026-12-06: número de reserva correlativo desde 1000 (#1042) en pantallas, mails, voucher, búsqueda y asistente",
+      "accion": "Verificar en develop una orden nueva y una anterior, y que el asistente la encuentre por número"
+    },
+    {
+      "id": "reintegro-parcial-con-centavos-no-se-guardaba",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Un reintegro parcial cuyo monto tenía centavos (USD 12,50 o un monto en pesos con decimales) fallaba al guardarse en el sistema DESPUÉS de que la pasarela ya devolvió la plata (Postgres inferia un parametro como entero): el admin veia 'se procesó en Mercado Pago pero no se pudo guardar'. Corregido en local el 2026-12-06 con test que lo impide; falta subirlo",
+      "accion": "Subir el arreglo y, si hubo un reintegro parcial real que haya fallado asi en prod, reconciliarlo a mano"
     }
   ]
 }

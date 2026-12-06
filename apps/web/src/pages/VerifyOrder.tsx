@@ -91,6 +91,7 @@ export default function VerifyOrder() {
                       : `${order.transfer_qty} de ${order.adults + order.children} pasajeros`}
                   </Row>
                 )}
+                {order.order_number != null && <Row label="N° de reserva"><span className="font-mono text-sm font-semibold">#{order.order_number}</span></Row>}
                 <Row label="Referencia"><span className="font-mono text-xs">{order.public_id}</span></Row>
               </div>
             </>

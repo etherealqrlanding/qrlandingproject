@@ -9,6 +9,7 @@ import { paymentLabel } from '../../lib/paymentLabels';
 import Tabs from '../../components/ui/Tabs';
 import IconBox from '../../components/ui/IconBox';
 import { Archive, Check, ChevronLeft, ChevronRight, Download, RotateCcw } from 'lucide-react';
+import { numeroReserva } from '../../lib/formato';
 
 const STATUS_TABS = [
   { value: '', label: 'Todas' },
@@ -267,7 +268,7 @@ export default function SellerArchive() {
                         )}
                       </>
                     )}
-                    <DetailRow label="N° orden"><span className="font-mono text-cream/50">{o.public_id.slice(0, 12).toUpperCase()}</span></DetailRow>
+                    <DetailRow label="N° de reserva"><span className="font-mono font-semibold text-gold-soft">{numeroReserva(o.order_number, o.public_id)}</span></DetailRow>
 
                     {canRestore && (
                       <div className="mt-3 pt-3 border-t border-gold/10">

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { truncateForModel, sanitizePayload, parseOrderRef, parseDate, buildSystemPrompt, modelLabel } from '../src/assistant/assistantLogic.ts';
+import { truncateForModel, sanitizePayload, parseOrderRef, parseOrderNumber, parseDate, buildSystemPrompt, modelLabel } from '../src/assistant/assistantLogic.ts';
 
 test('un resultado largo se recorta y avisa cuánto medía', () => {
   const out = truncateForModel('x'.repeat(50), 10);
@@ -82,4 +82,13 @@ test('el nombre del modelo se muestra legible, y uno desconocido no se inventa',
   assert.equal(modelLabel('claude-opus-5'), 'Claude Opus 5');
   assert.equal(modelLabel('claude-haiku-4-5-20251001'), 'Claude Haiku 4.5');
   assert.equal(modelLabel('otro-modelo'), null);
+});
+
+test('el número de reserva se reconoce con o sin #, y un código hexadecimal no es un número', () => {
+  assert.equal(parseOrderNumber('#1042'), 1042);
+  assert.equal(parseOrderNumber('1042'), 1042);
+  assert.equal(parseOrderNumber('  # 1042 '), 1042);
+  for (const no of ['', '12', 'abc123', '1042a', '3f9a27c1', '12345678901', 'cliente', '#']) assert.equal(parseOrderNumber(no), null, no);
+  // Un prefijo de UUID solo de dígitos (8 caracteres) también es un número válido: la herramienta prueba primero el número.
+  assert.equal(parseOrderNumber('12345678'), 12345678);
 });

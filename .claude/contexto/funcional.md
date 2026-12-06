@@ -111,6 +111,9 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 | **Reintegrada** | Se devolvió el dinero completo |
 | **Caducada** | Efectivo no cobrado en 24 h, o link/QR abandonado sin pago |
 
+- **Número de reserva:** cada reserva tiene un número corto (`#1042`) que se ve en pantallas, mails y voucher; para encontrar una
+  reserva se busca por ese número en Órdenes (o se lo pide al asistente). Es solo una etiqueta para entenderse: el código largo
+  sigue siendo la referencia técnica y el número no da acceso a nada.
 - **Pantalla Órdenes:** lista con filtros por estado, medio, fecha y recomendador; el detalle muestra
   pasajeros, montos, recomendador y su comisión/liquidación, ampliaciones e **historial de eventos**
   (cada pago, aviso del gateway, modificación y cambio de estado, con fecha).

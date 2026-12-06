@@ -252,7 +252,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
 
       return res.status(201).json({
         data: {
-          order_public_id: order.public_id, payment_method: 'cash', total_usd: subtotalUsd,
+          order_public_id: order.public_id, order_number: order.order_number, payment_method: 'cash', total_usd: subtotalUsd,
           seller: { id: seller.id, code: seller.code, alias: seller.alias, name: seller.name },
         },
       });
@@ -280,7 +280,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
 
         return res.status(201).json({
           data: {
-            order_public_id: order.public_id, payment_method: 'pix',
+            order_public_id: order.public_id, order_number: order.order_number, payment_method: 'pix',
             total_usd: subtotalUsd, total_ars: totalArs,
             seller: { id: seller.id, code: seller.code, alias: seller.alias, name: seller.name },
           },
@@ -338,7 +338,7 @@ adminOrdersRouter.post('/', async (req, res, next) => {
 
     res.status(201).json({
       data: {
-        order_public_id: order.public_id, payment_method: 'mercadopago',
+        order_public_id: order.public_id, order_number: order.order_number, payment_method: 'mercadopago',
         total_usd: subtotalUsd, total_ars: totalArs,
         seller: { id: seller.id, code: seller.code, alias: seller.alias, name: seller.name },
       },
@@ -365,14 +365,21 @@ adminOrdersRouter.get('/', async (req, res, next) => {
     if (parsed.data.search) {
       const term = `%${parsed.data.search.toLowerCase()}%`;
       params.push(term);
-      where.push(`(LOWER(o.customer_email) LIKE $${params.length} OR LOWER(o.customer_name) LIKE $${params.length})`);
+      // "#1042" o "1042" busca la reserva por su número; lo demás, por email o nombre del cliente.
+      const numero = /^#?\s*(\d{3,9})$/.exec(parsed.data.search.trim());
+      if (numero) {
+        params.push(Number(numero[1]));
+        where.push(`(o.order_number = $${params.length} OR LOWER(o.customer_email) LIKE $${params.length - 1} OR LOWER(o.customer_name) LIKE $${params.length - 1})`);
+      } else {
+        where.push(`(LOWER(o.customer_email) LIKE $${params.length} OR LOWER(o.customer_name) LIKE $${params.length})`);
+      }
     }
     const limit = parsed.data.limit ?? 100;
 
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
     const { rows } = await pool.query(
       `SELECT
-         o.id, o.public_id, o.status::text AS status,
+         o.id, o.public_id, o.order_number, o.status::text AS status,
          o.customer_name, o.customer_email, o.customer_phone, o.customer_nationality,
          o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
          o.exchange_rate_used::float AS exchange_rate_used,
@@ -450,9 +457,9 @@ adminOrdersRouter.get('/archive/download', async (req, res, next) => {
     const result = await listAdminArchive({ ...parsed.data, page: 1, limit: 5000 });
 
     const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const header = ['public_id', 'status', 'customer_name', 'customer_email', 'total_usd', 'total_ars', 'payment_method', 'product_name', 'option_name', 'service_date', 'adults', 'children', 'infants', 'seller_name', 'seller_code', 'created_at', 'archived_at', 'seller_alias'].join(',');
+    const header = ['public_id', 'status', 'customer_name', 'customer_email', 'total_usd', 'total_ars', 'payment_method', 'product_name', 'option_name', 'service_date', 'adults', 'children', 'infants', 'seller_name', 'seller_code', 'created_at', 'archived_at', 'seller_alias', 'order_number'].join(',');
     const lines = result.orders.map((r) =>
-      [r.public_id, r.status, r.customer_name, r.customer_email, r.total_usd, r.total_ars, r.payment_method, r.product_name, r.option_name, r.service_date, r.adults, r.children, r.infants, r.seller_name, r.seller_code, r.created_at, r.archived_at, r.seller_alias]
+      [r.public_id, r.status, r.customer_name, r.customer_email, r.total_usd, r.total_ars, r.payment_method, r.product_name, r.option_name, r.service_date, r.adults, r.children, r.infants, r.seller_name, r.seller_code, r.created_at, r.archived_at, r.seller_alias, r.order_number]
         .map(escape).join(','),
     );
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -715,8 +722,10 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
                                        THEN 'annulled' ELSE mp_payment_status END,
               total_usd = COALESCE($4, total_usd),
               total_ars = COALESCE($5, total_ars),
-              refunded_amount_usd = refunded_amount_usd + COALESCE($6, 0),
-              refunded_amount_ars = refunded_amount_ars + COALESCE($7, 0),
+              -- ::numeric a propósito: sin él Postgres infiere el parámetro como ENTERO (por el 0 del COALESCE) y un
+              -- reintegro con centavos (USD 12,50) falla al guardarse DESPUÉS de que la pasarela ya devolvió la plata.
+              refunded_amount_usd = refunded_amount_usd + COALESCE($6::numeric, 0),
+              refunded_amount_ars = refunded_amount_ars + COALESCE($7::numeric, 0),
               updated_at = NOW()
         WHERE id = $3`,
       [newStatus, noteLine, order.id, newTotalUsd, newTotalArs, isPartial ? (amountUsdToRefund ?? 0) : 0, isPartial ? (amountArs ?? 0) : 0],

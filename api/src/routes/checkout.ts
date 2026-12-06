@@ -1493,6 +1493,7 @@ checkoutRouter.get('/orders/:publicId', async (req, res, next) => {
     res.json({
       data: {
         public_id: publicId,
+        order_number: order.order_number,
         status: order.status,
         total_usd: order.total_usd,
         total_ars: order.total_ars,
@@ -1540,7 +1541,7 @@ checkoutRouter.get('/orders/:publicId/voucher.pdf', async (req, res, next) => {
     const pdf = await generateVoucherPdf(order.id);
     if (!pdf) return res.status(404).json({ error: 'Not found' });
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="voucher-${publicId.slice(0, 8)}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="voucher-${order.order_number ?? publicId.slice(0, 8)}.pdf"`);
     res.send(pdf);
   } catch (err) { next(err); }
 });

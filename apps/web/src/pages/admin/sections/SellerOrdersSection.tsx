@@ -9,6 +9,7 @@ import { paymentLabel, settlementConfirmText } from '../../../lib/paymentLabels'
 import { cashNetArs } from '../../../lib/cashNet';
 import { fechaCorta } from '../../../lib/formato';
 import { confirmDialog, notify, notifyError } from '../../../lib/dialogs';
+import { numeroReserva } from '../../../lib/formato';
 
 interface Props { seller: AdminSeller; }
 
@@ -453,7 +454,7 @@ function SettleOrderExtraDetails({ o, twoColumns }: Readonly<{ o: AdminSellerOrd
         <DetailRow label="Cobrado en">{o.cash_collected_currency === 'USD' ? 'Dólares (USD)' : 'Pesos (ARS)'}</DetailRow>
       )}
       <DetailRow label="Compra">{new Date(o.created_at).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</DetailRow>
-      <DetailRow label="Referencia"><span className="font-mono">{o.public_id.slice(0, 12).toUpperCase()}</span></DetailRow>
+      <DetailRow label="N° de reserva"><span className="font-mono font-semibold text-gold-soft">{numeroReserva(o.order_number, o.public_id)}</span></DetailRow>
     </div>
   );
 }

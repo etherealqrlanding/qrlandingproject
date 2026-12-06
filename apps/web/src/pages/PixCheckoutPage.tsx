@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import type { OrderStatus } from '../lib/api';
 import Spinner, { BrandSpinner } from '../components/Spinner';
 import { montoUsd } from '../lib/formato';
+import { numeroReserva } from '../lib/formato';
 
 // Página de pago con PIX (reales). Muestra el QR + "copia e cola" que devolvió Nautt y
 // confirma el pago con polling a /sync (respaldo del webhook). El QR vence a los ~15 min:
@@ -232,7 +233,7 @@ export default function PixCheckoutPage() {
         </ol>
 
         <p className="mt-6 text-center text-xs text-cream/40">
-          {t('pix.order_ref')}: <span className="font-mono">{order.public_id.slice(0, 8)}</span>
+          {t('pix.order_ref')}: <span className="font-mono">{numeroReserva(order.order_number, order.public_id)}</span>
         </p>
       </div>
     </section>

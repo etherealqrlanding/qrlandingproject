@@ -52,12 +52,19 @@ try {
   await pool.query(`INSERT INTO payment_events (order_id, event_type, payload) VALUES ($1, 'addon_apply_mismatch', $2::jsonb)`,
     [orderId, JSON.stringify({ access_token: 'secreto', motivo: 'prueba' })]);
   const codigo = String(o.public_id).slice(0, 8);
+  const numero = o.order_number;
 
   // ── Herramientas ──
   const busq = await run('buscar_ordenes', { texto: 'cliente asistente' });
   check('3. buscar_ordenes encuentra por nombre del cliente', (busq.resultados as number) >= 1);
   const porCodigo = await run('buscar_ordenes', { texto: codigo });
-  check('4. buscar_ordenes encuentra por código corto', (porCodigo.ordenes as Array<{ codigo: string }>).some((r) => r.codigo === codigo));
+  check('4. buscar_ordenes encuentra por código corto y devuelve su número', (porCodigo.ordenes as Array<{ numero: number }>).some((r) => r.numero === numero));
+  const porNumero = await run('buscar_ordenes', { texto: `#${numero}` });
+  check('4b. buscar_ordenes encuentra por número de reserva (#1042)', (porNumero.ordenes as Array<{ numero: number }>).some((r) => r.numero === numero));
+  const porNumeroSolo = await run('buscar_ordenes', { texto: String(numero) });
+  check('4c. y también con el número solo', (porNumeroSolo.ordenes as Array<{ numero: number }>).some((r) => r.numero === numero));
+  const detNum = await run('detalle_orden', { codigo: `#${numero}` });
+  check('4d. detalle_orden acepta el número de reserva', (detNum.orden as Record<string, unknown> | undefined)?.numero === numero);
 
   const det = await run('detalle_orden', { codigo });
   const orden = det.orden as Record<string, unknown> | undefined;
@@ -74,7 +81,7 @@ try {
   check('9. recomendador trae su resumen y últimas ventas', rec.resumen != null && Array.isArray(rec.ultimas_ventas));
 
   const revisar = await run('eventos_a_revisar', { horas: 1 });
-  check('10. eventos_a_revisar muestra el problema recién registrado', (revisar.eventos as Array<{ orden: string }>).some((e) => e.orden === codigo));
+  check('10. eventos_a_revisar muestra el problema recién registrado', (revisar.eventos as Array<{ orden: string }>).some((e) => e.orden === `#${numero}`));
 
   const resumen = await run('resumen_negocio', {});
   check('11. resumen_negocio responde con el estado de hoy', Array.isArray(resumen.por_estado_y_medio) && resumen.ahora != null);

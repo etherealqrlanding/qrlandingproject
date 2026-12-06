@@ -162,11 +162,21 @@ async function deliver(to: string | string[] | null, subject: string, html: stri
   }
 }
 
+// Fila "N° de reserva" (#1042): lo primero que se lee de la orden. La "Referencia" larga (UUID) queda debajo, como
+// referencia técnica para cruzar con la pasarela.
+function numeroRow(d: { order_number?: number | null }): string {
+  return d.order_number != null
+    ? `<div style="${baseStyles.row}"><span>N° de reserva</span><span style="font-weight:700">#${d.order_number}</span></div>`
+    : '';
+}
+
 // ─── Templates ───────────────────────────────────────────
 // HTML simple, dark theme inline-style para que se vea correcto en Gmail/Outlook.
 
 export interface OrderEmailData {
   public_id: string;
+  /** Número de reserva (#1042): la etiqueta para nombrar la orden de palabra. El UUID sigue siendo la referencia técnica. */
+  order_number?: number | null;
   customer_name: string;
   customer_email: string;
   total_usd: number;
@@ -396,7 +406,7 @@ function reservationCard(d: OrderEmailData, opts?: { showAmounts?: boolean; show
   if (showAmounts) {
     rows.push(emailRow('Total', chargedTotalStr(d), true));
   }
-  rows.push(`<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${d.public_id}</span></div>`);
+  rows.push(`${numeroRow(d)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${d.public_id}</span></div>`);
 
   const includesBlock = (d.includes && d.includes.length > 0)
     ? `<div style="${baseStyles.card}"><p style="${baseStyles.eyebrow}">Qué incluye tu experiencia</p><ul style="margin:0;padding-left:18px;line-height:1.8;color:#f5efe6">${d.includes.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul></div>`
@@ -483,7 +493,7 @@ function htmlForAdmin(data: OrderEmailData & { seller_name?: string | null; sell
     <div style="${baseStyles.row}"><span>Total</span><strong style="color:#c8a85a">${chargedTotalStr(data)}${isPixOrder(data) ? ` <span style="opacity:.55;font-size:11px">(≈ ${fmtArs(data.total_ars)})</span>` : ''}</strong></div>
     <div style="${baseStyles.row}"><span>Método</span><strong>${data.payment_method === 'pix' ? 'PIX (reales)' : data.payment_method === 'cash' ? 'Efectivo' : 'Tarjeta'}</strong></div>
     <div style="${baseStyles.row}"><span>${isPixOrder(data) ? 'Orden Nautt' : 'MP Payment'}</span><span style="font-family:monospace;font-size:11px">${data.mp_payment_id ?? '—'}</span></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${data.public_id}</span></div>
+    ${numeroRow(data)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${data.public_id}</span></div>
   </div>
   ${data.seller_name ? `
   <div style="${baseStyles.card}">
@@ -572,7 +582,7 @@ function htmlForSeller(data: OrderEmailData & { seller_name: string; commission_
     ${emailRow('Fecha', data.service_date)}
     ${emailRow('Pasajeros', `${data.adults} adulto(s)${data.children > 0 ? ` · ${data.children} menor(es)` : ''}${(data.infants ?? 0) > 0 ? ` · ${data.infants} infante(s)` : ''}`)}
     ${data.transfer_qty != null && data.transfer_qty > 0 ? emailRow('Traslado', `Para los ${data.adults + data.children + (data.infants ?? 0)} pasajero(s) de la reserva${data.transfer_hotel ? ` — retiro en ${escapeHtml(data.transfer_hotel)}` : ''}`) : ''}
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${data.public_id}</span></div>
+    ${numeroRow(data)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${data.public_id}</span></div>
   </div>
   <p>Vamos a procesar el pago de tu incentivo por recomendación junto con los del próximo período. Cualquier consulta sobre tus ventas o pagos, escribinos.</p>
   ${supportBlock()}
@@ -587,7 +597,7 @@ function escapeHtml(s: string): string {
 // SELECT compartido con TODOS los datos de la orden para los emails detallados.
 export const ORDER_EMAIL_SELECT = `
        o.id AS order_id,
-       o.public_id, o.status::text AS status, o.customer_name, o.customer_email, o.customer_phone, o.customer_nationality,
+       o.public_id, o.order_number, o.status::text AS status, o.customer_name, o.customer_email, o.customer_phone, o.customer_nationality,
        o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
        o.exchange_rate_used::float AS exchange_rate_used,
        o.mp_payment_id, o.payment_method, o.pix_fiat_amount_brl::float AS pix_fiat_amount_brl,
@@ -632,6 +642,7 @@ export function toOrderData(data: Record<string, unknown>): OrderEmailData {
   );
   return {
     public_id: data.public_id as string,
+    order_number: (data.order_number as number | undefined) ?? null,
     customer_name: data.customer_name as string,
     customer_email: data.customer_email as string,
     total_usd: data.total_usd as number,
@@ -862,7 +873,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
     <div style="${baseStyles.row}"><span>Fecha</span><strong>${baseData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Pax</span><strong>${paxText(baseData.adults, baseData.children, baseData.infants ?? 0)}</strong></div>
     <div style="${baseStyles.row}"><span>Sugerido</span><strong>${fmtArs(baseData.total_ars)}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${baseData.public_id}</span></div>
+    ${numeroRow(baseData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${baseData.public_id}</span></div>
   </div>
   ${data.seller_name ? `
   <div style="${baseStyles.card}">
@@ -988,7 +999,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
     <div style="${baseStyles.row}"><span>Fecha</span><strong>${baseData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Pax</span><strong>${paxText(baseData.adults, baseData.children, baseData.infants ?? 0)}</strong></div>
     <div style="${baseStyles.row}"><span>Sugerido</span><strong>${fmtArs(baseData.total_ars)}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${baseData.public_id}</span></div>
+    ${numeroRow(baseData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${baseData.public_id}</span></div>
   </div>
   ${data.seller_name ? `
   <div style="${baseStyles.card}">
@@ -1366,7 +1377,7 @@ export async function sendOrderModifiedNotifications(
     ${dateChange ? `<div style="${baseStyles.row}"><span>Fecha reprogramada</span><strong>${dateChange.prevDate} → ${dateChange.newDate}</strong></div>` : ''}
     <div style="${baseStyles.row}"><span>Reintegrado</span><strong style="color:#c8a85a">${nothingToReturn ? 'Nada' : `ARS ${arsStr}`}</strong></div>
     <div style="${baseStyles.row}"><span>Nuevo total</span><strong>${fmtArs(orderData.total_ars)}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
@@ -1478,7 +1489,7 @@ export async function sendCashAddonPendingNotifications(
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Se agrega</span><strong>${changeSummary || '—'}</strong></div>
     <div style="${baseStyles.row}"><span>A cobrar</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p style="color:rgba(245,239,230,0.7);">⚠ El pasajero ya recibió un aviso de que la ampliación está pendiente de pago. El email con la <strong>confirmación</strong> se enviará automáticamente cuando el recomendador confirme el cobro.</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
@@ -1559,7 +1570,7 @@ export async function sendFreeOrderUpdateNotifications(orderId: number, transfer
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Composición actual</span><strong>${orderData.adults} ad · ${orderData.children} men${orderData.infants != null && orderData.infants > 0 ? ` · ${orderData.infants} inf` : ''}</strong></div>
     ${orderData.transfer_hotel ? `<div style="${baseStyles.row}"><span>Hotel</span><strong>${escapeHtml(orderData.transfer_hotel)}</strong></div>` : ''}
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
@@ -1626,7 +1637,7 @@ export async function sendOrderIncreasedNotifications(
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
     <div style="${baseStyles.row}"><span>Cobro adicional</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
     <div style="${baseStyles.row}"><span>Nuevo total</span><strong>${fmtArs(orderData.total_ars)}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
@@ -1709,7 +1720,7 @@ export async function sendOrderRescheduledNotifications(
     <div style="${baseStyles.row}"><span>Fecha anterior</span><strong>${prevDate}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha nueva</span><strong style="color:#c8a85a">${newDate}</strong></div>
     <div style="${baseStyles.row}"><span>Reprogramado por</span><strong>${actor === 'seller' ? 'Recomendador' : 'Admin'}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
 </div></body></html>`;
@@ -1798,7 +1809,7 @@ export async function sendSellerCancelledNotifications(
     <div style="${baseStyles.row}"><span>Email pasajero</span><span>${escapeHtml(orderData.customer_email)}</span></div>
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p style="color:rgba(245,239,230,0.6);font-size:13px;">Si necesitás asistencia para coordinar la devolución, escribinos por WhatsApp.</p>
   ${supportBlock()}
@@ -1826,7 +1837,7 @@ export async function sendSellerCancelledNotifications(
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha servicio</span><strong>${orderData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Total</span><strong style="color:#c8a85a">${fmtArs(orderData.total_ars)}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   ${data.seller_name ? `
   <div style="${baseStyles.card}">
@@ -1905,7 +1916,7 @@ export async function sendAdminCancelledNotifications(
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Total</span><strong style="color:#c8a85a">${fmtArs(orderData.total_ars)}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   ${reasonLine}
   <p style="color:rgba(245,239,230,0.6);font-size:13px;">El pasajero fue notificado. Si tenés dudas escribinos por WhatsApp.</p>
@@ -1928,7 +1939,7 @@ export async function sendAdminCancelledNotifications(
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha servicio</span><strong>${orderData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Total</span><strong style="color:#c8a85a">${fmtArs(orderData.total_ars)}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
     ${data.seller_name ? `<div style="${baseStyles.row}"><span>Recomendador</span><strong>${escapeHtml(data.seller_name)}</strong></div>` : ''}
   </div>
   ${reason ? `<p style="color:rgba(245,239,230,0.7)"><strong>Motivo:</strong> ${escapeHtml(reason)}</p>` : ''}
@@ -2075,7 +2086,7 @@ export async function sendAddonClosedNotifications(
   }
   if (adminEmail()) {
     await send(adminEmail(), `[Ampliación anulada] ${orderData.customer_name}`,
-      `<p>La ampliación pendiente (${input.extras}, ${fmtArs(input.chargeArs)}) de la reserva ${orderData.public_id} de ${escapeHtml(orderData.customer_name)} ${why}.</p>`, 'ADMIN', orderId);
+      `<p>La ampliación pendiente (${input.extras}, ${fmtArs(input.chargeArs)}) de la reserva ${orderData.order_number != null ? '#' + orderData.order_number : orderData.public_id} de ${escapeHtml(orderData.customer_name)} ${why}.</p>`, 'ADMIN', orderId);
   }
 }
 
@@ -2112,7 +2123,7 @@ export async function sendCashOrderExpiredNotifications(orderId: number): Promis
     <div style="${baseStyles.row}"><span>Pasajero</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p><strong style="color:#c8a85a">Si ya la cobraste, escribinos por WhatsApp:</strong> la reactivamos si todavía hay lugar. Si no la cobraste, no tenés que hacer nada.</p>
   ${supportBlock()}
@@ -2131,7 +2142,7 @@ export async function sendCashOrderExpiredNotifications(orderId: number): Promis
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${orderData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Recomendador</span><strong>${escapeHtml(data.seller_name ?? '—')}</strong></div>
-    <div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
+    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Referencia</span><span style="font-family:monospace;font-size:11px">${orderData.public_id}</span></div>
   </div>
   <p style="color:rgba(245,239,230,0.7)">No se confirmó el cobro en ${CASH_ORDER_EXPIRY_HOURS} horas. Cliente y recomendador fueron avisados. Si el recomendador sí cobró, se reactiva desde el detalle de la orden (estado "Pendiente") y se confirma el cobro.</p>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>

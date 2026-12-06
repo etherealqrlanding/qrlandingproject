@@ -66,6 +66,7 @@ export interface CheckoutResponse {
 
 export interface OrderStatus {
   public_id: string;
+  order_number?: number;
   status: 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded' | 'expired';
   total_usd: number;
   total_ars: number;
@@ -113,6 +114,7 @@ export interface SellerPublicInfo {
 
 export interface OrderVerification {
   public_id: string;
+  order_number?: number;
   status: 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded' | 'expired';
   customer_name: string;
   product_name: string;
