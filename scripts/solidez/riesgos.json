@@ -952,18 +952,18 @@
     {
       "id": "id-de-orden-ilegible",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "ordenes",
-      "descripcion": "La única forma de nombrar una orden era un pedazo de su UUID (3F9A27C1…), ilegible y fácil de confundir al dictarlo. Corregido en local el 2026-12-06: número de reserva correlativo desde 1000 (#1042) en pantallas, mails, voucher, búsqueda y asistente",
-      "accion": "Verificar en develop una orden nueva y una anterior, y que el asistente la encuentre por número"
+      "descripcion": "La única forma de nombrar una orden era un pedazo de su UUID (3F9A27C1…), ilegible y fácil de confundir al dictarlo. Ahora cada reserva tiene un número correlativo desde 1000 (#1042) en pantallas, mails, voucher, búsqueda y asistente (migración 078, en producción desde el 2026-12-06). El UUID sigue siendo la referencia y ninguna ruta pública acepta el número.",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "reintegro-parcial-con-centavos-no-se-guardaba",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Un reintegro parcial cuyo monto tenía centavos (USD 12,50 o un monto en pesos con decimales) fallaba al guardarse en el sistema DESPUÉS de que la pasarela ya devolvió la plata (Postgres inferia un parametro como entero): el admin veia 'se procesó en Mercado Pago pero no se pudo guardar'. Corregido en local el 2026-12-06 con test que lo impide; falta subirlo",
-      "accion": "Subir el arreglo y, si hubo un reintegro parcial real que haya fallado asi en prod, reconciliarlo a mano"
+      "descripcion": "Un reintegro parcial cuyo monto tenía centavos (USD 12,50 o pesos con decimales) fallaba al guardarse en el sistema DESPUÉS de que la pasarela ya devolvió la plata (Postgres inferia un parametro como entero). Corregido con ::numeric y un test que lo impide, en producción desde el 2026-12-06. Un reintegro parcial real anterior que haya fallado asi hay que reconciliarlo a mano.",
+      "cerrado": "2026-12-06"
     }
   ]
 }
