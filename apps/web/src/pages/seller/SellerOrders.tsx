@@ -861,7 +861,7 @@ export default function SellerOrders() {
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
           <div>
             <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Órdenes</h1>
-            <p className="mt-0.5 text-xs md:text-sm text-cream/50">Órdenes generadas con tu código</p>
+            <p className="mt-0.5 text-xs md:text-sm text-cream/50">Órdenes generadas con tu alias</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

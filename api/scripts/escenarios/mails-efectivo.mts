@@ -280,6 +280,14 @@ try {
     check(`reintegro parcial de ${devuelto} de 100: dice que la reserva sigue vigente y el monto devuelto (${ars})`, /sigue vigente/.test(t) && !/no pudimos confirmar/.test(t) && t.includes(`ARS ${ars}`), t.slice(0, 120));
   }
 
+  // Los mails nombran al recomendador por su ALIAS (foco.toro), no por el código viejo.
+  const aliasVend = (await pool.query(`SELECT alias FROM sellers WHERE id=$1`, [sellerId])).rows[0].alias as string;
+  await dormir(1300); m = marca();
+  await nueva(CON, 'cash');
+  ms = await nuevos(m);
+  const mailAdmin = de(ms, 'ADMIN');
+  check('el mail de venta al admin muestra el alias del recomendador y no su código viejo', new RegExp(`Alias\\s*${aliasVend.replace('.', '\\.')}`).test(mailAdmin) && !mailAdmin.includes(CODIGO), `${aliasVend} | ${(mailAdmin.match(/Alias.{0,40}/) ?? ['sin fila Alias'])[0]}`);
+
 } catch (e) {
   fallas++;
   decir('✗ se cortó:', (e as Error).stack);

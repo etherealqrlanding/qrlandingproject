@@ -145,7 +145,7 @@ export async function createOrderPaidNotification(orderId: number): Promise<void
     seller_id: row.seller_id,
     type: 'order_paid',
     title: '¡Nueva venta confirmada!',
-    body: `Tu código generó una venta de ${fmtArs(row.total_ars)} para "${row.option_name}" — ${row.service_date}. Te corresponde un incentivo por recomendación de ${fmtArs(row.commission_amount_ars)}.`,
+    body: `Tu alias generó una venta de ${fmtArs(row.total_ars)} para "${row.option_name}" — ${row.service_date}. Te corresponde un incentivo por recomendación de ${fmtArs(row.commission_amount_ars)}.`,
     metadata: { order_id: orderId, order_public_id: row.public_id, product_name: row.product_name, total_ars: row.total_ars },
   });
 }

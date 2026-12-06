@@ -296,6 +296,8 @@ Settings → "Emails". Si un envío falla por un error transitorio, se reintenta
 | Alerta [URGENTE] de pago a reconciliar | admin |
 | Invitaciones y recuperación de contraseña o PIN | el usuario correspondiente |
 
+Los mails nombran al recomendador por su **alias** (`foco.toro`) y le hablan de "tu alias"; el código viejo ya no se muestra.
+
 **Registro:** el histórico de cada orden (admin) muestra cada mail enviado o que **no** se pudo enviar (en rojo, con el
 motivo): así se sabe si el cliente recibió su comprobante. Además, Resend avisa si el mail **se entregó** (verde), **rebotó**
 o fue **marcado como spam** (rojo): un rebote o una queja le llega al admin con un mail `[URGENTE] Mail que no llegó`, que

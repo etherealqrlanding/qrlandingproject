@@ -946,8 +946,8 @@
       "severidad": "baja",
       "estado": "abierto",
       "area": "emails",
-      "descripcion": "Los mails al admin y al recomendador todavía muestran el código del recomendador y no su alias (el panel, el portal, el QR y las listas ya usan el alias)",
-      "accion": "Mostrar el alias en la fila 'Código' de los mails de reserva"
+      "descripcion": "Los mails al admin y al recomendador mostraban el código del recomendador y no su alias. Corregido en local el 2026-12-06: los mails muestran el alias (fila \"Alias\") y le hablan de \"tu alias\"; falta subirlo",
+      "accion": "Subir y cerrar"
     },
     {
       "id": "id-de-orden-ilegible",

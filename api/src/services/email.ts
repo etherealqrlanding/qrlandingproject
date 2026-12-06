@@ -477,7 +477,7 @@ function htmlForCustomer(data: OrderEmailData): string {
 </div></body></html>`;
 }
 
-function htmlForAdmin(data: OrderEmailData & { seller_name?: string | null; seller_code?: string | null; commission_usd?: number | null; commission_ars?: number | null }): string {
+function htmlForAdmin(data: OrderEmailData & { seller_name?: string | null; seller_code?: string | null; seller_alias?: string | null; commission_usd?: number | null; commission_ars?: number | null }): string {
   return `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
@@ -499,7 +499,7 @@ function htmlForAdmin(data: OrderEmailData & { seller_name?: string | null; sell
   <div style="${baseStyles.card}">
     <p style="${baseStyles.eyebrow}">Atribución a recomendador</p>
     <div style="${baseStyles.row}"><span>Recomendador</span><strong>${escapeHtml(data.seller_name)}</strong></div>
-    <div style="${baseStyles.row}"><span>Código</span><span style="font-family:monospace">${escapeHtml(data.seller_code ?? '')}</span></div>
+    <div style="${baseStyles.row}"><span>Alias</span><span style="font-family:monospace">${escapeHtml(data.seller_alias ?? data.seller_code ?? '')}</span></div>
     <div style="${baseStyles.row}"><span>Incentivo por recomendación a pagar</span><strong style="color:#c8a85a">${fmtArs(data.commission_ars ?? 0)}</strong></div>
   </div>` : ''}
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
@@ -514,7 +514,7 @@ function htmlForSellerRefund(data: OrderEmailData & {
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Recomendadores</p>
   <h1 style="${baseStyles.title}">Una venta tuya fue cancelada</h1>
-  <p>Hola ${escapeHtml(data.seller_name)}, te avisamos que una venta atribuida a tu código fue ${data.is_partial ? 'reintegrada parcialmente' : 'cancelada y reintegrada al cliente'}${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}.</p>
+  <p>Hola ${escapeHtml(data.seller_name)}, te avisamos que una venta atribuida a tu alias fue ${data.is_partial ? 'reintegrada parcialmente' : 'cancelada y reintegrada al cliente'}${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}.</p>
   ${data.is_partial
     ? `<p>El incentivo por recomendación correspondiente a esta venta se ajustará proporcionalmente.</p>`
     : `<p><strong>El incentivo por recomendación de ${fmtArs(data.commission_ars)} que correspondía a esta venta ya no aplica.</strong></p>`}
@@ -613,7 +613,7 @@ export const ORDER_EMAIL_SELECT = `
        p.address_es, p.children_age_label, p.infant_age_label,
        p.dinner_show_time_es, p.show_only_time_es,
        p.dinner_transfer_window_es, p.show_only_transfer_window_es,
-       s.id AS seller_id, s.name AS seller_name, s.code AS seller_code, s.contact_email AS seller_email,
+       s.id AS seller_id, s.name AS seller_name, s.code AS seller_code, s.alias AS seller_alias, s.contact_email AS seller_email,
        a.commission_amount_usd::float AS commission_usd,
        a.commission_amount_ars::float AS commission_ars,
        a.commission_percent_snapshot::float AS commission_percent,
@@ -804,6 +804,7 @@ export async function sendOrderPaidNotifications(orderId: number): Promise<void>
         ...orderData,
         seller_name: data.seller_name,
         seller_code: data.seller_code,
+        seller_alias: data.seller_alias,
         commission_usd: data.commission_usd,
         commission_ars: data.commission_ars,
       }),
@@ -879,7 +880,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   <div style="${baseStyles.card}">
     <p style="${baseStyles.eyebrow}">Recomendador que cobra</p>
     <div style="${baseStyles.row}"><span>Nombre</span><strong>${escapeHtml(data.seller_name)}</strong></div>
-    <div style="${baseStyles.row}"><span>Código</span><span style="font-family:monospace">${escapeHtml(data.seller_code ?? '')}</span></div>
+    <div style="${baseStyles.row}"><span>Alias</span><span style="font-family:monospace">${escapeHtml(data.seller_alias ?? data.seller_code ?? '')}</span></div>
     <div style="${baseStyles.row}"><span>Neto a rendir</span><strong style="color:#c8a85a">${fmtArs(cashNetArs(data, baseData))}</strong></div>
   </div>` : ''}
   <p style="color:rgba(245,239,230,0.7);">⚠ El pasajero ya recibió un aviso de que su reserva quedó pendiente de pago. El email con la <strong>confirmación</strong> se enviará automáticamente cuando el recomendador confirme el cobro desde su portal. Si no lo confirma en ${CASH_ORDER_EXPIRY_HOURS} horas, la reserva caduca (se avisa a las tres partes).</p>
@@ -1005,7 +1006,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   <div style="${baseStyles.card}">
     <p style="${baseStyles.eyebrow}">Recomendador</p>
     <div style="${baseStyles.row}"><span>Nombre</span><strong>${escapeHtml(data.seller_name)}</strong></div>
-    <div style="${baseStyles.row}"><span>Código</span><span style="font-family:monospace">${escapeHtml(data.seller_code ?? '')}</span></div>
+    <div style="${baseStyles.row}"><span>Alias</span><span style="font-family:monospace">${escapeHtml(data.seller_alias ?? data.seller_code ?? '')}</span></div>
     <div style="${baseStyles.row}"><span>Neto a rendir</span><strong style="color:#c8a85a">${cashNetDisplay(data, baseData)}</strong></div>
   </div>` : ''}
   <p style="color:rgba(245,239,230,0.7);">${actorNote}</p>
@@ -1390,7 +1391,7 @@ export async function sendOrderModifiedNotifications(
     const collected = data.cash_collected_at != null;
     const sellerIntro = isCash
       ? `Hola ${escapeHtml(data.seller_name)}, una reserva en efectivo a tu nombre se modificó${reason ? ` — ${escapeHtml(reason)}` : ''}.`
-      : `Hola ${escapeHtml(data.seller_name)}, una reserva atribuida a tu código se redujo${reason ? ` — ${escapeHtml(reason)}` : ''}. Tu incentivo por recomendación se ajustó al nuevo total.`;
+      : `Hola ${escapeHtml(data.seller_name)}, una reserva atribuida a tu alias se redujo${reason ? ` — ${escapeHtml(reason)}` : ''}. Tu incentivo por recomendación se ajustó al nuevo total.`;
     const sellerAction = !isCash ? ''
       : !collected
         ? `<p><strong style="color:#c8a85a">Todavía no cobraste esta reserva:</strong> cobrale al pasajero el nuevo importe.</p>`
@@ -1651,7 +1652,7 @@ export async function sendOrderIncreasedNotifications(
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Recomendadores</p>
   <h1 style="${baseStyles.title}">Una venta tuya se amplió</h1>
-  <p>Hola ${escapeHtml(data.seller_name)}, una reserva ${isCash ? 'en efectivo a tu nombre' : 'atribuida a tu código'} sumó pasajeros.${isCash ? ' Quedó registrada la ampliación cobrada.' : ' Tu incentivo por recomendación se ajustó al nuevo total.'}</p>
+  <p>Hola ${escapeHtml(data.seller_name)}, una reserva ${isCash ? 'en efectivo a tu nombre' : 'atribuida a tu alias'} sumó pasajeros.${isCash ? ' Quedó registrada la ampliación cobrada.' : ' Tu incentivo por recomendación se ajustó al nuevo total.'}</p>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
@@ -1734,7 +1735,7 @@ export async function sendOrderRescheduledNotifications(
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Recomendadores</p>
   <h1 style="${baseStyles.title}">Una venta tuya se reprogramó</h1>
-  <p>Hola ${escapeHtml(data.seller_name)}, una reserva atribuida a tu código cambió de fecha${reason ? ` — ${escapeHtml(reason)}` : ''}.</p>
+  <p>Hola ${escapeHtml(data.seller_name)}, una reserva atribuida a tu alias cambió de fecha${reason ? ` — ${escapeHtml(reason)}` : ''}.</p>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha anterior</span><strong>${prevDate}</strong></div>
@@ -1843,7 +1844,7 @@ export async function sendSellerCancelledNotifications(
   <div style="${baseStyles.card}">
     <p style="${baseStyles.eyebrow}">Recomendador que canceló</p>
     <div style="${baseStyles.row}"><span>Nombre</span><strong>${escapeHtml(data.seller_name)}</strong></div>
-    <div style="${baseStyles.row}"><span>Código</span><span style="font-family:monospace">${escapeHtml(data.seller_code ?? '')}</span></div>
+    <div style="${baseStyles.row}"><span>Alias</span><span style="font-family:monospace">${escapeHtml(data.seller_alias ?? data.seller_code ?? '')}</span></div>
     ${data.seller_email ? `<div style="${baseStyles.row}"><span>Email</span><span>${escapeHtml(data.seller_email)}</span></div>` : ''}
     <div style="${baseStyles.row}"><span>Incentivo por recomendación que no aplica</span><strong>${fmtArs(data.commission_ars ?? 0)}</strong></div>
   </div>` : ''}
@@ -1910,7 +1911,7 @@ export async function sendAdminCancelledNotifications(
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Recomendadores</p>
   <h1 style="${baseStyles.title}">Una reserva tuya fue cancelada</h1>
-  <p>Hola ${escapeHtml(data.seller_name)}, el administrador canceló la siguiente reserva atribuida a tu código${reason ? ` — ${escapeHtml(reason)}` : ''}.</p>
+  <p>Hola ${escapeHtml(data.seller_name)}, el administrador canceló la siguiente reserva atribuida a tu alias${reason ? ` — ${escapeHtml(reason)}` : ''}.</p>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Pasajero</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>

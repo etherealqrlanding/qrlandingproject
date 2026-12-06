@@ -99,7 +99,7 @@ export default function SellerBrandingSection() {
       <h2 className="text-xs uppercase tracking-widest text-gold-soft mb-1">Personalizar mi página</h2>
       <p className="text-cream/50 text-xs mb-4">
         Como socio comercial, podés cargar tu logo, un lema y un teléfono de contacto que van a verse en la home
-        del sitio mientras un cliente llegue con tu código. Todo es opcional.
+        del sitio mientras un cliente llegue con tu alias. Todo es opcional.
       </p>
 
       <div className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 sm:p-5 space-y-5 shadow-md shadow-black/15">

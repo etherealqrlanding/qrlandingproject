@@ -10,7 +10,7 @@ const BENEFITS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Coins,
     title: 'Incentivo por cada venta',
-    body: 'Ganás un porcentaje fijo de cada reserva generada con tu código, ya sea que el pasajero pague en efectivo o con tarjeta.',
+    body: 'Ganás un porcentaje fijo de cada reserva generada con tu alias, ya sea que el pasajero pague en efectivo o con tarjeta.',
   },
   {
     icon: QrCode,
