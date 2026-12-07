@@ -7,6 +7,7 @@ import TransferSection from '../TransferSection';
 import Spinner from '../Spinner';
 import AvailabilityCalendar from '../AvailabilityCalendar';
 import NumberStepper from '../NumberStepper';
+import PaxRows from './PaxRows';
 import SimpleSelect from '../SimpleSelect';
 import { computeBookingTotals, transferPriceRange, transferUnitPrice, round2 } from '../../lib/pricing';
 import { zoneForHotel } from '../../lib/hotels';
@@ -344,35 +345,25 @@ export default function BookingForm({
               </p>
             )}
           </div>
-          <div className={`grid gap-3 ${supportsChildren ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`}>
-            <Field label="Adultos" required>
-              <NumberStepper
-                value={form.adults} min={1} max={maxAdults}
-                onChange={(v) => updateField('adults', v)}
-                cappedMessage={remaining != null ? 'Cupo máximo alcanzado para esta fecha' : undefined}
-              />
-            </Field>
-            {supportsChildren && (
-              <Field label={childrenAgeLabel ? `Menores (${childrenAgeLabel})` : 'Menores'}>
-                <NumberStepper
-                  value={form.children} min={0} max={maxChildren}
-                  onChange={(v) => updateField('children', v)}
-                  cappedMessage={remaining != null ? 'Cupo máximo alcanzado para esta fecha' : undefined}
-                />
-              </Field>
-            )}
-            <Field label={infantAgeLabel ? `Infantes (${infantAgeLabel})` : 'Infantes'}>
-              <NumberStepper
-                value={form.infants} min={0} max={20}
-                onChange={(v) => updateField('infants', v)}
-              />
-            </Field>
+          <div className="sm:col-span-2">
+            <PaxRows
+              title="Pasajeros"
+              rows={[
+                { key: 'ad', label: 'Adultos', required: true, stepper: (
+                  <NumberStepper value={form.adults} min={1} max={maxAdults} onChange={(v) => updateField('adults', v)}
+                    cappedMessage={remaining != null ? 'Cupo máximo alcanzado para esta fecha' : undefined} />
+                ) },
+                ...(supportsChildren ? [{ key: 'men', label: 'Menores', hint: childrenAgeLabel, stepper: (
+                  <NumberStepper value={form.children} min={0} max={maxChildren} onChange={(v) => updateField('children', v)}
+                    cappedMessage={remaining != null ? 'Cupo máximo alcanzado para esta fecha' : undefined} />
+                ) }] : []),
+                { key: 'inf', label: 'Infantes', hint: infantAgeLabel, stepper: (
+                  <NumberStepper value={form.infants} min={0} max={20} onChange={(v) => updateField('infants', v)} />
+                ) },
+              ]}
+              note={option.transfer_mode === 'optional' ? 'Los infantes no pagan entrada, pero sí pagan traslado si se suma.' : undefined}
+            />
           </div>
-          {option.transfer_mode === 'optional' && (
-            <p className="mt-2 text-[11px] text-cream/40 italic">
-              Los infantes no pagan entrada, pero sí pagan traslado si se suma.
-            </p>
-          )}
         </div>
         </div>
 

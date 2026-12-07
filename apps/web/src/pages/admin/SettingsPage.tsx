@@ -556,9 +556,11 @@ export default function SettingsPage() {
         <h1 className="mt-1.5 font-display text-[1.65rem] md:text-4xl text-cream">Settings</h1>
       </header>
 
-      {/* Escritorio ancho: las tarjetas fluyen en dos columnas (07/12: en una sola columna de 768 px había
-          que bajar mucho). Tipo mosaico porque las alturas son muy distintas; en celular, una columna. */}
-      <div className="space-y-5 md:space-y-8 xl:space-y-0 xl:columns-2 xl:gap-6 [&>*]:break-inside-avoid xl:[&>*]:mb-6">
+      {/* Escritorio ancho: dos columnas explícitas, cada una con su separación (07/12: en una sola columna
+          había que bajar mucho, y el mosaico con columnas de CSS dejaba tarjetas pegadas). En celular, una
+          columna. Izquierda: contacto y comisiones; derecha: tipo de cambio. */}
+      <div className="grid gap-5 md:gap-8 xl:grid-cols-2 xl:gap-6 xl:items-start">
+      <div className="space-y-5 md:space-y-8 xl:space-y-6 min-w-0">
       <WhatsAppForm
         number={whatsapp}
         onSave={async (n) => {
@@ -574,6 +576,37 @@ export default function SettingsPage() {
         }}
       />
 
+      <SellerKindCommissionForm
+        values={kindCommissions}
+        onSave={async (values) => {
+          const res = await adminApi.settings.updateSellerKindCommission(values);
+          setKindCommissions(res);
+        }}
+      />
+
+      {/* Cómo se calcula la comisión */}
+      <section className="rounded-2xl border border-gold/10 bg-ink/30 p-4 md:p-5">
+        <p className="text-xs uppercase tracking-widest text-gold-soft">Cómo se calcula el incentivo</p>
+        <p className="mt-3 text-sm text-cream/70">
+          Ejemplo: venta <span className="text-cream">USD 150</span>, neto operador <span className="text-cream">USD 120</span>, incentivo del recomendador <span className="text-cream">15%</span>.
+        </p>
+        <div className="mt-3 space-y-2 text-sm">
+          <div className="flex justify-between text-green-400/80">
+            <span>Efectivo → el recomendador nos liquida el neto</span>
+            <span>nos rinde USD 120 · gana USD {(150 - 120).toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between text-gold">
+            <span>Tarjeta o PIX → le liquidamos su incentivo (% × venta)</span>
+            <span>USD {(150 * 0.15).toFixed(2)}</span>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-cream/40">
+          En efectivo el incentivo del recomendador es total − neto (ya se la queda al cobrar). Con tarjeta o PIX nosotros cobramos y le pagamos su incentivo. Si un servicio no tiene neto cargado, en efectivo también se usa el %.
+        </p>
+      </section>
+
+      </div>
+      <div className="space-y-5 md:space-y-8 xl:space-y-6 min-w-0">
       {/* Tipo de cambio */}
       <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 shadow-md shadow-black/15">
         <div className="flex items-center gap-3"><IconBox icon={CircleDollarSign} /><h2 id="tipo-de-cambio" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Tipo de cambio USD → ARS</h2></div>
@@ -685,35 +718,7 @@ export default function SettingsPage() {
         </section>
       )}
 
-      <SellerKindCommissionForm
-        values={kindCommissions}
-        onSave={async (values) => {
-          const res = await adminApi.settings.updateSellerKindCommission(values);
-          setKindCommissions(res);
-        }}
-      />
-
-      {/* Cómo se calcula la comisión */}
-      <section className="rounded-2xl border border-gold/10 bg-ink/30 p-4 md:p-5">
-        <p className="text-xs uppercase tracking-widest text-gold-soft">Cómo se calcula el incentivo</p>
-        <p className="mt-3 text-sm text-cream/70">
-          Ejemplo: venta <span className="text-cream">USD 150</span>, neto operador <span className="text-cream">USD 120</span>, incentivo del recomendador <span className="text-cream">15%</span>.
-        </p>
-        <div className="mt-3 space-y-2 text-sm">
-          <div className="flex justify-between text-green-400/80">
-            <span>Efectivo → el recomendador nos liquida el neto</span>
-            <span>nos rinde USD 120 · gana USD {(150 - 120).toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between text-gold">
-            <span>Tarjeta o PIX → le liquidamos su incentivo (% × venta)</span>
-            <span>USD {(150 * 0.15).toFixed(2)}</span>
-          </div>
-        </div>
-        <p className="mt-3 text-xs text-cream/40">
-          En efectivo el incentivo del recomendador es total − neto (ya se la queda al cobrar). Con tarjeta o PIX nosotros cobramos y le pagamos su incentivo. Si un servicio no tiene neto cargado, en efectivo también se usa el %.
-        </p>
-      </section>
-
+      </div>
       </div>
 
       <header>
@@ -725,7 +730,8 @@ export default function SettingsPage() {
         </p>
       </header>
 
-      <div className="space-y-5 md:space-y-8 xl:space-y-0 xl:columns-2 xl:gap-6 [&>*]:break-inside-avoid xl:[&>*]:mb-6">
+      <div className="grid gap-5 md:gap-8 xl:grid-cols-2 xl:gap-6 xl:items-start">
+      <div className="space-y-5 md:space-y-8 xl:space-y-6 min-w-0">
       <CutoffForm
         title="Anticipación mínima para modificar"
         description="Si configurás 24hs, no se podrá modificar (bajar/subir pasajeros) una reserva cuando falten menos de 24 horas para el servicio. El botón queda deshabilitado para el admin y el recomendador."
@@ -746,6 +752,8 @@ export default function SettingsPage() {
         }}
       />
 
+      </div>
+      <div className="space-y-5 md:space-y-8 xl:space-y-6 min-w-0">
       <ArchiveRetentionForm
         days={archiveRetention}
         onSave={async (d) => {
@@ -755,6 +763,7 @@ export default function SettingsPage() {
       />
 
       <PaymentMethodsSection />
+      </div>
       </div>
 
       {/* Modo mantenimiento */}

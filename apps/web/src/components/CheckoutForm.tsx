@@ -11,6 +11,7 @@ import Spinner from './Spinner';
 import AvailabilityCalendar from './AvailabilityCalendar';
 import Checkbox from './Checkbox';
 import NumberStepper from './NumberStepper';
+import PaxRows from './booking/PaxRows';
 import SimpleSelect from './SimpleSelect';
 import { computeBookingTotals, transferPriceRange, transferUnitPrice, round2 } from '../lib/pricing';
 import { zoneForHotel } from '../lib/hotels';
@@ -445,33 +446,25 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
                 </p>
               )}
             </div>
-            <div className={`grid gap-3 ${supportsChildren ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`}>
-              <Field label={t('checkout.adults')} required>
-                <NumberStepper
-                  value={form.adults} min={1} max={maxAdults}
-                  onChange={(v) => updateField('adults', v)}
-                  cappedMessage={remaining != null ? t('checkout.capacity_max_reached') : undefined}
-                />
-              </Field>
-              {supportsChildren && (
-                <Field label={product.children_age_label ? `${t('checkout.children')} (${product.children_age_label})` : t('checkout.children')}>
-                  <NumberStepper
-                    value={form.children} min={0} max={maxChildren}
-                    onChange={(v) => updateField('children', v)}
-                    cappedMessage={remaining != null ? t('checkout.capacity_max_reached') : undefined}
-                  />
-                </Field>
-              )}
-              <Field label={product.infant_age_label ? `${t('checkout.infants')} (${product.infant_age_label})` : t('checkout.infants')}>
-                <NumberStepper
-                  value={form.infants} min={0} max={20}
-                  onChange={(v) => updateField('infants', v)}
-                />
-              </Field>
+            <div className="sm:col-span-2">
+              <PaxRows
+                title={t('checkout.passengers')}
+                rows={[
+                  { key: 'ad', label: t('checkout.adults'), required: true, stepper: (
+                    <NumberStepper value={form.adults} min={1} max={maxAdults} onChange={(v) => updateField('adults', v)}
+                      cappedMessage={remaining != null ? t('checkout.capacity_max_reached') : undefined} />
+                  ) },
+                  ...(supportsChildren ? [{ key: 'men', label: t('checkout.children'), hint: product.children_age_label, stepper: (
+                    <NumberStepper value={form.children} min={0} max={maxChildren} onChange={(v) => updateField('children', v)}
+                      cappedMessage={remaining != null ? t('checkout.capacity_max_reached') : undefined} />
+                  ) }] : []),
+                  { key: 'inf', label: t('checkout.infants'), hint: product.infant_age_label, stepper: (
+                    <NumberStepper value={form.infants} min={0} max={20} onChange={(v) => updateField('infants', v)} />
+                  ) },
+                ]}
+                note={option.transfer_mode === 'optional' ? t('product.infant_transfer_note') : undefined}
+              />
             </div>
-            {option.transfer_mode === 'optional' && (
-              <p className="mt-2 text-[11px] text-cream/40 italic">{t('product.infant_transfer_note')}</p>
-            )}
           </div>
           </div>
 

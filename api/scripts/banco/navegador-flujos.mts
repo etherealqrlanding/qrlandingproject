@@ -213,8 +213,14 @@ async function elegirHotel(page: any, ambito: any, nombre: string, ayuda = 'Nomb
   await buscador.fill(nombre);
   await page.locator('button', { hasText: nombre }).last().dispatchEvent('mousedown');
 }
-const mas = (ambito: any, etiqueta: string) => ambito.locator(`span:text-matches("^${etiqueta}") + div button[aria-label="más"], span:text-matches("^${etiqueta}") + div button[aria-label="increment"]`).first();
-const menos = (ambito: any, etiqueta: string) => ambito.locator(`span:text-matches("^${etiqueta}") + div button[aria-label="menos"], span:text-matches("^${etiqueta}") + div button[aria-label="decrement"]`).first();
+// Dos estructuras: etiqueta sobre el selector (modificar reserva) o filas de pasajeros con la etiqueta a
+// la izquierda y el selector a la derecha (PaxRows, 07/12: carga de reservas y checkout).
+const boton = (ambito: any, etiqueta: string, labels: string[]) => ambito.locator(labels.flatMap((l) => [
+  `span:text-matches("^${etiqueta}") + div button[aria-label="${l}"]`,
+  `div:has(> span:text-matches("^${etiqueta}")) + div button[aria-label="${l}"]`,
+]).join(', ')).first();
+const mas = (ambito: any, etiqueta: string) => boton(ambito, etiqueta, ['más', 'increment']);
+const menos = (ambito: any, etiqueta: string) => boton(ambito, etiqueta, ['menos', 'decrement']);
 
 async function entrar(page: any, quien: 'admin' | 'seller') {
   await page.goto(`${SITIO}/${quien}/login`);
@@ -681,6 +687,17 @@ try {
         if (r.width < 2 || card.closest('table')) continue;
         const e = [...card.querySelectorAll('*')].find((x) => desborda(x, r));
         if (e) fuera.push('tarjeta: ' + (e.textContent || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 25));
+      }
+      // Tarjetas pegadas o encimadas (07/12: en Settings había contenedores sin separación).
+      const cards = [...document.querySelectorAll('main section.rounded-2xl')].map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width > 1);
+      for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) {
+        const [ea, a] = cards[i], [eb, b] = cards[j];
+        if (ea.contains(eb) || eb.contains(ea)) continue;
+        const solapanX = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4;
+        const solapanY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
+        const gapY = Math.max(b.top - a.bottom, a.top - b.bottom);
+        const gapX = Math.max(b.left - a.right, a.left - b.right);
+        if ((solapanX && gapY < 12) || (solapanY && gapX < 12)) fuera.push('pegadas: ' + (ea.querySelector('h2,p')?.textContent ?? '').trim().slice(0, 20) + ' / ' + (eb.querySelector('h2,p')?.textContent ?? '').trim().slice(0, 20));
       }
       return [...new Set(fuera)];
     })()`;
