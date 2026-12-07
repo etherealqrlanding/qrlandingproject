@@ -205,7 +205,7 @@ export default function SellerOrdersSection({ seller }: Props) {
       {orders && orders.length > 0 && (
         <>
           {/* ── Mobile: tarjetas — esta pantalla se usa para liquidar desde el celular ── */}
-          <div className="lg:hidden space-y-2">
+          <div className="xl:hidden space-y-2">
             {pendingSettlementOrders.length > 0 && (
               <button
                 type="button"
@@ -300,8 +300,8 @@ export default function SellerOrdersSection({ seller }: Props) {
           </div>
 
           {/* ── Desktop: tabla ── */}
-          <div className="hidden lg:block rounded-lg border border-gold/10 overflow-x-auto">
-          <table className="w-full text-sm">
+          <div className="hidden xl:block rounded-lg border border-gold/10 overflow-hidden">
+          <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '4%' }} /><col style={{ width: '15%' }} /><col style={{ width: '17%' }} /><col style={{ width: '10%' }} /><col style={{ width: '11%' }} /><col style={{ width: '11%' }} /><col style={{ width: '13%' }} /><col style={{ width: '11%' }} /><col style={{ width: '8%' }} /></colgroup>
             <thead className="bg-ink-soft/60 text-cream/60 text-xs uppercase tracking-wider">
               <tr>
                 {pendingSettlementOrders.length > 0 && (

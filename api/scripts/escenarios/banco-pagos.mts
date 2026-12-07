@@ -562,6 +562,8 @@ try {
   await borrar(`DELETE FROM seller_notifications WHERE seller_id = $1`, [vendedor.id]);
   for (const f of fechasConAjuste) await borrar(`DELETE FROM option_availability WHERE option_id = $1 AND date = $2::date`, [opcion.id, f]);
   await borrar(`DELETE FROM sellers WHERE id = $1`, [vendedor.id]);
+  // Borrar un recomendador retira su código (migración 079): los escenarios usan códigos fijos, así que lo liberan al limpiar.
+  await borrar(`DELETE FROM retired_seller_codes`, []);
   await borrar(`DELETE FROM admin_users WHERE id = ANY($1)`, [[idSuper, idOper]]);
   await borrar(`DELETE FROM auth.users WHERE id = $1`, [idVend]);
   if (llaveMedios) await borrar(`UPDATE settings SET value = $1::jsonb WHERE key = 'payment_methods'`, [JSON.stringify(llaveMedios)]);

@@ -82,6 +82,8 @@ try {
   if (sellerId) {
     await pool.query(`DELETE FROM seller_members WHERE seller_id = $1`, [sellerId]).catch(() => {});
     await pool.query(`DELETE FROM sellers WHERE id = $1`, [sellerId]).catch((e) => console.error('sellers', e.message));
+    // Borrar un recomendador retira su código (migración 079): los escenarios usan códigos fijos, así que lo liberan al limpiar.
+    await pool.query(`DELETE FROM retired_seller_codes`).catch(() => {});
   }
   console.log(`\n${ok} OK, ${bad} fallas · datos de prueba borrados`);
   await pool.end();

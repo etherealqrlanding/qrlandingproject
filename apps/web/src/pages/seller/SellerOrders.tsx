@@ -906,7 +906,7 @@ export default function SellerOrders() {
       ) : (
         <>
           {/* ── MOBILE: tarjetas ── */}
-          <div className="lg:hidden space-y-2">
+          <div className="xl:hidden space-y-2">
             {visible.map((o) => {
               const isOpen = expanded === o.order_id;
               const isHighlighted = o.public_id === highlight;
@@ -1130,8 +1130,8 @@ export default function SellerOrders() {
           </div>
 
           {/* ── DESKTOP: tabla ── */}
-          <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
-            <table className="w-full text-sm">
+          <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/20 shadow-lg shadow-black/20">
+            <table className="w-full text-sm table-fixed break-words"><colgroup>{members.length > 0 ? (<><col style={{ width: '8%' }} /><col style={{ width: '13%' }} /><col style={{ width: '16%' }} /><col style={{ width: '8%' }} /><col style={{ width: '11%' }} /><col style={{ width: '9%' }} /><col style={{ width: '10%' }} /><col style={{ width: '11%' }} /><col style={{ width: '9%' }} /><col style={{ width: '5%' }} /></>) : (<><col style={{ width: '8%' }} /><col style={{ width: '16%' }} /><col style={{ width: '19%' }} /><col style={{ width: '9%' }} /><col style={{ width: '12%' }} /><col style={{ width: '10%' }} /><col style={{ width: '12%' }} /><col style={{ width: '10%' }} /><col style={{ width: '4%' }} /></>)}</colgroup>
               <thead>
                 <tr className="border-b border-gold/15 bg-ink-soft/50 text-cream/55 text-[10px] font-medium uppercase tracking-wider">
                   <th className="text-left px-3 py-2">Fecha servicio</th>
@@ -1158,7 +1158,7 @@ export default function SellerOrders() {
                         onClick={() => setExpanded(isOpen ? null : o.order_id)}
                         className={`border-b border-gold/5 cursor-pointer select-none transition ${isOpen ? 'bg-gold/5' : 'hover:bg-ink-soft/30'} ${isHighlighted ? 'ring-1 ring-inset ring-gold/40' : ''}`}
                       >
-                        <td className="px-3 py-2 whitespace-nowrap">
+                        <td className="px-3 py-2">
                           <p className="text-cream/70 text-[11px]">{fmtDate(o.service_date || o.created_at)}</p>
                           <p className="text-[10px] text-cream/35 mt-0.5">{fmtDateTime(o.created_at)}</p>
                         </td>
@@ -1170,37 +1170,37 @@ export default function SellerOrders() {
                           <p className="text-cream text-[11px]">{o.product_name}</p>
                           <p className="text-[10px] text-cream/50">{o.option_name}</p>
                         </td>
-                        <td className="px-3 py-2 text-cream/70 text-[11px] whitespace-nowrap">{paxLabel(o.adults ?? 0, o.children ?? 0, o.infants ?? 0)}</td>
+                        <td className="px-3 py-2 text-cream/70 text-[11px]">{paxLabel(o.adults ?? 0, o.children ?? 0, o.infants ?? 0)}</td>
                         <td className="px-3 py-2">
-                          <div className="flex items-center gap-1.5 whitespace-nowrap">
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-medium whitespace-nowrap ${derivedStatus(o).cls}`}>
+                          <div className="flex items-center gap-1.5">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-medium ${derivedStatus(o).cls}`}>
                               {derivedStatus(o).label}
                             </span>
                             {topExtraBadge(o, true) === 'manual' && (
-                              <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-gold/30 bg-gold/5 text-gold-soft whitespace-nowrap">Manual</span>
+                              <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-gold/30 bg-gold/5 text-gold-soft">Manual</span>
                             )}
                             {topExtraBadge(o, true) === 'cash' && (
-                              <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-cream/15 bg-cream/5 text-cream/40 whitespace-nowrap">Efectivo</span>
+                              <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-cream/15 bg-cream/5 text-cream/40">Efectivo</span>
                             )}
                             {topExtraBadge(o, true) === 'reduced' && (
-                              <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-sky-500/30 bg-sky-950/20 text-sky-300 whitespace-nowrap">↓ Reducida</span>
+                              <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-sky-500/30 bg-sky-950/20 text-sky-300">↓ Reducida</span>
                             )}
                             {topExtraBadge(o, true) === 'restored' && (
-                              <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-emerald-500/30 bg-emerald-950/20 text-emerald-300 whitespace-nowrap">↺ Restaurada</span>
+                              <span className="px-1.5 py-0.5 rounded-full text-[10px] border border-emerald-500/30 bg-emerald-950/20 text-emerald-300">↺ Restaurada</span>
                             )}
                           </div>
                         </td>
                         {members.length > 0 && (
-                          <td className="px-3 py-2 text-[11px] text-cream/60 whitespace-nowrap max-w-[120px] truncate">
+                          <td className="px-3 py-2 text-[11px] text-cream/60 max-w-[120px] truncate">
                             {o.seller_member_name ?? <span className="text-cream/25">—</span>}
                           </td>
                         )}
-                        <td className="px-3 py-2 text-right font-mono whitespace-nowrap text-[11px]">
+                        <td className="px-3 py-2 text-right font-mono text-[11px]">
                           {o.payment_method === 'cash'
                             ? <span className="text-cream/30">—</span>
                             : <span className="text-cream">{fmtArs(o.total_ars)}</span>}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono whitespace-nowrap text-[11px]">
+                        <td className="px-3 py-2 text-right font-mono text-[11px]">
                           {(o.status === 'paid' || o.status === 'pending')
                             ? (o.payment_method === 'cash'
                                 ? <span className="text-cream/80">{netDisplay(o)}</span>

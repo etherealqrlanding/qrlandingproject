@@ -232,7 +232,7 @@ export default function AdminsList() {
       {admins && admins.length > 0 && (
         <>
           {/* Mobile: cards */}
-          <div className="lg:hidden space-y-3">
+          <div className="xl:hidden space-y-3">
             {admins.map((a) => {
               const isSelf = a.id === me?.admin.id;
               return (
@@ -279,8 +279,8 @@ export default function AdminsList() {
           </div>
 
           {/* Desktop: tabla */}
-          <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
-            <table className="w-full text-sm">
+          <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/20 shadow-lg shadow-black/20">
+            <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '20%' }} /><col style={{ width: '28%' }} /><col style={{ width: '12%' }} /><col style={{ width: '17%' }} /><col style={{ width: '11%' }} /><col style={{ width: '12%' }} /></colgroup>
               <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
                 <tr>
                   <th className="text-left py-2.5 px-3">Nombre</th>
@@ -311,7 +311,7 @@ export default function AdminsList() {
                           options={[{ value: 'admin', label: 'Admin' }, { value: 'operator', label: 'Operador' }, { value: 'super_admin', label: 'Super admin' }]}
                         />
                       </td>
-                      <td className="py-2.5 px-3 text-cream/50 text-xs whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-cream/50 text-xs">
                         {a.last_login_at ? new Date(a.last_login_at).toLocaleString('es-AR') : 'Nunca'}
                       </td>
                       <td className="py-2.5 px-3 text-center">
@@ -323,7 +323,7 @@ export default function AdminsList() {
                             type="button"
                             disabled={isSelf || busyId === a.id}
                             onClick={() => handleToggleActive(a)}
-                            className="btn-ghost !px-2.5 !py-1 text-xs whitespace-nowrap"
+                            className="btn-ghost !px-2.5 !py-1 text-xs"
                           >
                             {a.is_active ? 'Desactivar' : 'Activar'}
                           </button>
@@ -331,7 +331,7 @@ export default function AdminsList() {
                             type="button"
                             disabled={isSelf || busyId === a.id}
                             onClick={() => setDeleteTarget(a)}
-                            className="btn-danger !px-2.5 !py-1 text-xs whitespace-nowrap"
+                            className="btn-danger !px-2.5 !py-1 text-xs"
                           >
                             Eliminar
                           </button>

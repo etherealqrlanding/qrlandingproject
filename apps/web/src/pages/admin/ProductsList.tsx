@@ -288,7 +288,7 @@ export default function ProductsList() {
     mainContent = (
       <>
         {/* ── Mobile: cards ── */}
-        <div className="lg:hidden space-y-3">
+        <div className="xl:hidden space-y-3">
           {filtered.map((p) => (
             <ProductCard
               key={p.id}
@@ -306,8 +306,8 @@ export default function ProductsList() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
-          <table className="w-full text-sm">
+        <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/20 shadow-lg shadow-black/20">
+          <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '5%' }} /><col style={{ width: '30%' }} /><col style={{ width: '17%' }} /><col style={{ width: '7%' }} /><col style={{ width: '7%' }} /><col style={{ width: '11%' }} /><col style={{ width: '12%' }} /><col style={{ width: '11%' }} /></colgroup>
             <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="py-2.5 px-3 w-10" />
@@ -358,7 +358,7 @@ export default function ProductsList() {
                       ) : p.options_count}
                     </td>
                     <td className="py-2.5 px-3 text-center text-cream/70 text-xs">{p.images_count}</td>
-                    <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs">
                       {p.starting_price_usd != null ? `USD ${p.starting_price_usd}` : '—'}
                     </td>
                     <td className="py-2.5 px-3 text-center">

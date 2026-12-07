@@ -942,10 +942,10 @@
     {
       "id": "alias-anterior-deja-de-valer",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "recomendadores",
-      "descripcion": "Si el admin cambiaba el alias de un recomendador que ya lo repartió, el anterior dejaba de funcionar. Corregido en local el 2026-12-06 (migración 079): el alias viejo sigue valiendo y nadie más puede tomarlo; falta subirlo",
-      "accion": "Subir y cerrar"
+      "descripcion": "Si el admin cambiaba el alias de un recomendador que ya lo repartió, el anterior dejaba de funcionar. Ahora el alias viejo pasa a un historial, sigue valiendo para siempre y nadie más puede tomarlo. En producción desde el 2026-12-06 (migración 079 aplicada y verificada: la traducción de alias consulta la tabla nueva sin errores).",
+      "cerrado": "2026-12-06"
     },
     {
       "id": "mails-muestran-codigo-no-alias",
@@ -974,10 +974,10 @@
     {
       "id": "qr-impreso-podia-romperse",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "recomendadores",
-      "descripcion": "Los QR nuevos apuntaban al alias (editable) en lugar del código, la API aceptaba cambiar el código por una llamada directa y se podía borrar a un recomendador junto con todas sus ventas; además el código de uno borrado se podía reutilizar. Cualquiera de esas cosas obligaba a reimprimir flyers o le acreditaba ventas a otro. Corregido en local el 2026-12-06 (migración 079, QR siempre con el código, código inmutable, borrado con ventas bloqueado); falta subirlo",
-      "accion": "Subir y cerrar; mantener el dominio tangoqr.net con renovación automática"
+      "descripcion": "Los QR nuevos apuntaban al alias (editable), la API aceptaba cambiar el código y se podía borrar a un recomendador junto con todas sus ventas; el código de uno borrado se podía reutilizar. Ahora el QR apunta siempre al código (inmutable), el borrado con ventas está bloqueado y los códigos borrados quedan retirados. En producción desde el 2026-12-06 (migración 079 aplicada y verificada: la traducción de alias consulta la tabla nueva sin errores). Dependencia que no se resuelve por código: el dominio tangoqr.net tiene que mantenerse con renovación automática.",
+      "cerrado": "2026-12-06"
     }
   ]
 }

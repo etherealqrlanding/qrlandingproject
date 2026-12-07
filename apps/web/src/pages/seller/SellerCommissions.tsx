@@ -116,8 +116,8 @@ function DetailTable({ d }: Readonly<{ d: DetailState | undefined }>) {
   if (d?.orders?.length === 0) return <p className="text-sm text-cream/40 py-2">No se encontraron órdenes para esta liquidación.</p>;
   if ((d?.orders?.length ?? 0) === 0) return null;
   return (
-    <div className="rounded-xl border border-gold/15 overflow-x-auto">
-      <table className="w-full text-xs">
+    <div className="rounded-xl border border-gold/15 overflow-x-auto xl:overflow-hidden">
+      <table className="w-full text-xs min-w-[900px] xl:min-w-0 table-fixed break-words"><colgroup><col style={{ width: '17%' }} /><col style={{ width: '22%' }} /><col style={{ width: '7%' }} /><col style={{ width: '11%' }} /><col style={{ width: '14%' }} /><col style={{ width: '14%' }} /><col style={{ width: '15%' }} /></colgroup>
         <thead>
           <tr className="border-b border-gold/10 text-cream/40 uppercase tracking-wider">
             <th className="text-left px-3 py-2">Pasajero</th>
@@ -140,15 +140,15 @@ function DetailTable({ d }: Readonly<{ d: DetailState | undefined }>) {
                 <p className="text-cream/80">{o.product_name}</p>
                 <p className="text-cream/40">{o.option_name}</p>
               </td>
-              <td className="px-3 py-2.5 text-cream/70 whitespace-nowrap">
+              <td className="px-3 py-2.5 text-cream/70">
                 {o.adults} ad.{o.children > 0 ? ` · ${o.children}` : ''}{(o.infants ?? 0) > 0 ? ` · ${o.infants} inf.` : ''}
               </td>
-              <td className="px-3 py-2.5 text-cream/70 whitespace-nowrap">{fmtDate(o.service_date)}</td>
-              <td className="px-3 py-2.5 text-cream/50 whitespace-nowrap">
+              <td className="px-3 py-2.5 text-cream/70">{fmtDate(o.service_date)}</td>
+              <td className="px-3 py-2.5 text-cream/50">
                 {paymentLabel(o.payment_method)}
               </td>
-              <td className="px-3 py-2.5 text-right font-mono text-cream/80 whitespace-nowrap">{fmt(o.total_ars)}</td>
-              <td className="px-3 py-2.5 text-right font-mono text-gold whitespace-nowrap">{fmt(o.commission_amount_ars)}</td>
+              <td className="px-3 py-2.5 text-right font-mono text-cream/80">{fmt(o.total_ars)}</td>
+              <td className="px-3 py-2.5 text-right font-mono text-gold">{fmt(o.commission_amount_ars)}</td>
             </tr>
           ))}
         </tbody>

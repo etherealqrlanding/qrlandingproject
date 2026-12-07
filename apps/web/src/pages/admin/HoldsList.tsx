@@ -129,7 +129,7 @@ export default function HoldsList() {
       {holds && holds.length > 0 && (
         <>
           {/* Mobile: cards */}
-          <div className="lg:hidden space-y-3">
+          <div className="xl:hidden space-y-3">
             {holds.map((h) => {
               const expanded = expandedRow === h.id;
               return (
@@ -167,8 +167,8 @@ export default function HoldsList() {
           </div>
 
           {/* Desktop: tabla */}
-          <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
-            <table className="w-full text-sm">
+          <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/20 shadow-lg shadow-black/20">
+            <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '15%' }} /><col style={{ width: '19%' }} /><col style={{ width: '9%' }} /><col style={{ width: '5%' }} /><col style={{ width: '9%' }} /><col style={{ width: '11%' }} /><col style={{ width: '14%' }} /><col style={{ width: '9%' }} /><col style={{ width: '9%' }} /></colgroup>
               <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
                 <tr>
                   <th className="text-left py-2.5 px-3">Cliente</th>
@@ -196,14 +196,14 @@ export default function HoldsList() {
                           <p className="text-cream">{h.product_name}</p>
                           <p className="text-cream/40">{h.option_name}</p>
                         </td>
-                        <td className="py-2.5 px-3 text-cream/70 text-xs whitespace-nowrap">{fechaCorta(h.service_date)}</td>
+                        <td className="py-2.5 px-3 text-cream/70 text-xs">{fechaCorta(h.service_date)}</td>
                         <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs">{h.pax}</td>
                         <td className="py-2.5 px-3"><PaymentMethodBadge method={h.payment_method} /></td>
-                        <td className="py-2.5 px-3 text-right text-cream/80 tabular-nums text-xs whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right text-cream/80 tabular-nums text-xs">
                           USD {h.total_usd} · ARS {Math.round(h.total_ars).toLocaleString('es-AR')}
                         </td>
                         <td className="py-2.5 px-3 text-cream/50 text-xs font-mono">{h.ref_code ?? '—'}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-gold tabular-nums text-sm whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono text-gold tabular-nums text-sm">
                           {fmtRemaining(h.expires_at, now)}
                         </td>
                         <td className="py-2.5 px-3 text-right">

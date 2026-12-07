@@ -290,8 +290,8 @@ export default function OrdersArchive() {
         </div>
       ) : (
         <div className={`rounded-xl border border-gold/10 overflow-hidden transition-opacity duration-150 ${loading ? 'opacity-50' : 'opacity-100'}`}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto xl:overflow-hidden">
+            <table className="w-full text-sm min-w-[900px] xl:min-w-0 table-fixed break-words"><colgroup><col style={{ width: '3%' }} /><col style={{ width: '16%' }} /><col style={{ width: '19%' }} /><col style={{ width: '14%' }} /><col style={{ width: '8%' }} /><col style={{ width: '11%' }} /><col style={{ width: '11%' }} /><col style={{ width: '10%' }} /><col style={{ width: '8%' }} /></colgroup>
               <thead>
                 <tr className="border-b border-gold/10 bg-ink-soft/40">
                   <th className="px-3 py-2 text-left">
@@ -355,10 +355,10 @@ export default function OrdersArchive() {
                         <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full border border-cream/15 text-cream/40">Ef.</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-cream/40 text-[11px] whitespace-nowrap">
+                    <td className="px-3 py-2.5 text-cream/40 text-[11px]">
                       {o.archived_at ? fmtDate(o.archived_at) : '—'}
                     </td>
-                    <td className="px-3 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-3">
                         <Link
                           to={`/admin/orders/${o.public_id}`}

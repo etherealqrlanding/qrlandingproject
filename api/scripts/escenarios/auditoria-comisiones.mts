@@ -61,6 +61,8 @@ async function limpiar() {
   await pool.query(`DELETE FROM products WHERE slug=$1`, [SLUG]);
   await pool.query(`DELETE FROM seller_notifications WHERE seller_id IN (SELECT id FROM sellers WHERE code=$1)`, [CODIGO]).catch(() => {});
   await pool.query(`DELETE FROM sellers WHERE code=$1`, [CODIGO]);
+  // Borrar un recomendador retira su código (migración 079): los escenarios usan códigos fijos, así que lo liberan al limpiar.
+  await pool.query(`DELETE FROM retired_seller_codes`).catch(() => {});
   await pool.query(`DELETE FROM admin_users WHERE email='com-admin@ejemplo.com'`);
   await pool.query(`DELETE FROM auth.users WHERE id=$1`, [idVend]);
 }

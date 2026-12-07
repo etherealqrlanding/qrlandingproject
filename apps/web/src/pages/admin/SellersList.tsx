@@ -142,7 +142,7 @@ export default function SellersList() {
     mainContent = (
       <>
         {/* ── Mobile: cards ── */}
-        <div className="lg:hidden space-y-3">
+        <div className="xl:hidden space-y-3">
           {filtered.map((s) => (
             <SellerCard
               key={s.id}
@@ -156,8 +156,8 @@ export default function SellersList() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto bg-ink-soft/20 shadow-lg shadow-black/20">
-          <table className="w-full text-sm">
+        <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/20 shadow-lg shadow-black/20">
+          <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '21%' }} /><col style={{ width: '16%' }} /><col style={{ width: '7%' }} /><col style={{ width: '7%' }} /><col style={{ width: '13%' }} /><col style={{ width: '14%' }} /><col style={{ width: '9%' }} /><col style={{ width: '13%' }} /></colgroup>
             <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="text-left py-2.5 px-3">Recomendador</th>
@@ -192,15 +192,15 @@ export default function SellersList() {
                     </div>
                     <p className="text-xs text-cream/40 truncate max-w-[130px]">{s.contact_email ?? '—'}</p>
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-xs text-gold-soft whitespace-nowrap">{s.alias}</td>
+                  <td className="py-2.5 px-3 font-mono text-xs text-gold-soft">{s.alias}</td>
                   <td className="py-2.5 px-3 text-right text-cream/80 tabular-nums text-xs">{baseCommissionFor(s.kind).toFixed(1)}%</td>
                   <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs">{s.orders_paid ?? 0}</td>
-                  <td className="py-2.5 px-3 text-left text-xs whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-left text-xs">
                     {s.kind
                       ? <span className="inline-flex items-center gap-1.5 text-cream/80"><SellerKindIcon kind={s.kind} /> {sellerKindLabel(s.kind)}</span>
                       : <span className="text-cream/30">Sin especificar</span>}
                   </td>
-                  <td className="py-2.5 px-3 text-right text-gold tabular-nums text-xs whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right text-gold tabular-nums text-xs">
                     {(s.commission_pending_payment_ars ?? 0) > 0
                       ? `ARS ${(s.commission_pending_payment_ars ?? 0).toLocaleString('es-AR')}`
                       : <span className="text-cream/40">—</span>}
@@ -211,7 +211,7 @@ export default function SellersList() {
                   <td className="py-2.5 px-3 text-right">
                     <div className="flex items-center justify-end gap-2">
                       {s.contact_phone && <WhatsAppButton phone={s.contact_phone} name={s.name.split(' ')[0]} />}
-                      <Link to={`/admin/sellers/${s.id}`} onClick={() => markVisited(s.id)} className="btn-ghost !px-3 !py-1 text-xs whitespace-nowrap">Gestionar <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></Link>
+                      <Link to={`/admin/sellers/${s.id}`} onClick={() => markVisited(s.id)} className="btn-ghost !px-3 !py-1 text-xs">Gestionar <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></Link>
                     </div>
                   </td>
                 </tr>

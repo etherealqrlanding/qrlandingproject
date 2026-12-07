@@ -512,7 +512,7 @@ export default function OrdersList() {
     mainContent = (
       <>
         {/* ── Mobile: cards ── */}
-        <div className="lg:hidden space-y-3 mb-4">
+        <div className="xl:hidden space-y-3 mb-4">
           {paginated.map((o) => (
             <OrderCard
               key={o.id}
@@ -528,8 +528,8 @@ export default function OrdersList() {
         </div>
 
         {/* ── Desktop: tabla ── */}
-        <div className="hidden lg:block rounded-2xl border border-gold/15 overflow-x-auto mb-4 bg-ink-soft/20 shadow-lg shadow-black/20">
-          <table className="w-full text-sm">
+        <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden mb-4 bg-ink-soft/20 shadow-lg shadow-black/20">
+          <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '3%' }} /><col style={{ width: '8%' }} /><col style={{ width: '16%' }} /><col style={{ width: '16%' }} /><col style={{ width: '14%' }} /><col style={{ width: '13%' }} /><col style={{ width: '12%' }} /><col style={{ width: '9%' }} /><col style={{ width: '9%' }} /></colgroup>
             <thead className="bg-ink-soft/60 text-cream/60 text-[10px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="py-2 px-2 w-8">
@@ -540,7 +540,7 @@ export default function OrdersList() {
                     aria-label="Seleccionar todas las órdenes de esta página"
                   />
                 </th>
-                <th className="text-left py-2 px-2 whitespace-nowrap">Fecha</th>
+                <th className="text-left py-2 px-2">Fecha</th>
                 <th className="text-left py-2 px-2">Cliente</th>
                 <th className="text-left py-2 px-2">Servicio</th>
                 <th className="text-left py-2 px-2">Recomendador</th>
@@ -569,7 +569,7 @@ export default function OrdersList() {
                       aria-label={`Seleccionar orden de ${o.customer_name}`}
                     />
                   </td>
-                  <td className="py-2 px-2 text-cream/60 text-[11px] tabular-nums whitespace-nowrap">
+                  <td className="py-2 px-2 text-cream/60 text-[11px] tabular-nums">
                     <p>{fmtShortDate(o.created_at)}</p>
                     <p className="text-[10px] text-cream/35">{fmtTime(o.created_at)}</p>
                   </td>
@@ -595,20 +595,20 @@ export default function OrdersList() {
                     <div className="flex items-center justify-center gap-1 flex-wrap">
                       <StatusBadge status={o.status} />
                       {o.payment_method === 'cash' && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full border border-gold/30 text-gold-soft bg-gold/5 whitespace-nowrap">
+                        <span className="text-[10px] px-2 py-0.5 rounded-full border border-gold/30 text-gold-soft bg-gold/5">
                           Ef.{o.cash_collected_currency ? ` ${o.cash_collected_currency}` : ''}
                         </span>
                       )}
                       <SettlementBadge o={o} />
                       {!o.admin_viewed_at && (
-                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-gold text-ink bg-gold font-semibold whitespace-nowrap"><Sparkles className="h-3 w-3" aria-hidden /> Nueva</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-gold text-ink bg-gold font-semibold"><Sparkles className="h-3 w-3" aria-hidden /> Nueva</span>
                       )}
                     </div>
                   </td>
-                  <td className="py-2 px-2 text-right text-cream/80 tabular-nums text-[11px] whitespace-nowrap">
+                  <td className="py-2 px-2 text-right text-cream/80 tabular-nums text-[11px]">
                     {orderTotalDisplay(o)}
                   </td>
-                  <td className="py-2 px-2 text-right text-gold tabular-nums text-[11px] whitespace-nowrap">
+                  <td className="py-2 px-2 text-right text-gold tabular-nums text-[11px]">
                     {o.payment_method !== 'cash' && o.commission_amount_ars != null
                       ? `ARS ${Math.round(o.commission_amount_ars).toLocaleString('es-AR')}`
                       : <span className="text-cream/30">—</span>}
