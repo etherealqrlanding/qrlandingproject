@@ -19,7 +19,8 @@ interface DraftOverride { capacity: number; is_closed: boolean }
 type CupoView = 'table' | 'calendar';
 
 export default function BulkCapacityPage() {
-  const [view, setView] = useState<CupoView>('calendar');
+  // Arranca en la tabla (pedido de Agus, 07/12): es la vista de trabajo diario; el calendario queda a un clic.
+  const [view, setView] = useState<CupoView>('table');
 
   // ── Horario límite global ────────────────────────────────
   const [cutoff, setCutoff] = useState<string>('');
@@ -191,8 +192,8 @@ export default function BulkCapacityPage() {
         value={view}
         onChange={setView}
         tabs={[
-          { id: 'calendar', label: 'Calendario', icon: CalendarDays },
           { id: 'table', label: 'Tabla', icon: Table },
+          { id: 'calendar', label: 'Calendario', icon: CalendarDays },
         ]}
       />
 

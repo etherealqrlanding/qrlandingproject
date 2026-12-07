@@ -42,3 +42,12 @@ test('el aviso en vivo del portal se declara antes del login por header', () => 
   const admin = readFileSync(new URL('../src/routes/admin/index.ts', import.meta.url), 'utf8');
   assert.ok(admin.indexOf("'/notifications/stream'") < admin.indexOf('adminRouter.use(requireAdmin)'));
 });
+
+test('detrás de Cloudflare cuenta la IP real del cliente (CF-Connecting-IP)', async () => {
+  const { clientIp } = await import('../src/trustProxy.js');
+  assert.equal(clientIp({ 'cf-connecting-ip': '181.45.2.9' }, '198.41.230.78'), '181.45.2.9');
+  assert.equal(clientIp({ 'cf-connecting-ip': '2800:810:4:1::5' }, '198.41.230.78'), '2800:810:4:1::5');
+  // Sin header o con basura se usa req.ip (local, tests).
+  assert.equal(clientIp({}, '127.0.0.1'), '127.0.0.1');
+  assert.equal(clientIp({ 'cf-connecting-ip': 'no-es-ip' }, '127.0.0.1'), '127.0.0.1');
+});

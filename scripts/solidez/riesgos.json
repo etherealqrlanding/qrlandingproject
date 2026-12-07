@@ -984,8 +984,8 @@
       "severidad": "alta",
       "estado": "abierto",
       "area": "seguridad",
-      "descripcion": "Detrás del proxy de Render la API tomaba como IP del cliente un salto interno (10.x) compartido por muchos clientes: los límites anti-abuso (30 compras y 8 'olvidé mi contraseña' cada 15 min por IP) se repartían entre todos los turistas y uno legítimo podía recibir 'Demasiadas solicitudes'. Visto en los logs de prod el 2026-12-07. Corregido en local el 2026-12-07 (trust proxy = redes privadas, tests/trustProxy.test.ts)",
-      "accion": "Subir y verificar en los logs de Render que aparecen IPs públicas de clientes en vez de 10.x"
+      "descripcion": "Detrás del proxy de Render la API tomaba como IP del cliente un salto interno (10.x) compartido por muchos clientes: los límites anti-abuso (30 compras y 8 'olvidé mi contraseña' cada 15 min por IP) se repartían entre todos los turistas y uno legítimo podía recibir 'Demasiadas solicitudes'. Visto en los logs de prod el 2026-12-07. Corregido en local el 2026-12-07 (trust proxy = redes privadas, tests/trustProxy.test.ts). En develop se vio que delante de Render está Cloudflare (req.ip pasó a ser su borde, 198.41.230.78): los límites cuentan por CF-Connecting-IP (rateLimit.ts)",
+      "accion": "Subir y verificar en develop que un CF-Connecting-IP inventado no abre un contador nuevo (Cloudflare lo pisa)"
     },
     {
       "id": "avisos-en-vivo-portal-401",
