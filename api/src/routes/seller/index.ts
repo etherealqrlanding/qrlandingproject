@@ -146,6 +146,46 @@ sellerRouter.post('/admin-pin/reset-pin/:token', authLimiter, async (req, res, n
   } catch (err) { next(err); }
 });
 
+// GET /api/seller/me/notifications/stream — SSE push en tiempo real
+// Auth: token en query param (EventSource no admite headers custom), validado acá mismo.
+// Va ANTES de requireSeller: declarada después, el middleware la rechazaba siempre por
+// falta del header Authorization y el portal nunca recibía avisos en vivo (en prod hasta
+// el 2026-12-07: 401 cada 6 s por cada portal abierto, solo andaba el sondeo de respaldo).
+sellerRouter.get('/me/notifications/stream', async (req, res, next) => {
+  try {
+    const token = typeof req.query.token === 'string' ? req.query.token.trim() : null;
+    if (!token) return res.status(401).json({ error: 'Missing token' });
+
+    const { data: userData, error } = await supabaseAdmin.auth.getUser(token);
+    if (error || !userData?.user) return res.status(401).end();
+
+    const { rows } = await pool.query<{ id: number }>(
+      `SELECT id FROM sellers WHERE supabase_user_id = $1 AND is_active = TRUE LIMIT 1`,
+      [userData.user.id],
+    );
+    if (!rows[0]) return res.status(403).end();
+    const sellerId = rows[0].id;
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    // Heartbeat cada 25s para mantener la conexión viva
+    const heartbeat = setInterval(() => {
+      try { res.write(': heartbeat\n\n'); } catch { /* cliente desconectado */ }
+    }, 25_000);
+
+    addConnection(sellerId, res);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      removeConnection(sellerId, res);
+    });
+  } catch (err) { next(err); }
+});
+
 // ─── Rutas protegidas ─────────────────────────────────────
 sellerRouter.use(requireSeller);
 
@@ -1709,43 +1749,6 @@ sellerRouter.get('/me/settings', async (_req, res, next) => {
 });
 
 // ─── Notificaciones del vendedor ─────────────────────────
-// GET /api/seller/me/notifications/stream — SSE push en tiempo real
-// Auth: token en query param (EventSource no admite headers custom)
-sellerRouter.get('/me/notifications/stream', async (req, res, next) => {
-  try {
-    const token = typeof req.query.token === 'string' ? req.query.token.trim() : null;
-    if (!token) return res.status(401).json({ error: 'Missing token' });
-
-    const { data: userData, error } = await (await import('../../services/supabase.js')).supabaseAdmin.auth.getUser(token);
-    if (error || !userData?.user) return res.status(401).end();
-
-    const { rows } = await pool.query<{ id: number }>(
-      `SELECT id FROM sellers WHERE supabase_user_id = $1 AND is_active = TRUE LIMIT 1`,
-      [userData.user.id],
-    );
-    if (!rows[0]) return res.status(403).end();
-    const sellerId = rows[0].id;
-
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.setHeader('X-Accel-Buffering', 'no');
-    res.flushHeaders();
-
-    // Heartbeat cada 25s para mantener la conexión viva
-    const heartbeat = setInterval(() => {
-      try { res.write(': heartbeat\n\n'); } catch { /* cliente desconectado */ }
-    }, 25_000);
-
-    addConnection(sellerId, res);
-
-    req.on('close', () => {
-      clearInterval(heartbeat);
-      removeConnection(sellerId, res);
-    });
-  } catch (err) { next(err); }
-});
-
 // GET /api/seller/me/notifications — lista las últimas 50
 sellerRouter.get('/me/notifications', async (req, res, next) => {
   try {

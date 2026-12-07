@@ -8,7 +8,7 @@ export default function Tabs<T extends string>({ tabs, value, onChange, classNam
   tabs: TabDef<T>[]; value: T; onChange: (id: T) => void; className?: string;
 }>) {
   return (
-    <div role="tablist" className={`flex gap-1 overflow-x-auto rounded-2xl border border-gold/15 bg-ink-soft/40 p-1 shadow-md shadow-black/15 [scrollbar-width:none] ${className}`}>
+    <div role="tablist" className={`flex flex-wrap lg:flex-nowrap gap-1 lg:overflow-x-auto rounded-2xl border border-gold/15 bg-ink-soft/40 p-1 shadow-md shadow-black/15 [scrollbar-width:none] ${className}`}>
       {tabs.map(({ id, label, icon: Icon }) => {
         const active = id === value;
         return (

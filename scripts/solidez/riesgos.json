@@ -318,8 +318,8 @@
       "severidad": "media",
       "estado": "abierto",
       "area": "seguridad",
-      "descripcion": "zod y nodemailer tienen avisos de seguridad que requieren cambio de versión mayor",
-      "accion": "Actualizar zod y nodemailer a su versión mayor (después del lanzamiento)"
+      "descripcion": "zod y nodemailer tienen avisos de seguridad que requieren cambio de versión mayor. Desde el 2026-12-07 también react-router (redirección abierta; hoy no explotable: la única navegación variable sale del estado interno del login, no de la URL). qs (moderada, vía express) tiene arreglo menor pero reescribe medio lockfile: se dejó para después del lanzamiento",
+      "accion": "Actualizar zod, nodemailer y react-router a su versión mayor y qs con npm audit fix (después del lanzamiento)"
     },
     {
       "id": "sin-e2e-checkout",
@@ -978,6 +978,29 @@
       "area": "recomendadores",
       "descripcion": "Los QR nuevos apuntaban al alias (editable), la API aceptaba cambiar el código y se podía borrar a un recomendador junto con todas sus ventas; el código de uno borrado se podía reutilizar. Ahora el QR apunta siempre al código (inmutable), el borrado con ventas está bloqueado y los códigos borrados quedan retirados. En producción desde el 2026-12-06 (migración 079 aplicada y verificada: la traducción de alias consulta la tabla nueva sin errores). Dependencia que no se resuelve por código: el dominio tangoqr.net tiene que mantenerse con renovación automática.",
       "cerrado": "2026-12-06"
+    },
+    {
+      "id": "rate-limit-ip-interna-render",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "seguridad",
+      "descripcion": "Detrás del proxy de Render la API tomaba como IP del cliente un salto interno (10.x) compartido por muchos clientes: los límites anti-abuso (30 compras y 8 'olvidé mi contraseña' cada 15 min por IP) se repartían entre todos los turistas y uno legítimo podía recibir 'Demasiadas solicitudes'. Visto en los logs de prod el 2026-12-07. Corregido en local el 2026-12-07 (trust proxy = redes privadas, tests/trustProxy.test.ts)",
+      "accion": "Subir y verificar en los logs de Render que aparecen IPs públicas de clientes en vez de 10.x"
+    },
+    {
+      "id": "avisos-en-vivo-portal-401",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "portal",
+      "descripcion": "El aviso en vivo del portal del recomendador respondía 401 siempre (la ruta quedaba detrás del login por header y EventSource no lo manda): los avisos solo llegaban por el sondeo de respaldo y cada portal abierto le pegaba a la API cada 6 s. Visto en los logs de prod el 2026-12-07. Corregido en local el 2026-12-07",
+      "accion": "Subir y verificar en los logs que /api/seller/me/notifications/stream deja de dar 401"
+    },
+    {
+      "id": "ui-detalles-0712",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "web",
+      "descripcion": "Detalles del front encontrados al actualizar banco:flujos al rediseño: el aviso al rendir decía '##1903' (doble numeral); en celular el botón de cerrar sesión del panel y del portal quedaba aplastado a 22 px; la pantalla de mantenimiento y una etiqueta de la barra inferior estaban solo en español. Además, desde las tablas de anchos fijos del 06/12, en Admins el selector de rol y los botones pisaban 'Último login' y 'Estado', en Productos la miniatura, en las ventas del portal las etiquetas de estado, y en el celular las pestañas del recomendador escondían 'Equipo'. Corregido en local el 2026-12-07 (banco:flujos mide 9 pantallas de 390 a 1920 px: 77/77)"
     }
   ]
 }

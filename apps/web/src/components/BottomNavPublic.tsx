@@ -40,7 +40,7 @@ export default function BottomNavPublic() {
           {({ isActive }) => (<><NavIconBox icon={Ticket} active={isActive} /><span className={tabLabelClass}>Shows</span></>)}
         </NavLink>
 
-        <button type="button" onClick={() => setMoreOpen(true)} aria-label="Más opciones" className={tabClass(moreActive)}>
+        <button type="button" onClick={() => setMoreOpen(true)} aria-label={t('nav.more_options')} className={tabClass(moreActive)}>
           <NavIconBox icon={Ellipsis} active={moreActive} />
           <span className={tabLabelClass}>{t('nav.more')}</span>
         </button>

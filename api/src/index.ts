@@ -17,14 +17,13 @@ import { AvailabilityError } from './repos/availability.js';
 import { PendingAddonError } from './repos/addons.js';
 import { RescheduleError } from './repos/reschedule.js';
 import { emailWebhookRouter } from './routes/emailWebhook.js';
+import { TRUST_PROXY } from './trustProxy.js';
 
 const app = express();
 
-// Detrás de un proxy/ingress (ej. OpenShift) el IP real del cliente viene en
-// X-Forwarded-For. Confiamos en el primer hop para que el rate limiter identifique
-// correctamente a cada cliente en vez de agrupar todo bajo la IP del proxy.
+// IP real del cliente detrás del proxy de Render (ver trustProxy.ts).
 if (config.NODE_ENV === 'production') {
-  app.set('trust proxy', 1);
+  app.set('trust proxy', TRUST_PROXY);
 }
 
 app.use(helmet());

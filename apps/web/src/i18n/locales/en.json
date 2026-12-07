@@ -10,7 +10,10 @@
     "contact": "Contact",
     "book": "Book now",
     "more": "More",
-    "language": "Language"
+    "language": "Language",
+    "more_options": "More options",
+    "maintenance_title": "Site under maintenance",
+    "maintenance_text": "We're doing some maintenance. We'll be back shortly."
   },
   "gate": {
     "offline_title": "We could not connect",

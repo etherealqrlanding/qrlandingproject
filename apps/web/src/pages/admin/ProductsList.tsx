@@ -307,7 +307,7 @@ export default function ProductsList() {
 
         {/* ── Desktop: tabla ── */}
         <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/20 shadow-lg shadow-black/20">
-          <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '5%' }} /><col style={{ width: '30%' }} /><col style={{ width: '17%' }} /><col style={{ width: '7%' }} /><col style={{ width: '7%' }} /><col style={{ width: '11%' }} /><col style={{ width: '12%' }} /><col style={{ width: '11%' }} /></colgroup>
+          <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '64px' }} /><col style={{ width: '30%' }} /><col style={{ width: '17%' }} /><col style={{ width: '7%' }} /><col style={{ width: '7%' }} /><col style={{ width: '11%' }} /><col style={{ width: '12%' }} /><col style={{ width: '11%' }} /></colgroup>
             <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="py-2.5 px-3 w-10" />

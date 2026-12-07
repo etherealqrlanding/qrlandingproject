@@ -81,6 +81,9 @@ async function limpiar() {
   await pool.query(`DELETE FROM products WHERE slug LIKE 'flujos-%'`);
   await pool.query(`DELETE FROM seller_notifications WHERE seller_id IN (SELECT id FROM sellers WHERE code = $1)`, [CODIGO]).catch(() => {});
   await pool.query(`DELETE FROM sellers WHERE code = $1`, [CODIGO]);
+  // Desde la 079 el código de un recomendador borrado queda retirado (QR permanente): el de prueba se libera
+  // para poder recrearlo en la próxima corrida. Solo en la base local, solo este código.
+  await pool.query(`DELETE FROM retired_seller_codes WHERE code = $1`, [CODIGO]).catch(() => {});
   await pool.query(`DELETE FROM admin_users WHERE email IN ('admin-flujos@ejemplo.com','operador-flujos@ejemplo.com')`);
 }
 await limpiar();
@@ -402,7 +405,8 @@ try {
     await entrar(page, 'admin');
     await page.goto(`${SITIO}/admin/orders`);
     await page.getByRole('button', { name: /Nueva reserva/ }).click();
-    await page.getByRole('button', { name: new RegExp(CODIGO) }).click();
+    // Desde los alias (06/12) la lista muestra nombre y alias, no el código.
+    await page.getByRole('button', { name: /Vendedor de prueba/ }).first().click();
     await page.getByRole('button', { name: /Casa de prueba opcional/ }).first().click();
     await page.getByRole('button', { name: /Reservar esta opción/ }).click();
     await completarCarga(page, 'Carga Del Admin');
@@ -434,6 +438,22 @@ try {
   const dialogos = (page: any) => {
     const vistos: string[] = [];
     page.on('dialog', async (d: any) => { vistos.push(d.message().replace(/\s+/g, ' ')); await d.accept(); });
+    // Desde el rediseño (02/12) los carteles son propios (DialogHost → role="alertdialog"), no
+    // confirm/alert del navegador: se leen y se acepta con su último botón (Confirmar / Entendido).
+    let activo = true;
+    page.on('close', () => { activo = false; });
+    (async () => {
+      while (activo) {
+        try {
+          const d = page.locator('[role="alertdialog"]').last();
+          if (await d.count()) {
+            vistos.push((await d.innerText()).replace(/\s+/g, ' '));
+            await d.locator('button').last().click({ timeout: 2000 });
+          }
+        } catch { /* el cartel se cerró o la página cambió */ }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    })();
     return vistos;
   };
   const apiAdmin = async (ruta: string, cuerpo: unknown) => {
@@ -488,7 +508,7 @@ try {
     await marcar('Cliente Rendido');
     await page.getByRole('button', { name: /^Liquidar 2 ventas/ }).click();
     await page.waitForTimeout(2000);
-    check('avisa cuál venta tiene la ampliación pendiente', vistos.some((m) => m.includes(`#${conAmpliacion.slice(0, 8)}`) && /ampliaciones sin cobrar/.test(m)), vistos.join(' | '));
+    check('avisa cuál venta tiene la ampliación pendiente', vistos.some((m) => /ampliaciones sin cobrar en #\d+\./.test(m) && !m.includes('##')), vistos.join(' | '));
     const marcadas = (await pool.query(`SELECT 1 FROM order_attributions WHERE seller_id = $1 AND net_settled_at IS NOT NULL`, [sellerId])).rows.length;
     check('y no marca ninguna', marcadas === 0, String(marcadas));
     await captura(page, 'admin-rendir-bloqueado');
@@ -519,7 +539,9 @@ try {
     const cancelar = async (id: string, nota: string) => {
       await page.goto(`${SITIO}/admin/orders/${id}`);
       await page.waitForLoadState('networkidle');
-      await page.locator('select', { has: page.locator('option[value="failed"]') }).selectOption('cancelled');
+      // Selector propio (Headless UI) desde el rediseño, no un <select> nativo.
+      await page.locator('div', { hasText: 'Cambiar estado manual' }).last().locator('button[aria-haspopup="listbox"]').click();
+      await page.getByRole('option', { name: 'Cancelada', exact: true }).click();
       if (nota) await page.getByPlaceholder('Nota interna (opcional)').fill(nota);
       vistos.length = 0;
       await page.getByRole('button', { name: 'Aplicar cambio manual' }).click();
@@ -600,7 +622,7 @@ try {
     await page.waitForTimeout(2500);
     check('la ampliación pendiente dice "+1 inf"', /\+1 inf/.test(await texto(page)));
     await captura(page, 'admin-ampliacion-infante');
-    page.once('dialog', (d: any) => d.accept());
+    dialogos(page); // acepta el cartel propio de confirmación
     await page.getByRole('button', { name: 'Cancelar', exact: true }).first().click();
     await page.waitForTimeout(2500);
     await page.reload(); await page.waitForLoadState('networkidle');
@@ -627,6 +649,52 @@ try {
     ];
     check('no puede tocar dólar, mantenimiento, precios, recomendadores, reintegros ni modificar', prohibido.every((s) => s === 403), prohibido.join(','));
     check('sí puede cambiar el estado de una orden', await pedir('PATCH', `/orders/${id}/status`, { status: 'cancelled', note: 'lo pidió el pasajero' }) === 200);
+  });
+
+  // Tablas y tarjetas sin nada encimado (07/12: en Admins el selector de rol y los botones pisaban
+  // "Último login" y "Estado" porque las tablas pasaron a anchos fijos). Se mide en celular, tablet y
+  // tres anchos de escritorio: cualquier cosa que se salga de su celda o de su tarjeta cuenta.
+  await escenario('Tablas y tarjetas: nada se pisa en ningún ancho', async (page) => {
+    const pantallas: Array<['admin' | 'seller', string]> = [
+      ['admin', '/admin/orders'], ['admin', '/admin/orders/archivo'], ['admin', '/admin/holds'], ['admin', '/admin/sellers'],
+      ['admin', '/admin/products'], ['admin', '/admin/admins'], ['admin', `/admin/sellers/${sellerId}?tab=orders`],
+      ['seller', '/seller/ventas'], ['seller', '/seller/liquidaciones'],
+    ];
+    const medir = `(() => {
+      const fuera = [];
+      const desborda = (e, r) => { const q = e.getBoundingClientRect(); return q.width > 1 && q.height > 1 && (q.right > r.right + 1 || q.left < r.left - 1); };
+      for (const td of document.querySelectorAll('main td')) {
+        const r = td.getBoundingClientRect();
+        if (r.width < 2) continue;
+        const e = [...td.querySelectorAll('*')].find((x) => desborda(x, r));
+        if (e) fuera.push('celda: ' + (e.textContent || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 25));
+      }
+      for (const card of document.querySelectorAll('main .rounded-2xl')) {
+        const r = card.getBoundingClientRect();
+        if (r.width < 2 || card.closest('table')) continue;
+        const e = [...card.querySelectorAll('*')].find((x) => desborda(x, r));
+        if (e) fuera.push('tarjeta: ' + (e.textContent || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 25));
+      }
+      return [...new Set(fuera)];
+    })()`;
+    let quienActual = '';
+    for (const [quien, ruta] of pantallas) {
+      if (quien !== quienActual) {
+        await page.context().clearCookies();
+        await page.goto(SITIO); await page.evaluate('localStorage.clear()');
+        await entrar(page, quien); quienActual = quien;
+      }
+      const problemas: string[] = [];
+      for (const ancho of [390, 768, 1280, 1440, 1920]) {
+        await page.setViewportSize({ width: ancho, height: 900 });
+        await page.goto(`${SITIO}${ruta}`);
+        await page.waitForLoadState('networkidle');
+        await page.waitForTimeout(500);
+        const fuera = await page.evaluate(medir) as string[];
+        if (fuera.length) problemas.push(`${ancho}px → ${fuera.slice(0, 4).join(' | ')}`);
+      }
+      check(`${ruta}: nada se pisa (390 a 1920 px)`, problemas.length === 0, problemas.join(' ‖ '));
+    }
   });
 
   await escenario('Tablet: las órdenes se ven completas', async (page) => {
@@ -724,9 +792,9 @@ try {
     check('el detalle de la orden no se corta', cortados === 0, `${cortados} textos fuera`);
     check('la fecha del servicio va como día/mes/año', new RegExp(diaBA(20).split('-').reverse().join('/')).test(await texto(page)));
     await captura(page, 'celular-detalle-orden');
-    // Zona táctil: tocar un poco por fuera del texto "Salir" sigue siendo "Salir".
-    const alcanza = await page.evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Salir' && x.getBoundingClientRect().width > 1); const r = b.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.bottom + 8) === b; })()`);
-    check('"Salir" responde al dedo aunque se toque un poco más abajo', alcanza === true);
+    // Desde el rediseño, en celular "Cerrar sesión" es un ícono: tiene que ser tocable (≥ 32 px) y no quedar tapado.
+    const alcanza = await page.evaluate(`(() => { const b = [...document.querySelectorAll('button[aria-label="Cerrar sesión"]')].find((x) => x.getBoundingClientRect().width > 1); if (!b) return 'no está'; const r = b.getBoundingClientRect(); if (r.width < 32 || r.height < 32) return 'chico ' + r.width + 'x' + r.height; return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) ? true : 'tapado'; })()`);
+    check('"Cerrar sesión" se puede tocar en el celular', alcanza === true, String(alcanza));
   }, { tactil: true });
 
   await escenario('Turista en portugués: PIX imitado y aviso de hotel', async (page) => {

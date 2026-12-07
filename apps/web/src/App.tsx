@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useRefCapture } from './hooks/useRefCapture';
 import { AdminAuthProvider } from './hooks/useAdminAuth';
 import { SellerAuthProvider } from './hooks/useSellerAuth';
@@ -157,12 +158,14 @@ export default function App() {
 }
 
 function MaintenanceScreen() {
+  // La ve el turista: va traducida como el resto de la landing.
+  const { t } = useTranslation();
   return (
     <div className="min-h-[100dvh] flex flex-col items-center justify-center bg-ink px-6 text-center">
       <p className="text-5xl mb-6">🔧</p>
-      <h1 className="font-display text-3xl md:text-4xl text-cream mb-3">Sitio en mantenimiento</h1>
+      <h1 className="font-display text-3xl md:text-4xl text-cream mb-3">{t('nav.maintenance_title')}</h1>
       <p className="text-cream/60 max-w-sm text-sm leading-relaxed">
-        Estamos realizando tareas de mantenimiento. Volvemos en breve.
+        {t('nav.maintenance_text')}
       </p>
       <p className="mt-6 text-xs text-cream/30 uppercase tracking-widest">Tango QR</p>
     </div>

@@ -270,7 +270,7 @@ export default function AdminLayout() {
                 onClick={handleSignOut}
                 aria-label="Cerrar sesión"
                 title="Cerrar sesión"
-                className="flex h-8 w-8 items-center justify-center rounded-xl border border-cream/15 text-cream/60 active:scale-95 active:bg-gold/10 transition"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-cream/15 text-cream/60 active:scale-95 active:bg-gold/10 transition"
               >
                 <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden />
               </button>

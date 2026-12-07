@@ -10,7 +10,10 @@
     "contact": "Contato",
     "book": "Reservar",
     "more": "Mais",
-    "language": "Idioma"
+    "language": "Idioma",
+    "more_options": "Mais opções",
+    "maintenance_title": "Site em manutenção",
+    "maintenance_text": "Estamos fazendo uma manutenção. Voltamos em breve."
   },
   "gate": {
     "offline_title": "Não conseguimos conectar",

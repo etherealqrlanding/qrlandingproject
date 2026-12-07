@@ -1172,8 +1172,9 @@ export default function SellerOrders() {
                         </td>
                         <td className="px-3 py-2 text-cream/70 text-[11px]">{paxLabel(o.adults ?? 0, o.children ?? 0, o.infants ?? 0)}</td>
                         <td className="px-3 py-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-medium ${derivedStatus(o).cls}`}>
+                          {/* flex-wrap: con la tabla de anchos fijos, estado + "Efectivo"/"Reducida" no entran en una línea y se salían de la columna. */}
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap ${derivedStatus(o).cls}`}>
                               {derivedStatus(o).label}
                             </span>
                             {topExtraBadge(o, true) === 'manual' && (

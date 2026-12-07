@@ -15,17 +15,26 @@ const ROLE_LABELS: Record<AdminUserRow['role'], string> = {
   operator: 'Operador',
 };
 
-function RoleBadge({ role }: Readonly<{ role: AdminUserRow['role'] }>) {
+const ROLE_OPTIONS = [{ value: 'admin', label: 'Admin' }, { value: 'operator', label: 'Operador' }, { value: 'super_admin', label: 'Super admin' }];
+
+// Fecha corta (día/mes/año hora:minutos) para que la columna no ocupe de más.
+function lastLogin(iso: string | null | undefined): string {
+  if (!iso) return 'Nunca';
+  return new Date(iso).toLocaleString('es-AR', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
+}
+
+function AdminActions({ a, disabled, onToggle, onDelete }: Readonly<{
+  a: AdminUserRow; disabled: boolean; onToggle: (a: AdminUserRow) => void; onDelete: (a: AdminUserRow) => void;
+}>) {
   return (
-    <span
-      className={`text-[10px] px-1.5 py-0.5 rounded border whitespace-nowrap ${
-        role === 'super_admin'
-          ? 'border-gold/40 text-gold bg-gold/10'
-          : 'border-cream/20 text-cream/70 bg-cream/5'
-      }`}
-    >
-      {ROLE_LABELS[role]}
-    </span>
+    <>
+      <button type="button" disabled={disabled} onClick={() => onToggle(a)} className="btn-ghost !px-2.5 !py-1 text-xs whitespace-nowrap">
+        {a.is_active ? 'Desactivar' : 'Activar'}
+      </button>
+      <button type="button" disabled={disabled} onClick={() => onDelete(a)} className="btn-danger !px-2.5 !py-1 text-xs whitespace-nowrap">
+        Eliminar
+      </button>
+    </>
   );
 }
 
@@ -231,64 +240,54 @@ export default function AdminsList() {
 
       {admins && admins.length > 0 && (
         <>
-          {/* Mobile: cards */}
-          <div className="xl:hidden space-y-3">
+          {/* Celular y tablet: tarjetas compactas */}
+          <div className="xl:hidden space-y-2.5">
             {admins.map((a) => {
               const isSelf = a.id === me?.admin.id;
               return (
-                <div key={a.id} className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 shadow-md shadow-black/20">
-                  <div className="flex items-start justify-between gap-2">
+                <div key={a.id} className="rounded-2xl border border-gold/15 bg-ink-soft/40 px-4 py-3 shadow-md shadow-black/20">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-cream text-sm font-medium truncate">{a.full_name ?? a.email}</p>
-                      <p className="text-xs text-cream/40 truncate">{a.email}</p>
+                      <p className="text-cream text-sm font-medium truncate">
+                        {a.full_name ?? a.email}
+                        {isSelf && <span className="ml-1.5 text-[10px] font-normal text-cream/30">(vos)</span>}
+                      </p>
+                      {a.full_name && <p className="text-xs text-cream/40 truncate">{a.email}</p>}
+                      <p className="mt-0.5 text-[11px] text-cream/30">Último login: {lastLogin(a.last_login_at)}</p>
                     </div>
-                    <RoleBadge role={a.role} />
+                    <ActiveBadge active={a.is_active} />
                   </div>
-                  <div className="mt-3 flex items-center justify-between gap-2">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
                     <SimpleSelect
                       size="sm"
-                      className="w-40"
+                      className="w-36 shrink-0"
+                      ariaLabel="Rol"
                       value={a.role}
                       disabled={isSelf || busyId === a.id}
                       onChange={(v) => handleRoleChange(a, v as AdminUserRow['role'])}
-                      options={[{ value: 'admin', label: 'Admin' }, { value: 'operator', label: 'Operador' }, { value: 'super_admin', label: 'Super admin' }]}
+                      options={ROLE_OPTIONS}
                     />
-                    <div className="flex items-center gap-3 shrink-0">
-                      <button
-                        type="button"
-                        disabled={isSelf || busyId === a.id}
-                        onClick={() => handleToggleActive(a)}
-                        className="btn-ghost !px-2.5 !py-1 text-xs whitespace-nowrap"
-                      >
-                        {a.is_active ? 'Desactivar' : 'Activar'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isSelf || busyId === a.id}
-                        onClick={() => setDeleteTarget(a)}
-                        className="btn-danger !px-2.5 !py-1 text-xs whitespace-nowrap"
-                      >
-                        Eliminar
-                      </button>
+                    <div className="ml-auto flex items-center gap-2 shrink-0">
+                      <AdminActions a={a} disabled={isSelf || busyId === a.id} onToggle={handleToggleActive} onDelete={setDeleteTarget} />
                     </div>
                   </div>
-                  {isSelf && <p className="mt-2 text-[10px] text-cream/30">Sos vos — cambiá tu perfil desde otra cuenta super_admin.</p>}
                 </div>
               );
             })}
           </div>
 
-          {/* Desktop: tabla */}
+          {/* Escritorio: tabla compacta. Anchos automáticos (no table-fixed): el selector y los botones
+              no se pueden partir, y con columnas fijas en porcentaje se salían y pisaban "Último login" y
+              "Estado" (07/12). El email va debajo del nombre para que entre todo sin scroll. */}
           <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/20 shadow-lg shadow-black/20">
-            <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '20%' }} /><col style={{ width: '28%' }} /><col style={{ width: '12%' }} /><col style={{ width: '17%' }} /><col style={{ width: '11%' }} /><col style={{ width: '12%' }} /></colgroup>
+            <table className="w-full text-sm">
               <thead className="bg-ink-soft/60 text-cream/60 text-[11px] font-medium uppercase tracking-wider border-b border-gold/15">
                 <tr>
-                  <th className="text-left py-2.5 px-3">Nombre</th>
-                  <th className="text-left py-2.5 px-3">Email</th>
-                  <th className="text-left py-2.5 px-3">Rol</th>
-                  <th className="text-left py-2.5 px-3">Último login</th>
-                  <th className="text-center py-2.5 px-3">Estado</th>
-                  <th className="text-right py-2.5 px-3" />
+                  <th className="text-left py-2.5 px-4">Admin</th>
+                  <th className="text-left py-2.5 px-3 w-40">Rol</th>
+                  <th className="text-left py-2.5 px-3 whitespace-nowrap">Último login</th>
+                  <th className="text-left py-2.5 px-3">Estado</th>
+                  <th className="py-2.5 px-4"><span className="sr-only">Acciones</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -296,45 +295,29 @@ export default function AdminsList() {
                   const isSelf = a.id === me?.admin.id;
                   return (
                     <tr key={a.id} className="border-t border-gold/5 hover:bg-gold/5">
-                      <td className="py-2.5 px-3 text-cream text-xs">
-                        {a.full_name ?? '—'}
-                        {isSelf && <span className="ml-1.5 text-[10px] text-cream/30">(vos)</span>}
+                      <td className="py-2 px-4 max-w-0 w-full">
+                        <p className="text-cream text-[13px] truncate">
+                          {a.full_name ?? a.email}
+                          {isSelf && <span className="ml-1.5 text-[10px] text-cream/30">(vos)</span>}
+                        </p>
+                        {a.full_name && <p className="text-cream/45 text-xs truncate">{a.email}</p>}
                       </td>
-                      <td className="py-2.5 px-3 text-cream/70 text-xs">{a.email}</td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2 px-3">
                         <SimpleSelect
                           size="sm"
-                          className="w-40"
+                          className="w-36"
+                          ariaLabel="Rol"
                           value={a.role}
                           disabled={isSelf || busyId === a.id}
                           onChange={(v) => handleRoleChange(a, v as AdminUserRow['role'])}
-                          options={[{ value: 'admin', label: 'Admin' }, { value: 'operator', label: 'Operador' }, { value: 'super_admin', label: 'Super admin' }]}
+                          options={ROLE_OPTIONS}
                         />
                       </td>
-                      <td className="py-2.5 px-3 text-cream/50 text-xs">
-                        {a.last_login_at ? new Date(a.last_login_at).toLocaleString('es-AR') : 'Nunca'}
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        <ActiveBadge active={a.is_active} />
-                      </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <div className="flex items-center justify-end gap-3">
-                          <button
-                            type="button"
-                            disabled={isSelf || busyId === a.id}
-                            onClick={() => handleToggleActive(a)}
-                            className="btn-ghost !px-2.5 !py-1 text-xs"
-                          >
-                            {a.is_active ? 'Desactivar' : 'Activar'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isSelf || busyId === a.id}
-                            onClick={() => setDeleteTarget(a)}
-                            className="btn-danger !px-2.5 !py-1 text-xs"
-                          >
-                            Eliminar
-                          </button>
+                      <td className="py-2 px-3 text-cream/50 text-xs whitespace-nowrap">{lastLogin(a.last_login_at)}</td>
+                      <td className="py-2 px-3"><ActiveBadge active={a.is_active} /></td>
+                      <td className="py-2 px-4">
+                        <div className="flex items-center justify-end gap-2">
+                          <AdminActions a={a} disabled={isSelf || busyId === a.id} onToggle={handleToggleActive} onDelete={setDeleteTarget} />
                         </div>
                       </td>
                     </tr>

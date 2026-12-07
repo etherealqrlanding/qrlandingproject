@@ -355,7 +355,7 @@ adminSellersRouter.post('/:id/net-settlements/mark-settled', async (req, res, ne
     const blocked = await ordersWithPendingAddon(id, parsed.data.order_ids);
     if (blocked.length > 0) {
       return res.status(409).json({
-        error: `Hay ampliaciones sin cobrar en ${blocked.map((c) => `#${c}`).join(', ')}. Cobralas o cancelalas antes de marcar el neto como rendido (no se marcó ninguna).`,
+        error: `Hay ampliaciones sin cobrar en ${blocked.join(', ')}. Cobralas o cancelalas antes de marcar el neto como rendido (no se marcó ninguna).`,
       });
     }
     const result = await markNetSettled(id, parsed.data.order_ids);
