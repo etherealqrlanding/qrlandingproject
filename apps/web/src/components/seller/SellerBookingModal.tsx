@@ -8,6 +8,7 @@ import { getLastMemberId, setLastMemberId } from '../../lib/lastMember';
 import BackClose from '../BackClose';
 import { X, Info } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
+import ModalClose from '../ModalClose';
 
 interface Props {
   product: ProductDetail;
@@ -98,6 +99,7 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
         <BackClose onClose={onClose} />
         <div className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-8 text-center animate-modal-panel">
+          <ModalClose onClose={onClose} />
           <div className="mx-auto mb-4 h-14 w-14 rounded-full bg-gold/10 border border-gold/30 flex items-center justify-center">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-gold" aria-hidden>
               <path d="M5 13l4 4L19 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -170,7 +172,7 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
     >
       <BackClose onClose={onClose} />
       <div className="min-h-full flex items-start justify-center p-3 sm:p-4 py-4 sm:py-8">
-        <div className="relative w-full max-w-2xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
+        <div className="relative w-full max-w-2xl lg:max-w-5xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
           <button
             type="button"
             onClick={onClose}

@@ -40,6 +40,7 @@ import { notifyError } from '../../lib/dialogs';
 import { ChevronRight, ClipboardList } from 'lucide-react';
 import IconBox from '../../components/ui/IconBox';
 import { numeroReserva } from '../../lib/formato';
+import ModalClose from '../../components/ModalClose';
 
 // Estado mostrado al vendedor según método de pago + sub-estado real de la orden:
 //  - Pendiente: reservó, todavía no se cobró.
@@ -160,6 +161,11 @@ function fmtDate(iso: string) {
 
 function fmtDateTime(iso: string) {
   return new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+// Para la tabla: "06/12 20:05" (la fecha de servicio ya muestra el año).
+function fmtShortDateTime(iso: string) {
+  return new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 function paxLabel(adults: number, children: number, infants = 0) {
@@ -626,7 +632,8 @@ export default function SellerOrders() {
       <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
         <BackClose onClose={() => setConfirmPublicId(null)} />
         <div className="min-h-full flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-6 md:p-8 animate-modal-panel">
+          <div className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-6 md:p-8 animate-modal-panel">
+            <ModalClose onClose={() => setConfirmPublicId(null)} />
             <h2 className="font-display text-2xl text-cream mb-2">Confirmar cobro</h2>
             <p className="text-sm text-cream/60 mb-5">
               ¿Confirmás que recibiste el dinero del pasajero para la siguiente reserva?
@@ -727,7 +734,8 @@ export default function SellerOrders() {
       <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
         <BackClose onClose={() => setCancelConfirmOrder(null)} />
         <div className="min-h-full flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-ink-soft border border-red-500/20 p-6 md:p-8 animate-modal-panel">
+          <div className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-red-500/20 p-6 md:p-8 animate-modal-panel">
+            <ModalClose onClose={() => setCancelConfirmOrder(null)} />
             <h2 className="font-display text-2xl text-cream mb-1">Cancelar reserva</h2>
             <p className="text-sm text-cream/50 mb-5">
               Esta acción no se puede deshacer. Se notificará al pasajero y al administrador.
@@ -817,7 +825,8 @@ export default function SellerOrders() {
       <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
         <BackClose onClose={() => setAddonPrompt(null)} />
         <div className="min-h-full flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-ink-soft border border-gold/20 p-6 animate-modal-panel">
+          <div className="relative w-full max-w-sm rounded-2xl bg-ink-soft border border-gold/20 p-6 animate-modal-panel">
+            <ModalClose onClose={() => setAddonPrompt(null)} />
             <h2 className="font-display text-xl text-cream mb-1">
               {addonPrompt.action === 'collect' ? 'Confirmar cobro de ampliación' : 'Cancelar ampliación'}
             </h2>
@@ -1131,17 +1140,20 @@ export default function SellerOrders() {
 
           {/* ── DESKTOP: tabla ── */}
           <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/20 shadow-lg shadow-black/20">
-            <table className="w-full text-sm table-fixed break-words"><colgroup>{members.length > 0 ? (<><col style={{ width: '8%' }} /><col style={{ width: '13%' }} /><col style={{ width: '16%' }} /><col style={{ width: '8%' }} /><col style={{ width: '11%' }} /><col style={{ width: '9%' }} /><col style={{ width: '10%' }} /><col style={{ width: '11%' }} /><col style={{ width: '9%' }} /><col style={{ width: '5%' }} /></>) : (<><col style={{ width: '8%' }} /><col style={{ width: '16%' }} /><col style={{ width: '19%' }} /><col style={{ width: '9%' }} /><col style={{ width: '12%' }} /><col style={{ width: '10%' }} /><col style={{ width: '12%' }} /><col style={{ width: '10%' }} /><col style={{ width: '4%' }} /></>)}</colgroup>
+            {/* Anchos automáticos (07/12): las columnas cortas (fecha, pasajeros, estado, importes) toman lo
+                justo sin partirse y el resto del ancho se reparte entre Cliente y Show (max-w-0 + truncate).
+                Con porcentajes fijos la fecha se partía en tres renglones y "—" ocupaba columnas enteras. */}
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gold/15 bg-ink-soft/50 text-cream/55 text-[10px] font-medium uppercase tracking-wider">
-                  <th className="text-left px-3 py-2">Fecha servicio</th>
+                  <th className="text-left px-3 py-2 whitespace-nowrap">Fecha servicio</th>
                   <th className="text-left px-3 py-2">Cliente</th>
                   <th className="text-left px-3 py-2">Show / Opción</th>
-                  <th className="text-left px-3 py-2">Pasajeros</th>
+                  <th className="text-left px-3 py-2 whitespace-nowrap">Pasajeros</th>
                   <th className="text-left px-3 py-2">Estado</th>
                   {members.length > 0 && <th className="text-left px-3 py-2">Asignado</th>}
                   <th className="text-right px-3 py-2">Venta</th>
-                  <th className="text-right px-3 py-2">Incentivo / Neto</th>
+                  <th className="text-right px-3 py-2 whitespace-nowrap">Incentivo / Neto</th>
                   <th className="text-center px-3 py-2">Liquidado</th>
                   <th className="w-8 px-2 py-2" />
                 </tr>
@@ -1158,22 +1170,21 @@ export default function SellerOrders() {
                         onClick={() => setExpanded(isOpen ? null : o.order_id)}
                         className={`border-b border-gold/5 cursor-pointer select-none transition ${isOpen ? 'bg-gold/5' : 'hover:bg-ink-soft/30'} ${isHighlighted ? 'ring-1 ring-inset ring-gold/40' : ''}`}
                       >
-                        <td className="px-3 py-2">
-                          <p className="text-cream/70 text-[11px]">{fmtDate(o.service_date || o.created_at)}</p>
-                          <p className="text-[10px] text-cream/35 mt-0.5">{fmtDateTime(o.created_at)}</p>
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          <p className="text-cream/80 text-[11px]">{fmtDate(o.service_date || o.created_at)}</p>
+                          <p className="text-[10px] text-cream/35 mt-0.5" title="Fecha de carga">{fmtShortDateTime(o.created_at)}</p>
                         </td>
-                        <td className="px-3 py-2">
-                          <p className="text-cream text-[11px] truncate max-w-[160px]">{o.customer_name}</p>
-                          <p className="text-[10px] text-cream/40 truncate max-w-[160px]">{o.customer_email}</p>
+                        <td className="px-3 py-2 max-w-0 w-[26%]">
+                          <p className="text-cream text-[11px] truncate" title={o.customer_name}>{o.customer_name}</p>
+                          <p className="text-[10px] text-cream/40 truncate" title={o.customer_email}>{o.customer_email}</p>
                         </td>
-                        <td className="px-3 py-2">
-                          <p className="text-cream text-[11px]">{o.product_name}</p>
-                          <p className="text-[10px] text-cream/50">{o.option_name}</p>
+                        <td className="px-3 py-2 max-w-0 w-[22%]">
+                          <p className="text-cream text-[11px] truncate" title={o.product_name}>{o.product_name}</p>
+                          <p className="text-[10px] text-cream/50 truncate" title={o.option_name}>{o.option_name}</p>
                         </td>
-                        <td className="px-3 py-2 text-cream/70 text-[11px]">{paxLabel(o.adults ?? 0, o.children ?? 0, o.infants ?? 0)}</td>
+                        <td className="px-3 py-2 text-cream/70 text-[11px] whitespace-nowrap">{paxLabel(o.adults ?? 0, o.children ?? 0, o.infants ?? 0)}</td>
                         <td className="px-3 py-2">
-                          {/* flex-wrap: con la tabla de anchos fijos, estado + "Efectivo"/"Reducida" no entran en una línea y se salían de la columna. */}
-                          <div className="flex flex-wrap items-center gap-1">
+                          <div className="flex items-center gap-1 whitespace-nowrap">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap ${derivedStatus(o).cls}`}>
                               {derivedStatus(o).label}
                             </span>
@@ -1192,23 +1203,23 @@ export default function SellerOrders() {
                           </div>
                         </td>
                         {members.length > 0 && (
-                          <td className="px-3 py-2 text-[11px] text-cream/60 max-w-[120px] truncate">
+                          <td className="px-3 py-2 text-[11px] text-cream/60 max-w-[110px] truncate whitespace-nowrap">
                             {o.seller_member_name ?? <span className="text-cream/25">—</span>}
                           </td>
                         )}
-                        <td className="px-3 py-2 text-right font-mono text-[11px]">
+                        <td className="px-3 py-2 text-right font-mono text-[11px] whitespace-nowrap">
                           {o.payment_method === 'cash'
                             ? <span className="text-cream/30">—</span>
                             : <span className="text-cream">{fmtArs(o.total_ars)}</span>}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono text-[11px]">
+                        <td className="px-3 py-2 text-right font-mono text-[11px] whitespace-nowrap">
                           {(o.status === 'paid' || o.status === 'pending')
                             ? (o.payment_method === 'cash'
                                 ? <span className="text-cream/80">{netDisplay(o)}</span>
                                 : <span className="text-gold">{fmtArs(effectiveCommissionArs(o))}</span>)
                             : <span className="text-cream/30">—</span>}
                         </td>
-                        <td className="px-3 py-2 text-center text-[11px]">
+                        <td className="px-3 py-2 text-center text-[11px] whitespace-nowrap">
                           {(o.payment_method === 'cash' ? o.net_settled_at : o.paid_to_seller_at)
                             ? <span className="text-emerald-400">✓</span>
                             : o.status === 'paid'

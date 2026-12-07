@@ -4,6 +4,7 @@ import { adminApi, AdminApiError, type AdminOption } from '../../../lib/adminApi
 import { LoadingBlock } from '../../../components/Spinner';
 import BackClose from '../../../components/BackClose';
 import { confirmDialog, notifyError } from '../../../lib/dialogs';
+import ModalClose from '../../../components/ModalClose';
 
 interface AvailabilityEntry {
   id: number;
@@ -80,7 +81,8 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm overflow-y-auto p-4 flex items-start justify-center animate-modal-backdrop">
       <BackClose onClose={onClose} />
-      <div className="bg-ink-soft border border-gold/20 rounded-2xl w-full max-w-3xl my-8 animate-modal-panel">
+      <div className="relative bg-ink-soft border border-gold/20 rounded-2xl w-full max-w-3xl my-8 animate-modal-panel">
+        <ModalClose onClose={onClose} />
         <header className="p-6 border-b border-gold/10 flex items-start justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Disponibilidad por fecha</p>

@@ -80,7 +80,8 @@ export default function AvailabilityCalendar({ optionId, value, currentDate, onC
   const showOriginalLegend = currentDate !== value;
 
   return (
-    <div className={`rounded-lg border border-gold/20 bg-ink/30 select-none ${compact ? 'p-2' : 'p-3'}`}>
+    // Ancho tope (07/12): en los formularios de dos columnas se estiraba a todo el ancho y quedaba enorme.
+    <div className={`w-full max-w-sm rounded-lg border border-gold/20 bg-ink/30 select-none ${compact ? 'p-2' : 'p-3'}`}>
       {/* Navegación de mes */}
       <div className={`flex items-center justify-between ${compact ? 'mb-1' : 'mb-2'}`}>
         <button type="button" onClick={() => setViewDate(addMonths(viewDate, -1))} disabled={!canPrev}
@@ -110,7 +111,7 @@ export default function AvailabilityCalendar({ optionId, value, currentDate, onC
           const isOriginal = iso === currentDate && !isSelected;
           const dayNum = Number(iso.slice(-2));
 
-          let cls = `relative flex items-center justify-center rounded text-xs font-normal transition ${compact ? 'h-7' : 'h-8'} `;
+          let cls = `relative flex items-center justify-center rounded text-xs font-normal transition ${compact ? 'h-7' : 'h-8 lg:h-7'} `;
           if (isSelected) {
             cls += 'bg-gold text-ink font-semibold';
           } else if (isOriginal) {

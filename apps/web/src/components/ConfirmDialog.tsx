@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import Spinner from './Spinner';
 import BackClose from './BackClose';
+import ModalClose from './ModalClose';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -78,15 +79,16 @@ export default function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
-        className={`w-full max-w-md rounded-2xl border ${t.border} bg-ink-soft shadow-2xl shadow-black/60 ring-1 ring-inset ring-white/[0.04] animate-modal-panel`}
+        className={`relative w-full max-w-md rounded-2xl border ${t.border} bg-ink-soft shadow-2xl shadow-black/60 ring-1 ring-inset ring-white/[0.04] animate-modal-panel`}
         onClick={(e) => e.stopPropagation()}
       >
+        <ModalClose onClose={onCancel} disabled={loading} />
         <div className="p-5 sm:p-6">
           <div className="flex items-start gap-3.5">
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${t.box}`} aria-hidden>
               <t.Icon className="h-5 w-5" strokeWidth={1.9} />
             </span>
-            <div className="min-w-0 pt-0.5">
+            <div className="min-w-0 pt-0.5 pr-8">
               <h2 className="font-display text-xl text-cream leading-tight">{title}</h2>
               <div className="mt-1.5 text-sm text-cream/70 leading-relaxed space-y-2">{message}</div>
             </div>

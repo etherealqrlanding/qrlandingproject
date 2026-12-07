@@ -125,11 +125,16 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-3xl">
+    <form onSubmit={handleSubmit} className="space-y-6 max-w-6xl">
       {error && (
         <pre className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-xs text-cream/90 whitespace-pre-wrap">{error}</pre>
       )}
 
+      {/* Escritorio ancho: datos a la izquierda y permisos a la derecha (07/12: en una columna de 768 px
+          había que bajar mucho). En celular y tablet, una sola columna como antes. */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:items-start">
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/30 p-5 md:p-6 space-y-5">
+      <p className="text-xs uppercase tracking-[0.2em] text-gold-soft">Datos y contacto</p>
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label="Nombre / Razón social" required>
           <input type="text" required maxLength={160}
@@ -242,7 +247,10 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
           className="input"
         />
       </Field>
+      </section>
 
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/30 p-5 md:p-6">
+      <p className="text-xs uppercase tracking-[0.2em] text-gold-soft mb-4">Permisos y opciones</p>
       <div className="space-y-3">
         <label className="inline-flex items-center gap-2">
           <Checkbox
@@ -352,6 +360,8 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
             <strong> "Recomendador permanente"</strong> sin marcar.
           </p>
         )}
+      </div>
+      </section>
       </div>
 
       <div className="flex items-center justify-between pt-4 border-t border-gold/10">

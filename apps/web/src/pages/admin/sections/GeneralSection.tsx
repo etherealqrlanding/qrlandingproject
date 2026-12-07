@@ -103,228 +103,245 @@ export default function GeneralSection({ product, categories, isNew, onCreated, 
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-3xl">
+    <form onSubmit={handleSubmit} className="space-y-6 max-w-6xl">
       <FormErrorBanner messages={errors} onDismiss={() => setErrors(null)} />
 
-      <div className="grid sm:grid-cols-2 gap-4">
-        <Field label="Nombre" required>
-          <input
-            type="text" required maxLength={160}
-            value={form.name}
-            onChange={(e) => {
-              update('name', e.target.value);
-              if (isNew && !form.slug) update('slug', slugify(e.target.value));
-            }}
-            className="input"
-          />
-        </Field>
-        <Field label="Venue / casa" required>
-          <input
-            type="text" required maxLength={160}
-            value={form.venue_name}
-            onChange={(e) => update('venue_name', e.target.value)}
-            className="input"
-          />
-        </Field>
-        <Field label="Slug (URL)" required hint="Solo letras minúsculas, números y guiones">
-          <input
-            type="text" required maxLength={80} pattern="[a-z0-9-]{2,80}"
-            value={form.slug}
-            onChange={(e) => update('slug', e.target.value)}
-            className="input font-mono text-sm"
-            disabled={!isNew}
-          />
-        </Field>
-        <Field label="Categoría" required>
-          <SimpleSelect
-            placeholder="Seleccionar..."
-            value={form.category_id ? String(form.category_id) : ''}
-            onChange={(v) => update('category_id', Number(v))}
-            options={categories.map((c) => ({ value: String(c.id), label: c.name_es }))}
-          />
-        </Field>
-      </div>
-
-      <Field label="Frase destacada (ES)" hint="Frase corta editorial que aparece arriba del título en la card, ej: 'Catedral del Tango'. Si la dejás vacía, se muestra el nombre del venue.">
-        <input
-          type="text" maxLength={120}
-          value={form.tagline_es ?? ''}
-          onChange={(e) => update('tagline_es', e.target.value)}
-          className="input"
-          placeholder="Ej: Catedral del Tango"
-        />
-      </Field>
-
-      <Field label="Etiqueta destacada" hint="Texto corto y reutilizable para resaltar esta casa en su card del listado, ej: '¡Últimos lugares!', 'Recomendado'. Dejala vacía para no mostrar nada — la vas cambiando o sacando cuando quieras destacar otra casa.">
-        <input
-          type="text" maxLength={40}
-          value={form.badge_es ?? ''}
-          onChange={(e) => update('badge_es', e.target.value)}
-          className="input"
-          placeholder="Ej: ¡Últimos lugares!"
-        />
-      </Field>
-
-      <Field label="Descripción corta (ES)" hint="Aparece en las cards del listado — el sitio traduce automáticamente al resto de los idiomas">
-        <LimitedTextarea
-          rows={3} max={LIMITS.shortDescription}
-          value={form.short_description_es ?? ''}
-          onChange={(v) => update('short_description_es', v)}
-        />
-      </Field>
-
-      <Field label="Descripción larga (ES)" hint="En la página de detalle">
-        <LimitedTextarea
-          rows={6} max={LIMITS.longDescription}
-          value={form.long_description_es ?? ''}
-          onChange={(v) => update('long_description_es', v)}
-        />
-      </Field>
-
-      <div className="grid sm:grid-cols-2 gap-4">
-        <Field label="Dirección" hint="Se muestra en el detalle público y en el voucher del pasajero">
-          <input
-            type="text" maxLength={300}
-            value={form.address_es ?? ''}
-            onChange={(e) => update('address_es', e.target.value)}
-            className="input"
-          />
-        </Field>
-        <Field label="Barrio" hint="Ubicación corta para el pin sobre la foto en la card, ej: 'Barracas'">
-          <input
-            type="text" maxLength={80}
-            value={form.neighborhood_es ?? ''}
-            onChange={(e) => update('neighborhood_es', e.target.value)}
-            className="input"
-            placeholder="Ej: Barracas"
-          />
-        </Field>
-      </div>
-
-      {/* Horarios estructurados de la casa: se cargan una sola vez acá y cada tier
-          elige cuáles mostrar (con un check, en su propio editor) en vez de
-          tipearlos de nuevo por tier — así todos los tiers de cena quedan siempre
-          coherentes entre sí, y lo mismo para los de solo show. */}
-      <div className="grid sm:grid-cols-2 gap-4">
-        <Field label="Horario show con cena" hint="Ej: 'Cena desde 20:00. Show desde 22:00.'">
-          <input
-            type="text" maxLength={200}
-            value={form.dinner_show_time_es ?? ''}
-            onChange={(e) => update('dinner_show_time_es', e.target.value || null)}
-            className="input"
-          />
-        </Field>
-        <Field label="Horario traslado a la cena" hint="Ej: 'Traslado 19:30–20:00'">
-          <input
-            type="text" maxLength={200}
-            value={form.dinner_transfer_window_es ?? ''}
-            onChange={(e) => update('dinner_transfer_window_es', e.target.value || null)}
-            className="input"
-          />
-        </Field>
-        <Field label="Horario solo show" hint="Ej: 'Show desde 22:30.'">
-          <input
-            type="text" maxLength={200}
-            value={form.show_only_time_es ?? ''}
-            onChange={(e) => update('show_only_time_es', e.target.value || null)}
-            className="input"
-          />
-        </Field>
-        <Field label="Horario traslado al solo show" hint="Ej: 'Traslado 22:00–22:30'">
-          <input
-            type="text" maxLength={200}
-            value={form.show_only_transfer_window_es ?? ''}
-            onChange={(e) => update('show_only_transfer_window_es', e.target.value || null)}
-            className="input"
-          />
-        </Field>
-      </div>
-
-      <Field label="Video (YouTube)" hint="Pegá el link del video de YouTube de esta casa — se muestra en el detalle público">
-        <input
-          type="url" maxLength={500}
-          value={form.video_url ?? ''}
-          onChange={(e) => update('video_url', e.target.value)}
-          className="input"
-          placeholder="https://www.youtube.com/watch?v=..."
-        />
-      </Field>
-
-      <Field label="Días de operación (toda la casa)" hint="Días en que la casa opera — se combina con los días propios de cada tier (pestaña Tiers/Opciones): si un día no está tildado acá, esa casa no opera ese día en ningún tier">
-        <div className="flex gap-2 flex-wrap">
-          {DAYS.map((d) => {
-            const active = (form.available_days ?? []).includes(d.value);
-            return (
-              <button
-                key={d.value}
-                type="button"
-                onClick={() => toggleDay(d.value)}
-                className={`px-3 py-1.5 rounded-md text-sm transition ${
-                  active
-                    ? 'bg-gold text-ink border border-gold'
-                    : 'bg-ink/40 text-cream/60 border border-gold/20 hover:border-gold/40'
-                }`}
-              >
-                {d.label}
-              </button>
-            );
-          })}
+      {/* Escritorio ancho: dos columnas de tarjetas (07/12: en una columna de 768 px había que bajar
+          mucho). En celular y tablet, una sola columna con el mismo orden. */}
+      <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
+      <div className="space-y-6 min-w-0">
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/30 p-5 md:p-6 space-y-5">
+        <p className="text-xs uppercase tracking-[0.2em] text-gold-soft">Identificación</p>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field label="Nombre" required>
+            <input
+              type="text" required maxLength={160}
+              value={form.name}
+              onChange={(e) => {
+                update('name', e.target.value);
+                if (isNew && !form.slug) update('slug', slugify(e.target.value));
+              }}
+              className="input"
+            />
+          </Field>
+          <Field label="Venue / casa" required>
+            <input
+              type="text" required maxLength={160}
+              value={form.venue_name}
+              onChange={(e) => update('venue_name', e.target.value)}
+              className="input"
+            />
+          </Field>
+          <Field label="Slug (URL)" required hint="Solo letras minúsculas, números y guiones">
+            <input
+              type="text" required maxLength={80} pattern="[a-z0-9-]{2,80}"
+              value={form.slug}
+              onChange={(e) => update('slug', e.target.value)}
+              className="input font-mono text-sm"
+              disabled={!isNew}
+            />
+          </Field>
+          <Field label="Categoría" required>
+            <SimpleSelect
+              placeholder="Seleccionar..."
+              value={form.category_id ? String(form.category_id) : ''}
+              onChange={(v) => update('category_id', Number(v))}
+              options={categories.map((c) => ({ value: String(c.id), label: c.name_es }))}
+            />
+          </Field>
         </div>
-      </Field>
+      </section>
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/30 p-5 md:p-6 space-y-5">
+        <p className="text-xs uppercase tracking-[0.2em] text-gold-soft">Textos del listado y del detalle</p>
+        <Field label="Frase destacada (ES)" hint="Frase corta editorial que aparece arriba del título en la card, ej: 'Catedral del Tango'. Si la dejás vacía, se muestra el nombre del venue.">
+          <input
+            type="text" maxLength={120}
+            value={form.tagline_es ?? ''}
+            onChange={(e) => update('tagline_es', e.target.value)}
+            className="input"
+            placeholder="Ej: Catedral del Tango"
+          />
+        </Field>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Field label="Precio mínimo (USD)" hint="Se calcula solo con el tier activo más barato -- se actualiza al editar los tiers.">
-          <div className="input flex items-center text-cream/70">
-            {form.starting_price_usd != null ? `USD ${form.starting_price_usd}` : 'Sin tiers activos'}
+        <Field label="Etiqueta destacada" hint="Texto corto y reutilizable para resaltar esta casa en su card del listado, ej: '¡Últimos lugares!', 'Recomendado'. Dejala vacía para no mostrar nada — la vas cambiando o sacando cuando quieras destacar otra casa.">
+          <input
+            type="text" maxLength={40}
+            value={form.badge_es ?? ''}
+            onChange={(e) => update('badge_es', e.target.value)}
+            className="input"
+            placeholder="Ej: ¡Últimos lugares!"
+          />
+        </Field>
+
+        <Field label="Descripción corta (ES)" hint="Aparece en las cards del listado — el sitio traduce automáticamente al resto de los idiomas">
+          <LimitedTextarea
+            rows={3} max={LIMITS.shortDescription}
+            value={form.short_description_es ?? ''}
+            onChange={(v) => update('short_description_es', v)}
+          />
+        </Field>
+
+        <Field label="Descripción larga (ES)" hint="En la página de detalle">
+          <LimitedTextarea
+            rows={6} max={LIMITS.longDescription}
+            value={form.long_description_es ?? ''}
+            onChange={(v) => update('long_description_es', v)}
+          />
+        </Field>
+      </section>
+      </div>
+      <div className="space-y-6 min-w-0">
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/30 p-5 md:p-6 space-y-5">
+        <p className="text-xs uppercase tracking-[0.2em] text-gold-soft">Ubicación y horarios</p>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field label="Dirección" hint="Se muestra en el detalle público y en el voucher del pasajero">
+            <input
+              type="text" maxLength={300}
+              value={form.address_es ?? ''}
+              onChange={(e) => update('address_es', e.target.value)}
+              className="input"
+            />
+          </Field>
+          <Field label="Barrio" hint="Ubicación corta para el pin sobre la foto en la card, ej: 'Barracas'">
+            <input
+              type="text" maxLength={80}
+              value={form.neighborhood_es ?? ''}
+              onChange={(e) => update('neighborhood_es', e.target.value)}
+              className="input"
+              placeholder="Ej: Barracas"
+            />
+          </Field>
+        </div>
+
+        {/* Horarios estructurados de la casa: se cargan una sola vez acá y cada tier
+            elige cuáles mostrar (con un check, en su propio editor) en vez de
+            tipearlos de nuevo por tier — así todos los tiers de cena quedan siempre
+            coherentes entre sí, y lo mismo para los de solo show. */}
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field label="Horario show con cena" hint="Ej: 'Cena desde 20:00. Show desde 22:00.'">
+            <input
+              type="text" maxLength={200}
+              value={form.dinner_show_time_es ?? ''}
+              onChange={(e) => update('dinner_show_time_es', e.target.value || null)}
+              className="input"
+            />
+          </Field>
+          <Field label="Horario traslado a la cena" hint="Ej: 'Traslado 19:30–20:00'">
+            <input
+              type="text" maxLength={200}
+              value={form.dinner_transfer_window_es ?? ''}
+              onChange={(e) => update('dinner_transfer_window_es', e.target.value || null)}
+              className="input"
+            />
+          </Field>
+          <Field label="Horario solo show" hint="Ej: 'Show desde 22:30.'">
+            <input
+              type="text" maxLength={200}
+              value={form.show_only_time_es ?? ''}
+              onChange={(e) => update('show_only_time_es', e.target.value || null)}
+              className="input"
+            />
+          </Field>
+          <Field label="Horario traslado al solo show" hint="Ej: 'Traslado 22:00–22:30'">
+            <input
+              type="text" maxLength={200}
+              value={form.show_only_transfer_window_es ?? ''}
+              onChange={(e) => update('show_only_transfer_window_es', e.target.value || null)}
+              className="input"
+            />
+          </Field>
+        </div>
+
+        <Field label="Video (YouTube)" hint="Pegá el link del video de YouTube de esta casa — se muestra en el detalle público">
+          <input
+            type="url" maxLength={500}
+            value={form.video_url ?? ''}
+            onChange={(e) => update('video_url', e.target.value)}
+            className="input"
+            placeholder="https://www.youtube.com/watch?v=..."
+          />
+        </Field>
+      </section>
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/30 p-5 md:p-6 space-y-5">
+        <p className="text-xs uppercase tracking-[0.2em] text-gold-soft">Operación y edades</p>
+        <Field label="Días de operación (toda la casa)" hint="Días en que la casa opera — se combina con los días propios de cada tier (pestaña Tiers/Opciones): si un día no está tildado acá, esa casa no opera ese día en ningún tier">
+          <div className="flex gap-2 flex-wrap">
+            {DAYS.map((d) => {
+              const active = (form.available_days ?? []).includes(d.value);
+              return (
+                <button
+                  key={d.value}
+                  type="button"
+                  onClick={() => toggleDay(d.value)}
+                  className={`px-3 py-1.5 rounded-md text-sm transition ${
+                    active
+                      ? 'bg-gold text-ink border border-gold'
+                      : 'bg-ink/40 text-cream/60 border border-gold/20 hover:border-gold/40'
+                  }`}
+                >
+                  {d.label}
+                </button>
+              );
+            })}
           </div>
         </Field>
-        <Field label="Orden de display" hint="Menor número aparece primero en el listado público">
-          <input
-            type="number"
-            value={form.display_order}
-            onChange={(e) => update('display_order', Number(e.target.value))}
-            className="input"
-          />
-        </Field>
-        <Field label="Estado">
-          <label className="flex items-center gap-2 py-2">
-            <Checkbox
-              checked={form.is_active}
-              onChange={(checked) => update('is_active', checked)}
+
+        <div className="grid sm:grid-cols-3 gap-4">
+          <Field label="Precio mínimo (USD)" hint="Se calcula solo con el tier activo más barato -- se actualiza al editar los tiers.">
+            <div className="input flex items-center text-cream/70">
+              {form.starting_price_usd != null ? `USD ${form.starting_price_usd}` : 'Sin tiers activos'}
+            </div>
+          </Field>
+          <Field label="Orden de display" hint="Menor número aparece primero en el listado público">
+            <input
+              type="number"
+              value={form.display_order}
+              onChange={(e) => update('display_order', Number(e.target.value))}
+              className="input"
             />
-            <span className="text-cream/80">{form.is_active ? 'Activo (visible)' : 'Inactivo (oculto)'}</span>
-          </label>
-        </Field>
+          </Field>
+          <Field label="Estado">
+            <label className="flex items-center gap-2 py-2">
+              <Checkbox
+                checked={form.is_active}
+                onChange={(checked) => update('is_active', checked)}
+              />
+              <span className="text-cream/80">{form.is_active ? 'Activo (visible)' : 'Inactivo (oculto)'}</span>
+            </label>
+          </Field>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          {/* Todas las casas admiten menores -- lo que varía es si un tier puntual tiene
+              precio de menor cargado (solapa Tiers / Opciones). Este campo siempre está
+              visible para que el admin no se olvide de cargar la política de edades: antes
+              había un check "Acepta menores" que, si quedaba sin marcar por error, hacía
+              que la opción de menores desapareciera aunque el tier tuviera precio cargado. */}
+          <Field label="Rango de edad de menores" hint='Texto libre, ej. "3 a 10 años". Se muestra junto al campo de menores en la reserva.'>
+            <input
+              type="text" maxLength={80}
+              value={form.children_age_label ?? ''}
+              onChange={(e) => update('children_age_label', e.target.value || null)}
+              className="input"
+              placeholder="3 a 10 años"
+            />
+          </Field>
+
+          <Field
+            label="Rango de edad de infantes"
+            hint='Texto libre, ej. "0 a 2 años". Los infantes existen en todos los servicios (no depende de "Acepta menores") y nunca pagan entrada -- se muestra junto al campo de infantes en la reserva y en los emails/voucher, para que el pasajero sepa la política antes de cargar la cantidad.'
+          >
+            <input
+              type="text" maxLength={80}
+              value={form.infant_age_label ?? ''}
+              onChange={(e) => update('infant_age_label', e.target.value || null)}
+              className="input"
+              placeholder="0 a 2 años"
+            />
+          </Field>
+        </div>
+      </section>
       </div>
-
-      {/* Todas las casas admiten menores -- lo que varía es si un tier puntual tiene
-          precio de menor cargado (solapa Tiers / Opciones). Este campo siempre está
-          visible para que el admin no se olvide de cargar la política de edades: antes
-          había un check "Acepta menores" que, si quedaba sin marcar por error, hacía
-          que la opción de menores desapareciera aunque el tier tuviera precio cargado. */}
-      <Field label="Rango de edad de menores" hint='Texto libre, ej. "3 a 10 años". Se muestra junto al campo de menores en la reserva.'>
-        <input
-          type="text" maxLength={80}
-          value={form.children_age_label ?? ''}
-          onChange={(e) => update('children_age_label', e.target.value || null)}
-          className="input max-w-xs"
-          placeholder="3 a 10 años"
-        />
-      </Field>
-
-      <Field
-        label="Rango de edad de infantes"
-        hint='Texto libre, ej. "0 a 2 años". Los infantes existen en todos los servicios (no depende de "Acepta menores") y nunca pagan entrada -- se muestra junto al campo de infantes en la reserva y en los emails/voucher, para que el pasajero sepa la política antes de cargar la cantidad.'
-      >
-        <input
-          type="text" maxLength={80}
-          value={form.infant_age_label ?? ''}
-          onChange={(e) => update('infant_age_label', e.target.value || null)}
-          className="input max-w-xs"
-          placeholder="0 a 2 años"
-        />
-      </Field>
-
+      </div>
 
       <div className="flex items-center justify-between pt-4 border-t border-gold/10">
         <div className="flex items-center gap-4">

@@ -320,7 +320,10 @@ function OptionFormFields({ option, onChange, product }: {
   };
 
   return (
-    <div className="space-y-4">
+    // Escritorio ancho: datos y precios a la izquierda; netos, días, horarios y traslado a la
+    // derecha (07/12: en una sola columna había que bajar mucho). En celular, una columna.
+    <div className="space-y-4 xl:space-y-0 xl:grid xl:grid-cols-2 xl:gap-6 xl:items-start">
+    <div className="space-y-4 min-w-0">
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label="Código interno" required hint="Ej: cena-show-vip, solo-show-promo">
           <input
@@ -353,7 +356,7 @@ function OptionFormFields({ option, onChange, product }: {
         />
       </Field>
 
-      <div className="grid sm:grid-cols-3 gap-4">
+      <div className="grid sm:grid-cols-3 xl:grid-cols-2 gap-4">
         <Field label="Precio adulto (USD)" required hint="Lo que le cobramos al pasajero (distinto del neto, más abajo)">
           <input
             type="number" required min={0} step={0.01}
@@ -382,6 +385,8 @@ function OptionFormFields({ option, onChange, product }: {
         </Field>
       </div>
 
+    </div>
+    <div className="space-y-4 min-w-0">
       {/* Valores netos — base para calcular comisión del vendedor */}
       <div className="rounded-lg border border-gold/15 bg-ink/30 p-4 space-y-3">
         <div>
@@ -411,7 +416,7 @@ function OptionFormFields({ option, onChange, product }: {
         </div>
 
         {(option.net_price_currency ?? 'USD') === 'USD' ? (
-          <div className="grid sm:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-3 xl:grid-cols-2 gap-4">
             <Field label="Neto adulto (USD)" hint="Sin esto, en efectivo se usa el % de incentivo">
               <input
                 type="number" min={0} step={0.01}
@@ -450,7 +455,7 @@ function OptionFormFields({ option, onChange, product }: {
             </Field>
           </div>
         ) : (
-          <div className="grid sm:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-3 xl:grid-cols-2 gap-4">
             <Field label="Neto adulto (ARS)" hint="Sin esto, en efectivo se usa el % de incentivo">
               <input
                 type="number" min={0} step={1}
@@ -560,7 +565,7 @@ function OptionFormFields({ option, onChange, product }: {
         </label>
       </div>
 
-      <div className="grid sm:grid-cols-4 gap-4">
+      <div className="grid sm:grid-cols-4 xl:grid-cols-2 gap-4">
         <div className="sm:col-span-2 space-y-1.5">
           <span className="block text-sm text-cream/80">Traslado</span>
           <div className="flex gap-2 flex-wrap">
@@ -629,6 +634,7 @@ function OptionFormFields({ option, onChange, product }: {
           <span className="text-sm text-cream/80">Activo</span>
         </label>
       </div>
+    </div>
     </div>
   );
 }

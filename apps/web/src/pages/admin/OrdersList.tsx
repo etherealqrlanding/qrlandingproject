@@ -15,7 +15,7 @@ import { paymentLabel } from '../../lib/paymentLabels';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 import BackClose from '../../components/BackClose';
 import { fechaCorta } from '../../lib/formato';
-import { Archive, Plus, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Archive, Banknote, CheckCheck, Clock, CreditCard, Plus, QrCode, SlidersHorizontal, X } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
 
 
@@ -150,32 +150,57 @@ function OrderExtraDetails({ o, events, twoColumns }: Readonly<{ o: AdminOrderLi
 // Solo aplica a efectivo ya cobrado -- antes de eso (pending) todavía no hay nada
 // que rendir. Es lo que el vendedor le tiene que devolver al operador, así que el
 // admin necesita verlo de un vistazo en la tabla, no recién al desplegar la fila.
-function SettlementBadge({ o }: Readonly<{ o: AdminOrderListItem }>) {
-  if (o.payment_method !== 'cash' || o.status !== 'paid') return null;
-  return o.net_settled_at ? (
-    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-emerald-400/30 text-emerald-300 bg-emerald-400/10 whitespace-nowrap">
-      ✓ Rendido
-    </span>
-  ) : (
-    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-amber-400/30 text-amber-300 bg-amber-400/10 whitespace-nowrap">
-      Sin rendir
+// ── Tabla de escritorio: estado en dos renglones fijos ─────────────────────────
+// (07/12, pedido de Agus) Antes iban hasta 4 pastillas (estado, efectivo, rendición, "Nueva") que se
+// partían en varias líneas y hacían crecer la fila. Ahora todas las filas tienen dos renglones: la
+// pastilla del estado (misma altura siempre) y debajo una línea chica con el medio de pago y, en
+// efectivo, la rendición. "Nueva" pasa a ser un punto dorado junto al cliente.
+const STATUS_STYLE: Record<string, { label: string; pill: string; dot: string }> = {
+  paid: { label: 'Pagada', pill: 'text-emerald-300 border-emerald-400/30 bg-emerald-400/10', dot: 'bg-emerald-400' },
+  pending: { label: 'Pendiente', pill: 'text-amber-300 border-amber-400/30 bg-amber-400/10', dot: 'bg-amber-400' },
+  failed: { label: 'Fallida', pill: 'text-bordeaux-light border-bordeaux-light/35 bg-bordeaux-light/10', dot: 'bg-bordeaux-light' },
+  cancelled: { label: 'Cancelada', pill: 'text-cream/55 border-cream/15 bg-cream/[0.04]', dot: 'bg-cream/40' },
+  expired: { label: 'Caducada', pill: 'text-cream/50 border-cream/15 bg-cream/[0.04]', dot: 'bg-cream/30' },
+  refunded: { label: 'Reintegrada', pill: 'text-sky-300 border-sky-400/30 bg-sky-400/10', dot: 'bg-sky-400' },
+};
+
+function StatusPill({ status }: Readonly<{ status: string }>) {
+  const st = STATUS_STYLE[status] ?? { label: status, pill: 'text-cream/60 border-cream/20', dot: 'bg-cream/40' };
+  return (
+    <span className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium whitespace-nowrap ${st.pill}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} aria-hidden />{st.label}
     </span>
   );
 }
 
-function StatusBadge({ status }: Readonly<{ status: string }>) {
-  const color = {
-    paid: 'text-emerald-300 border-emerald-400/30 bg-emerald-400/10',
-    pending: 'text-amber-300 border-amber-400/30 bg-amber-400/10',
-    failed: 'text-bordeaux-light border-bordeaux-light/35 bg-bordeaux-light/10',
-    cancelled: 'text-cream/50 border-cream/15 bg-cream/[0.04]',
-    expired: 'text-cream/45 border-cream/15 bg-cream/[0.04]',
-    refunded: 'text-blue-300 border-blue-400/30 bg-blue-400/10',
-  }[status] ?? 'text-cream/60 border-cream/20';
-  const label = {
-    paid: 'Pagada', pending: 'Pendiente', failed: 'Fallida', cancelled: 'Cancelada', expired: 'Caducada', refunded: 'Reintegrada',
-  }[status] ?? status;
-  return <span className={`text-[10px] font-medium px-2.5 py-1 rounded-full border whitespace-nowrap ${color}`}>{label}</span>;
+function NewDot() {
+  return (
+    <span className="relative flex h-2 w-2 shrink-0" title="Nueva: todavía no la abriste">
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold/60" aria-hidden />
+      <span className="relative inline-flex h-2 w-2 rounded-full bg-gold" />
+      <span className="sr-only">Nueva</span>
+    </span>
+  );
+}
+
+function PaymentMeta({ o }: Readonly<{ o: AdminOrderListItem }>) {
+  const medio = o.payment_method === 'cash'
+    ? <span className="inline-flex items-center gap-1 text-gold-soft/90"><Banknote className="h-3 w-3" strokeWidth={2} aria-hidden />Efectivo{o.cash_collected_currency ? ` ${o.cash_collected_currency}` : ''}</span>
+    : o.payment_method === 'pix'
+      ? <span className="inline-flex items-center gap-1 text-[#5fd3c6]"><QrCode className="h-3 w-3" strokeWidth={2} aria-hidden />PIX</span>
+      : <span className="inline-flex items-center gap-1 text-cream/50"><CreditCard className="h-3 w-3" strokeWidth={2} aria-hidden />Tarjeta</span>;
+  const rendicion = o.payment_method === 'cash' && o.status === 'paid'
+    ? (o.net_settled_at
+        ? <span className="inline-flex items-center gap-1 text-emerald-300/90"><CheckCheck className="h-3 w-3" strokeWidth={2} aria-hidden />Rendido</span>
+        : <span className="inline-flex items-center gap-1 text-amber-300/90"><Clock className="h-3 w-3" strokeWidth={2} aria-hidden />Sin rendir</span>)
+    : null;
+  return (
+    <p className="mt-1 flex items-center gap-2 text-[10px] whitespace-nowrap">
+      {medio}
+      {rendicion && <span className="text-cream/20" aria-hidden>·</span>}
+      {rendicion}
+    </p>
+  );
 }
 
 // ── Mobile card ───────────────────────────────────────────────────────────────
@@ -188,32 +213,35 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
       id={`order-row-mobile-${o.public_id}`}
       className={`rounded-2xl border transition overflow-hidden shadow-md shadow-black/20 ${highlighted ? 'ring-2 ring-inset ring-gold/60 border-gold/60' : selected ? 'border-gold/50 bg-gold/5' : 'border-gold/15 bg-ink-soft/40 hover:bg-ink-soft/60'}`}
     >
-      <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Checkbox
-            checked={selected}
-            onChange={onToggle}
-            aria-label={`Seleccionar orden de ${o.customer_name}`}
-          />
-          <span className="text-[10px] text-cream/40 tabular-nums">{fmtShortDateTime(o.created_at)}</span>
-          <StatusBadge status={o.status} />
-          {!o.admin_viewed_at && (
-            <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-gold text-ink bg-gold font-semibold"><Sparkles className="h-3 w-3" aria-hidden /> Nueva</span>
-          )}
-          {o.payment_method === 'cash' && (
-            <span className="text-[10px] px-2 py-0.5 rounded-full border border-gold/30 text-gold-soft bg-gold/5">
-              Efectivo{o.cash_collected_currency ? ` · ${o.cash_collected_currency}` : ''}
-            </span>
-          )}
-          <SettlementBadge o={o} />
+      {/* Mismo diseño que la tabla (07/12): pastilla de estado de altura fija + línea de medio y
+          rendición, y "Nueva" como punto dorado junto al cliente. Ya no se parten etiquetas. */}
+      <div className="px-4 pt-3 pb-2 flex items-start justify-between gap-3">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <span className="pt-0.5">
+            <Checkbox
+              checked={selected}
+              onChange={onToggle}
+              aria-label={`Seleccionar orden de ${o.customer_name}`}
+            />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <StatusPill status={o.status} />
+              <span className="text-[10px] text-cream/40 tabular-nums whitespace-nowrap">{fmtShortDateTime(o.created_at)}</span>
+            </div>
+            <PaymentMeta o={o} />
+          </div>
         </div>
-        <p className="text-gold font-mono font-medium text-sm whitespace-nowrap shrink-0">{orderTotalDisplay(o)}</p>
+        <p className="text-gold font-mono font-medium text-sm whitespace-nowrap shrink-0 pt-0.5">{orderTotalDisplay(o)}</p>
       </div>
 
       <div className="px-4 pb-3 border-b border-gold/10">
-        <Link to={`/admin/orders/${o.public_id}`} className="text-cream hover:text-gold font-medium text-sm">
-          {o.customer_name}
-        </Link>
+        <p className="flex items-center gap-1.5 min-w-0">
+          {!o.admin_viewed_at && <NewDot />}
+          <Link to={`/admin/orders/${o.public_id}`} className={`truncate hover:text-gold text-sm ${o.admin_viewed_at ? 'text-cream font-medium' : 'text-cream font-semibold'}`}>
+            {o.customer_name}
+          </Link>
+        </p>
         <p className="text-xs text-cream/40 truncate">{o.customer_email}</p>
       </div>
 
@@ -529,7 +557,7 @@ export default function OrdersList() {
 
         {/* ── Desktop: tabla ── */}
         <div className="hidden xl:block rounded-2xl border border-gold/15 overflow-hidden mb-4 bg-ink-soft/20 shadow-lg shadow-black/20">
-          <table className="w-full text-sm table-fixed break-words"><colgroup><col style={{ width: '3%' }} /><col style={{ width: '8%' }} /><col style={{ width: '16%' }} /><col style={{ width: '16%' }} /><col style={{ width: '14%' }} /><col style={{ width: '13%' }} /><col style={{ width: '12%' }} /><col style={{ width: '9%' }} /><col style={{ width: '9%' }} /></colgroup>
+          <table className="w-full text-sm">
             <thead className="bg-ink-soft/60 text-cream/60 text-[10px] font-medium uppercase tracking-wider border-b border-gold/15">
               <tr>
                 <th className="py-2 px-2 w-8">
@@ -540,14 +568,14 @@ export default function OrdersList() {
                     aria-label="Seleccionar todas las órdenes de esta página"
                   />
                 </th>
-                <th className="text-left py-2 px-2">Fecha</th>
-                <th className="text-left py-2 px-2">Cliente</th>
-                <th className="text-left py-2 px-2">Servicio</th>
-                <th className="text-left py-2 px-2">Recomendador</th>
-                <th className="text-center py-2 px-2">Estado</th>
-                <th className="text-right py-2 px-2">Total / Neto</th>
-                <th className="text-right py-2 px-2">Incentivo</th>
-                <th className="py-2 px-2" />
+                <th className="text-left py-2.5 px-3">Fecha</th>
+                <th className="text-left py-2.5 px-3">Cliente</th>
+                <th className="text-left py-2.5 px-3">Servicio</th>
+                <th className="text-left py-2.5 px-3">Recomendador</th>
+                <th className="text-left py-2.5 px-3">Estado</th>
+                <th className="text-right py-2.5 px-3 whitespace-nowrap">Total / Neto</th>
+                <th className="text-right py-2.5 px-3">Incentivo</th>
+                <th className="py-2.5 px-3"><span className="sr-only">Acciones</span></th>
               </tr>
             </thead>
             <tbody>
@@ -562,58 +590,52 @@ export default function OrdersList() {
                   }`}
                   onClick={() => toggleSelect(o.public_id)}
                 >
-                  <td className="py-2 px-2" onClick={(e) => e.stopPropagation()}>
+                  <td className="py-2.5 pl-3 pr-1 w-8" onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={selected.has(o.public_id)}
                       onChange={() => toggleSelect(o.public_id)}
                       aria-label={`Seleccionar orden de ${o.customer_name}`}
                     />
                   </td>
-                  <td className="py-2 px-2 text-cream/60 text-[11px] tabular-nums">
+                  <td className="py-2.5 px-3 text-cream/70 text-[11px] tabular-nums whitespace-nowrap">
                     <p>{fmtShortDate(o.created_at)}</p>
-                    <p className="text-[10px] text-cream/35">{fmtTime(o.created_at)}</p>
+                    <p className="mt-1 text-[10px] text-cream/35">{fmtTime(o.created_at)}</p>
                   </td>
-                  <td className="py-2 px-2" onClick={(e) => e.stopPropagation()}>
-                    <Link to={`/admin/orders/${o.public_id}`} className="text-cream hover:text-gold text-[11px] font-medium">
-                      {o.customer_name}
-                    </Link>
-                    <p className="text-[10px] text-cream/40 truncate max-w-[140px]">{o.customer_email}</p>
+                  <td className="py-2.5 px-3 max-w-0 w-[24%]" onClick={(e) => e.stopPropagation()}>
+                    <p className="flex items-center gap-1.5 min-w-0">
+                      {!o.admin_viewed_at && <NewDot />}
+                      <Link to={`/admin/orders/${o.public_id}`} title={o.customer_name}
+                        className={`truncate text-[12px] hover:text-gold ${o.admin_viewed_at ? 'text-cream/90' : 'text-cream font-semibold'}`}>
+                        {o.customer_name}
+                      </Link>
+                    </p>
+                    <p className="mt-1 text-[10px] text-cream/40 truncate" title={o.customer_email}>{o.customer_email}</p>
                   </td>
-                  <td className="py-2 px-2 text-cream/80 text-[11px]">
-                    {o.option_name}
-                    <p className="text-[10px] text-cream/40">{o.product_name}{o.service_date ? ` · ${fechaCorta(o.service_date)}` : ''}</p>
+                  <td className="py-2.5 px-3 max-w-0 w-[22%]">
+                    <p className="truncate text-cream/85 text-[12px]" title={o.option_name ?? undefined}>{o.option_name}</p>
+                    <p className="mt-1 truncate text-[10px] text-cream/40" title={o.product_name ?? undefined}>{o.product_name}{o.service_date ? ` · ${fechaCorta(o.service_date)}` : ''}</p>
                   </td>
-                  <td className="py-2 px-2 text-[11px]" onClick={(e) => e.stopPropagation()}>
+                  <td className="py-2.5 px-3 max-w-[180px]" onClick={(e) => e.stopPropagation()}>
                     {o.seller_name ? (
                       <>
-                        <Link to={`/admin/sellers/${o.seller_id}`} className="text-cream/80 hover:text-gold">{o.seller_name}</Link>
-                        <p className="font-mono text-[10px] text-cream/40">{o.seller_alias ?? o.seller_code}</p>
+                        <Link to={`/admin/sellers/${o.seller_id}`} title={o.seller_name} className="block truncate text-[12px] text-cream/80 hover:text-gold">{o.seller_name}</Link>
+                        <p className="mt-1 truncate font-mono text-[10px] text-cream/40">{o.seller_alias ?? o.seller_code}</p>
                       </>
-                    ) : <span className="text-cream/30">—</span>}
+                    ) : <span className="text-[12px] text-cream/30">Sin recomendador</span>}
                   </td>
-                  <td className="py-2 px-2 text-center">
-                    <div className="flex items-center justify-center gap-1 flex-wrap">
-                      <StatusBadge status={o.status} />
-                      {o.payment_method === 'cash' && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full border border-gold/30 text-gold-soft bg-gold/5">
-                          Ef.{o.cash_collected_currency ? ` ${o.cash_collected_currency}` : ''}
-                        </span>
-                      )}
-                      <SettlementBadge o={o} />
-                      {!o.admin_viewed_at && (
-                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-gold text-ink bg-gold font-semibold"><Sparkles className="h-3 w-3" aria-hidden /> Nueva</span>
-                      )}
-                    </div>
+                  <td className="py-2.5 px-3 whitespace-nowrap">
+                    <StatusPill status={o.status} />
+                    <PaymentMeta o={o} />
                   </td>
-                  <td className="py-2 px-2 text-right text-cream/80 tabular-nums text-[11px]">
+                  <td className="py-2.5 px-3 text-right text-cream/85 tabular-nums text-[12px] whitespace-nowrap">
                     {orderTotalDisplay(o)}
                   </td>
-                  <td className="py-2 px-2 text-right text-gold tabular-nums text-[11px]">
+                  <td className="py-2.5 px-3 text-right text-gold tabular-nums text-[12px] whitespace-nowrap">
                     {o.payment_method !== 'cash' && o.commission_amount_ars != null
                       ? `ARS ${Math.round(o.commission_amount_ars).toLocaleString('es-AR')}`
                       : <span className="text-cream/30">—</span>}
                   </td>
-                  <td className="py-2 px-2 text-right" onClick={(e) => e.stopPropagation()}>
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-2">
                       <Link to={`/admin/orders/${o.public_id}`} className="text-gold-soft hover:text-gold text-[11px]">Ver →</Link>
                       <ExpandToggle

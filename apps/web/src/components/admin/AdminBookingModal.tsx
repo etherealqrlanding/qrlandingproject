@@ -10,6 +10,7 @@ import Spinner from '../Spinner';
 import BackClose from '../BackClose';
 import { X } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
+import ModalClose from '../ModalClose';
 
 interface Props {
   onClose: () => void;
@@ -144,6 +145,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
         <BackClose onClose={onClose} />
         <div className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-8 text-center animate-modal-panel">
+          <ModalClose onClose={onClose} />
           <div className="mx-auto mb-4 h-14 w-14 rounded-full bg-gold/10 border border-gold/30 flex items-center justify-center">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-gold" aria-hidden>
               <path d="M5 13l4 4L19 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -361,7 +363,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
       <BackClose onClose={onClose} />
       <div className="min-h-full flex items-start justify-center p-4 py-8">
-        <div className="relative w-full max-w-2xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
+        <div className="relative w-full max-w-2xl lg:max-w-5xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
           <button
             type="button" onClick={onClose} aria-label="Cerrar"
             className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl border border-cream/15 bg-ink/60 text-cream/70 hover:text-cream active:scale-95 transition"
@@ -406,7 +408,8 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
 
           {pending && (
             <div className="absolute inset-0 z-10 flex items-start justify-center overflow-y-auto rounded-2xl bg-ink/95 backdrop-blur-sm p-4 py-8 animate-modal-backdrop">
-              <div className="w-full max-w-md rounded-xl border border-gold/30 bg-ink-soft p-6 animate-modal-panel">
+              <div className="relative w-full max-w-md rounded-xl border border-gold/30 bg-ink-soft p-6 animate-modal-panel">
+                <ModalClose onClose={() => setPending(null)} />
                 <p className="text-xs uppercase tracking-widest text-gold-soft mb-3">Confirmá antes de crear la reserva</p>
 
                 <div className="rounded-lg border border-gold/40 bg-gold/10 px-4 py-3">

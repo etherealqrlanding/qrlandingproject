@@ -256,7 +256,11 @@ export default function BookingForm({
         </p>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5">
+      {/* En escritorio, dos columnas (07/12, pedido de Agus: en una sola columna había que bajar mucho):
+          a la izquierda pasajero, fecha y cantidades; a la derecha, fija al bajar, traslado, forma de
+          pago, total y el botón. En celular sigue siendo una columna con el mismo orden. */}
+      <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
+        <div className="space-y-5 min-w-0">
         {/* Datos del pasajero */}
         <p className="text-xs uppercase tracking-[0.2em] text-gold-soft">Datos del pasajero</p>
         <div className="grid sm:grid-cols-2 gap-4">
@@ -370,7 +374,9 @@ export default function BookingForm({
             </p>
           )}
         </div>
+        </div>
 
+        <div className="space-y-5 min-w-0 lg:sticky lg:top-4">
         {/* Total */}
         <div className="rounded-lg bg-gold/5 border border-gold/20 p-5">
           {transferUsd > 0 && (
@@ -544,6 +550,7 @@ export default function BookingForm({
                   ? submitLabels.pix
                   : submitLabels.mercadopago}
         </button>
+        </div>
       </form>
     </>
   );

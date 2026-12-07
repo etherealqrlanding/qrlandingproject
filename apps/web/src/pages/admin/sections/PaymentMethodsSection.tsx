@@ -55,7 +55,7 @@ export default function PaymentMethodsSection() {
   if (loadError) {
     return <p className="text-sm text-bordeaux-light">No se pudo cargar los medios de pago: {loadError}</p>;
   }
-  if (!data) return <div className="h-40 max-w-2xl rounded-lg bg-ink-soft/60 animate-pulse" />;
+  if (!data) return <div className="h-40 rounded-lg bg-ink-soft/60 animate-pulse" />;
 
   const onCount = METHODS.filter((m) => data.switches[m.key] && data.configured[m.key]).length;
   const confirming = METHODS.find((m) => m.key === confirmOff);
@@ -71,7 +71,7 @@ export default function PaymentMethodsSection() {
         </p>
       </header>
 
-      <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl space-y-1 shadow-md shadow-black/15">
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 space-y-1 shadow-md shadow-black/15">
         <FormErrorBanner messages={errors} onDismiss={() => setErrors(null)} />
 
         {METHODS.map((m) => {

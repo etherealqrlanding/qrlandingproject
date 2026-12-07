@@ -12,7 +12,7 @@ export default function ContentPage() {
   useTabFromUrl<Tab>(['about', 'terms', 'faq', 'seller-faq'], setTab);
 
   return (
-    <div className="p-4 md:p-8 max-w-3xl">
+    <div className="p-4 md:p-8 max-w-6xl">
       <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Contenido</h1>
       <p className="mt-1 text-sm text-cream/50">Editá las secciones del sitio y del portal de recomendadores.</p>
 
@@ -91,7 +91,7 @@ function AboutEditor() {
   if (!form) return error ? <ErrorMsg msg={error} /> : <LoadingBlock />;
 
   return (
-    <form onSubmit={save} className="space-y-5">
+    <form onSubmit={save} className="space-y-5 max-w-4xl">
       <Field label="Título" hint="El sitio traduce automáticamente al resto de los idiomas">
         <input className="input" value={form.title_es} onChange={(e) => setForm({ ...form, title_es: e.target.value })} />
       </Field>
@@ -141,7 +141,7 @@ function TermsEditor() {
   if (!form) return error ? <ErrorMsg msg={error} /> : <LoadingBlock />;
 
   return (
-    <form onSubmit={save} className="space-y-5">
+    <form onSubmit={save} className="space-y-5 max-w-4xl">
       <p className="text-sm text-cream/50">
         Se muestra en <strong className="text-cream/70">/terminos-y-condiciones</strong>. Separá párrafos con una línea en blanco; los títulos de sección (ej. "1. OBJETO") van en su propia línea, sin línea en blanco antes del texto que le sigue.
       </p>
@@ -218,6 +218,8 @@ function FaqEditor() {
         <p className="text-sm text-cream/50">Todavía no hay preguntas. Agregá la primera.</p>
       )}
 
+      {/* Escritorio ancho: las preguntas van de a dos (07/12) para no bajar tanto. */}
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
       {items.map((it, i) => (
         <div key={i} className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 space-y-3 shadow-md shadow-black/15">
           <div className="flex items-center justify-between">
@@ -238,6 +240,7 @@ function FaqEditor() {
           </div>
         </div>
       ))}
+      </div>
 
       <button type="button" onClick={add} className="btn-ghost"><Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden /> Agregar pregunta</button>
 
@@ -310,6 +313,8 @@ function SellerFaqEditor() {
         <p className="text-sm text-cream/50">Todavía no hay preguntas. Agregá la primera.</p>
       )}
 
+      {/* Escritorio ancho: las preguntas van de a dos (07/12) para no bajar tanto. */}
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
       {items.map((it, i) => (
         <div key={i} className="rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 space-y-3 shadow-md shadow-black/15">
           <div className="flex items-center justify-between">
@@ -328,6 +333,7 @@ function SellerFaqEditor() {
           </Field>
         </div>
       ))}
+      </div>
 
       <button type="button" onClick={add} className="btn-ghost"><Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden /> Agregar pregunta</button>
 

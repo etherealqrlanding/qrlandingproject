@@ -93,7 +93,7 @@ export default function SellerForm() {
   };
 
   return (
-    <div className="p-4 md:p-8 max-w-5xl">
+    <div className="p-4 md:p-8 max-w-6xl">
       <BackLink to="/admin/sellers">Volver al listado</BackLink>
 
       <header className="mt-3 mb-4 md:mb-6">

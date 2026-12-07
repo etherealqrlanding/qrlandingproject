@@ -9,6 +9,7 @@ import type { SellerMember } from '../../lib/sellerApi';
 import MemberPinGate, { isMemberPinMissing } from '../seller/MemberPinGate';
 import BackClose from '../BackClose';
 import { fechaCorta } from '../../lib/formato';
+import ModalClose from '../ModalClose';
 
 type MemberFields = { seller_member_id?: number; seller_member_pin?: string; admin_pin?: string };
 type ReduceBody = MemberFields & {
@@ -444,7 +445,8 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
     return (
       <Overlay>
         <BackClose onClose={onDone} />
-        <div className="w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-7 text-center animate-modal-panel">
+        <div className="relative w-full max-w-md rounded-2xl bg-ink-soft border border-gold/20 p-7 text-center animate-modal-panel">
+          <ModalClose onClose={onDone} />
           <h2 className="font-display text-2xl text-cream mb-2">Link de ampliación generado</h2>
           <p className="text-sm text-cream/70 mb-5">
             Enviale este link al pasajero para que pague la diferencia (<strong className="text-gold">{fmtArs(preview.deltaArs)}</strong>).
@@ -471,8 +473,9 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
   return (
     <Overlay>
       <BackClose onClose={() => { if (processing) return false; onClose(); }} />
-      <div className="w-full max-w-lg rounded-2xl bg-ink-soft border border-gold/20 my-8 animate-modal-panel">
-        <header className="p-6 border-b border-gold/10">
+      <div className="relative w-full max-w-lg lg:max-w-4xl rounded-2xl bg-ink-soft border border-gold/20 my-8 animate-modal-panel">
+        <ModalClose onClose={onClose} disabled={processing} />
+        <header className="p-6 pr-14 border-b border-gold/10">
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Modificar reserva</p>
           <h2 className="mt-2 font-display text-2xl text-cream">{item.option_name_snapshot}</h2>
           <p className="mt-1 text-sm text-cream/50">
@@ -480,7 +483,10 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
           </p>
         </header>
 
-        <div className="p-6 space-y-5">
+        {/* En escritorio, dos columnas (07/12): a la izquierda qué se cambia (fecha, pasajeros, traslado) y a
+            la derecha el resultado (vista previa, motivo, PIN). En celular, una columna con el mismo orden. */}
+        <div className="p-6 space-y-5 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
+          <div className="space-y-5 min-w-0">
           {/* Reprogramar fecha */}
           <div>
             <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">Fecha del servicio</span>
@@ -519,6 +525,10 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
             incrementLabel="más"
           />
 
+          </div>
+          {/* Columna derecha: traslado y resultado (07/12: con el traslado a la izquierda, la derecha
+              quedaba casi vacía con "Sin cambios respecto de la reserva actual"). */}
+          <div className="space-y-5 min-w-0">
           {/* Traslado -- REDUCIR: toggle Sí/No (todo o nada, nunca una cantidad parcial) */}
           {!isIncreasing && transferAlreadyActive && (
             <div>
@@ -763,6 +773,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
           )}
 
           {error && <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{error}</div>}
+          </div>
         </div>
 
         <div className="p-6 border-t border-gold/10 flex items-center justify-end gap-3">

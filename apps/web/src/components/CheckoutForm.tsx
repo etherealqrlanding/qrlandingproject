@@ -312,7 +312,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
       <BackClose onClose={onClose} />
       <div className="min-h-full flex items-start justify-center p-3 sm:p-4 py-4 sm:py-8">
-      <div className="relative w-full max-w-2xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
+      <div className="relative w-full max-w-2xl lg:max-w-5xl rounded-2xl bg-ink-soft border border-gold/20 animate-modal-panel">
         <button
           type="button"
           onClick={onClose}
@@ -336,7 +336,10 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
           )}
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-7 space-y-3.5 sm:space-y-5">
+        {/* En escritorio, dos columnas (07/12): datos, fecha y pasajeros a la izquierda; total, traslado,
+            pago y el botón a la derecha, fija al bajar. En celular, una columna con el mismo orden. */}
+        <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-7 space-y-3.5 sm:space-y-5 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
+          <div className="space-y-3.5 sm:space-y-5 min-w-0">
           <div className="grid sm:grid-cols-2 gap-3 sm:gap-4">
             <Field label={t('checkout.name')} required>
               <input
@@ -470,7 +473,9 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
               <p className="mt-2 text-[11px] text-cream/40 italic">{t('product.infant_transfer_note')}</p>
             )}
           </div>
+          </div>
 
+          <div className="space-y-3.5 sm:space-y-5 min-w-0 lg:sticky lg:top-4">
           <div className="rounded-xl bg-gold/5 border border-gold/20 p-3.5 sm:p-5">
             {transferUsd > 0 && (
               <div className="space-y-1 mb-3 pb-3 border-b border-gold/15">
@@ -622,6 +627,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
           {paymentMethod === 'mercadopago' && (
             <p className="text-xs text-cream/40 text-center">{t(cardTextKey('checkout.mp_redirect_note', cardPrimary))}</p>
           )}
+          </div>
         </form>
       </div>
       </div>

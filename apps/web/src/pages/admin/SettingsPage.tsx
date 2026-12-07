@@ -54,7 +54,7 @@ function SellerKindCommissionForm({
   };
 
   return (
-    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 shadow-md shadow-black/15">
       <div className="flex items-center gap-3"><IconBox icon={Percent} /><h2 id="comision-base" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Comisión base por perfil</h2></div>
       <p className="mt-2 text-sm text-cream/60">
         Cada perfil de vendedor tiene una comisión base. Un producto puntual puede ajustarla (para arriba o para
@@ -130,7 +130,7 @@ function CutoffForm({
   };
 
   return (
-    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 shadow-md shadow-black/15">
       <div className="flex items-center gap-3"><IconBox icon={Clock3} /><h2 className="font-display text-xl md:text-2xl text-cream">{title}</h2></div>
       <p className="mt-2 text-sm text-cream/60">{description}</p>
       <form onSubmit={handleSave} className="mt-5 space-y-4">
@@ -197,7 +197,7 @@ function WhatsAppForm({
   };
 
   return (
-    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 shadow-md shadow-black/15">
       <div className="flex items-center gap-3"><IconBox icon={MessageCircle} /><h2 id="whatsapp" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">WhatsApp de contacto</h2></div>
       <p className="mt-2 text-sm text-cream/60">
         Se usa en todo el contacto con nosotros de la app: el botón "Hablar por WhatsApp" del sitio público,
@@ -270,7 +270,7 @@ function EmailContactsForm({
   const eff = data?.effective;
 
   return (
-    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 shadow-md shadow-black/15">
       <div className="flex items-center gap-3"><IconBox icon={Mail} /><h2 id="emails" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Emails</h2></div>
       <p className="mt-2 text-sm text-cream/60">
         A dónde llegan los avisos internos y las respuestas de los clientes. Cambiarlo acá aplica a los próximos
@@ -346,7 +346,7 @@ function ArchiveRetentionForm({
   };
 
   return (
-    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+    <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 shadow-md shadow-black/15">
       <div className="flex items-center gap-3"><IconBox icon={Archive} /><h2 id="archivo-automatico" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Archivo automático</h2></div>
       <p className="mt-2 text-sm text-cream/60">
         Las órdenes canceladas, reintegradas, caducadas o fallidas permanecen en la tabla principal este tiempo antes de archivarse solas.
@@ -550,12 +550,15 @@ export default function SettingsPage() {
   const rateNum = Number(rate);
 
   return (
-    <div className="p-4 md:p-8 max-w-3xl space-y-5 md:space-y-8">
+    <div className="p-4 md:p-8 max-w-6xl space-y-5 md:space-y-8">
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Configuración</p>
         <h1 className="mt-1.5 font-display text-[1.65rem] md:text-4xl text-cream">Settings</h1>
       </header>
 
+      {/* Escritorio ancho: las tarjetas fluyen en dos columnas (07/12: en una sola columna de 768 px había
+          que bajar mucho). Tipo mosaico porque las alturas son muy distintas; en celular, una columna. */}
+      <div className="space-y-5 md:space-y-8 xl:space-y-0 xl:columns-2 xl:gap-6 [&>*]:break-inside-avoid xl:[&>*]:mb-6">
       <WhatsAppForm
         number={whatsapp}
         onSave={async (n) => {
@@ -572,7 +575,7 @@ export default function SettingsPage() {
       />
 
       {/* Tipo de cambio */}
-      <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 max-w-2xl shadow-md shadow-black/15">
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/50 p-4 md:p-6 shadow-md shadow-black/15">
         <div className="flex items-center gap-3"><IconBox icon={CircleDollarSign} /><h2 id="tipo-de-cambio" className="scroll-mt-24 font-display text-xl md:text-2xl text-cream">Tipo de cambio USD → ARS</h2></div>
         <p className="mt-2 text-sm text-cream/60">
           Se aplica al generar cada cobro con tarjeta. El precio se muestra en USD pero el cobro se procesa en pesos argentinos.
@@ -673,7 +676,7 @@ export default function SettingsPage() {
       </section>
 
       {rate && rateNum > 0 && (
-        <section className="rounded-2xl border border-gold/10 bg-ink/30 p-4 md:p-5 max-w-2xl">
+        <section className="rounded-2xl border border-gold/10 bg-ink/30 p-4 md:p-5">
           <p className="text-xs uppercase tracking-widest text-gold-soft">Ejemplo de conversión</p>
           <p className="mt-2 text-sm text-cream/70">
             Una venta de <span className="text-cream">USD 140</span> se cobraría como{' '}
@@ -691,7 +694,7 @@ export default function SettingsPage() {
       />
 
       {/* Cómo se calcula la comisión */}
-      <section className="rounded-2xl border border-gold/10 bg-ink/30 p-4 md:p-5 max-w-2xl">
+      <section className="rounded-2xl border border-gold/10 bg-ink/30 p-4 md:p-5">
         <p className="text-xs uppercase tracking-widest text-gold-soft">Cómo se calcula el incentivo</p>
         <p className="mt-3 text-sm text-cream/70">
           Ejemplo: venta <span className="text-cream">USD 150</span>, neto operador <span className="text-cream">USD 120</span>, incentivo del recomendador <span className="text-cream">15%</span>.
@@ -711,6 +714,8 @@ export default function SettingsPage() {
         </p>
       </section>
 
+      </div>
+
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Operaciones del día</p>
         <h2 id="ventanas-horarias" className="mt-1 scroll-mt-24 font-display text-xl md:text-2xl text-cream">Ventanas horarias</h2>
@@ -720,6 +725,7 @@ export default function SettingsPage() {
         </p>
       </header>
 
+      <div className="space-y-5 md:space-y-8 xl:space-y-0 xl:columns-2 xl:gap-6 [&>*]:break-inside-avoid xl:[&>*]:mb-6">
       <CutoffForm
         title="Anticipación mínima para modificar"
         description="Si configurás 24hs, no se podrá modificar (bajar/subir pasajeros) una reserva cuando falten menos de 24 horas para el servicio. El botón queda deshabilitado para el admin y el recomendador."
@@ -749,6 +755,7 @@ export default function SettingsPage() {
       />
 
       <PaymentMethodsSection />
+      </div>
 
       {/* Modo mantenimiento */}
       <header>
@@ -760,7 +767,7 @@ export default function SettingsPage() {
         </p>
       </header>
 
-      <section className={`rounded-2xl border p-4 md:p-6 max-w-2xl transition-colors shadow-md shadow-black/15 ${
+      <section className={`rounded-2xl border p-4 md:p-6 max-w-3xl transition-colors shadow-md shadow-black/15 ${
         maintenance
           ? 'border-red-500/50 bg-red-950/30'
           : 'border-gold/15 bg-ink-soft/50'

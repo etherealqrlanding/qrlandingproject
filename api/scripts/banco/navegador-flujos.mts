@@ -167,6 +167,8 @@ const captura = (page: any, nombre: string) => page.screenshot({ path: join(CAPT
 const texto = async (page: any) => (await page.innerText('body')).replace(/\s+/g, ' ');
 
 async function escenario(nombre: string, fn: (page: any) => Promise<void>, opts: { celular?: boolean; tactil?: boolean; tablet?: boolean; hora?: Date } = {}) {
+  // SOLO=texto (o 'uno|otro') corre solo los escenarios cuyo nombre lo contiene (el recorrido completo tarda ~5 min).
+  if (process.env.SOLO && !process.env.SOLO.toLowerCase().split('|').some((x) => nombre.toLowerCase().includes(x))) return;
   decir(`\n── ${nombre}`);
   const ctx = await navegador.newContext({ viewport: opts.celular ? { width: 390, height: 844 } : opts.tablet ? { width: 768, height: 1024 } : { width: 1280, height: 900 }, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires', ...(opts.tactil ? { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true } : {}) });
   await ctx.route('**/*', enrutar);
@@ -177,7 +179,7 @@ async function escenario(nombre: string, fn: (page: any) => Promise<void>, opts:
   try { await fn(page); }
   catch (e) {
     await captura(page, 'ERROR');
-    check(`${nombre}: se pudo recorrer`, false, (e as Error).message.split('\n').slice(0, 4).join(' ').slice(0, 300));
+    check(`${nombre}: se pudo recorrer`, false, (e as Error).message.split('\n').slice(0, process.env.SOLO ? 40 : 4).join(' ').slice(0, process.env.SOLO ? 3000 : 300));
   } finally { await ctx.close(); }
 }
 
@@ -659,6 +661,11 @@ try {
       ['admin', '/admin/orders'], ['admin', '/admin/orders/archivo'], ['admin', '/admin/holds'], ['admin', '/admin/sellers'],
       ['admin', '/admin/products'], ['admin', '/admin/admins'], ['admin', `/admin/sellers/${sellerId}?tab=orders`],
       ['seller', '/seller/ventas'], ['seller', '/seller/liquidaciones'],
+      // Formularios en dos columnas (07/12): que nada se pise al repartirlos en escritorio.
+      ['admin', '/admin/settings'], ['admin', '/admin/content'], ['admin', `/admin/sellers/${sellerId}`],
+      ['admin', `/admin/products/${(await pool.query(`SELECT id FROM products WHERE slug = 'flujos-opcional'`)).rows[0].id}`],
+      ['admin', `/admin/products/${(await pool.query(`SELECT id FROM products WHERE slug = 'flujos-opcional'`)).rows[0].id}?tab=options`],
+      ['seller', '/seller/configuracion'],
     ];
     const medir = `(() => {
       const fuera = [];

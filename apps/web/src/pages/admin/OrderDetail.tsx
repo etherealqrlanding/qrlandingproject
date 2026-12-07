@@ -25,6 +25,7 @@ import { fechaCorta, montoUsd } from '../../lib/formato';
 import { confirmDialog, notify, notifyError } from '../../lib/dialogs';
 import { CircleCheck, Undo2, Check } from 'lucide-react';
 import BackLink from '../../components/ui/BackLink';
+import ModalClose from '../../components/ModalClose';
 
 interface AddonHistoryItem {
   public_id: string;
@@ -804,7 +805,8 @@ export default function OrderDetail() {
       {refundOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/85 backdrop-blur-sm animate-modal-backdrop">
           <BackClose onClose={() => { if (refundProcessing) return false; setRefundOpen(false); }} />
-          <div className="w-full max-w-lg rounded-2xl bg-ink-soft border border-bordeaux-light/40 my-8 animate-modal-panel">
+          <div className="relative w-full max-w-lg rounded-2xl bg-ink-soft border border-bordeaux-light/40 my-8 animate-modal-panel">
+            <ModalClose onClose={() => setRefundOpen(false)} disabled={refundProcessing} />
             <header className="p-6 border-b border-gold/10">
               <p className="text-xs uppercase tracking-[0.3em] text-bordeaux-light">Reintegro vía {gatewayName}</p>
               <h2 className="mt-2 font-display text-2xl text-cream">Reintegrar reserva</h2>
