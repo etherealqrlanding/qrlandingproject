@@ -821,6 +821,22 @@ try {
     check('"Cerrar sesión" se puede tocar en el celular', alcanza === true, String(alcanza));
   }, { tactil: true });
 
+  // 07/12: en el celular la lista de casas de la home quedaba DETRÁS de la tarjeta "Cómo reservás".
+  await escenario('Inicio (celular): la lista de casas queda por encima de todo', async (page) => {
+    await page.goto(`${SITIO}/?ref=${CODIGO}`);
+    await page.waitForLoadState('networkidle');
+    const explorar = page.getByRole('button', { name: /Explorar experiencias/ });
+    await explorar.waitFor({ state: 'visible', timeout: 4000 }).then(() => explorar.click()).catch(() => {});
+    await page.locator('button[id^="headlessui-listbox-button"]:visible').first().click();
+    await page.waitForTimeout(500);
+    const tapadas = await page.evaluate(`(() => {
+      const ops = [...document.querySelectorAll('[role="option"]')].filter((o) => { const r = o.getBoundingClientRect(); return r.height > 1 && r.bottom > 0 && r.top < innerHeight; });
+      if (!ops.length) return 'no se abrió la lista';
+      return ops.filter((o) => { const r = o.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !e || !o.contains(e); }).length;
+    })()`);
+    check('cada casa visible de la lista se puede tocar (nada encima)', tapadas === 0, String(tapadas));
+  }, { tactil: true });
+
   await escenario('Turista en portugués: PIX imitado y aviso de hotel', async (page) => {
     await page.goto(`${SITIO}/shows/flujos-opcional?ref=${CODIGO}`);
     await page.waitForLoadState('networkidle');

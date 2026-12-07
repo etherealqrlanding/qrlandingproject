@@ -72,10 +72,13 @@ export default function QuickSelect({
           )}
         </ListboxButton>
 
+        {/* anchor: la lista se dibuja en la capa superior de la página, pegada al botón (07/12: con
+            `absolute` quedaba DETRÁS de la tarjeta "Cómo reservás", que por su animación forma otra capa). */}
         <ListboxOptions
           transition
           modal={false}
-          className={`absolute z-50 top-full left-0 mt-2 w-full max-h-[28rem] sm:max-h-96 overflow-auto ${dropdownPanel}`}
+          anchor="bottom start"
+          className={`z-50 w-[var(--button-width)] [--anchor-gap:0.5rem] max-h-[28rem] sm:max-h-96 overflow-auto ${dropdownPanel}`}
         >
           {options.map((opt) => (
             <ListboxOption
