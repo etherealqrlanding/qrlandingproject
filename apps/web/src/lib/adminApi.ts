@@ -361,6 +361,10 @@ export interface AdminSeller {
   // Botón flotante de WhatsApp en su portal -- solo para recomendadores estables/de confianza.
   whatsapp_button_enabled?: boolean;
   created_at: string;
+  /** Última vez que usó el portal (migr. 080). null = sin conexiones registradas. */
+  last_seen_at?: string | null;
+  /** Tiene el portal abierto ahora (lo calcula el servidor al pedir la ficha o la lista). */
+  online?: boolean;
   supabase_user_id?: string | null;
   orders_total?: number;
   orders_paid?: number;

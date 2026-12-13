@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { isSellerOnline } from '../../services/sseNotifier.js';
 import QRCode from 'qrcode';
 import {
   createSeller, deactivateSeller, deleteSeller, getSeller, listSellerOrders,
@@ -48,7 +49,8 @@ const sellerSchema = z.object({
 adminSellersRouter.get('/', async (_req, res, next) => {
   try {
     const rows = await listSellersWithStats();
-    res.json({ data: rows });
+    // "En línea" = tiene el portal abierto ahora (conexión de avisos en vivo); no se guarda en la base.
+    res.json({ data: rows.map((r) => ({ ...r, online: isSellerOnline(r.id) })) });
   } catch (err) { next(err); }
 });
 
@@ -67,7 +69,7 @@ adminSellersRouter.get('/:id', async (req, res, next) => {
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid id' });
     const seller = await getSeller(id);
     if (!seller) return res.status(404).json({ error: 'Not found' });
-    res.json({ data: seller });
+    res.json({ data: { ...seller, online: isSellerOnline(id) } });
   } catch (err) { next(err); }
 });
 
@@ -163,7 +165,7 @@ adminSellersRouter.patch('/:id', async (req, res, next) => {
     const ok = await updateSeller(id, parsed.data);
     if (!ok) return res.status(404).json({ error: 'Not found' });
     const seller = await getSeller(id);
-    res.json({ data: seller });
+    res.json({ data: seller ? { ...seller, online: isSellerOnline(id) } : seller });
   } catch (err) {
     if ((err as { code?: string }).code === '23505') return res.status(409).json({ error: uniqueViolationMessage(err) });
     next(err);

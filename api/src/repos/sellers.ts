@@ -38,6 +38,7 @@ export interface SellerWithStats {
   team_pin_required: boolean;            // si el equipo opera con PIN (true) o en modo abierto sin PIN (false)
   whatsapp_button_enabled: boolean;      // botón flotante de WhatsApp en su portal -- solo para recomendadores estables
   created_at: string;
+  last_seen_at: string | null;           // última vez que usó el portal (migr. 080); NULL = nunca o sin datos
   // stats agregados
   orders_total: number;                  // todas las órdenes atribuidas
   orders_paid: number;                   // órdenes en estado 'paid'
@@ -60,7 +61,7 @@ export async function listSellersWithStats(): Promise<SellerWithStats[]> {
        s.commission_percent::text AS commission_percent,
        s.notes, s.is_active, s.is_permanent, s.card_enabled, s.is_house, (s.admin_pin_hash IS NOT NULL) AS has_admin_pin,
        s.landing_customization_enabled, s.team_enabled, s.team_pin_required,
-       s.whatsapp_button_enabled, s.created_at,
+       s.whatsapp_button_enabled, s.created_at, s.last_seen_at,
        COALESCE(stats.orders_total, 0)::int AS orders_total,
        COALESCE(stats.orders_paid, 0)::int AS orders_paid,
        COALESCE(stats.revenue_paid_usd, 0)::float AS revenue_paid_usd,

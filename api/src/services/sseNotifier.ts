@@ -43,3 +43,8 @@ export function notifyAdmins(event: string, payload: unknown): void {
     try { res.write(chunk); } catch { /* conexión ya cerrada */ }
   }
 }
+
+/** ¿El recomendador tiene el portal abierto ahora? (conexión de avisos en vivo activa en este proceso). */
+export function isSellerOnline(sellerId: number): boolean {
+  return (connections.get(sellerId)?.size ?? 0) > 0;
+}

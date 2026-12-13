@@ -10,6 +10,7 @@ import TeamAdminPinSection from './sections/TeamAdminPinSection';
 import SellerTeamStatsSection from './sections/SellerTeamStatsSection';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import Tabs from '../../components/ui/Tabs';
+import PresenceDot from '../../components/admin/PresenceDot';
 import BackLink from '../../components/ui/BackLink';
 import WhatsAppButton from '../../components/admin/WhatsAppButton';
 import { QrCode, ReceiptText, UserRound, Users } from 'lucide-react';
@@ -121,6 +122,7 @@ export default function SellerForm() {
             )}
           </p>
         )}
+        {seller && <PresenceDot online={seller.online} lastSeenAt={seller.last_seen_at} prefix className="mt-1.5 text-sm" />}
       </header>
 
       {error && (

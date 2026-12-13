@@ -234,6 +234,10 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Portal del recomendador:** Catálogo (con su comisión por servicio), Nueva reserva, Órdenes (sus
   ventas: confirmar cobro, cancelar, modificar efectivo, ver su ganancia), Liquidaciones, Mi equipo,
   Notificaciones, Archivo, Configuración (ve el dólar, las ventanas y el horario límite) y Ayuda.
+- **Conexión:** la lista y la ficha del recomendador muestran un punto verde **"En línea"** si tiene el portal abierto ahora
+  (aunque sea en una pestaña de fondo; no mide si está vendiendo), o su **última conexión** ("Hace 5 min", "Ayer 20:10",
+  fecha). Se registra desde el 12/12/2026: antes de esa fecha nadie tiene dato ("Sin conexiones"). Es la conexión de la
+  cuenta: las personas del equipo que firman con PIN entran por la misma. Con la API de prod dormida nadie figura en línea.
 - **Reclamo de atribución:** una persona del equipo puede reclamar una venta online que entró sin
   recomendador; queda pendiente hasta que la aprueba el administrador del recomendador con su PIN.
 - **Avisos:** cada vez que el admin cambia una venta del recomendador (reintegro, modificación, fecha,

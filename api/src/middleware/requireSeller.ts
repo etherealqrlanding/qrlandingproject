@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../services/supabase.js';
 import { pool } from '../db.js';
+import { touchSellerLastSeen } from '../services/sellerPresence.js';
 
 export interface SellerUser {
   sellerId: number;
@@ -43,6 +44,7 @@ export async function requireSeller(req: Request, res: Response, next: NextFunct
     const cached = tokenCache.get(token);
     if (cached && cached.expiresAt > Date.now()) {
       req.seller = cached.seller;
+      touchSellerLastSeen(cached.seller.sellerId);
       return next();
     }
 
@@ -81,6 +83,8 @@ export async function requireSeller(req: Request, res: Response, next: NextFunct
     if (tokenCache.size > 100) pruneCache();
 
     req.seller = sellerUser;
+    // Última conexión que ve el admin (como mucho una escritura por minuto, sin bloquear el pedido).
+    touchSellerLastSeen(sellerUser.sellerId);
     next();
   } catch (err) {
     next(err);

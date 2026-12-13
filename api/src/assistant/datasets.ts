@@ -17,7 +17,7 @@ const CLAVES_CONFIGURACION = [
 
 export const DATASETS: Record<string, Dataset> = {
   recomendadores: {
-    descripcion: 'Todos los recomendadores, con sus permisos, contacto y saldos (mismas cuentas que el panel). "Online" es tarjeta y PIX.',
+    descripcion: 'Todos los recomendadores, con sus permisos, contacto y saldos (mismas cuentas que el panel). "Online" es tarjeta y PIX. ultima_conexion: última vez que usó su portal (vacío = nunca entró o es anterior al 12/12/2026).',
     from: `sellers s
       LEFT JOIN LATERAL (
         SELECT COUNT(*) FILTER (WHERE o.status = 'paid') AS ventas_pagadas,
@@ -44,7 +44,7 @@ export const DATASETS: Record<string, Dataset> = {
       equipo_habilitado: ['s.team_enabled', 'si_no'], pin_equipo_obligatorio: ['s.team_pin_required', 'si_no'],
       personaliza_landing: ['s.landing_customization_enabled', 'si_no'], boton_whatsapp: ['s.whatsapp_button_enabled', 'si_no'],
       email: ['s.contact_email', 'texto'], telefono: ['s.contact_phone', 'texto'], telefono_publico: ['s.public_phone', 'texto'],
-      email_admin_equipo: ['s.admin_pin_email', 'texto'], notas: ['s.notes', 'texto'], creado: ['s.created_at', 'momento'],
+      email_admin_equipo: ['s.admin_pin_email', 'texto'], notas: ['s.notes', 'texto'], creado: ['s.created_at', 'momento'], ultima_conexion: ['s.last_seen_at', 'momento'],
       ventas_pagadas: ['COALESCE(st.ventas_pagadas, 0)', 'numero'],
       facturacion_online_usd: ['COALESCE(st.facturacion_usd, 0)', 'numero'],
       facturacion_online_ars: ['COALESCE(st.facturacion_ars, 0)', 'numero'],

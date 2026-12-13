@@ -28,6 +28,7 @@ import { recomputeCashCommission, netUnitsFromRow } from '../../services/orderCo
 import { createCashAddonForOrder } from '../../services/orderAddon.js';
 import { listPendingAddonsByOrderPublicId, getAddonForAction, applyAddonPayment, cancelAddon, cancelPendingAddonsForOrder, assertNoPendingAddon, paidAddonsUsd } from '../../repos/addons.js';
 import { addConnection, removeConnection } from '../../services/sseNotifier.js';
+import { touchSellerLastSeen } from '../../services/sellerPresence.js';
 import { createPixCharge } from '../../services/nautt.js';
 import { createOrderCardLink } from '../../services/cardCharge.js';
 import { ORDER_LINK_EXPIRY_HOURS } from '../../services/paymentWindows.js';
@@ -178,10 +179,13 @@ sellerRouter.get('/me/notifications/stream', async (req, res, next) => {
     }, 25_000);
 
     addConnection(sellerId, res);
+    // Última conexión (ficha del admin): al abrir el portal y al cerrarlo, así "Última conexión" es la hora en que se fue.
+    touchSellerLastSeen(sellerId, true);
 
     req.on('close', () => {
       clearInterval(heartbeat);
       removeConnection(sellerId, res);
+      touchSellerLastSeen(sellerId, true);
     });
   } catch (err) { next(err); }
 });
