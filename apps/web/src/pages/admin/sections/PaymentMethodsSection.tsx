@@ -3,6 +3,7 @@ import { adminApi, AdminApiError, type AdminPaymentMethods, type PaymentMethodKe
 import ConfirmDialog from '../../../components/ConfirmDialog';
 import FormErrorBanner from '../../../components/admin/FormErrorBanner';
 import Switch from '../../../components/ui/Switch';
+import { toast } from '../../../lib/toast';
 
 const METHODS: { key: PaymentMethodKey; title: string; subtitle: string }[] = [
   { key: 'mercadopago', title: 'Tarjeta · Mercado Pago', subtitle: 'Tarjetas de crédito y débito, cobro en pesos (ARS).' },
@@ -43,6 +44,7 @@ export default function PaymentMethodsSection() {
     try {
       setData(await adminApi.settings.setPaymentMethods(next));
       setSavedMsg('✓ Guardado. Se aplica de inmediato en todo el sitio.');
+      toast('Medios de pago guardados: se aplican de inmediato en todo el sitio');
       setTimeout(() => setSavedMsg(null), 6000);
     } catch (err) {
       setErrors([(err as AdminApiError).message]);

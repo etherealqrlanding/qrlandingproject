@@ -8,6 +8,7 @@ import { X } from 'lucide-react';
 import ActiveBadge from '../../components/ui/ActiveBadge';
 import { Plus } from 'lucide-react';
 import { confirmDialog } from '../../lib/dialogs';
+import { toast } from '../../lib/toast';
 
 const ROLE_LABELS: Record<AdminUserRow['role'], string> = {
   super_admin: 'Super admin',
@@ -69,6 +70,7 @@ function InviteModal({
       }
       onInvited(result.admin);
       onClose();
+      toast(`Invitación enviada a ${email.trim().toLowerCase()}`, { detail: 'Le llega un email para elegir su contraseña y entrar al panel.' });
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : 'No se pudo invitar. Probá de nuevo.');
     } finally {
@@ -128,7 +130,7 @@ function InviteModal({
                 />
               </label>
 
-              {error && <p className="text-sm text-bordeaux-light">{error}</p>}
+              {error && <p role="alert" className="text-sm text-bordeaux-light">{error}</p>}
 
               <p className="text-xs text-cream/40">
                 Si el email ya existe (por ejemplo, es también recomendador), no se crea una cuenta
@@ -170,6 +172,7 @@ export default function AdminsList() {
     try {
       const updated = await adminApi.admins.update(admin.id, { role });
       setAdmins((prev) => prev?.map((a) => (a.id === updated.id ? updated : a)) ?? prev);
+      toast('Rol actualizado');
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : 'No se pudo cambiar el rol.');
     } finally {
@@ -191,6 +194,7 @@ export default function AdminsList() {
     try {
       const updated = await adminApi.admins.update(admin.id, { is_active: !admin.is_active });
       setAdmins((prev) => prev?.map((a) => (a.id === updated.id ? updated : a)) ?? prev);
+      toast(admin.is_active ? 'Admin desactivado' : 'Admin activado', { detail: admin.is_active ? 'Ya no puede entrar al panel (tarda hasta 1 minuto en aplicarse).' : 'Ya puede volver a entrar al panel.' });
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : 'No se pudo actualizar el estado.');
     } finally {
@@ -205,6 +209,7 @@ export default function AdminsList() {
     try {
       await adminApi.admins.delete(deleteTarget.id);
       setAdmins((prev) => prev?.filter((a) => a.id !== deleteTarget.id) ?? prev);
+      toast('Admin eliminado');
       setDeleteTarget(null);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : 'No se pudo eliminar el admin.');
@@ -227,7 +232,7 @@ export default function AdminsList() {
       </header>
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {!admins && !error && (

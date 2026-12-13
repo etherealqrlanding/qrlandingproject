@@ -10,6 +10,7 @@ import MemberPinGate, { isMemberPinMissing } from '../seller/MemberPinGate';
 import BackClose from '../BackClose';
 import { fechaCorta } from '../../lib/formato';
 import ModalClose from '../ModalClose';
+import { toast } from '../../lib/toast';
 
 type MemberFields = { seller_member_id?: number; seller_member_pin?: string; admin_pin?: string };
 type ReduceBody = MemberFields & {
@@ -363,6 +364,13 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
         const fn = isMp ? handlers.reduceMp : handlers.reduceCash;
         if (!fn) { setError('Esta operación no está disponible.'); return; }
         await fn(body);
+        toast(hasDateChange ? 'Reserva modificada: fecha y pasajeros actualizados' : 'Reserva modificada', {
+          detail: isMp
+            ? 'Si había diferencia a favor del pasajero, se reintegró por la tarjeta (llega en 2 a 5 días hábiles). Quedó en el historial.'
+            : isAdmin
+              ? 'Si ya estaba cobrada, el recomendador le devuelve la diferencia al pasajero. Quedó en el historial.'
+              : 'Si ya la cobraste, devolvele la diferencia al pasajero. Quedó en el historial.',
+        });
         onDone();
       } else if (preview.direction === 'increase') {
         const transferFields = wantsFreshTransfer
@@ -378,6 +386,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
           const r = await handlers.addMp({ adults, children, infants, ...transferFields, ...dateField, reason: reason.trim() || undefined, notify_customer: notify });
           if (r.appliedImmediately || !r.init_point) {
             // Traslado incluido activado sin costo: no hay link que mostrar, ya quedó listo.
+            toast('Reserva modificada', { detail: 'No hubo nada para cobrar: el cambio ya quedó aplicado y en el historial.' });
             onDone();
           } else {
             setMpLink(r.init_point);
@@ -385,9 +394,15 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
         } else {
           if (!handlers.increaseCash) { setError('Esta operación no está disponible.'); return; }
           await handlers.increaseCash({ adults, children, infants, ...transferFields, ...dateField, reason: reason.trim() || undefined, notify_customer: notify, ...memberFields });
+          toast('Ampliación registrada: queda pendiente de cobro', {
+            detail: isAdmin
+              ? 'Cuando el recomendador la cobre, se confirma en el detalle de la orden. Si no se cobra en 24 h, vence y libera el cupo.'
+              : 'Cobrala y confirmá el cobro en tus órdenes. Si no se cobra en 24 h, vence y libera el cupo.',
+          });
           onDone();
         }
       } else if (hasDateChange) {
+        toast(`Fecha cambiada al ${fechaCorta(newDate)}`, { detail: 'Se verificó el cupo de la nueva fecha y quedó en el historial.' });
         onDone();
       }
       // Llegamos hasta acá sin excepción → algo se validó recién con el backend, lo
@@ -414,6 +429,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
         ...(isAdmin && zoneDifference !== 0 ? { confirm_price_difference: true } : {}),
       });
       setEditingHotel(false);
+      toast('Hotel de retiro actualizado', { detail: 'El precio del traslado no cambia.' });
       onDone();
     } catch (err) {
       setHotelSaveError((err as Error).message);
@@ -605,7 +621,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
                         : 'Pedile al administrador que haga el cambio.'}
                     </p>
                   )}
-                  {hotelSaveError && <p className="text-xs text-bordeaux-light">{hotelSaveError}</p>}
+                  {hotelSaveError && <p role="alert" className="text-xs text-bordeaux-light">{hotelSaveError}</p>}
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -772,7 +788,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
             </div>
           )}
 
-          {error && <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{error}</div>}
+          {error && <div role="alert" className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{error}</div>}
           </div>
         </div>
 

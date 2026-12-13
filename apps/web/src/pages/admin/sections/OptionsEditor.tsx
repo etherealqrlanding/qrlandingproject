@@ -8,6 +8,7 @@ import FormErrorBanner from '../../../components/admin/FormErrorBanner';
 import LimitedTextarea from '../../../components/admin/LimitedTextarea';
 import { describeApiError, LIMITS, validateOptionDraft } from '../../../lib/formErrors';
 import { confirmDialog } from '../../../lib/dialogs';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   product: AdminProductDetail;
@@ -65,6 +66,9 @@ export default function OptionsEditor({ product, onChange }: Props) {
     setToggling((prev) => new Set(prev).add(opt.id));
     try {
       await adminApi.products.options.update(opt.id, { is_active: !opt.is_active });
+      toast(opt.is_active ? 'Servicio desactivado: ya no se vende' : 'Servicio activado', {
+        detail: opt.is_active ? 'Sale de la web y del portal. Las reservas que ya tenía siguen igual.' : 'Se vende en los días en que operan la casa y el servicio, con su cupo por día.',
+      });
       await refresh();
     } catch (err) {
       showErrors('list', err);
@@ -98,6 +102,7 @@ export default function OptionsEditor({ product, onChange }: Props) {
         display_order: changes.display_order != null ? Number(changes.display_order) : undefined,
       };
       await adminApi.products.options.update(opt.id, payload);
+      toast('Servicio guardado');
       await refresh();
       setExpandedId(null);
     } catch (err) {
@@ -127,6 +132,7 @@ export default function OptionsEditor({ product, onChange }: Props) {
         net_transfer_price_ars_palermo: parseNetField(draftNew.net_transfer_price_ars_palermo),
       };
       await adminApi.products.options.create(product.id, payload);
+      toast('Servicio creado', { detail: 'Revisá sus días de operación, el cupo por día y el incentivo antes de empezar a venderlo.' });
       setDraftNew(blankOption);
       setExpandedId(null);
       await refresh();
@@ -140,6 +146,7 @@ export default function OptionsEditor({ product, onChange }: Props) {
     clearErrors();
     try {
       await adminApi.products.options.delete(opt.id);
+      toast('Servicio eliminado');
       await refresh();
     } catch (err) {
       showErrors('list', err);

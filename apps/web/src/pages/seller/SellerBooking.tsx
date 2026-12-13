@@ -81,7 +81,7 @@ export default function SellerBooking() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">
           {error}
         </div>
       )}

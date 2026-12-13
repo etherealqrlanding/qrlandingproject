@@ -5,6 +5,7 @@ import Checkbox from '../../../components/Checkbox';
 import InlineNumberInput from '../../../components/admin/InlineNumberInput';
 import BackClose from '../../../components/BackClose';
 import { X } from 'lucide-react';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   date: string;
@@ -73,6 +74,7 @@ export default function DayCapacityModal({ date, productId, productName, onClose
           date, capacity_override: d.capacity, is_closed: d.is_closed,
         });
       }));
+      toast('Cupos del día guardados', { detail: 'Ya rigen en la web, el portal y el panel.' });
       onSaved();
       onClose();
     } catch (err) {
@@ -100,7 +102,7 @@ export default function DayCapacityModal({ date, productId, productName, onClose
 
         <div className="p-4 sm:p-6 space-y-4">
           {error && (
-            <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{error}</div>
+            <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{error}</div>
           )}
 
           {!rows && !error && (

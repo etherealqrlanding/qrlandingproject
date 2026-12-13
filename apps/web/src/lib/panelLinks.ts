@@ -25,7 +25,7 @@ const PANTALLAS: Pantalla[] = [
   { ruta: new RegExp(`^/admin/products/${ID}$`), params: { tab: /^(general|options|menu|availability|images|commission)$/ } },
   { ruta: /^\/admin\/products\/bulk-capacity$/, params: { fecha: FECHA }, secciones: ['cupo-por-fecha', 'horario-limite', 'horizonte-de-venta'] },
   { ruta: new RegExp(`^/admin/sellers(/new)?$`) },
-  { ruta: new RegExp(`^/admin/sellers/${ID}$`), params: { tab: /^(data|qr|orders|team)$/ } },
+  { ruta: new RegExp(`^/admin/sellers/${ID}$`), params: { tab: /^(data|qr|ordenes|orders|team)$/ } },
   { ruta: /^\/admin\/content$/, params: { tab: /^(about|terms|faq|seller-faq)$/ } },
   {
     ruta: /^\/admin\/settings$/,

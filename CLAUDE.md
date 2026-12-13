@@ -81,6 +81,11 @@ Definición de "terminado":
   datos, se niegan si `DATABASE_URL` no es localhost y terminan con `N OK, M fallas`.
 - Cambios de esquema: siempre migración nueva (skill `/nueva-migracion`), nunca editar una aplicada.
 - Textos visibles en la landing pública pasan por i18n (`apps/web/src/i18n`).
+- Todo mensaje de error en pantalla lleva `role="alert"`: `useScrollToAlerts` (montado en `App.tsx`) lleva la vista
+  hasta él si quedó fuera de pantalla. Antes de reintentar una acción, `setError(null)`, así un error repetido vuelve a mostrarse.
+- Toda acción que cambia algo (guardar, eliminar, archivar, confirmar un cobro…) termina con `toast('…')`
+  (`lib/toast.ts`): un cartel corto que dice qué pasó ("Orden archivada"), con `detail` (qué más pasó: a quién se
+  avisó, qué cambia) y, si sirve, `action` para seguir ("Ver archivo"). El detalle no promete lo que el código no hace. Los errores no van ahí.
 
 ## Git y deploy
 

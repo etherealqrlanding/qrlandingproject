@@ -4,6 +4,7 @@ import Spinner, { LoadingBlock } from '../../components/Spinner';
 import { useTabFromUrl } from '../../lib/useUrlTarget';
 import Tabs from '../../components/ui/Tabs';
 import { ArrowDown, ArrowUp, CircleHelp, FileText, Plus, Trash2, UserRoundCheck, Users } from 'lucide-react';
+import { toast } from '../../lib/toast';
 
 type Tab = 'about' | 'terms' | 'faq' | 'seller-faq';
 
@@ -56,7 +57,7 @@ function Saved({ msg }: { msg: string | null }) {
 function ErrorMsg({ msg }: { msg: string | null }) {
   if (!msg) return null;
   return (
-    <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/80">{msg}</div>
+    <div role="alert" className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/80">{msg}</div>
   );
 }
 
@@ -80,6 +81,7 @@ function AboutEditor() {
     try {
       await adminApi.settings.updateAbout(form);
       setSaved('✓ Guardado.');
+      toast('Página "Nosotros" guardada');
       setTimeout(() => setSaved(null), 3000);
     } catch (err) {
       setError((err as AdminApiError).message);
@@ -130,6 +132,7 @@ function TermsEditor() {
     try {
       await adminApi.settings.updateTerms(form);
       setSaved('✓ Guardado.');
+      toast('Términos y condiciones guardados');
       setTimeout(() => setSaved(null), 3000);
     } catch (err) {
       setError((err as AdminApiError).message);
@@ -202,6 +205,7 @@ function FaqEditor() {
       const result = await adminApi.settings.updateFaq(clean);
       setItems(result.items);
       setSaved('✓ Guardado.');
+      toast('Preguntas frecuentes guardadas');
       setTimeout(() => setSaved(null), 3000);
     } catch (err) {
       setError((err as AdminApiError).message);
@@ -293,6 +297,7 @@ function SellerFaqEditor() {
       const result = await adminApi.settings.updateSellerFaq(clean);
       setItems(result.items);
       setSaved('✓ Guardado.');
+      toast('Ayuda del portal de recomendadores guardada');
       setTimeout(() => setSaved(null), 3000);
     } catch (err) {
       setError((err as AdminApiError).message);

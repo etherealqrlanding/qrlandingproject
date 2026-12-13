@@ -13,6 +13,7 @@ import ConfirmDialog from '../../components/ConfirmDialog';
 import Tabs from '../../components/ui/Tabs';
 import BackLink from '../../components/ui/BackLink';
 import { CalendarDays, Images, Info, Layers, Percent, UtensilsCrossed } from 'lucide-react';
+import { toast } from '../../lib/toast';
 
 type Tab = 'general' | 'options' | 'menu' | 'availability' | 'images' | 'commission';
 type DeleteDialog = 'deactivate' | 'hard';
@@ -56,6 +57,7 @@ export default function ProductForm() {
     setDeleting(true);
     try {
       await adminApi.products.delete(product.id);
+      toast('Casa desactivada', { detail: 'Ya no aparece en la web ni en el portal. Sus reservas siguen igual. La podés volver a activar desde Productos.' });
       navigate('/admin/products');
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : (err as Error).message);
@@ -70,6 +72,7 @@ export default function ProductForm() {
     setDeleting(true);
     try {
       await adminApi.products.delete(product.id, { hard: true });
+      toast('Casa eliminada', { detail: 'Ya no aparece en la web, el portal ni el panel.' });
       navigate('/admin/products');
     } catch (err) {
       // 409 = aparece en órdenes históricas: solo se puede desactivar.
@@ -94,7 +97,7 @@ export default function ProductForm() {
       </header>
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">
           {error}
         </div>
       )}

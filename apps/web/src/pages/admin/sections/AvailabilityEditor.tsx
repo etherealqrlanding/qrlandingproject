@@ -5,6 +5,8 @@ import { LoadingBlock } from '../../../components/Spinner';
 import BackClose from '../../../components/BackClose';
 import { confirmDialog, notifyError } from '../../../lib/dialogs';
 import ModalClose from '../../../components/ModalClose';
+import { toast } from '../../../lib/toast';
+import { fechaCorta } from '../../../lib/formato';
 
 interface AvailabilityEntry {
   id: number;
@@ -58,6 +60,7 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
       setNewClosed(true);
       setNewNotes('');
       await load();
+      toast(newClosed ? `Fecha ${fechaCorta(newDate)} cerrada para este servicio` : `Cupo especial guardado para el ${fechaCorta(newDate)}`);
     } catch (err) {
       notifyError((err as AdminApiError).message);
     } finally {
@@ -69,6 +72,7 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
     if (!await confirmDialog('¿Eliminar este override?', { title: 'Eliminar override' })) return;
     try {
       await adminApi.options.availability.delete(id);
+      toast('Excepción quitada: vuelve el cupo de siempre');
       await load();
     } catch (err) {
       notifyError((err as AdminApiError).message);
@@ -201,7 +205,7 @@ export default function AvailabilityEditor({ option, onClose }: Props) {
 
         {/* Lista de overrides */}
         <div className="p-6">
-          {error && <p className="text-sm text-bordeaux-light mb-4">{error}</p>}
+          {error && <p role="alert" className="text-sm text-bordeaux-light mb-4">{error}</p>}
           {!entries && <LoadingBlock label="Cargando..." />}
           {entries && entries.length === 0 && (
             <p className="text-sm text-cream/40 py-4 text-center">

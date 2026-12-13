@@ -6,6 +6,7 @@ import InvitePortalSection from './InvitePortalSection';
 import Checkbox from '../../../components/Checkbox';
 import { confirmDialog } from '../../../lib/dialogs';
 import { asAlias } from '../../../lib/referral';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   seller: AdminSeller | null;
@@ -110,9 +111,11 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
       };
       if (isNew) {
         const created = await adminApi.sellers.create(payload);
+        toast('Recomendador creado', { detail: 'Ya tiene su QR listo para descargar. Siguiente paso: invitalo al portal desde la pestaña Datos (Acceso al portal).' });
         onCreated(created);
       } else if (seller) {
         const updated = await adminApi.sellers.update(seller.id, payload);
+        toast('Cambios del recomendador guardados');
         onUpdated(updated);
         setDirty(false);
       }
@@ -127,7 +130,7 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-6xl">
       {error && (
-        <pre className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-xs text-cream/90 whitespace-pre-wrap">{error}</pre>
+        <pre role="alert" className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-xs text-cream/90 whitespace-pre-wrap">{error}</pre>
       )}
 
       {/* Escritorio ancho: datos a la izquierda y permisos a la derecha (07/12: en una columna de 768 px

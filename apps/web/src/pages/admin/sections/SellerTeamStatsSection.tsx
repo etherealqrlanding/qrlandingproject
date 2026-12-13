@@ -144,7 +144,7 @@ export default function SellerTeamStatsSection({ seller, selection, onSelectionC
         </div>
       )}
 
-      {statsError && <p className="text-sm text-bordeaux-light">{statsError}</p>}
+      {statsError && <p role="alert" className="text-sm text-bordeaux-light">{statsError}</p>}
 
       {stats && (
         <section className={`grid grid-cols-2 sm:grid-cols-3 gap-3 transition-opacity ${loadingStats ? 'opacity-50' : ''}`}>

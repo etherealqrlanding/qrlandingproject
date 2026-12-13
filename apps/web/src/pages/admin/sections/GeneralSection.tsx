@@ -5,6 +5,7 @@ import Checkbox from '../../../components/Checkbox';
 import FormErrorBanner from '../../../components/admin/FormErrorBanner';
 import LimitedTextarea from '../../../components/admin/LimitedTextarea';
 import { describeApiError, LIMITS, validateMaxLength } from '../../../lib/formErrors';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   product: AdminProductDetail | null;
@@ -89,9 +90,11 @@ export default function GeneralSection({ product, categories, isNew, onCreated, 
       };
       if (isNew) {
         const created = await adminApi.products.create(payload);
+        toast('Casa creada', { detail: 'Siguiente paso: cargá sus servicios (precios, netos y cupos) y las fotos.' });
         onCreated(created);
       } else if (product) {
         const updated = await adminApi.products.update(product.id, payload);
+        toast('Cambios de la casa guardados');
         onUpdated(updated);
         setDirty(false);
       }

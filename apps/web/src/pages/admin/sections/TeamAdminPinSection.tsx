@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminSeller, type AdminSellerMember } from '../../../lib/adminApi';
 import { useAdminAuth } from '../../../hooks/useAdminAuth';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   seller: AdminSeller;
@@ -77,6 +78,7 @@ export default function TeamAdminPinSection({ seller, onUpdated, selectedMemberI
     setSaving(true);
     try {
       await adminApi.sellers.setAdminPin(seller.id, pin);
+      toast('PIN de administrador del equipo guardado');
       setEditing(false);
       setPin('');
       setDone(true);
@@ -94,6 +96,7 @@ export default function TeamAdminPinSection({ seller, onUpdated, selectedMemberI
     setResetError(null);
     try {
       const result = await adminApi.sellers.resetMemberPin(seller.id, memberId);
+      toast('PIN blanqueado: pasale el nuevo a la persona');
       setResetResult({ id: memberId, pin: result.pin });
       setResetTarget(null);
     } catch (err) {
@@ -164,7 +167,7 @@ export default function TeamAdminPinSection({ seller, onUpdated, selectedMemberI
 
       {done && <p className="mt-3 text-xs text-emerald-400">✓ PIN actualizado.</p>}
       {error && (
-        <p className="mt-3 text-xs text-bordeaux-light bg-bordeaux-deep/20 border border-bordeaux-light/30 rounded-md px-3 py-2">
+        <p role="alert" className="mt-3 text-xs text-bordeaux-light bg-bordeaux-deep/20 border border-bordeaux-light/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}
@@ -179,7 +182,7 @@ export default function TeamAdminPinSection({ seller, onUpdated, selectedMemberI
           </p>
         )}
 
-        {membersError && <p className="text-xs text-bordeaux-light">{membersError}</p>}
+        {membersError && <p role="alert" className="text-xs text-bordeaux-light">{membersError}</p>}
 
         {members == null && !membersError && (
           <div className="space-y-2">
@@ -273,7 +276,7 @@ export default function TeamAdminPinSection({ seller, onUpdated, selectedMemberI
               </div>
             ))}
             {resetError && (
-              <p className="text-xs text-bordeaux-light bg-bordeaux-deep/20 border border-bordeaux-light/30 rounded-md px-3 py-2">{resetError}</p>
+              <p role="alert" className="text-xs text-bordeaux-light bg-bordeaux-deep/20 border border-bordeaux-light/30 rounded-md px-3 py-2">{resetError}</p>
             )}
           </div>
         )}

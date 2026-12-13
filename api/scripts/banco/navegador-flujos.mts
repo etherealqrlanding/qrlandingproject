@@ -665,7 +665,7 @@ try {
   await escenario('Tablas y tarjetas: nada se pisa en ningún ancho', async (page) => {
     const pantallas: Array<['admin' | 'seller', string]> = [
       ['admin', '/admin/orders'], ['admin', '/admin/orders/archivo'], ['admin', '/admin/holds'], ['admin', '/admin/sellers'],
-      ['admin', '/admin/products'], ['admin', '/admin/admins'], ['admin', `/admin/sellers/${sellerId}?tab=orders`],
+      ['admin', '/admin/products'], ['admin', '/admin/admins'], ['admin', `/admin/sellers/${sellerId}?tab=orders`], ['admin', `/admin/sellers/${sellerId}?tab=ordenes`],
       ['seller', '/seller/ventas'], ['seller', '/seller/liquidaciones'],
       // Formularios en dos columnas (07/12): que nada se pise al repartirlos en escritorio.
       ['admin', '/admin/settings'], ['admin', '/admin/content'], ['admin', `/admin/sellers/${sellerId}`],
@@ -836,6 +836,91 @@ try {
     })()`);
     check('cada casa visible de la lista se puede tocar (nada encima)', tapadas === 0, String(tapadas));
   }, { tactil: true });
+
+  // 13/12: toda acción que cambia algo muestra un cartelito de confirmación (role="status"), a la vista y que se va solo.
+  for (const [ancho, alto, nombre] of [[390, 760, 'celular'], [1440, 800, 'escritorio']] as const) {
+    await escenario(`Cartel de confirmación (${nombre}): guardar el horizonte de venta`, async (page) => {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await entrar(page, 'admin');
+      await page.goto(`${SITIO}/admin/products/bulk-capacity`);
+      await page.waitForLoadState('networkidle');
+      const guardar = page.getByRole('button', { name: 'Guardar', exact: true }).nth(1);
+      await guardar.scrollIntoViewIfNeeded();
+      await guardar.click();
+      const cartel = page.getByRole('status').filter({ hasText: 'Horizonte de venta guardado' });
+      await cartel.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
+      const caja = await cartel.boundingBox();
+      check('aparece el cartel "Horizonte de venta guardado"', caja != null);
+      check('y se ve en pantalla', caja != null && caja.y >= 0 && caja.y + caja.height <= alto, JSON.stringify(caja));
+      check('con el detalle de qué cambia', await cartel.getByText('Rige para la web, el portal').count() === 1);
+      await cartel.waitFor({ state: 'detached', timeout: 11_000 }).catch(() => {});
+      check('y se va solo', await cartel.count() === 0);
+    });
+  }
+
+  // Cartel con botón para seguir: archivar una orden lleva al Archivo.
+  await escenario('Cartel de confirmación: archivar una orden ofrece ir al Archivo', async (page) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrar(page, 'admin');
+    const { rows } = await pool.query(`SELECT o.public_id FROM orders o JOIN order_attributions a ON a.order_id = o.id WHERE a.seller_id = $1 AND o.archived_at IS NULL LIMIT 1`, [sellerId]);
+    if (!rows[0]) { check('hay una orden para archivar', false, 'sin datos'); return; }
+    await page.goto(`${SITIO}/admin/orders/${rows[0].public_id}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: /Archivar/ }).first().click();
+    await page.getByRole('alertdialog').getByRole('textbox').fill('ARCHIVAR'); // pide escribirlo para confirmar
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Archivar', exact: true }).click();
+    const cartel = page.getByRole('status').filter({ hasText: 'Orden archivada' });
+    await cartel.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+    check('dice "Orden archivada" y que se puede restaurar', await cartel.getByText(/se puede restaurar/).count() === 1);
+    await cartel.getByRole('button', { name: /Ver archivo/ }).click().catch(() => {});
+    await page.waitForURL(/\/admin\/orders\/archivo/, { timeout: 5000 }).catch(() => {});
+    check('"Ver archivo" lleva al Archivo', page.url().includes('/admin/orders/archivo'), page.url());
+    await pool.query('UPDATE orders SET archived_at = NULL WHERE public_id = $1', [rows[0].public_id]);
+  });
+
+  // 13/12: pestaña "Órdenes" en la ficha del recomendador (antes había que ir a Órdenes y filtrar a mano).
+  await escenario('Admin: órdenes del recomendador desde su ficha', async (page) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrar(page, 'admin');
+    await page.goto(`${SITIO}/admin/sellers/${sellerId}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('tab', { name: /Órdenes/ }).or(page.getByRole('button', { name: /^Órdenes$/ })).first().click();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(800);
+    const r = await page.evaluate(`(() => {
+      const filas = [...document.querySelectorAll('table tbody tr')].filter((tr) => tr.getBoundingClientRect().height > 0);
+      const links = filas.flatMap((tr) => [...tr.querySelectorAll('a[href^="/admin/sellers/"]')].map((a) => a.getAttribute('href')));
+      const conteo = (document.body.innerText.match(/(\\d+) orden(es)?/) || [])[1];
+      return { links: [...new Set(links)], conteo: Number(conteo || 0) };
+    })()`) as { links: string[]; conteo: number };
+    check('muestra órdenes', r.conteo > 0, JSON.stringify(r));
+    check('todas son de este recomendador', r.links.length === 1 && r.links[0] === `/admin/sellers/${sellerId}`, r.links.join(','));
+    // Enlace directo (lo usa el asistente): ?tab=ordenes abre la pestaña.
+    await page.goto(`${SITIO}/admin/sellers/${sellerId}?tab=ordenes`);
+    await page.waitForLoadState('networkidle');
+    check('el enlace directo abre la pestaña', await page.getByRole('tab', { name: /Órdenes/ }).first().getAttribute('aria-selected') === 'true');
+    const esperadas = Number((await pool.query(`SELECT COUNT(*) FROM order_attributions a JOIN orders o ON o.id = a.order_id WHERE a.seller_id = $1 AND o.archived_at IS NULL`, [sellerId])).rows[0].count);
+    check('el total coincide con la base', r.conteo === esperadas, `${r.conteo} vs ${esperadas}`);
+  });
+
+  // 13/12: al eliminar un recomendador con ventas el aviso salía arriba de la ficha y la pantalla se quedaba abajo,
+  // junto al botón: parecía que se había borrado. Todo aviso de error (role="alert") se trae a la vista.
+  for (const [ancho, alto, nombre] of [[390, 760, 'celular'], [1440, 800, 'escritorio']] as const) {
+    await escenario(`Errores a la vista (${nombre}): eliminar un recomendador con ventas`, async (page) => {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await entrar(page, 'admin');
+      await page.goto(`${SITIO}/admin/sellers/${sellerId}`);
+      await page.waitForLoadState('networkidle');
+      await page.getByRole('button', { name: 'Eliminar recomendador' }).scrollIntoViewIfNeeded();
+      await page.getByRole('button', { name: 'Eliminar recomendador' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
+      await page.waitForTimeout(1500);
+      const aviso = await page.evaluate(`(() => { const a = [...document.querySelectorAll('[role="alert"]')].find((x) => x.getBoundingClientRect().height > 0); if (!a) return 'no apareció'; const r = a.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight ? a.textContent : 'fuera de la vista (top ' + Math.round(r.top) + ')'; })()`);
+      check('el motivo queda en pantalla', typeof aviso === 'string' && /venta/i.test(aviso), String(aviso));
+      const sigue = (await pool.query('SELECT 1 FROM sellers WHERE id = $1', [sellerId])).rows.length;
+      check('y el recomendador no se borró', sigue === 1);
+    });
+  }
 
   await escenario('Turista en portugués: PIX imitado y aviso de hotel', async (page) => {
     await page.goto(`${SITIO}/shows/flujos-opcional?ref=${CODIGO}`);

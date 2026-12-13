@@ -206,7 +206,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
             />
 
             {sellerListError && (
-              <div className="mt-4 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
+              <div role="alert" className="mt-4 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
                 {sellerListError}
               </div>
             )}
@@ -282,7 +282,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
             <h2 className="font-display text-2xl text-cream mb-4">Elegí el show</h2>
 
             {catalogError && (
-              <div className="mb-4 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
+              <div role="alert" className="mb-4 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
                 {catalogError}
               </div>
             )}
@@ -439,7 +439,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
                 </dl>
 
                 {confirmError && (
-                  <div className="mt-4 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
+                  <div role="alert" className="mt-4 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
                     {confirmError}
                   </div>
                 )}

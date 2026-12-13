@@ -4,6 +4,8 @@ import { adminApi, AdminApiError, type AdminProductDetail } from '../../../lib/a
 import { LoadingBlock } from '../../../components/Spinner';
 import { confirmDialog, notifyError } from '../../../lib/dialogs';
 import { Ban } from 'lucide-react';
+import { toast } from '../../../lib/toast';
+import { fechaCorta } from '../../../lib/formato';
 
 interface DateOverride {
   date: string;
@@ -57,6 +59,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
       setNewCapacity('');
       setNewNotes('');
       await load();
+      toast(newClosed ? `Casa cerrada el ${fechaCorta(newDate)}` : `Cupo de la casa guardado para el ${fechaCorta(newDate)}`);
     } catch (err) {
       notifyError((err as AdminApiError).message);
     } finally {
@@ -68,6 +71,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
     if (!await confirmDialog(`¿Quitar el override del ${date}? Cada tier vuelve a su cupo por defecto ese día.`, { title: 'Quitar override', confirmLabel: 'Quitar' })) return;
     try {
       await adminApi.products.availability.clear(product.id, date);
+      toast('Excepción quitada: la casa vuelve a lo de siempre ese día');
       await load();
     } catch (err) {
       notifyError((err as AdminApiError).message);
@@ -174,7 +178,7 @@ export default function ProductAvailabilityEditor({ product }: Props) {
       <div className="rounded-lg border border-gold/15 bg-ink-soft/50 p-6">
         <p className="text-xs uppercase tracking-widest text-gold-soft">Fechas con override (toda la casa)</p>
 
-        {error && <p className="mt-2 text-sm text-bordeaux-light">{error}</p>}
+        {error && <p role="alert" className="mt-2 text-sm text-bordeaux-light">{error}</p>}
         {!overrides && <LoadingBlock label="Cargando..." />}
         {overrides && overrides.length === 0 && (
           <p className="mt-3 text-sm text-cream/40">

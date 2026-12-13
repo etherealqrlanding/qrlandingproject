@@ -7,6 +7,7 @@ import FormErrorBanner from '../../../components/admin/FormErrorBanner';
 import { describeApiError, LIMITS, validateMenuDraft } from '../../../lib/formErrors';
 import { confirmDialog } from '../../../lib/dialogs';
 import { ChevronDown } from 'lucide-react';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   product: AdminProductDetail;
@@ -53,8 +54,8 @@ export default function MenuEditor({ product, onChange }: Props) {
                 <MenuScopeForm
                   key={own?.id ?? `option-${opt.id}-empty`}
                   initial={own}
-                  onSave={async (input) => { await adminApi.products.menu.upsertOption(opt.id, input); await refresh(); }}
-                  onDelete={own ? async () => { await adminApi.products.menu.deleteOption(opt.id); await refresh(); } : undefined}
+                  onSave={async (input) => { await adminApi.products.menu.upsertOption(opt.id, input); await refresh(); toast('Menú guardado'); }}
+                  onDelete={own ? async () => { await adminApi.products.menu.deleteOption(opt.id); await refresh(); toast('Menú eliminado'); } : undefined}
                   deleteLabel="Eliminar menú"
                 />
               </Collapse>

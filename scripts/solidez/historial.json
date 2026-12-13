@@ -880,5 +880,23 @@
       "web": 72
     },
     "riesgos_abiertos": 24
+  },
+  {
+    "fecha": "2026-12-13T17:01:05.798Z",
+    "commit": "cbad729+cambios",
+    "total": 89.3,
+    "dimensiones": {
+      "checks": 15,
+      "cobertura": 14.6,
+      "areas": 18.1,
+      "escenarios": 15,
+      "riesgos": 21.6,
+      "higiene": 5
+    },
+    "tests": {
+      "api": 242,
+      "web": 79
+    },
+    "riesgos_abiertos": 24
   }
 ]

@@ -77,7 +77,7 @@ export default function SellerCatalog() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">{error}</div>
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">{error}</div>
       )}
 
       {loading ? (
@@ -161,7 +161,7 @@ export default function SellerCatalog() {
                     )}
 
                     {detail === 'error' && (
-                      <p className="text-sm text-bordeaux-light">No se pudo cargar el detalle. Intentá de nuevo.</p>
+                      <p role="alert" className="text-sm text-bordeaux-light">No se pudo cargar el detalle. Intentá de nuevo.</p>
                     )}
 
                     {detail && detail !== 'loading' && detail !== 'error' && (

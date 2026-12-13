@@ -79,7 +79,7 @@ export default function SellerNotifications() {
       </header>
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">
           {error}
         </div>
       )}

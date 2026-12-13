@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { sellerApi, SellerApiError, type PendingAttributionRequest } from '../../lib/sellerApi';
 import { TriangleAlert } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
+import { toast } from '../../lib/toast';
 
 interface Props {
   // Se usa para forzar un refetch cuando algo externo puede haber sumado un reclamo
@@ -47,6 +48,7 @@ export default function PendingAttributionRequests({ refreshKey, onResolved }: P
     setError(null);
     try {
       await sellerApi.resolveAttributionRequest(activeId, decision, adminPin);
+      toast(decision === 'approve' ? 'Reclamo aprobado' : 'Reclamo rechazado', { detail: decision === 'approve' ? 'La venta queda a nombre de esa persona del equipo.' : 'La venta sigue sin asignar.' });
       setActiveId(null);
       setDecision(null);
       setAdminPin('');
@@ -110,7 +112,7 @@ export default function PendingAttributionRequests({ refreshKey, onResolved }: P
                 </button>
               </div>
             )}
-            {activeId === r.request_id && error && <p className="mt-1 text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
+            {activeId === r.request_id && error && <p role="alert" className="mt-1 text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
           </div>
         ))}
       </div>

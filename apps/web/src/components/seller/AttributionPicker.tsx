@@ -4,6 +4,7 @@ import DetailRow from '../DetailRow';
 import SimpleSelect from '../SimpleSelect';
 import { getLastMemberId, setLastMemberId } from '../../lib/lastMember';
 import { Check, TriangleAlert, X } from 'lucide-react';
+import { toast } from '../../lib/toast';
 
 interface Props {
   publicId: string;
@@ -74,6 +75,7 @@ export default function AttributionPicker({
     setClaimSaving(true);
     try {
       await sellerApi.requestOrderAttribution(publicId, claimMemberId, claimPin);
+      toast('Reclamo enviado: queda pendiente de aprobación', { detail: 'Lo tiene que aprobar el administrador del equipo con su PIN.' });
       resetClaimForm();
       onClaimed?.();
     } catch (err) {
@@ -100,6 +102,7 @@ export default function AttributionPicker({
       setSaving(true);
       try {
         await sellerApi.setOrderAttributionOpen(publicId, memberId === '' ? null : memberId);
+        toast('Venta asignada');
         setLastMemberId(memberId === '' ? null : memberId);
         resetForm();
         onSaved();
@@ -118,6 +121,7 @@ export default function AttributionPicker({
     setSaving(true);
     try {
       await sellerApi.setOrderAttribution(publicId, memberId === '' ? null : memberId, effectivePin);
+      toast('Venta asignada');
       if (!canSkipPin) onAdminValidated?.(effectivePin);
       resetForm();
       onSaved();
@@ -163,7 +167,7 @@ export default function AttributionPicker({
           </button>
           <button type="button" onClick={resetClaimForm} className="text-xs text-cream/40 hover:text-cream/70 transition"><X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></button>
         </div>
-        {claimError && <p className="text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {claimError}</p>}
+        {claimError && <p role="alert" className="text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {claimError}</p>}
       </div>
     );
   }
@@ -256,7 +260,7 @@ export default function AttributionPicker({
           <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
         </button>
       </div>
-      {error && <p className="text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
+      {error && <p role="alert" className="text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
     </div>
   );
 }

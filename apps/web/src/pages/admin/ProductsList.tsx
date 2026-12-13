@@ -9,6 +9,7 @@ import IconBox from '../../components/ui/IconBox';
 import { confirmDialog } from '../../lib/dialogs';
 import IconInput from '../../components/form/IconInput';
 import { CalendarDays, ChevronDown, ChevronRight, Plus, Search, Store } from 'lucide-react';
+import { toast } from '../../lib/toast';
 
 const LAST_VIEWED_KEY = 'lastViewedProductId';
 
@@ -246,6 +247,9 @@ export default function ProductsList() {
     setToggling((prev) => new Set(prev).add(p.id));
     try {
       await adminApi.products.update(p.id, { is_active: !p.is_active });
+      toast(p.is_active ? 'Casa desactivada: ya no se vende' : 'Casa activada: ya se puede vender', {
+        detail: p.is_active ? 'Sale de la web y del portal. Las reservas que ya tenía siguen igual.' : 'Aparece en la web y en el portal en las fechas en que opera y tiene cupo.',
+      });
       setProducts((prev) =>
         prev ? prev.map((x) => x.id === p.id ? { ...x, is_active: !p.is_active } : x) : prev,
       );
@@ -416,7 +420,7 @@ export default function ProductsList() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {mainContent}

@@ -35,7 +35,7 @@ export default function About() {
       {!content && !error && <div className="mt-10"><LoadingBlock /></div>}
 
       {error && (
-        <div className="mt-8 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-4 text-sm text-cream/80">
+        <div role="alert" className="mt-8 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-4 text-sm text-cream/80">
           {t('about.error')}: {error}
         </div>
       )}

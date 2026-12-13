@@ -34,7 +34,7 @@ export default function PaywaySandboxPage() {
         <p className="mt-3 text-sm text-cream/60">
           Esta pantalla reemplaza al pago real de Payway mientras no hay credenciales. Elegí cómo termina el cobro.
         </p>
-        {error && <p className="mt-3 text-sm text-bordeaux-light">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-bordeaux-light">{error}</p>}
         <div className="mt-6 flex gap-3 justify-center">
           <button type="button" disabled={busy || !orderId} onClick={() => resolve('approved')} className="btn-primary disabled:opacity-50">
             Aprobar pago

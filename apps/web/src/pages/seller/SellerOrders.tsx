@@ -41,6 +41,7 @@ import { ChevronRight, ClipboardList } from 'lucide-react';
 import IconBox from '../../components/ui/IconBox';
 import { numeroReserva } from '../../lib/formato';
 import ModalClose from '../../components/ModalClose';
+import { toast } from '../../lib/toast';
 
 // Estado mostrado al vendedor según método de pago + sub-estado real de la orden:
 //  - Pendiente: reservó, todavía no se cobró.
@@ -290,6 +291,7 @@ export default function SellerOrders() {
     setAddonBusy(addonPublicId);
     try {
       await sellerApi.collectAddon(addonPublicId, member);
+      toast('Cobro de la ampliación confirmado', { detail: 'Los pasajeros nuevos ya figuran en la reserva y en lo que tenés que rendir.' });
       // Invalida el histórico cacheado: confirmar el cobro agrega un evento nuevo
       // ("cobro confirmado") que si no, quedaba sin verse hasta recargar la página entera.
       setEventsByOrder((prev) => { const next = { ...prev }; delete next[orderPublicId]; return next; });
@@ -306,6 +308,7 @@ export default function SellerOrders() {
     setAddonBusy(addonPublicId);
     try {
       await sellerApi.cancelAddon(addonPublicId, member);
+      toast('Ampliación anulada', { detail: 'Se liberó el cupo y la reserva queda como estaba.' });
       // Mismo motivo: cancelar también agrega un evento nuevo al histórico.
       setEventsByOrder((prev) => { const next = { ...prev }; delete next[orderPublicId]; return next; });
       await loadAddons(orderPublicId);
@@ -387,6 +390,7 @@ export default function SellerOrders() {
             ? { ...(cancelMemberId !== '' ? { seller_member_id: cancelMemberId } : {}), admin_pin: cancelMemberPin }
             : (cancelMemberId !== '' ? { seller_member_id: cancelMemberId, seller_member_pin: cancelMemberPin } : undefined);
       await sellerApi.cancelOrder(publicId, cancelReason.trim() || undefined, member);
+      toast('Reserva cancelada', { detail: 'Se liberó el cupo. Si ya habías cobrado, devolvele el dinero al pasajero.' });
       if (!unlocked && !adminUnlocked) {
         if (cancelAdminOverride) markAdminUnlocked(publicId, cancelMemberPin);
         else if (cancelMemberId !== '') markUnlocked(publicId, cancelMemberId, cancelMemberPin);
@@ -408,6 +412,7 @@ export default function SellerOrders() {
     setArchivingOrder(publicId);
     try {
       await sellerApi.archiveOrder(publicId);
+      toast('Orden archivada', { detail: 'No se borró: la podés restaurar cuando quieras.', action: { label: 'Ver archivo', to: '/seller/archivo' } });
       setEventsByOrder((prev) => { const next = { ...prev }; delete next[publicId]; return next; });
       await reload();
       setExpanded(null);
@@ -500,6 +505,10 @@ export default function SellerOrders() {
         ? { seller_member_id: unlocked.memberId, seller_member_pin: unlocked.pin }
         : (collectMemberId !== '' ? { seller_member_id: collectMemberId, seller_member_pin: collectMemberPin } : undefined);
       await sellerApi.collectCash(publicId, collectCurrency, member);
+      toast('Cobro confirmado: la reserva quedó pagada', {
+        detail: 'El pasajero recibe su comprobante por email (es su entrada). Acordate de rendir el neto.',
+        action: { label: 'Ver liquidaciones', to: '/seller/liquidaciones' },
+      });
       if (!unlocked && collectMemberId !== '') markUnlocked(publicId, collectMemberId, collectMemberPin);
       setConfirmPublicId(null);
       setCollectMemberId('');
@@ -706,7 +715,7 @@ export default function SellerOrders() {
               El monto que le cobrás al pasajero lo definís vos. Al confirmar, la reserva pasa a <strong className="text-cream/60">Cobrada</strong> y se envía el email de confirmación al pasajero.
             </p>
             {collectError && (
-              <p className="text-xs text-bordeaux-light mb-4">⚠ {collectError}</p>
+              <p role="alert" className="text-xs text-bordeaux-light mb-4">⚠ {collectError}</p>
             )}
             <div className="flex gap-3">
               <button
@@ -797,7 +806,7 @@ export default function SellerOrders() {
               </div>
             )}
             {cancelError && (
-              <p className="text-xs text-red-400 mb-4">⚠ {cancelError}</p>
+              <p role="alert" className="text-xs text-red-400 mb-4">⚠ {cancelError}</p>
             )}
             <div className="flex gap-3">
               <button
@@ -842,7 +851,7 @@ export default function SellerOrders() {
               pinRequired={pinRequired}
             />
             {addonPromptError && (
-              <p className="text-xs text-bordeaux-light mb-4">⚠ {addonPromptError}</p>
+              <p role="alert" className="text-xs text-bordeaux-light mb-4">⚠ {addonPromptError}</p>
             )}
             <div className="flex gap-3">
               <button
@@ -898,7 +907,7 @@ export default function SellerOrders() {
       )}
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {loading ? (

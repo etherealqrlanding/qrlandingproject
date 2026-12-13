@@ -106,7 +106,7 @@ export default function ActionPage() {
         )}
 
         {phase === 'error' && (
-          <div className="rounded-2xl border border-bordeaux-light/30 bg-bordeaux-deep/20 p-8 text-center">
+          <div role="alert" className="rounded-2xl border border-bordeaux-light/30 bg-bordeaux-deep/20 p-8 text-center">
             <IconBox icon={TriangleAlert} tone="red" className="mx-auto mb-4" />
             <h1 className="font-display text-2xl text-cream mb-2">Link no disponible</h1>
             <p className="text-cream/60 text-sm leading-relaxed">

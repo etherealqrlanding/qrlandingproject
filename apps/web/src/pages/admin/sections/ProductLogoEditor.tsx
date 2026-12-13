@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { adminApi, AdminApiError, type AdminProductDetail } from '../../../lib/adminApi';
 import { supabase } from '../../../lib/supabase';
 import { TriangleAlert } from 'lucide-react';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   product: AdminProductDetail;
@@ -31,6 +32,7 @@ export default function ProductLogoEditor({ product, onChange }: Readonly<Props>
         .uploadToSignedUrl(signed.path, signed.token, file, { contentType: file.type, upsert: false });
       if (upErr) throw upErr;
       const updated = await adminApi.products.update(product.id, { logo_url: signed.public_url });
+      toast('Logo subido');
       onChange(updated);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : (err as Error).message);
@@ -45,6 +47,7 @@ export default function ProductLogoEditor({ product, onChange }: Readonly<Props>
     setUploading(true);
     try {
       const updated = await adminApi.products.update(product.id, { logo_url: null });
+      toast('Logo quitado');
       onChange(updated);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : (err as Error).message);
@@ -99,7 +102,7 @@ export default function ProductLogoEditor({ product, onChange }: Readonly<Props>
           <p className="mt-1 text-[10px] text-cream/35">PNG, JPG, WEBP o AVIF — hasta 4MB.</p>
         </div>
       </div>
-      {error && <p className="mt-3 flex items-center gap-1.5 text-xs text-bordeaux-light"><TriangleAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden /> {error}</p>}
+      {error && <p role="alert" className="mt-3 flex items-center gap-1.5 text-xs text-bordeaux-light"><TriangleAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden /> {error}</p>}
     </div>
   );
 }

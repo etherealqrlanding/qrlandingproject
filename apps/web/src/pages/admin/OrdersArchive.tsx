@@ -11,6 +11,7 @@ import DateRangePicker from '../../components/DateRangePicker';
 import { useReturnHighlight } from '../../hooks/useReturnHighlight';
 import { paymentLabel } from '../../lib/paymentLabels';
 import { numeroReserva } from '../../lib/formato';
+import { toast } from '../../lib/toast';
 
 const LAST_VIEWED_KEY = 'lastViewedArchivedOrderId';
 
@@ -173,6 +174,10 @@ export default function OrdersArchive() {
     try {
       const res = await adminApi.orders.archiveRestore([...selected]);
       setMsg(`✓ ${res.restored} orden(es) restauradas al panel activo.`);
+      toast(res.restored === 1 ? 'Orden restaurada al panel' : `${res.restored} órdenes restauradas al panel`, {
+        detail: 'Vuelven a aparecer en Órdenes, con su estado y su historial.',
+        action: { label: 'Ir a Órdenes', to: '/admin/orders' },
+      });
       load(page, search, status, ref, from, to);
     } catch (e) { setMsg(`Error: ${(e as Error).message}`); }
     finally { setBusy(false); }
@@ -256,7 +261,7 @@ export default function OrdersArchive() {
         <div className="rounded-md border border-gold/20 bg-gold/5 px-4 py-2 text-sm text-gold mb-4">{msg}</div>
       )}
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div role="alert" className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {/* Barra de acción con selección */}

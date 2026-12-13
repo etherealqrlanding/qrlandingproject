@@ -145,7 +145,7 @@ export default function SellerHelp() {
         )}
 
         {!loading && error && (
-          <p className="text-sm text-bordeaux-light">{error}</p>
+          <p role="alert" className="text-sm text-bordeaux-light">{error}</p>
         )}
 
         {!loading && !error && faq.length === 0 && (

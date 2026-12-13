@@ -3,6 +3,7 @@ import { sellerApi, SellerApiError } from '../../lib/sellerApi';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { supabase } from '../../lib/supabase';
 import { Check, TriangleAlert, Hotel } from 'lucide-react';
+import { toast } from '../../lib/toast';
 
 const LOGO_BUCKET = 'seller-logos';
 const MAX_LOGO_BYTES = 4 * 1024 * 1024;
@@ -54,6 +55,7 @@ export default function SellerBrandingSection() {
       // El logo se guarda al toque (mismo criterio que las fotos de productos) — el
       // lema/teléfono se guardan aparte con "Guardar cambios".
       await sellerApi.branding.update({ logo_url: signed.public_url, tagline, public_phone: publicPhone });
+      toast('Logo subido');
       setLogoUrl(signed.public_url);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -70,6 +72,7 @@ export default function SellerBrandingSection() {
     setUploading(true);
     try {
       await sellerApi.branding.update({ logo_url: null, tagline, public_phone: publicPhone });
+      toast('Logo quitado');
       setLogoUrl(null);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -85,6 +88,7 @@ export default function SellerBrandingSection() {
     setSaving(true);
     try {
       await sellerApi.branding.update({ logo_url: logoUrl, tagline: tagline.trim(), public_phone: publicPhone.trim() });
+      toast('Personalización guardada', { detail: 'Tus clientes la ven en tu página al entrar con tu QR o tu alias.' });
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (err) {
@@ -176,7 +180,7 @@ export default function SellerBrandingSection() {
           </p>
         </label>
 
-        {error && <p className="text-xs text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
+        {error && <p role="alert" className="text-xs text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
         {saved && <p className="text-xs text-emerald-400"><Check className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2.4} aria-hidden /> Guardado</p>}
 
         <button

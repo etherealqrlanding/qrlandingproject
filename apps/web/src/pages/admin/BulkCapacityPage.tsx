@@ -8,6 +8,7 @@ import Tabs from '../../components/ui/Tabs';
 import BackLink from '../../components/ui/BackLink';
 import IconBox from '../../components/ui/IconBox';
 import { CalendarClock, CalendarDays, Clock3, Table } from 'lucide-react';
+import { toast } from '../../lib/toast';
 
 function todayLocalISO(): string {
   const d = new Date();
@@ -39,6 +40,7 @@ export default function BulkCapacityPage() {
     try {
       await adminApi.settings.updateBookingCutoff(cutoff || null);
       setCutoffMsg('✓ Guardado');
+      toast('Horario límite de reservas guardado', { detail: 'Pasada esa hora no se vende para hoy en la web ni en el portal. El admin sí puede cargar.' });
       setTimeout(() => setCutoffMsg(null), 3000);
     } catch (err) {
       setCutoffMsg(`Error: ${(err as AdminApiError).message}`);
@@ -65,6 +67,7 @@ export default function BulkCapacityPage() {
       const months = horizon === '' ? null : Number.parseInt(horizon, 10);
       await adminApi.settings.updateBookingHorizon(months);
       setHorizonMsg('✓ Guardado');
+      toast('Horizonte de venta guardado', { detail: 'Rige para la web, el portal, el panel y las reprogramaciones.' });
       setTimeout(() => setHorizonMsg(null), 3000);
     } catch (err) {
       setHorizonMsg(`Error: ${(err as AdminApiError).message}`);
@@ -279,6 +282,7 @@ function CapacityByDate() {
         });
       }));
       load();
+      toast('Cupos de la fecha guardados', { detail: 'Ya rigen en la web, el portal y el panel.' });
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : (err as Error).message);
     } finally {
@@ -294,6 +298,7 @@ function CapacityByDate() {
       if (r.override_id != null) await adminApi.options.availability.delete(r.override_id);
       setDraft((prev) => { const n = new Map(prev); n.delete(r.option_id); return n; });
       load();
+      toast('Cupo vuelto al valor de siempre');
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : (err as Error).message);
     } finally {
@@ -346,6 +351,9 @@ function CapacityByDate() {
         );
       }
       setBulkInput('');
+      toast(bulkPermanent ? `Cupo de siempre cambiado en ${selected.size} servicio(s)` : `Cupo aplicado a ${selected.size} servicio(s) para esta fecha`, {
+        detail: bulkPermanent ? 'Rige para todos los días que no tengan un cupo especial.' : 'Solo para esta fecha: el resto de los días sigue igual.',
+      });
       load();
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : (err as Error).message);
@@ -373,7 +381,7 @@ function CapacityByDate() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {/* Barra de acción */}

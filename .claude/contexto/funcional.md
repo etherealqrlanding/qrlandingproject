@@ -64,6 +64,12 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Sin conexión:** si la web no puede hablar con el servidor, dice que no pudo conectar y reintenta
   sola; el comprobante que abre la casa avisa que es la conexión (no que la reserva no exista), y la
   vuelta del pago no dice "confirmada" hasta comprobarlo.
+- **Confirmación de cada acción:** al guardar, eliminar, archivar, restaurar, cobrar, liquidar o modificar, aparece arriba un
+  cartel verde que dice qué se hizo ("Orden archivada", "Cobro confirmado"), qué más pasó o cómo seguir ("queda en el
+  Archivo y se puede restaurar", "el recomendador recibe un aviso") y, a veces, un botón para ir ahí ("Ver archivo"). Se va
+  solo a los pocos segundos; con el mouse encima se queda.
+- **Errores siempre a la vista:** si algo no se pudo hacer (falta un dato, no se puede borrar, no hay cupo), la pantalla
+  se desplaza sola hasta el mensaje que explica por qué, en la web, el portal y el panel.
 - **En el celular**, "atrás" cierra la ventana abierta (compra, modificar, carga, filtros) sin salir de la
   página. Las fechas se muestran como día/mes/año en pantallas, emails, avisos y comprobante.
 - **Página de retorno:** después de pagar, la página consulta varias veces el estado real antes de
@@ -234,6 +240,9 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Portal del recomendador:** Catálogo (con su comisión por servicio), Nueva reserva, Órdenes (sus
   ventas: confirmar cobro, cancelar, modificar efectivo, ver su ganancia), Liquidaciones, Mi equipo,
   Notificaciones, Archivo, Configuración (ve el dólar, las ventanas y el horario límite) y Ayuda.
+- **Ficha del recomendador**, por pestañas: Datos, Código QR, **Órdenes** (todas sus órdenes con los mismos filtros y acciones
+  que la pantalla Órdenes: estado, fechas y, si tiene equipo, la persona que la cargó), Ventas e incentivos (liquidar y rendir)
+  y Equipo. La pantalla Órdenes general sigue filtrando por recomendador igual que siempre.
 - **Conexión:** la lista y la ficha del recomendador muestran un punto verde **"En línea"** si tiene el portal abierto ahora
   (aunque sea en una pestaña de fondo; no mide si está vendiendo), o su **última conexión** ("Hace 5 min", "Ayer 20:10",
   fecha). Se registra desde el 12/12/2026: antes de esa fecha nadie tiene dato ("Sin conexiones"). Es la conexión de la

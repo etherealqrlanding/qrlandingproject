@@ -4,6 +4,7 @@ import { supabase } from '../../../lib/supabase';
 import { confirmDialog, notifyError } from '../../../lib/dialogs';
 import IconBox from '../../../components/ui/IconBox';
 import { ArrowDown, ArrowUp, Image as ImageIcon } from 'lucide-react';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   product: AdminProductDetail;
@@ -55,6 +56,7 @@ export default function ImagesEditor({ product, onChange }: Props) {
         setProgress({ done: i + 1, total: files.length });
       }
       await refresh();
+      toast(files.length === 1 ? 'Foto subida' : `${files.length} fotos subidas`);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -67,6 +69,7 @@ export default function ImagesEditor({ product, onChange }: Props) {
   const handleSetHero = async (img: AdminImage) => {
     try {
       await adminApi.products.images.update(img.id, { is_hero: true });
+      toast('Foto principal cambiada');
       await refresh();
     } catch (err) {
       notifyError((err as AdminApiError).message);
@@ -76,6 +79,7 @@ export default function ImagesEditor({ product, onChange }: Props) {
   const handleMove = async (img: AdminImage, delta: -1 | 1) => {
     try {
       await adminApi.products.images.update(img.id, { display_order: img.display_order + delta });
+      toast('Orden de las fotos cambiado');
       await refresh();
     } catch (err) {
       notifyError((err as AdminApiError).message);
@@ -86,6 +90,7 @@ export default function ImagesEditor({ product, onChange }: Props) {
     if (!await confirmDialog('¿Eliminar esta imagen?', { title: 'Eliminar imagen' })) return;
     try {
       await adminApi.products.images.delete(img.id);
+      toast('Foto eliminada');
       await refresh();
     } catch (err) {
       notifyError((err as AdminApiError).message);
@@ -120,7 +125,7 @@ export default function ImagesEditor({ product, onChange }: Props) {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
           {error}
         </div>
       )}

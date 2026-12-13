@@ -36,6 +36,7 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { ruta: '/admin/sellers/new', nombre: 'Nuevo recomendador', para: 'dar de alta' },
   { ruta: '/admin/sellers/{id}', nombre: 'Recomendador: datos', para: 'permisos, contacto, acceso al portal. Usá el enlace que traen los datos' },
   { ruta: '/admin/sellers/{id}?tab=qr', nombre: 'Recomendador: código QR', para: 'descargar el QR y el link' },
+  { ruta: '/admin/sellers/{id}?tab=ordenes', nombre: 'Recomendador: órdenes', para: 'todas sus órdenes, con filtros de estado, fechas y persona del equipo' },
   { ruta: '/admin/sellers/{id}?tab=orders', nombre: 'Recomendador: ventas e incentivos', para: 'LIQUIDAR comisiones y marcar efectivo rendido' },
   { ruta: '/admin/sellers/{id}?tab=team', nombre: 'Recomendador: equipo', para: 'personas con PIN (solo si tiene equipo habilitado)' },
 

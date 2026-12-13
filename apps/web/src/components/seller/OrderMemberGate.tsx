@@ -191,7 +191,7 @@ export default function OrderMemberGate({ members, unlocked, onUnlock, onRelock,
           </button>
         </div>
       )}
-      {error && <p className="mt-1.5 text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {error}</p>}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import PaymentMethodsSection from './sections/PaymentMethodsSection';
 import Switch from '../../components/ui/Switch';
 import IconBox from '../../components/ui/IconBox';
 import { Archive, CircleDollarSign, Clock3, Mail, MessageCircle, Percent, TriangleAlert } from 'lucide-react';
+import { toast } from '../../lib/toast';
 
 // Preview en vivo del tipo de cambio con markup mientras el admin edita el %, sin
 // esperar a guardar -- solo para mostrar, el cálculo real lo hace el backend al guardar.
@@ -48,6 +49,7 @@ function SellerKindCommissionForm({
     try {
       await onSave(parsed);
       setMsg('✓ Guardado.');
+      toast('Comisión base por perfil guardada', { detail: 'Rige para las ventas nuevas: las ya hechas conservan su porcentaje.' });
       setTimeout(() => setMsg(null), 3000);
     } catch (e) { setErr((e as Error).message); }
     finally { setSaving(false); }
@@ -81,7 +83,7 @@ function SellerKindCommissionForm({
           </button>
         </div>
         {msg && <p className="text-sm text-gold">{msg}</p>}
-        {err && <p className="text-sm text-bordeaux-light">{err}</p>}
+        {err && <p role="alert" className="text-sm text-bordeaux-light">{err}</p>}
       </form>
     </section>
   );
@@ -113,6 +115,7 @@ function CutoffForm({
     try {
       await onSave(h);
       setMsg('✓ Guardado.');
+      toast(`${title}: guardado`, { detail: 'Rige desde ahora para el panel y los recomendadores.' });
       setTimeout(() => setMsg(null), 3000);
     } catch (e) { setErr((e as Error).message); }
     finally { setSaving(false); }
@@ -124,6 +127,7 @@ function CutoffForm({
       await onSave(null);
       setValue('');
       setMsg('✓ Restricción eliminada.');
+      toast(`${title}: restricción eliminada`);
       setTimeout(() => setMsg(null), 3000);
     } catch (e) { setErr((e as Error).message); }
     finally { setSaving(false); }
@@ -155,7 +159,7 @@ function CutoffForm({
           )}
         </div>
         {msg && <p className="text-sm text-gold">{msg}</p>}
-        {err && <p className="text-sm text-bordeaux-light">{err}</p>}
+        {err && <p role="alert" className="text-sm text-bordeaux-light">{err}</p>}
         {hours != null
           ? <p className="text-xs text-cream/40">Activo: se bloquea si faltan menos de {hours} hs para el servicio.</p>
           : <p className="text-xs text-cream/40">Sin restricción configurada — siempre permitido.</p>
@@ -191,6 +195,7 @@ function WhatsAppForm({
       await onSave(digits);
       setValue(digits);
       setMsg('✓ Guardado.');
+      toast('WhatsApp de contacto guardado');
       setTimeout(() => setMsg(null), 3000);
     } catch (e) { setErr((e as Error).message); }
     finally { setSaving(false); }
@@ -216,7 +221,7 @@ function WhatsAppForm({
           {saving ? 'Guardando...' : 'Guardar'}
         </button>
         {msg && <p className="text-sm text-gold">{msg}</p>}
-        {err && <p className="text-sm text-bordeaux-light">{err}</p>}
+        {err && <p role="alert" className="text-sm text-bordeaux-light">{err}</p>}
         <p className="text-xs text-cream/40">
           Sin "+" ni espacios ni guiones: código de país + código de área (sin el 0) + número (sin el 15). Ej: Buenos Aires → 5491132368312.
         </p>
@@ -262,6 +267,7 @@ function EmailContactsForm({
     try {
       await onSave({ admin_notification_email: admin.trim(), reply_to: replyTo.trim() });
       setMsg('✓ Guardado. Se aplica a los próximos emails.');
+      toast('Emails guardados: se aplican a los próximos envíos');
       setTimeout(() => setMsg(null), 4000);
     } catch (e) { setErr((e as Error).message); }
     finally { setSaving(false); }
@@ -302,7 +308,7 @@ function EmailContactsForm({
           {saving ? 'Guardando...' : 'Guardar'}
         </button>
         {msg && <p className="text-sm text-gold">{msg}</p>}
-        {err && <p className="text-sm text-bordeaux-light">{err}</p>}
+        {err && <p role="alert" className="text-sm text-bordeaux-light">{err}</p>}
       </form>
     </section>
   );
@@ -330,6 +336,7 @@ function ArchiveRetentionForm({
     try {
       await onSave(d);
       setMsg('✓ Guardado.');
+      toast('Archivo automático guardado');
       setTimeout(() => setMsg(null), 3000);
     } catch (e) { setErr((e as Error).message); }
     finally { setSaving(false); }
@@ -340,6 +347,7 @@ function ArchiveRetentionForm({
     try {
       await onSave(null);
       setMsg('✓ Auto-archivado desactivado — solo se archiva a mano.');
+      toast('Archivo automático desactivado: solo se archiva a mano');
       setTimeout(() => setMsg(null), 3000);
     } catch (e) { setErr((e as Error).message); }
     finally { setSaving(false); }
@@ -374,7 +382,7 @@ function ArchiveRetentionForm({
           )}
         </div>
         {msg && <p className="text-sm text-gold">{msg}</p>}
-        {err && <p className="text-sm text-bordeaux-light">{err}</p>}
+        {err && <p role="alert" className="text-sm text-bordeaux-light">{err}</p>}
         {days != null
           ? <p className="text-xs text-cream/40">Activo: se archivan solas {days} día(s) después de cancelarse/reintegrarse/caducar.</p>
           : <p className="text-xs text-cream/40">Desactivado — el archivado es solo manual.</p>
@@ -459,6 +467,9 @@ export default function SettingsPage() {
           ? '⚠ Modo mantenimiento ACTIVADO — el sitio público está bloqueado.'
           : '✓ Sitio público restaurado. Ya pueden acceder los pasajeros.',
       );
+      toast(res.enabled ? 'Modo mantenimiento activado: la web pública no vende' : 'Sitio público restaurado: ya se puede vender', {
+        detail: res.enabled ? 'Acordate de desactivarlo al terminar: mientras tanto no entra ninguna venta por la web.' : 'Los pasajeros ya pueden entrar y comprar.',
+      });
       setTimeout(() => setMaintenanceMsg(null), 6000);
     } catch (err) {
       setMaintenanceMsg(`Error: ${(err as Error).message}`);
@@ -480,6 +491,9 @@ export default function SettingsPage() {
           ? '✓ Automático activado — sincronizado con dolarapi.com (oficial).'
           : '✓ Modo manual — el valor no se actualiza solo.',
       );
+      toast(res.mode === 'auto' ? 'Dólar en automático (oficial + markup)' : 'Dólar en modo manual', {
+        detail: res.mode === 'auto' ? 'Se actualiza solo cada 30 minutos. Las reservas ya hechas conservan su dólar.' : 'No se actualiza solo: cambialo a mano cuando haga falta.',
+      });
       await load();
       setTimeout(() => setRateModeMsg(null), 4000);
     } catch (err) {
@@ -496,6 +510,7 @@ export default function SettingsPage() {
       const res = await adminApi.settings.syncExchangeRateNow();
       setRate(String(res.rate));
       setRateModeMsg('✓ Sincronizado.');
+      toast('Dólar sincronizado');
       await load();
       setTimeout(() => setRateModeMsg(null), 3000);
     } catch (err) {
@@ -515,6 +530,7 @@ export default function SettingsPage() {
       if (!Number.isFinite(r) || r <= 0) throw new Error('Ingresá un tipo de cambio válido (mayor a 0).');
       await adminApi.settings.updateExchangeRate(r);
       setSavedMessage('✓ Tipo de cambio actualizado.');
+      toast('Tipo de cambio actualizado', { detail: 'Rige para las ventas nuevas: las reservas ya hechas conservan su dólar.' });
       await load();
       setTimeout(() => setSavedMessage(null), 3000);
     } catch (err) {
@@ -536,6 +552,7 @@ export default function SettingsPage() {
       const res = await adminApi.settings.updateExchangeRateMarkup(p);
       setRate(String(res.rate));
       setMarkupMsg('✓ Guardado.');
+      toast('Markup del dólar guardado', { detail: 'Rige para las ventas nuevas: las reservas ya hechas conservan su dólar.' });
       await load();
       setTimeout(() => setMarkupMsg(null), 3000);
     } catch (err) {
@@ -671,7 +688,7 @@ export default function SettingsPage() {
               )}
             </div>
             {markupMsg && <p className="text-sm text-gold">{markupMsg}</p>}
-            {markupErr && <p className="text-sm text-bordeaux-light">{markupErr}</p>}
+            {markupErr && <p role="alert" className="text-sm text-bordeaux-light">{markupErr}</p>}
           </form>
         )}
 
@@ -699,7 +716,7 @@ export default function SettingsPage() {
         )}
 
         {savedMessage && <p className="mt-3 text-sm text-gold">{savedMessage}</p>}
-        {error && <p className="mt-3 text-sm text-bordeaux-light">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-bordeaux-light">{error}</p>}
 
         {updatedAt && (
           <p className="mt-4 text-xs text-cream/40">

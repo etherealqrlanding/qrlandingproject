@@ -159,7 +159,7 @@ export default function AvailabilityCheckModal({ productSlug, productName, onClo
               </div>
             )}
 
-            {!loading && error && <p className="text-sm text-bordeaux-light">{error}</p>}
+            {!loading && error && <p role="alert" className="text-sm text-bordeaux-light">{error}</p>}
 
             {!loading && detail && detail.options.length === 0 && (
               <p className="text-sm text-cream/40">Esta casa todavía no tiene servicios cargados.</p>

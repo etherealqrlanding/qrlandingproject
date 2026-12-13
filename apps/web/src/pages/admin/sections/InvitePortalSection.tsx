@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { adminApi, AdminApiError, type AdminSeller } from '../../../lib/adminApi';
 import Spinner from '../../../components/Spinner';
 import { confirmDialog } from '../../../lib/dialogs';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   seller: AdminSeller;
@@ -33,6 +34,9 @@ export default function InvitePortalSection({ seller, onUpdated }: Readonly<Prop
       const data = await adminApi.sellers.invite(seller.id);
       setLink(data.link);
       setEmailStatus({ sent: data.email_sent, error: data.email_error });
+      toast(data.email_sent ? 'Acceso al portal enviado por email' : 'Link de acceso generado', {
+        detail: data.email_sent ? 'Le llega un email con un link para elegir su contraseña y entrar al portal.' : 'No se pudo mandar el email: copiá el link de abajo y mandáselo por WhatsApp.',
+      });
       if (data.action === 'invite_sent') {
         const updated = await adminApi.sellers.get(seller.id);
         onUpdated(updated);
@@ -123,7 +127,7 @@ export default function InvitePortalSection({ seller, onUpdated }: Readonly<Prop
       )}
 
       {error && (
-        <p className="mt-3 text-xs text-bordeaux-light bg-bordeaux-deep/20 border border-bordeaux-light/30 rounded-md px-3 py-2">
+        <p role="alert" className="mt-3 text-xs text-bordeaux-light bg-bordeaux-deep/20 border border-bordeaux-light/30 rounded-md px-3 py-2">
           {error}
         </p>
       )}

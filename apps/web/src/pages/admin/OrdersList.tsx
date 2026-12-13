@@ -17,6 +17,7 @@ import BackClose from '../../components/BackClose';
 import { fechaCorta } from '../../lib/formato';
 import { Archive, Banknote, CheckCheck, Clock, CreditCard, Plus, QrCode, SlidersHorizontal, X } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
+import { toast } from '../../lib/toast';
 
 
 
@@ -366,29 +367,37 @@ function filtersFromUrl(params: URLSearchParams): typeof EMPTY_FILTERS | null {
 }
 
 // ── Componente principal ───────────────────────────────────────────────────────
-export default function OrdersList() {
+/**
+ * Lista de órdenes del panel. Con `fixedSeller` es la pestaña "Órdenes" de la ficha de un recomendador: el
+ * recomendador queda fijo (no se elige ni se borra con "Limpiar"), sin encabezado propio y sin pisar los filtros
+ * guardados de la pantalla Órdenes general.
+ */
+export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: AdminSeller }> = {}) {
   const [searchParams] = useSearchParams();
+  const fixedRef = fixedSeller?.code ?? null;
+  const emptyFilters = fixedRef ? { ...EMPTY_FILTERS, ref: fixedRef } : EMPTY_FILTERS;
   const highlight = searchParams.get('highlight');
   const [orders, setOrders] = useState<AdminOrderListItem[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { key: navKey } = useLocation();
-  const [filters, setFilters] = useState(() => filtersFromUrl(searchParams) ?? loadStoredFilters());
+  const [filters, setFilters] = useState(() => (fixedRef ? emptyFilters : filtersFromUrl(searchParams) ?? loadStoredFilters()));
   // Un enlace con otros filtros estando ya en la lista.
   const primeraVez = useRef(true);
   useEffect(() => {
     if (primeraVez.current) { primeraVez.current = false; return; }
+    if (fixedRef) return;
     const pedido = filtersFromUrl(searchParams);
     if (pedido) setFilters(pedido);
   }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [page, setPage] = useState(0);
 
   useEffect(() => {
-    localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters));
-  }, [filters]);
+    if (!fixedRef) localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters));
+  }, [filters, fixedRef]);
 
-  const clearFilters = () => setFilters(EMPTY_FILTERS);
-  const hasActiveFilters = Object.values(filters).some(Boolean);
+  const clearFilters = () => setFilters(emptyFilters);
+  const hasActiveFilters = Object.entries(filters).some(([k, v]) => v && !(fixedRef && k === 'ref'));
 
   // Para el segundo select (sub-vendedor): solo tiene sentido si el recomendador
   // elegido en `ref` tiene "Mi equipo" activado. Traemos la lista completa de
@@ -396,8 +405,11 @@ export default function OrdersList() {
   // poder resolver su team_enabled/id a partir del código elegido.
   const [sellers, setSellers] = useState<AdminSeller[]>([]);
   const [members, setMembers] = useState<AdminSellerMember[]>([]);
-  useEffect(() => { adminApi.sellers.list().then(setSellers).catch(() => {}); }, []);
-  const selectedSeller = useMemo(() => sellers.find((s) => s.code === filters.ref) ?? null, [sellers, filters.ref]);
+  useEffect(() => { if (!fixedSeller) adminApi.sellers.list().then(setSellers).catch(() => {}); }, [fixedSeller]);
+  const selectedSeller = useMemo(
+    () => fixedSeller ?? sellers.find((s) => s.code === filters.ref) ?? null,
+    [fixedSeller, sellers, filters.ref],
+  );
   useEffect(() => {
     if (!selectedSeller?.team_enabled) { setMembers([]); return; }
     adminApi.sellers.members(selectedSeller.id).then(setMembers).catch(() => setMembers([]));
@@ -432,7 +444,7 @@ export default function OrdersList() {
   // visible en mobile (el más usado); el resto (búsqueda, vendedor, rango de
   // fechas) vive en el modal "Más filtros".
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const extraFilterCount = [filters.ref, filters.member_id, filters.from, filters.to].filter(Boolean).length;
+  const extraFilterCount = [fixedRef ? '' : filters.ref, filters.member_id, filters.from, filters.to].filter(Boolean).length;
 
   // No vaciamos `orders` al arrancar un reload: si ya había datos en pantalla
   // (ej. el admin tocó un filtro) los dejamos mientras llega la respuesta nueva,
@@ -511,6 +523,10 @@ export default function OrdersList() {
     setDeleting(true);
     try {
       await adminApi.orders.bulkArchive(Array.from(selected));
+      toast(selected.size === 1 ? 'Orden archivada' : `${selected.size} órdenes archivadas`, {
+        detail: 'Salen de esta lista pero no se borran: quedan en el Archivo y se pueden restaurar.',
+        action: { label: 'Ver archivo', to: '/admin/orders/archivo' },
+      });
       setSelected(new Set());
       setConfirming(false);
       reload();
@@ -673,7 +689,8 @@ export default function OrdersList() {
   }
 
   return (
-    <div className={`p-4 md:p-8 max-w-7xl ${selected.size > 0 ? 'pb-24' : ''}`}>
+    <div className={`${fixedSeller ? '' : 'p-4 md:p-8 max-w-7xl'} ${selected.size > 0 ? 'pb-24' : ''}`}>
+      {!fixedSeller && (
       <header className="mb-4 md:mb-8 flex items-start justify-between gap-4 flex-wrap">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Ventas</p>
@@ -692,6 +709,7 @@ export default function OrdersList() {
           </Link>
         </div>
       </header>
+      )}
 
       {bookingModalOpen && (
         <AdminBookingModal onClose={() => setBookingModalOpen(false)} onCreated={() => reload()} />
@@ -726,8 +744,10 @@ export default function OrdersList() {
 
       {/* ── Desktop: todos los filtros inline ── */}
       <div className="hidden md:flex md:flex-wrap items-center gap-2 mb-4">
-        <SellerFilterSelect className="flex-1 min-w-[220px]" value={filters.ref}
-          onChange={(v) => setFilters({ ...filters, ref: v, member_id: '' })} />
+        {!fixedSeller && (
+          <SellerFilterSelect className="flex-1 min-w-[220px]" value={filters.ref}
+            onChange={(v) => setFilters({ ...filters, ref: v, member_id: '' })} />
+        )}
         {selectedSeller?.team_enabled && members.length > 0 && (
           <SimpleSelect className="w-52" value={filters.member_id}
             onChange={(v) => setFilters({ ...filters, member_id: v })}
@@ -774,7 +794,7 @@ export default function OrdersList() {
               {extraFilterCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setFilters({ ...filters, ref: '', member_id: '', from: '', to: '' })}
+                  onClick={() => setFilters({ ...filters, ref: fixedRef ?? '', member_id: '', from: '', to: '' })}
                   className="text-xs text-cream/40 hover:text-cream/70 transition"
                 >
                   Limpiar
@@ -782,11 +802,13 @@ export default function OrdersList() {
               )}
             </div>
             <div className="space-y-3">
-              <label className="block">
-                <span className="block text-xs text-cream/50 mb-1">Recomendador</span>
-                <SellerFilterSelect value={filters.ref} className="w-full"
-                  onChange={(v) => setFilters({ ...filters, ref: v, member_id: '' })} />
-              </label>
+              {!fixedSeller && (
+                <label className="block">
+                  <span className="block text-xs text-cream/50 mb-1">Recomendador</span>
+                  <SellerFilterSelect value={filters.ref} className="w-full"
+                    onChange={(v) => setFilters({ ...filters, ref: v, member_id: '' })} />
+                </label>
+              )}
               {selectedSeller?.team_enabled && members.length > 0 && (
                 <label className="block">
                   <span className="block text-xs text-cream/50 mb-1">Sub-vendedor</span>
@@ -809,7 +831,7 @@ export default function OrdersList() {
       )}
 
       {error && (
-        <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div role="alert" className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       <div className={`transition-opacity duration-150 ${loading && orders ? 'opacity-50' : 'opacity-100'}`}>

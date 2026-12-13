@@ -8,8 +8,9 @@ import ExpandToggle from '../../../components/ExpandToggle';
 import { paymentLabel, settlementConfirmText } from '../../../lib/paymentLabels';
 import { cashNetArs } from '../../../lib/cashNet';
 import { fechaCorta } from '../../../lib/formato';
-import { confirmDialog, notify, notifyError } from '../../../lib/dialogs';
+import { confirmDialog, notifyError } from '../../../lib/dialogs';
 import { numeroReserva } from '../../../lib/formato';
+import { toast } from '../../../lib/toast';
 
 interface Props { seller: AdminSeller; }
 
@@ -136,7 +137,7 @@ export default function SellerOrdersSection({ seller }: Props) {
       let updated = 0;
       if (mpIds.length > 0) updated += (await adminApi.sellers.markCommissionsPaid(seller.id, mpIds)).updated;
       if (cashIds.length > 0) updated += (await adminApi.sellers.markNetSettled(seller.id, cashIds)).updated;
-      notify(`✓ ${updated} venta(s) liquidadas.`);
+      toast(updated === 1 ? '1 venta liquidada' : `${updated} ventas liquidadas`, { detail: 'El recomendador recibe un email y un aviso con el total de esta liquidación.' });
       await load();
     } catch (err) {
       notifyError((err as AdminApiError).message);
@@ -190,7 +191,7 @@ export default function SellerOrdersSection({ seller }: Props) {
         )}
       </div>
 
-      {error && <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{error}</div>}
+      {error && <div role="alert" className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{error}</div>}
 
       {!orders && !error && (
         <div className="space-y-2">{[1, 2, 3].map((i) => <div key={i} className="h-16 rounded bg-ink-soft/60 animate-pulse" />)}</div>

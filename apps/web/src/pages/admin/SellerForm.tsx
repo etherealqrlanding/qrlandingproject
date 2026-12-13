@@ -13,9 +13,11 @@ import Tabs from '../../components/ui/Tabs';
 import PresenceDot from '../../components/admin/PresenceDot';
 import BackLink from '../../components/ui/BackLink';
 import WhatsAppButton from '../../components/admin/WhatsAppButton';
-import { QrCode, ReceiptText, UserRound, Users } from 'lucide-react';
+import { ClipboardList, QrCode, ReceiptText, UserRound, Users } from 'lucide-react';
+import OrdersList from './OrdersList';
+import { toast } from '../../lib/toast';
 
-type Tab = 'data' | 'qr' | 'orders' | 'team';
+type Tab = 'data' | 'qr' | 'ordenes' | 'orders' | 'team';
 type DeleteDialog = 'deactivate' | 'permanent';
 
 export default function SellerForm() {
@@ -24,7 +26,7 @@ export default function SellerForm() {
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<Tab>('data');
-  useTabFromUrl<Tab>(['data', 'qr', 'orders', 'team'], setTab);
+  useTabFromUrl<Tab>(['data', 'qr', 'ordenes', 'orders', 'team'], setTab);
   const [seller, setSeller] = useState<AdminSeller | null>(null);
   const [loading, setLoading] = useState(!isNew);
   const [error, setError] = useState<string | null>(null);
@@ -65,9 +67,11 @@ export default function SellerForm() {
 
   const runDeactivate = async () => {
     if (!seller) return;
+    setError(null); // si el mismo error se repite, el aviso vuelve a aparecer y la pantalla vuelve a llevar hasta él
     setDeleting(true);
     try {
       await adminApi.sellers.delete(seller.id);
+      toast('Recomendador desactivado', { detail: 'Ya no puede entrar al portal ni vender. Sus ventas, liquidaciones y QR se conservan: para verlo en la lista, tildá "Mostrar inactivos".' });
       navigate('/admin/sellers');
     } catch (err) {
       setError((err as AdminApiError).message);
@@ -80,9 +84,11 @@ export default function SellerForm() {
   // Con ventas no se puede borrar (409): el backend lo rechaza y se sugiere desactivarlo.
   const runPermanentDelete = async () => {
     if (!seller) return;
+    setError(null); // si el mismo error se repite, el aviso vuelve a aparecer y la pantalla vuelve a llevar hasta él
     setDeleting(true);
     try {
       await adminApi.sellers.permanentDelete(seller.id);
+      toast('Recomendador eliminado', { detail: 'Su código queda retirado: nadie más lo va a poder usar, así un QR impreso no le acredita ventas a otra persona.' });
       navigate('/admin/sellers');
     } catch (err) {
       // Con ventas no se puede borrar (se perderían sus ventas y liquidaciones): se muestra el motivo y se sugiere desactivarlo.
@@ -126,7 +132,7 @@ export default function SellerForm() {
       </header>
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {loading ? (
@@ -144,6 +150,7 @@ export default function SellerForm() {
               tabs={[
                 { id: 'data', label: 'Datos', icon: UserRound },
                 { id: 'qr', label: 'Código QR', icon: QrCode },
+                { id: 'ordenes', label: 'Órdenes', icon: ClipboardList },
                 { id: 'orders', label: 'Ventas e incentivos', icon: ReceiptText },
                 { id: 'team', label: 'Equipo', icon: Users },
               ]}
@@ -161,6 +168,8 @@ export default function SellerForm() {
             />
           )}
           {tab === 'qr' && seller && <SellerQrSection seller={seller} />}
+          {/* Todas sus órdenes, con los mismos filtros y acciones que la pantalla Órdenes (key: al cambiar de recomendador arranca de cero). */}
+          {tab === 'ordenes' && seller && <OrdersList key={seller.id} fixedSeller={seller} />}
           {tab === 'orders' && seller && <SellerOrdersSection seller={seller} />}
           {tab === 'team' && seller && (
             <div className="space-y-6">

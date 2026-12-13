@@ -69,7 +69,7 @@ export default function AccessGate({
           </p>
 
           {reason === 'invalid' && !error && (
-            <div className="mt-4 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-2.5 text-sm text-cream/80">
+            <div role="alert" className="mt-4 rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-2.5 text-sm text-cream/80">
               {t('gate.invalid')}
             </div>
           )}
@@ -94,7 +94,7 @@ export default function AccessGate({
                 {submitting ? t('gate.checking') : t('gate.enter')}
               </button>
             </div>
-            {error && <p className="mt-2 text-sm text-bordeaux-light">{error}</p>}
+            {error && <p role="alert" className="mt-2 text-sm text-bordeaux-light">{error}</p>}
           </form>
 
           <p className="mt-5 text-xs uppercase tracking-[0.25em] text-cream/40">

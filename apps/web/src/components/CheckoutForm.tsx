@@ -351,7 +351,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
                 autoComplete="name"
               />
               {touched.name && nameError && (
-                <p className="mt-1 text-xs text-bordeaux-light">⚠ {nameError}</p>
+                <p role="alert" className="mt-1 text-xs text-bordeaux-light">⚠ {nameError}</p>
               )}
             </Field>
             <Field label={t('checkout.phone')} required>
@@ -364,7 +364,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
                 autoComplete="tel"
               />
               {touched.phone && phoneError && (
-                <p className="mt-1 text-xs text-bordeaux-light">⚠ {phoneError}</p>
+                <p role="alert" className="mt-1 text-xs text-bordeaux-light">⚠ {phoneError}</p>
               )}
             </Field>
             <Field label={t('checkout.email')} required>
@@ -376,7 +376,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
                 autoComplete="email"
               />
               {touched.email && emailError && (
-                <p className="mt-1 text-xs text-bordeaux-light">⚠ {emailError}</p>
+                <p role="alert" className="mt-1 text-xs text-bordeaux-light">⚠ {emailError}</p>
               )}
             </Field>
             <Field label={t('checkout.email_confirm')} required>
@@ -406,7 +406,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
                 ]}
               />
               {touched.nationality && nationalityError && (
-                <p className="mt-1 text-xs text-bordeaux-light">⚠ {nationalityError}</p>
+                <p role="alert" className="mt-1 text-xs text-bordeaux-light">⚠ {nationalityError}</p>
               )}
             </Field>
             <div className="sm:col-span-2">
@@ -602,7 +602,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
           </div>
 
           {error && (
-            <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
+            <div role="alert" className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
               {error}
             </div>
           )}

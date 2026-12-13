@@ -165,7 +165,7 @@ export default function CheckoutReturn({ variant }: Props) {
             <p className="font-medium text-cream">{fallbackText('title')}</p>
             <p className="mt-1 text-sm text-cream/70">{fallbackText('message')}</p>
             {fallbackError && (
-              <p className="mt-2 text-sm text-bordeaux-light">{t('return.fallback_error')}</p>
+              <p role="alert" className="mt-2 text-sm text-bordeaux-light">{t('return.fallback_error')}</p>
             )}
             <button
               type="button"
@@ -188,7 +188,7 @@ export default function CheckoutReturn({ variant }: Props) {
           <div className="mt-8 rounded-lg border border-gold-soft/30 bg-gold-soft/5 p-5">
             <p className="text-sm text-cream/80">{t('return.mp_expired_message')}</p>
             {refreshError && (
-              <p className="mt-2 text-sm text-bordeaux-light">{t('return.mp_refresh_error')}</p>
+              <p role="alert" className="mt-2 text-sm text-bordeaux-light">{t('return.mp_refresh_error')}</p>
             )}
             <button
               type="button"

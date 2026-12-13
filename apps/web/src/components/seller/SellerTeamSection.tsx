@@ -3,6 +3,7 @@ import { sellerApi, SellerApiError, type SellerMemberStats, type SellerAdminPinI
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import Collapse from '../Collapse';
 import { Check, TriangleAlert, X } from 'lucide-react';
+import { toast } from '../../lib/toast';
 
 function fmtArs(n: number) {
   return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
@@ -160,6 +161,7 @@ export default function SellerTeamSection() {
         ...(settingEmailFirstTime ? {} : { current_pin: adminCurrentPin }),
       });
       setAdminInfo(updated);
+      toast('Datos del administrador del equipo guardados');
       closeAdminEdit();
       setAdminSaveSuccess(true);
       setTimeout(() => setAdminSaveSuccess(false), 2500);
@@ -190,6 +192,7 @@ export default function SellerTeamSection() {
     try {
       await sellerApi.adminPin.forgotPin(adminForgotEmail.trim());
       setAdminForgotSuccess('Listo — si el email coincide, te va a llegar un link para elegir un PIN nuevo.');
+      toast('Si el email coincide, te va a llegar un link para elegir un PIN nuevo');
     } catch (err) {
       setAdminForgotError((err as SellerApiError).message);
     } finally {
@@ -219,6 +222,7 @@ export default function SellerTeamSection() {
       setAdminPin('');
       setShowAdd(false);
       load();
+      toast(`${name.trim()} sumado/a al equipo`, { detail: 'Ya puede cargar ventas a nombre de tu cuenta desde este portal.' });
     } catch (err) {
       setAddError((err as SellerApiError).message);
     } finally {
@@ -231,6 +235,7 @@ export default function SellerTeamSection() {
     setBusyId(m.id);
     try {
       await sellerApi.members.update(m.id, { is_active: !m.is_active, ...(pinRequired ? { admin_pin: toggleAdminPin } : {}) });
+      toast(m.is_active ? `${m.name} desactivado/a` : `${m.name} activado/a`);
       closeRowAction();
       load();
     } catch (err) {
@@ -273,6 +278,7 @@ export default function SellerTeamSection() {
         ...(phoneChanged ? { phone: trimmedPhone } : {}),
         ...(pinRequired && !settingEmailFirstTime ? { admin_pin: authPin, current_pin: authPin } : {}),
       });
+      toast(`Datos de ${m.name} guardados`);
       closeRowAction();
       load();
     } catch (err) {
@@ -289,6 +295,7 @@ export default function SellerTeamSection() {
     try {
       await sellerApi.members.forgotPin(m.id, forgotEmail.trim());
       setRowSuccess('Listo — si el email coincide, le va a llegar un link para elegir un PIN nuevo.');
+      toast('Si el email coincide, le va a llegar un link para elegir un PIN nuevo');
     } catch (err) {
       setRowError((err as SellerApiError).message);
     } finally {
@@ -301,6 +308,7 @@ export default function SellerTeamSection() {
     setBusyId(m.id);
     try {
       await sellerApi.members.delete(m.id, pinRequired ? deletePin : undefined);
+      toast(`${m.name} eliminado/a del equipo`);
       closeRowAction();
       load();
     } catch (err) {
@@ -349,7 +357,7 @@ export default function SellerTeamSection() {
               <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wider border border-gold/40 bg-gold/10 text-gold-soft">ADMIN</span>
               <p className="text-cream text-sm font-medium">Administrador de la cuenta</p>
             </div>
-            {adminInfoError && <p className="text-xs text-bordeaux-light mt-1">{adminInfoError}</p>}
+            {adminInfoError && <p role="alert" className="text-xs text-bordeaux-light mt-1">{adminInfoError}</p>}
             {adminInfo && (
               <p className="text-xs text-cream/45 mt-0.5">
                 {adminInfo.has_admin_pin ? 'PIN configurado' : 'Sin PIN configurado — contactanos para activarlo'}
@@ -406,7 +414,7 @@ export default function SellerTeamSection() {
             ) : (
               <p className="text-xs text-emerald-400"><Check className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2.4} aria-hidden /> {adminForgotSuccess}</p>
             )}
-            {adminForgotError && <p className="text-[10px] text-bordeaux-light mt-2"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {adminForgotError}</p>}
+            {adminForgotError && <p role="alert" className="text-[10px] text-bordeaux-light mt-2"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {adminForgotError}</p>}
           </Collapse>
         )}
 
@@ -458,7 +466,7 @@ export default function SellerTeamSection() {
                   className="input !px-2.5 !py-1.5 !text-xs font-mono w-full sm:w-56"
                 />
               )}
-              {adminSaveError && <p className="text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {adminSaveError}</p>}
+              {adminSaveError && <p role="alert" className="text-[10px] text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {adminSaveError}</p>}
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -538,7 +546,7 @@ export default function SellerTeamSection() {
               className="input !text-sm font-mono w-full sm:w-56"
             />
           )}
-          {addError && <p className="text-xs text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {addError}</p>}
+          {addError && <p role="alert" className="text-xs text-bordeaux-light"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {addError}</p>}
           <button
             type="button"
             onClick={handleAdd}
@@ -550,7 +558,7 @@ export default function SellerTeamSection() {
         </Collapse>
       )}
 
-      {error && <p className="text-sm text-bordeaux-light">{error}</p>}
+      {error && <p role="alert" className="text-sm text-bordeaux-light">{error}</p>}
 
       {members == null && !error && (
         <div className="space-y-2">
@@ -810,7 +818,7 @@ export default function SellerTeamSection() {
                 )}
 
                 {isOpen && rowError && (
-                  <p className="text-[10px] text-bordeaux-light mt-2"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {rowError}</p>
+                  <p role="alert" className="text-[10px] text-bordeaux-light mt-2"><TriangleAlert className="mr-1 inline h-3 w-3 -mt-0.5" strokeWidth={2} aria-hidden /> {rowError}</p>
                 )}
               </div>
             );

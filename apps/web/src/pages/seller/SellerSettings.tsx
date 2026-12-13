@@ -77,7 +77,7 @@ export default function SellerSettings() {
         </div>
       )}
 
-      {!loading && error && <p className="text-sm text-bordeaux-light">{error}</p>}
+      {!loading && error && <p role="alert" className="text-sm text-bordeaux-light">{error}</p>}
 
       {!loading && settings && (
         <section className="grid sm:grid-cols-2 gap-3">

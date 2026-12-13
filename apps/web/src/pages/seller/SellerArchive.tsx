@@ -10,6 +10,7 @@ import Tabs from '../../components/ui/Tabs';
 import IconBox from '../../components/ui/IconBox';
 import { Archive, Check, ChevronLeft, ChevronRight, Download, RotateCcw } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
+import { toast } from '../../lib/toast';
 
 const STATUS_TABS = [
   { value: '', label: 'Todas' },
@@ -114,6 +115,7 @@ export default function SellerArchive() {
     try {
       await sellerApi.archive.restore(publicId);
       setRestoreMsg('✓ Orden restaurada a "Órdenes".');
+      toast('Orden restaurada', { detail: 'Vuelve a aparecer en tus órdenes.', action: { label: 'Ir a Órdenes', to: '/seller/ventas' } });
       setExpanded(null);
       await load();
     } catch (err) {
@@ -179,7 +181,7 @@ export default function SellerArchive() {
         <div className="rounded-xl border border-gold/25 bg-gold/5 px-4 py-2 text-sm text-gold mb-4">{restoreMsg}</div>
       )}
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-4">{error}</div>
       )}
 
       {loading && orders.length === 0 ? (

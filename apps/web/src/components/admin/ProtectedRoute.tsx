@@ -51,7 +51,7 @@ export default function ProtectedRoute({ children }: { readonly children: React.
   return (
     <>
       {hasTransientError && (
-        <div className="bg-bordeaux-deep/40 border-b border-bordeaux-light/30 px-4 py-2 text-xs text-cream/80 flex items-center justify-between gap-3">
+        <div role="alert" className="bg-bordeaux-deep/40 border-b border-bordeaux-light/30 px-4 py-2 text-xs text-cream/80 flex items-center justify-between gap-3">
           <span>⚠ Problema de conexión con el servidor. Algunas pantallas pueden no actualizarse.</span>
           <button type="button" onClick={() => { refresh(); }} className="text-gold-soft hover:text-gold underline">
             Reintentar

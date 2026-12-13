@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRefCapture } from './hooks/useRefCapture';
+import { useScrollToAlerts } from './hooks/useScrollToAlerts';
 import { AdminAuthProvider } from './hooks/useAdminAuth';
 import { SellerAuthProvider } from './hooks/useSellerAuth';
 import SellerWelcomeModal from './components/SellerWelcomeModal';
@@ -62,6 +63,8 @@ import ResetAdminPinPage from './pages/ResetAdminPinPage';
 
 export default function App() {
   const location = useLocation();
+  // Todo aviso de error que aparece fuera de la vista se trae a pantalla (ver useScrollToAlerts).
+  useScrollToAlerts();
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isSellerRoute = location.pathname.startsWith('/seller');
   const isActionRoute = location.pathname.startsWith('/accion/');

@@ -26,6 +26,7 @@ import { confirmDialog, notify, notifyError } from '../../lib/dialogs';
 import { CircleCheck, Undo2, Check } from 'lucide-react';
 import BackLink from '../../components/ui/BackLink';
 import ModalClose from '../../components/ModalClose';
+import { toast } from '../../lib/toast';
 
 interface AddonHistoryItem {
   public_id: string;
@@ -156,6 +157,10 @@ export default function OrderDetail() {
     try {
       setCollectingCash(true);
       await adminApi.orders.collectCash(publicId, currency);
+      toast('Cobro confirmado: la reserva quedó pagada', {
+        detail: 'El pasajero recibe su comprobante por email y el recomendador, el aviso. El neto queda pendiente de rendir.',
+        ...(order?.seller_id ? { action: { label: 'Ver ventas del recomendador', to: `/admin/sellers/${order.seller_id}?tab=orders` } } : {}),
+      });
       await load();
     } catch (err) {
       notify(`Error al confirmar cobro: ${(err as AdminApiError).message}`);
@@ -169,6 +174,7 @@ export default function OrderDetail() {
     setAddonBusy(addonPublicId);
     try {
       await adminApi.orders.collectAddon(addonPublicId);
+      toast('Ampliación cobrada y sumada a la reserva', { detail: 'Los pasajeros nuevos ya figuran en la reserva y en el comprobante.' });
       await load();
     } catch (err) {
       notifyError((err as AdminApiError).message);
@@ -182,6 +188,7 @@ export default function OrderDetail() {
     setAddonBusy(addonPublicId);
     try {
       await adminApi.orders.cancelAddon(addonPublicId);
+      toast('Ampliación anulada', { detail: 'Se liberó el cupo que tenía reservado y quedó registrado en el historial.' });
       await load();
     } catch (err) {
       notifyError((err as AdminApiError).message);
@@ -205,6 +212,7 @@ export default function OrderDetail() {
     for (;;) {
       try {
         await adminApi.orders.updateStatus(publicId, newStatus, note || undefined, withoutRefund, confirmSettled);
+        toast('Estado de la orden actualizado', { detail: order?.seller_id ? 'Quedó en el historial y el recomendador recibe un aviso en su portal.' : 'Quedó en el historial de la orden.' });
         setNote('');
         await load();
         return;
@@ -239,7 +247,7 @@ export default function OrderDetail() {
       setSyncing(true);
       const r = await adminApi.orders.syncMp(publicId);
       await load();
-      notify(`✓ Sincronizado.\nEstado de la orden: ${r.status}.`);
+      toast(`Pago sincronizado con la pasarela. Estado: ${r.status}`);
     } catch (err) {
       notify(`No se pudo sincronizar: ${(err as AdminApiError).message}`);
     } finally {
@@ -257,6 +265,10 @@ export default function OrderDetail() {
     try {
       setLiquidating(true);
       await adminApi.sellers.markCommissionsPaid(order.seller_id, [order.id]);
+      toast('Incentivo marcado como liquidado', {
+        detail: 'El recomendador recibe un email y un aviso con lo liquidado.',
+        action: { label: 'Ver sus liquidaciones', to: `/admin/sellers/${order.seller_id}?tab=orders` },
+      });
       await load();
     } catch (err) {
       notify(`Error al marcar liquidación: ${(err as AdminApiError).message}`);
@@ -275,6 +287,10 @@ export default function OrderDetail() {
     try {
       setLiquidating(true);
       await adminApi.sellers.markNetSettled(order.seller_id, [order.id]);
+      toast('Neto marcado como rendido', {
+        detail: 'El recomendador recibe un email y un aviso con lo rendido. La venta ya no se puede modificar ni cancelar.',
+        action: { label: 'Ver sus liquidaciones', to: `/admin/sellers/${order.seller_id}?tab=orders` },
+      });
       await load();
     } catch (err) {
       notify(`Error al marcar el neto como cobrado: ${(err as AdminApiError).message}`);
@@ -330,6 +346,10 @@ export default function OrderDetail() {
     setDeleting(true);
     try {
       await adminApi.orders.archive(publicId);
+      toast('Orden archivada', {
+        detail: 'No se borró: queda en el Archivo y se puede restaurar.',
+        action: { label: 'Ver archivo', to: '/admin/orders/archivo' },
+      });
       navigate('/admin/orders');
     } catch (err) {
       setError((err as AdminApiError).message);

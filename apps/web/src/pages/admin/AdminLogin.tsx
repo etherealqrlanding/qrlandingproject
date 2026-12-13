@@ -251,7 +251,7 @@ export default function AdminLogin() {
             </label>
 
             {error && (
-              <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
+              <div role="alert" className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
                 {error}
               </div>
             )}
@@ -310,7 +310,7 @@ export default function AdminLogin() {
             </label>
 
             {error && (
-              <div className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
+              <div role="alert" className="rounded-md border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">
                 {error}
               </div>
             )}

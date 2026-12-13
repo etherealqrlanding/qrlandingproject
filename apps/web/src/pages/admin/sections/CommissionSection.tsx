@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminOption, type AdminOptionKindAdjustment, type AdminProductDetail } from '../../../lib/adminApi';
 import { SELLER_KINDS } from '../../../lib/sellerKinds';
+import { toast } from '../../../lib/toast';
 
 interface Props {
   product: AdminProductDetail;
@@ -57,7 +58,7 @@ export default function CommissionSection({ product, onChange }: Props) {
         servicios tienen mejor margen que otros. Abrí un tier para editar su ajuste general y, si hace falta, un
         override puntual para un perfil determinado.
       </p>
-      {error && <p className="text-sm text-bordeaux-light">{error}</p>}
+      {error && <p role="alert" className="text-sm text-bordeaux-light">{error}</p>}
 
       {product.options.length === 0 ? (
         <p className="text-sm text-cream/40">Este producto todavía no tiene tiers cargados.</p>
@@ -116,6 +117,7 @@ function OptionCommissionBlock({
     setSavingGeneral(true);
     try {
       await adminApi.products.options.update(option.id, { commission_adjustment_percent: n });
+      toast('Ajuste de incentivo del servicio guardado');
       await onChanged();
     } catch (err) {
       setError((err as AdminApiError).message);
@@ -134,6 +136,7 @@ function OptionCommissionBlock({
     setSavingKind(kind);
     try {
       await adminApi.products.options.kindAdjustments.upsert(option.id, kind, n);
+      toast('Ajuste especial por perfil guardado');
       await onChanged();
     } catch (err) {
       setError((err as AdminApiError).message);
@@ -147,6 +150,7 @@ function OptionCommissionBlock({
     setSavingKind(kind);
     try {
       await adminApi.products.options.kindAdjustments.delete(option.id, kind);
+      toast('Ajuste especial por perfil quitado');
       setDrafts((prev) => { const next = { ...prev }; delete next[kind]; return next; });
       await onChanged();
     } catch (err) {
@@ -312,7 +316,7 @@ function OptionCommissionBlock({
             </table>
           </div>
 
-          {error && <p className="text-sm text-bordeaux-light">{error}</p>}
+          {error && <p role="alert" className="text-sm text-bordeaux-light">{error}</p>}
         </div>
       )}
     </div>

@@ -83,7 +83,7 @@ function CommissionCard({
               ))}
             </div>
           )}
-          {detailState?.error && <p className="text-sm text-bordeaux-light py-2">{detailState.error}</p>}
+          {detailState?.error && <p role="alert" className="text-sm text-bordeaux-light py-2">{detailState.error}</p>}
           {detailState?.orders?.length === 0 && (
             <p className="text-sm text-cream/40 py-2">No se encontraron órdenes para esta liquidación.</p>
           )}
@@ -331,7 +331,7 @@ export default function SellerCommissions() {
       )}
 
       {error && (
-        <div className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">{error}</div>
+        <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">{error}</div>
       )}
 
       {mainContent}

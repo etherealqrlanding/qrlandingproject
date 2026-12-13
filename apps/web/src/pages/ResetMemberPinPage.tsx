@@ -58,7 +58,7 @@ export default function ResetMemberPinPage() {
         )}
 
         {phase === 'error' && (
-          <div className="rounded-2xl border border-bordeaux-light/30 bg-ink-soft/60 p-8 text-center">
+          <div role="alert" className="rounded-2xl border border-bordeaux-light/30 bg-ink-soft/60 p-8 text-center">
             <p className="text-lg font-display text-cream mb-2">No pudimos continuar</p>
             <p className="text-sm text-cream/60">{errorMsg}</p>
             <p className="mt-4 text-xs text-cream/40">
@@ -92,7 +92,7 @@ export default function ResetMemberPinPage() {
               />
             </label>
 
-            {formError && <p className="text-xs text-bordeaux-light mb-4">⚠ {formError}</p>}
+            {formError && <p role="alert" className="text-xs text-bordeaux-light mb-4">⚠ {formError}</p>}
 
             <button type="submit" disabled={phase === 'saving'} className="btn-primary w-full disabled:opacity-50">
               {phase === 'saving' ? 'Guardando...' : 'Guardar PIN nuevo'}
