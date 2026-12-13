@@ -10,13 +10,18 @@ import { getStoredRef, clearRef } from '../lib/referral';
 import { buildShareUrl } from '../lib/shareLinks';
 import { ApiError } from '../lib/api';
 import Carousel from '../components/Carousel';
+import CardSlideshow from '../components/CardSlideshow';
 import CheckoutForm from '../components/CheckoutForm';
 import ShareButton from '../components/ShareButton';
+import HouseSwitcher from '../components/HouseSwitcher';
 import Collapse from '../components/Collapse';
 import TransferHotelsInfo from '../components/TransferHotelsInfo';
 import { useExchangeRate } from '../lib/useExchangeRate';
 import NumberStepper from '../components/NumberStepper';
-import { computeBookingTotals, round2, transferPriceRange } from '../lib/pricing';
+import { computeBookingTotals, round2, transferPriceRange, transferUnitPrice } from '../lib/pricing';
+import { zoneForHotel } from '../lib/hotels';
+import TransferSection from '../components/TransferSection';
+import { Bus, CalendarDays, MapPin, Sparkles } from 'lucide-react';
 import { buildHouseScheduleSummary } from '../lib/schedule';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
@@ -50,6 +55,9 @@ interface SelectionPreview {
   transferQty: number;
   infants: number;
   date?: string;
+  // Hotel y habitación elegidos en la tarjeta (si hay traslado): pasan ya cargados al checkout.
+  transferHotel?: string;
+  transferRoom?: string;
   // true si la cantidad de pasajeros elegida ya no entra en el cupo de la fecha
   // (la propia OptionCard se auto-corrige apenas puede, pero mientras la corrección
   // está en vuelo — o en el caso límite de cupo 0 — hay que bloquear reservar).
@@ -84,13 +92,20 @@ export default function ProductPage() {
   const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState<'mercadopago' | 'cash' | 'pix'>('mercadopago');
-  const [checkoutPrefill, setCheckoutPrefill] = useState<{ date?: string; adults?: number; children?: number; infants?: number; transferWanted?: boolean }>({});
+  const [checkoutPrefill, setCheckoutPrefill] = useState<{ date?: string; adults?: number; children?: number; infants?: number; transferWanted?: boolean; transferHotel?: string; transferRoom?: string }>({});
   // Espejo en vivo de lo que el usuario va marcando en la card de la opción
   // seleccionada (adultos/menores/traslado/fecha) — lo consume "Tu elección" para
   // mostrar el mismo preview sincronizado, y los 3 puntos que abren el checkout
   // (acá, la barra fija mobile) para precargarlo con exactamente lo mismo que se ve.
   const [selectionPreview, setSelectionPreview] = useState<SelectionPreview>({ adults: 1, children: 0, transferQty: 0, infants: 0, capacityBlocked: false });
   const [sellerInfo, setSellerInfo] = useState<SellerPublicInfo | null>(null);
+  // La fecha del servicio es obligatoria antes de seguir (13/12). Si se intenta seguir desde
+  // "Tu elección" o la barra del celular sin fecha, este contador le avisa a la tarjeta del
+  // servicio elegido que muestre el error, abra el calendario y se ponga a la vista.
+  const [dateNudge, setDateNudge] = useState(0);
+  const goToOption = (id: number) => {
+    document.getElementById(`product-option-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   // Si la cuenta no tiene tarjeta habilitada (sellers.card_enabled = false), el único
   // medio que le queda es pago manual -- evita abrir el checkout con Mercado Pago
   // preseleccionado cuando esa opción ni se va a mostrar.
@@ -141,7 +156,7 @@ export default function ProductPage() {
       requestAnimationFrame(() => {
         const target = document.getElementById(`product-option-${requestedOptionId}`)
           ?? document.getElementById('product-options');
-        target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
   }, [product, requestedOptionId]);
@@ -179,19 +194,35 @@ export default function ProductPage() {
       </Link>
 
       <header className="mt-6 flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">{product.venue_name}</p>
-          <h1 className="mt-1.5 md:mt-2 font-display text-[2.1rem] sm:text-5xl md:text-6xl text-cream leading-[1.05]">
-            {product.name}
-          </h1>
+        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+          {/* Logo de la casa junto al título (13/12). Sin logo cargado, la foto principal. */}
+          {(product.logo_url || product.hero_image) && (
+            <span className={`shrink-0 h-16 w-16 sm:h-20 sm:w-20 md:h-24 md:w-24 rounded-2xl overflow-hidden border border-gold/30 shadow-lg shadow-black/30 ring-1 ring-inset ring-gold/10 ${
+              product.logo_url ? 'bg-ink-soft p-2' : 'bg-ink'
+            }`}>
+              <img
+                src={product.logo_url ?? product.hero_image ?? ''}
+                alt={product.logo_url ? `Logo de ${product.name}` : ''}
+                className={`h-full w-full ${product.logo_url ? 'object-contain' : 'object-cover'}`}
+              />
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">{product.venue_name}</p>
+            <h1 className="mt-1.5 md:mt-2 font-display text-[2.1rem] sm:text-5xl md:text-6xl text-cream leading-[1.05]">
+              {product.name}
+            </h1>
+          </div>
         </div>
-        <ShareButton
-          className="mt-1"
-          url={buildShareUrl(`/shows/${product.slug}`, getStoredRef())}
-          title={product.name}
-          waMessage={t('share.house_message', { link: buildShareUrl(`/shows/${product.slug}`, getStoredRef()) })}
-          label={`↗ ${t('share.button')}`}
-        />
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <HouseSwitcher currentSlug={product.slug} />
+          <ShareButton
+            url={buildShareUrl(`/shows/${product.slug}`, getStoredRef())}
+            title={product.name}
+            waMessage={t('share.house_message', { link: buildShareUrl(`/shows/${product.slug}`, getStoredRef()) })}
+            label={`↗ ${t('share.button')}`}
+          />
+        </div>
       </header>
 
       <div className="mt-8 grid lg:grid-cols-[1fr_360px] gap-10">
@@ -213,7 +244,9 @@ export default function ProductPage() {
             </section>
           )}
 
-          <section id="product-options" className="mt-8 md:mt-12 scroll-mt-24">
+          <HouseQuickFacts product={product} lang={lang} />
+
+          <section id="product-options" className="mt-8 md:mt-12 scroll-below-header">
             <h2 className="font-display text-2xl md:text-3xl text-cream">{t('product.options_title')}</h2>
             <p className="mt-2 text-cream/60 text-sm">{t('product.options_subtitle')}</p>
 
@@ -227,21 +260,26 @@ export default function ProductPage() {
                   productAvailableDays={product.available_days}
                   productChildrenAgeLabel={product.children_age_label}
                   productInfantAgeLabel={product.infant_age_label}
-                  // Si la casa tiene logo, se usa el mismo en todos los tiers (marca
-                  // unificada). Si no, las opciones no tienen fotos propias — se
-                  // recorren las de la casa (mismo orden que el carrusel de arriba)
-                  // para que cada card se vea distinta en vez de repetir siempre la misma.
-                  imageUrl={product.logo_url ?? (product.images.length > 0
-                    ? product.images[i % product.images.length].url
-                    : product.hero_image)}
-                  isLogo={Boolean(product.logo_url)}
+                  // Las fotos de la casa van pasando en cada tarjeta (13/12: antes iba el logo, quieto).
+                  // Cada tarjeta arranca en una foto distinta para que no se vean todas iguales.
+                  imageUrls={product.images.length > 0
+                    ? product.images.map((img) => img.url)
+                    : (product.hero_image ? [product.hero_image] : [])}
+                  imageStartAt={i}
                   selected={opt.id === selectedOptionId}
-                  onSelect={() => setSelectedOptionId(opt.id)}
+                  dateNudge={opt.id === selectedOptionId ? dateNudge : 0}
+                  onSelect={() => {
+                    // Al elegir OTRO servicio, la tarjeta sube hasta quedar justo bajo el menú (13/12): así no hay
+                    // que andar scrolleando para encontrarla. Volver a tocar la ya elegida no mueve nada.
+                    if (opt.id === selectedOptionId) return;
+                    setSelectedOptionId(opt.id);
+                    requestAnimationFrame(() => goToOption(opt.id));
+                  }}
                   onPreviewChange={setSelectionPreview}
                   onBook={(pax) => {
                     setSelectedOptionId(opt.id);
                     setCheckoutPaymentMethod(defaultPaymentMethod);
-                    setCheckoutPrefill({ date: pax.date, adults: pax.adults, children: pax.children, infants: pax.infants, transferWanted: pax.transferQty > 0 });
+                    setCheckoutPrefill({ date: pax.date, adults: pax.adults, children: pax.children, infants: pax.infants, transferWanted: pax.transferQty > 0, transferHotel: pax.transferHotel, transferRoom: pax.transferRoom });
                     setCheckoutOpen(true);
                   }}
                   lang={lang}
@@ -251,7 +289,7 @@ export default function ProductPage() {
           </section>
 
           {address && (
-            <section className="mt-8 md:mt-12">
+            <section id="house-map" className="mt-8 md:mt-12 scroll-below-header">
               <h2 className="font-display text-xl md:text-2xl text-cream">{t('product.location')}</h2>
               <p className="mt-3 text-sm text-cream/70">📍 {address}</p>
               <div className="mt-4 rounded-lg overflow-hidden border border-gold/15">
@@ -275,7 +313,9 @@ export default function ProductPage() {
             option={selectedOption}
             sellerInfo={sellerInfo}
             preview={selectionPreview}
+            onGoToOption={() => { if (selectedOptionId != null) goToOption(selectedOptionId); }}
             onBook={(method) => {
+              if (!selectionPreview.date) { setDateNudge((n) => n + 1); return; }
               setCheckoutPaymentMethod(method);
               setCheckoutPrefill({
                 date: selectionPreview.date,
@@ -283,11 +323,12 @@ export default function ProductPage() {
                 children: selectionPreview.children,
                 infants: selectionPreview.infants,
                 transferWanted: selectionPreview.transferQty > 0,
+                transferHotel: selectionPreview.transferHotel,
+                transferRoom: selectionPreview.transferRoom,
               });
               setCheckoutOpen(true);
             }}
           />
-          <HouseQuickFacts product={product} lang={lang} />
         </aside>
       </div>
 
@@ -305,6 +346,7 @@ export default function ProductPage() {
                 selectedOption, selectionPreview.adults, selectionPreview.children, selectionPreview.transferQty,
                 selectedOption.price_child_usd != null,
                 selectionPreview.infants,
+                zoneForHotel(selectionPreview.transferHotel ?? ''),
               );
               return (
                 <p className="font-display text-lg text-gold leading-tight">
@@ -322,6 +364,7 @@ export default function ProductPage() {
             type="button"
             disabled={selectionPreview.capacityBlocked}
             onClick={() => {
+              if (!selectionPreview.date) { setDateNudge((n) => n + 1); return; }
               setCheckoutPaymentMethod(defaultPaymentMethod);
               setCheckoutPrefill({
                 date: selectionPreview.date,
@@ -329,6 +372,8 @@ export default function ProductPage() {
                 children: selectionPreview.children,
                 infants: selectionPreview.infants,
                 transferWanted: selectionPreview.transferQty > 0,
+                transferHotel: selectionPreview.transferHotel,
+                transferRoom: selectionPreview.transferRoom,
               });
               setCheckoutOpen(true);
             }}
@@ -352,6 +397,8 @@ export default function ProductPage() {
           initialChildren={checkoutPrefill.children}
           initialInfants={checkoutPrefill.infants}
           initialTransferWanted={checkoutPrefill.transferWanted}
+          initialTransferHotel={checkoutPrefill.transferHotel}
+          initialTransferRoom={checkoutPrefill.transferRoom}
         />
       )}
     </article>
@@ -364,23 +411,23 @@ function formatShortDate(iso: string): string {
 }
 
 function OptionCard({
-  option, productAvailableDays, productChildrenAgeLabel, productInfantAgeLabel, imageUrl, isLogo, selected, onSelect, onPreviewChange, onBook, lang,
+  option, productAvailableDays, productChildrenAgeLabel, productInfantAgeLabel, imageUrls, imageStartAt, selected, dateNudge, onSelect, onPreviewChange, onBook, lang,
 }: {
   option: ProductOption;
   productAvailableDays: number[];
   productChildrenAgeLabel: string | null;
   productInfantAgeLabel: string | null;
-  imageUrl: string | null;
-  // El logo es el mismo para todos los tiers de la casa — a diferencia de una foto,
-  // no se recorta (object-contain) porque suele venir con transparencia.
-  isLogo?: boolean;
+  imageUrls: string[];
+  imageStartAt: number;
   selected: boolean;
+  // Cambia cuando se quiso seguir sin fecha desde afuera de la tarjeta (ver dateNudge en ProductPage).
+  dateNudge: number;
   onSelect: () => void;
   // Reporta la selección de ESTA card (adultos/menores/traslado/fecha) al padre —
   // pero solo mientras esté seleccionada, para que "Tu elección" y el checkout
   // reflejen siempre exactamente lo que se ve acá.
   onPreviewChange: (preview: SelectionPreview) => void;
-  onBook: (pax: { adults: number; children: number; transferQty: number; infants: number; date?: string }) => void;
+  onBook: (pax: { adults: number; children: number; transferQty: number; infants: number; date?: string; transferHotel?: string; transferRoom?: string }) => void;
   lang: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -404,18 +451,22 @@ function OptionCard({
   // Sí/No si quiere sumar el traslado (con costo) o no, arranca en "No" para no
   // sorprender con un cargo que no pidió. 'included' no pregunta nada (va gratis
   // para todos); 'none' no tiene traslado.
-  const [transferWanted, setTransferWanted] = useState(false);
+  // 'included' arranca en Sí (igual que el checkout): el pasajero puede decir que no lo necesita.
+  const [transferWanted, setTransferWanted] = useState(option.transfer_mode === 'included');
+  // Hotel y habitación se eligen acá mismo (13/12): antes el cliente marcaba "Sí, traslado" y no
+  // sabía qué pasaba después. Pasan ya cargados al formulario final.
+  const [transferHotel, setTransferHotel] = useState('');
+  const [transferRoom, setTransferRoom] = useState('');
+  const transferZone = zoneForHotel(transferHotel);
   const totalPax = adults + children;
   // El traslado, cuando se suma, es siempre todo o nada: todos los pax de la
   // reserva (adultos + menores) — no puede haber menos ni más traslado que
   // pasajeros. Los infantes se cobran aparte en computeBookingTotals, pero también
   // ocupan lugar en el vehículo.
-  const transferQty = option.transfer_mode === 'included' ? totalPax
-    : option.transfer_mode === 'optional' ? (transferWanted ? totalPax : 0)
-    : 0;
+  const transferQty = option.transfer_mode !== 'none' && transferWanted ? totalPax : 0;
   const { totalUsd, transferUsd, infantTransferUsd } = useMemo(
-    () => computeBookingTotals(option, adults, children, transferQty, showChildPrice, infants),
-    [option, adults, children, transferQty, showChildPrice, infants],
+    () => computeBookingTotals(option, adults, children, transferQty, showChildPrice, infants, transferZone),
+    [option, adults, children, transferQty, showChildPrice, infants, transferZone],
   );
   const totalArs = exchangeRate != null ? Math.round(totalUsd * exchangeRate) : null;
   // Desglose para que el cliente vea exactamente qué compone el total (pasajeros +
@@ -435,6 +486,20 @@ function OptionCard({
   const [dateOpen, setDateOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined);
   const dateFieldRef = useRef<HTMLDivElement>(null);
+  const [dateError, setDateError] = useState(false);
+  // Sin fecha no se sigue: aviso, calendario abierto y la tarjeta a la vista.
+  const askForDate = () => {
+    setDateError(false);
+    requestAnimationFrame(() => {
+      setDateError(true);
+      setDateOpen(true);
+      dateFieldRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  };
+  useEffect(() => {
+    if (dateNudge > 0 && selected) askForDate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateNudge]);
   // Sin fecha elegida, validamos contra HOY por default (mismo criterio que el
   // checkout) — así el tope de adultos/menores nunca queda "suelto" en 20.
   const effectiveDate = selectedDate ?? today;
@@ -484,8 +549,14 @@ function OptionCard({
   // refleja en vivo en "Tu elección" y queda listo para precargar el checkout —
   // incluida la primera vez que se selecciona, para que arranque ya sincronizada.
   useEffect(() => {
-    if (selected) onPreviewChange({ adults, children, transferQty, infants, date: selectedDate, capacityBlocked: dateBlocked });
-  }, [selected, adults, children, transferQty, infants, selectedDate, dateBlocked, onPreviewChange]);
+    if (selected) {
+      onPreviewChange({
+        adults, children, transferQty, infants, date: selectedDate, capacityBlocked: dateBlocked,
+        transferHotel: transferQty > 0 ? transferHotel : undefined,
+        transferRoom: transferQty > 0 ? transferRoom : undefined,
+      });
+    }
+  }, [selected, adults, children, transferQty, infants, selectedDate, dateBlocked, transferHotel, transferRoom, onPreviewChange]);
 
   // Al pasar a OTRO servicio se resetea esta card a sus valores por default — si no,
   // queda "colgada" con lo último que se marcó acá y confunde: el usuario podría
@@ -495,10 +566,18 @@ function OptionCard({
       setAdults(1);
       setChildren(0);
       setInfants(0);
-      setTransferWanted(false);
+      setTransferWanted(option.transfer_mode === 'included');
+      setTransferHotel('');
+      setTransferRoom('');
       setSelectedDate(undefined);
+      setDateError(false);
     }
   }, [selected]);
+
+  // Qué le falta para seguir: primero la fecha, después el hotel si pidió traslado.
+  const needsHotel = transferQty > 0 && !transferHotel;
+  const readyToContinue = Boolean(selectedDate) && !dateBlocked && !needsHotel;
+  const nextStepHint = !selectedDate ? t('product.next_pick_date') : needsHotel ? t('product.next_pick_hotel') : '';
 
   const stepperCount = 3 + (showChildPrice ? 1 : 0);
   // Siempre 2 por fila, incluso en mobile (adultos+menores en una fila, traslado+fecha
@@ -516,26 +595,19 @@ function OptionCard({
       aria-pressed={selected}
       onClick={onSelect}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(); } }}
-      className={`text-left rounded-lg border p-5 transition cursor-pointer select-none ${
+      className={`scroll-below-header text-left rounded-lg border p-5 transition cursor-pointer select-none ${
         selected
           ? 'border-gold/70 bg-gold/5 ring-1 ring-gold/40'
           : 'border-gold/10 bg-ink-soft hover:border-gold/30'
       }`}
     >
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-        {imageUrl && (
-          isLogo ? (
-            <div className="h-20 w-28 sm:h-24 sm:w-32 shrink-0 rounded-md border border-gold/10 bg-ink/40 flex items-center justify-center p-2">
-              <img src={imageUrl} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
-            </div>
-          ) : (
-            <img
-              src={imageUrl}
-              alt=""
-              loading="lazy"
-              className="h-20 w-28 sm:h-24 sm:w-32 shrink-0 rounded-md object-cover border border-gold/10"
-            />
-          )
+        {imageUrls.length > 0 && (
+          <CardSlideshow
+            urls={imageUrls}
+            startAt={imageStartAt}
+            className="h-24 w-36 sm:h-28 sm:w-40 shrink-0 rounded-md border border-gold/10 bg-ink/40"
+          />
         )}
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-2xl text-cream">{name}</h3>
@@ -560,169 +632,28 @@ function OptionCard({
             </div>
           )}
         </div>
-      </div>
 
-      {/* Preview de gasto: ancho completo debajo del header (no al costado de la
-          imagen) para que los steppers tengan lugar de sobra en mobile — cada uno
-          en su propia fila angosta en vez de comprimirse en columnas rotas. */}
-      <div
-        className="mt-3 rounded-lg border border-gold/15 bg-gold/5 p-3"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className={`grid ${stepperGridClass} gap-2`}>
-          <NumberStepper
-            bare label={t('checkout.adults')} value={adults} min={1} max={maxAdults} onChange={setAdults}
-            cappedMessage={t('checkout.capacity_max_reached')}
-            decrementLabel="menos" incrementLabel="más"
-          />
+        {/* Precios a la vista en el borde superior derecho (13/12): adulto y menor, en dólares y en pesos,
+            para comparar servicios de un vistazo. En el celular pasa a una fila debajo del título. */}
+        <div className="w-full sm:w-auto sm:ml-auto shrink-0 flex sm:flex-col gap-2 sm:gap-1.5 sm:text-right">
+          <div className="flex-1 sm:flex-none rounded-lg border border-gold/25 bg-gold/5 px-3 py-1.5">
+            <p className="text-[10px] uppercase tracking-wider text-cream/50">{t('product.price_adult')}</p>
+            <p className="font-display text-xl text-gold leading-tight whitespace-nowrap">USD {option.price_adult_usd}</p>
+            {exchangeRate != null && (
+              <p className="text-[11px] text-cream/50 whitespace-nowrap">ARS {Math.round(option.price_adult_usd * exchangeRate).toLocaleString('es-AR')}</p>
+            )}
+          </div>
           {showChildPrice && (
-            <NumberStepper
-              bare
-              label={`${t('product.children')}${productChildrenAgeLabel ? ` (${productChildrenAgeLabel})` : ''}`}
-              value={children} min={0} max={maxChildren} onChange={setChildren}
-              cappedMessage={t('checkout.capacity_max_reached')}
-              decrementLabel="menos" incrementLabel="más"
-            />
-          )}
-          <NumberStepper
-            bare
-            label={`${t('checkout.infants')}${productInfantAgeLabel ? ` (${productInfantAgeLabel})` : ''}`}
-            value={infants} min={0} max={20} onChange={setInfants}
-            decrementLabel="menos" incrementLabel="más"
-          />
-          <div className="relative" ref={dateFieldRef}>
-            <span className="block text-xs text-cream/80 mb-1">{t('checkout.service_date')}</span>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); setDateOpen((v) => !v); }}
-              className={`w-full flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm transition ${
-                dateBlocked
-                  ? 'border-bordeaux-light/50 bg-bordeaux-deep/10 text-bordeaux-light'
-                  : selectedDate && remaining != null
-                    ? 'border-emerald-500/40 bg-emerald-500/5 text-emerald-400'
-                    : 'border-gold/25 bg-ink/40 text-cream hover:border-gold/50'
-              }`}
-            >
-              <span aria-hidden>{dateBlocked ? '⚠' : '📅'}</span>
-              <span className="flex-1 text-left truncate">
-                {selectedDate ? formatShortDate(selectedDate) : t('product.pick_date')}
-              </span>
-              {!dateBlocked && selectedDate && remaining != null && <span aria-hidden>✓</span>}
-            </button>
-            {dateBlocked && (
-              <p className="mt-1 text-[11px] text-bordeaux-light">
-                {dateOverCapacity ? t('product.no_capacity_for_pax') : t('checkout.capacity_max_reached')}
+            <div className="flex-1 sm:flex-none rounded-lg border border-gold/15 bg-ink/30 px-3 py-1.5">
+              <p className="text-[10px] uppercase tracking-wider text-cream/50">
+                {t('product.price_child')}{productChildrenAgeLabel ? ` · ${productChildrenAgeLabel}` : ''}
               </p>
-            )}
-
-            {dateOpen && (
-              <div
-                className="absolute z-20 mt-1 w-72 max-w-[80vw] rounded-lg bg-ink-soft shadow-xl shadow-black/40"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <AvailabilityCalendar
-                  optionId={option.id}
-                  value={selectedDate ?? today}
-                  currentDate={today}
-                  onChange={(d) => { setSelectedDate(d); setDateOpen(false); }}
-                  pax={totalPax}
-                  compact
-                />
-              </div>
-            )}
-          </div>
-        </div>
-
-        {option.transfer_mode === 'optional' && (
-          <p className="mt-2 text-[11px] text-cream/40 italic">{t('product.infant_transfer_note')}</p>
-        )}
-
-        {option.transfer_mode === 'optional' && (
-          <div className="mt-2.5 pt-2.5 border-t border-gold/10 flex items-center justify-between gap-3 flex-wrap">
-            <div>
-              <p className="text-xs text-cream/80">
-                🚐 {t('product.transfer_ask')} <span className="text-cream/40">(USD {option.transfer_price_usd}/pax)</span>
-              </p>
-              <p className={`mt-0.5 text-[11px] ${transferWanted ? 'text-emerald-400' : 'text-cream/40'}`}>
-                {transferWanted ? `✓ ${t('product.transfer_added')}` : t('product.transfer_not_added')}
-              </p>
-            </div>
-            <div className="flex shrink-0 gap-1.5">
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setTransferWanted(true); }}
-                aria-pressed={transferWanted}
-                className={`px-4 py-1.5 rounded-md text-sm font-medium transition ${
-                  transferWanted
-                    ? 'bg-gold text-ink'
-                    : 'bg-ink/40 text-cream/60 border border-gold/20 hover:border-gold/40'
-                }`}
-              >
-                {t('product.transfer_yes')}
-              </button>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setTransferWanted(false); }}
-                aria-pressed={!transferWanted}
-                className={`px-4 py-1.5 rounded-md text-sm font-medium transition ${
-                  !transferWanted
-                    ? 'bg-gold text-ink'
-                    : 'bg-ink/40 text-cream/60 border border-gold/20 hover:border-gold/40'
-                }`}
-              >
-                {t('product.transfer_no')}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Desglose del total: para que quede claro qué compone el precio (pasajeros
-            y traslado), no solo el número final. */}
-        <div className="mt-2.5 pt-2 border-t border-gold/10 space-y-1">
-          <div className="flex items-center justify-between text-xs text-cream/60">
-            <span>{t('checkout.adults')} ({adults} × USD {option.price_adult_usd})</span>
-            <span className="text-cream/80">USD {adultsUsd}</span>
-          </div>
-          {showChildPrice && children > 0 && (
-            <div className="flex items-center justify-between text-xs text-cream/60">
-              <span>{t('product.children')} ({children} × USD {option.price_child_usd})</span>
-              <span className="text-cream/80">USD {childrenUsd}</span>
+              <p className="font-display text-lg text-gold-soft leading-tight whitespace-nowrap">USD {option.price_child_usd}</p>
+              {exchangeRate != null && (
+                <p className="text-[11px] text-cream/50 whitespace-nowrap">ARS {Math.round((option.price_child_usd ?? 0) * exchangeRate).toLocaleString('es-AR')}</p>
+              )}
             </div>
           )}
-          {transferUsd > 0 && (
-            <div className="flex items-center justify-between text-xs text-cream/60">
-              <span>
-                {t('checkout.transfer')} ({transferQty + (infantTransferUsd > 0 ? infants : 0)} × USD {zoneRange.hasZonePricing ? `${t('product.transfer_from')} ${zoneRange.min}` : option.transfer_price_usd})
-              </span>
-              <span className="text-cream/80">+ USD {round2(transferUsd + infantTransferUsd)}</span>
-            </div>
-          )}
-          {transferUsd > 0 && zoneRange.hasZonePricing && (
-            <p className="text-[10px] text-cream/40 italic">{t('product.transfer_zone_note', { centro: option.transfer_price_usd, palermo: option.transfer_price_usd_palermo })}</p>
-          )}
-          {option.transfer_mode === 'included' && (
-            <div className="flex items-center justify-between text-xs text-cream/60">
-              <span>{t('checkout.transfer')} ({totalPax} pax)</span>
-              <span className="text-emerald-400">{t('product.transfer_included_free')}</span>
-            </div>
-          )}
-          {option.transfer_mode === 'included' && (
-            <p className="text-[10px] text-cream/40 italic">{t('product.transfer_included_note')}</p>
-          )}
-        </div>
-
-        <div className="mt-2 pt-2 border-t border-gold/10 flex items-end justify-between gap-3">
-          <p className="text-[11px] text-cream/50">
-            {transferUsd > 0 && zoneRange.hasZonePricing
-              ? `${t('checkout.total')} (${t('product.transfer_from')})`
-              : t('checkout.total')}
-          </p>
-          <div className="text-right shrink-0">
-            <p className="text-3xl font-display text-gold leading-tight">USD {totalUsd}</p>
-            {totalArs != null && (
-              <p className="text-xs text-cream/40">ARS {totalArs.toLocaleString('es-AR')}</p>
-            )}
-          </div>
         </div>
       </div>
 
@@ -788,16 +719,192 @@ function OptionCard({
         </div>
       )}
 
-      <div className="mt-4">
-        <button
-          type="button"
-          disabled={dateBlocked}
-          onClick={(e) => { e.stopPropagation(); onBook({ adults, children, transferQty, infants, date: selectedDate }); }}
-          className="w-full btn-primary text-sm py-2.5 disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          {t('product.book_option')}
-        </button>
+      <p className="mt-5 text-[11px] uppercase tracking-widest text-gold-soft">{t('product.build_booking')}</p>
+      {/* Preview de gasto: ancho completo debajo del header (no al costado de la
+          imagen) para que los steppers tengan lugar de sobra en mobile — cada uno
+          en su propia fila angosta en vez de comprimirse en columnas rotas. */}
+      <div
+        className="mt-2 rounded-lg border border-gold/15 bg-gold/5 p-3"
+        onClick={(e) => { e.stopPropagation(); if (!selected) onSelect(); }}
+        // Escribir en el buscador de hotel o la habitación no puede "apretar" la tarjeta (Espacio/Enter).
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <div className={`grid ${stepperGridClass} gap-2`}>
+          <NumberStepper
+            bare label={t('checkout.adults')} value={adults} min={1} max={maxAdults} onChange={setAdults}
+            cappedMessage={t('checkout.capacity_max_reached')}
+            decrementLabel="menos" incrementLabel="más"
+          />
+          {showChildPrice && (
+            <NumberStepper
+              bare
+              label={`${t('product.children')}${productChildrenAgeLabel ? ` (${productChildrenAgeLabel})` : ''}`}
+              value={children} min={0} max={maxChildren} onChange={setChildren}
+              cappedMessage={t('checkout.capacity_max_reached')}
+              decrementLabel="menos" incrementLabel="más"
+            />
+          )}
+          <NumberStepper
+            bare
+            label={`${t('checkout.infants')}${productInfantAgeLabel ? ` (${productInfantAgeLabel})` : ''}`}
+            value={infants} min={0} max={20} onChange={setInfants}
+            decrementLabel="menos" incrementLabel="más"
+          />
+          <div className="relative scroll-below-header" ref={dateFieldRef}>
+            <span className="block text-xs text-cream/80 mb-1">{t('checkout.service_date')}</span>
+            <button
+              type="button"
+              data-date-trigger
+              onClick={(e) => { e.stopPropagation(); setDateOpen((v) => !v); }}
+              className={`w-full flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm transition ${
+                dateBlocked || (dateError && !selectedDate)
+                  ? 'border-bordeaux-light/50 bg-bordeaux-deep/10 text-bordeaux-light'
+                  : selectedDate && remaining != null
+                    ? 'border-emerald-500/40 bg-emerald-500/5 text-emerald-400'
+                    : 'border-gold/25 bg-ink/40 text-cream hover:border-gold/50'
+              }`}
+            >
+              <span aria-hidden>{dateBlocked ? '⚠' : '📅'}</span>
+              <span className="flex-1 text-left truncate">
+                {selectedDate ? formatShortDate(selectedDate) : t('product.pick_date')}
+              </span>
+              {!dateBlocked && selectedDate && remaining != null && <span aria-hidden>✓</span>}
+            </button>
+            {dateError && !selectedDate && (
+              <p role="alert" className="mt-1 text-[11px] font-medium text-bordeaux-light">⚠ {t('product.date_required')}</p>
+            )}
+            {dateBlocked && (
+              <p className="mt-1 text-[11px] text-bordeaux-light">
+                {dateOverCapacity ? t('product.no_capacity_for_pax') : t('checkout.capacity_max_reached')}
+              </p>
+            )}
+
+            {dateOpen && (
+              <div
+                data-date-popover
+                className="absolute z-20 mt-1 w-72 max-w-[80vw] rounded-lg bg-ink-soft shadow-xl shadow-black/40"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <AvailabilityCalendar
+                  optionId={option.id}
+                  value={selectedDate ?? today}
+                  currentDate={today}
+                  onChange={(d) => { setSelectedDate(d); setDateOpen(false); setDateError(false); }}
+                  pax={totalPax}
+                  compact
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {option.transfer_mode === 'optional' && (
+          <p className="mt-2 text-[11px] text-cream/40 italic">{t('product.infant_transfer_note')}</p>
+        )}
+
+        {/* Traslado con hotel y habitación, acá mismo (13/12): mismo componente que el checkout. */}
+        {option.transfer_mode !== 'none' && (
+          <div className="mt-2.5">
+            <TransferSection
+              totalPax={totalPax + infants}
+              hotel={transferHotel}
+              room={transferRoom}
+              onHotelChange={setTransferHotel}
+              onRoomChange={setTransferRoom}
+              pickupWindow={pickup}
+              lang={lang === 'en' || lang === 'pt' ? lang : 'es'}
+              included={option.transfer_mode === 'included'}
+              wanted={transferWanted}
+              onWantedChange={(v) => { setTransferWanted(v); if (!v) { setTransferHotel(''); setTransferRoom(''); } }}
+              pricePerPax={transferUnitPrice(option, transferZone)}
+              hasZonePricing={zoneRange.hasZonePricing}
+              zone={transferZone}
+            />
+          </div>
+        )}
+
+        {/* Desglose del total: para que quede claro qué compone el precio (pasajeros
+            y traslado), no solo el número final. */}
+        <div className="mt-2.5 pt-2 border-t border-gold/10 space-y-1">
+          <div className="flex items-center justify-between text-xs text-cream/60">
+            <span>{t('checkout.adults')} ({adults} × USD {option.price_adult_usd})</span>
+            <span className="text-cream/80">USD {adultsUsd}</span>
+          </div>
+          {showChildPrice && children > 0 && (
+            <div className="flex items-center justify-between text-xs text-cream/60">
+              <span>{t('product.children')} ({children} × USD {option.price_child_usd})</span>
+              <span className="text-cream/80">USD {childrenUsd}</span>
+            </div>
+          )}
+          {transferUsd > 0 && (
+            <div className="flex items-center justify-between text-xs text-cream/60">
+              <span>
+                {t('checkout.transfer')} ({transferQty + (infantTransferUsd > 0 ? infants : 0)} × USD {zoneRange.hasZonePricing && !transferHotel ? `${t('product.transfer_from')} ${zoneRange.min}` : transferUnitPrice(option, transferZone)})
+              </span>
+              <span className="text-cream/80">+ USD {round2(transferUsd + infantTransferUsd)}</span>
+            </div>
+          )}
+          {transferUsd > 0 && zoneRange.hasZonePricing && !transferHotel && (
+            <p className="text-[10px] text-cream/40 italic">{t('product.transfer_zone_note', { centro: option.transfer_price_usd, palermo: option.transfer_price_usd_palermo })}</p>
+          )}
+          {option.transfer_mode === 'included' && transferWanted && (
+            <div className="flex items-center justify-between text-xs text-cream/60">
+              <span>{t('checkout.transfer')} ({totalPax} pax)</span>
+              <span className="text-emerald-400">{t('product.transfer_included_free')}</span>
+            </div>
+          )}
+          {option.transfer_mode === 'included' && transferWanted && (
+            <p className="text-[10px] text-cream/40 italic">{t('product.transfer_included_note')}</p>
+          )}
+        </div>
+
+        <div className="mt-2 pt-2 border-t border-gold/10 flex items-end justify-between gap-3">
+          <p className="text-[11px] text-cream/50">
+            {transferUsd > 0 && zoneRange.hasZonePricing && !transferHotel
+              ? `${t('checkout.total')} (${t('product.transfer_from')})`
+              : t('checkout.total')}
+          </p>
+          <div className="text-right shrink-0">
+            <p className="text-3xl font-display text-gold leading-tight">USD {totalUsd}</p>
+            {totalArs != null && (
+              <p className="text-xs text-cream/40">ARS {totalArs.toLocaleString('es-AR')}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Botón para seguir, pegado al total (13/12): muchos armaban la reserva acá y no veían el botón,
+            que estaba al final de la tarjeta. Cuando ya está todo elegido, el cartel lo señala. */}
+        <div className="mt-3">
+          {selected && !dateBlocked && (
+            <p className={`mb-2 text-center text-xs ${readyToContinue ? 'text-emerald-400 font-medium' : 'text-gold-soft'}`}>
+              {readyToContinue ? `✓ ${t('product.ready_hint')}` : nextStepHint}
+            </p>
+          )}
+          <div className="relative">
+            {selected && readyToContinue && (
+              <span aria-hidden className="pointer-events-none absolute -inset-1 rounded-2xl border-2 border-gold animate-hint-glow" />
+            )}
+            <button
+              type="button"
+              disabled={dateBlocked}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!selectedDate) { if (!selected) onSelect(); askForDate(); return; }
+                onBook({
+                  adults, children, transferQty, infants, date: selectedDate,
+                  transferHotel: transferQty > 0 ? transferHotel : undefined,
+                  transferRoom: transferQty > 0 ? transferRoom : undefined,
+                });
+              }}
+              className="relative w-full btn-primary text-base py-3 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {t('product.continue_booking')} <span aria-hidden>→</span>
+            </button>
+          </div>
+          <p className="mt-1.5 text-center text-[11px] text-cream/45">{t('product.next_step_note')}</p>
+        </div>
       </div>
+
     </div>
   );
 }
@@ -849,79 +956,95 @@ function HouseQuickFacts({ product, lang }: { product: ProductDetail; lang: stri
 
   if (!hasDays && !schedule && !neighborhood && !address && !anyDinner && !anyTransfer && !anyTransferAvailable) return null;
 
-  return (
-    <div className="rounded-lg border border-gold/10 bg-ink-soft/40 p-5">
-      <p className="text-xs uppercase tracking-widest text-gold-soft mb-4">{t('product.house_info_title')}</p>
+  const tile = 'rounded-xl border border-gold/15 bg-ink/40 p-4 flex gap-3 items-start';
+  const iconBox = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold/30 bg-gold/10 text-gold';
 
-      <div className="flex flex-col divide-y divide-gold/10">
+  // 13/12: pasó de la columna del costado a debajo de "Sobre la experiencia", en mosaicos, para
+  // que la info de la casa se vea completa apenas se baja del carrusel.
+  return (
+    <section className="mt-8 md:mt-10 scroll-below-header" aria-labelledby="house-info-title">
+      <h2 id="house-info-title" className="font-display text-2xl md:text-3xl text-cream">{t('product.house_info_title')}</h2>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {(hasDays || schedule) && (
-          <div className="py-4 first:pt-0 last:pb-0">
-            <p className="text-xs text-cream/40 mb-1.5">🗓 {t('product.schedule')}</p>
-            {hasDays && (
-              <div className="flex flex-wrap gap-1.5 mb-1.5">
-                {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                  <span
-                    key={d}
-                    className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-medium ${
-                      product.available_days.includes(d)
-                        ? 'bg-gold/20 text-gold border border-gold/30'
-                        : 'bg-ink/40 text-cream/15 border border-cream/10'
-                    }`}
-                  >
-                    {t(`product.day_${d}`)}
-                  </span>
-                ))}
-              </div>
-            )}
-            {schedule && <p className="text-sm text-cream/70">{schedule}</p>}
+          <div className={tile}>
+            <span className={iconBox}><CalendarDays className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden /></span>
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-wider text-gold-soft mb-1.5">{t('product.schedule')}</p>
+              {hasDays && (
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                    <span
+                      key={d}
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-medium ${
+                        product.available_days.includes(d)
+                          ? 'bg-gold/20 text-gold border border-gold/30'
+                          : 'bg-ink/40 text-cream/15 border border-cream/10'
+                      }`}
+                    >
+                      {t(`product.day_${d}`)}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {schedule && <p className="text-sm text-cream/75">{schedule}</p>}
+            </div>
           </div>
         )}
 
         {(neighborhood || address) && (
-          <div className="py-4 first:pt-0 last:pb-0">
-            <p className="text-xs text-cream/40 mb-1.5">📍 {t('product.location')}</p>
-            {neighborhood && <p className="text-sm text-cream/70">{neighborhood}</p>}
-            {address && (
-              <p className="mt-1 text-sm text-cream/50 flex items-start gap-1.5">
-                <span aria-hidden>📍</span>
-                <span>{address}</span>
-              </p>
-            )}
-          </div>
-        )}
-
-        {(anyDinner || anyTransfer) && (
-          <div className="py-4 first:pt-0 last:pb-0">
-            <p className="text-xs text-cream/40 mb-1.5">{t('product.services_included')}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {anyDinner && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border border-amber-700/40 bg-amber-900/20 text-amber-300">
-                  🍽 {t('product.dinner_included')}
-                </span>
-              )}
-              {anyTransfer && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border border-sky-700/40 bg-sky-900/20 text-sky-300">
-                  🚐 {t('product.transfer_included')}
-                </span>
+          <div className={tile}>
+            <span className={iconBox}><MapPin className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden /></span>
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-wider text-gold-soft mb-1.5">{t('product.location')}</p>
+              {neighborhood && <p className="text-sm font-medium text-cream/85">{neighborhood}</p>}
+              {address && <p className="mt-0.5 text-sm text-cream/60">{address}</p>}
+              {address && (
+                <a href="#house-map" className="mt-1.5 inline-block text-xs text-gold-soft hover:text-gold underline-offset-2 hover:underline">
+                  {t('product.see_map')} ↓
+                </a>
               )}
             </div>
           </div>
         )}
 
+        {(anyDinner || anyTransfer) && (
+          <div className={tile}>
+            <span className={iconBox}><Sparkles className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden /></span>
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-wider text-gold-soft mb-1.5">{t('product.services_included')}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {anyDinner && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border border-amber-700/40 bg-amber-900/20 text-amber-300">
+                    🍽 {t('product.dinner_included')}
+                  </span>
+                )}
+                {anyTransfer && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border border-sky-700/40 bg-sky-900/20 text-sky-300">
+                    🚐 {t('product.transfer_included')}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {anyTransferAvailable && (
-          <div className="py-4 first:pt-0 last:pb-0">
-            <p className="text-xs text-cream/40 mb-1.5">🚐 {t('product.transfer_hotels_title')}</p>
-            <p className="text-sm text-cream/70 mb-2">{t('product.transfer_hotels_intro')}</p>
-            <TransferHotelsInfo />
+          <div className={`${tile} sm:col-span-2`}>
+            <span className={iconBox}><Bus className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] uppercase tracking-wider text-gold-soft mb-1.5">{t('product.transfer_hotels_title')}</p>
+              <p className="text-sm text-cream/70 mb-2">{t('product.transfer_hotels_intro')}</p>
+              <TransferHotelsInfo />
+            </div>
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
 function BookingSummary({
-  product, option, sellerInfo, preview, onBook,
+  product, option, sellerInfo, preview, onBook, onGoToOption,
 }: {
   product: ProductDetail;
   option: ProductOption | null;
@@ -929,6 +1052,8 @@ function BookingSummary({
   // Espejo en vivo de la card de opción seleccionada — ver SelectionPreview.
   preview: SelectionPreview;
   onBook: (method: 'mercadopago' | 'cash' | 'pix') => void;
+  // Lleva a la tarjeta del servicio elegido (por si el cliente se movió por la página).
+  onGoToOption: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage;
@@ -971,69 +1096,120 @@ function BookingSummary({
 
   // Mismo cálculo que la card de opciones — lo que se ve acá es exactamente lo que
   // se va a cobrar si se confirma con estos botones.
-  const { totalUsd } = computeBookingTotals(option, preview.adults, preview.children, preview.transferQty, showChildPrice, preview.infants);
+  const zone = zoneForHotel(preview.transferHotel ?? '');
+  const { totalUsd, transferUsd, infantTransferUsd } = computeBookingTotals(option, preview.adults, preview.children, preview.transferQty, showChildPrice, preview.infants, zone);
   const totalArs = exchangeRate != null ? Math.round(totalUsd * exchangeRate) : null;
+  // Desglose línea por línea (13/12): el cliente ve qué suma cada cosa, no solo cantidades.
+  const adultsUsd = round2(option.price_adult_usd * preview.adults);
+  const childrenUsd = showChildPrice ? round2((option.price_child_usd ?? 0) * preview.children) : 0;
+  const transferUnit = transferUnitPrice(option, zone);
+  const transferPax = preview.transferQty + (infantTransferUsd > 0 ? preview.infants : 0);
+  const zoneRange = transferPriceRange(option);
+  const thumb = product.logo_url ?? product.hero_image;
+  const row = 'flex items-start justify-between gap-3 py-2';
 
   return (
-    <div className="rounded-lg border border-gold/20 bg-ink-soft/80 p-4">
-      <p className="text-xs uppercase tracking-widest text-gold-soft">{t('product.your_selection')}</p>
-      <h3 className="mt-1.5 font-display text-xl text-cream">
-        {localized(option, 'name', lang)}
-      </h3>
-      <p className="text-sm text-cream/60">{product.venue_name}</p>
+    <div className="rounded-xl border border-gold/25 bg-ink-soft/80 p-4 shadow-xl shadow-black/30">
+      <p className="text-[11px] uppercase tracking-widest text-gold-soft">{t('product.your_selection')}</p>
+
+      {/* Casa (con su logo) y servicio elegido. */}
+      <div className="mt-2.5 flex items-center gap-3">
+        {thumb && (
+          <span className={`shrink-0 h-14 w-14 rounded-xl overflow-hidden border border-gold/30 ring-1 ring-inset ring-gold/10 ${product.logo_url ? 'bg-ink p-1.5' : 'bg-ink'}`}>
+            <img src={thumb} alt="" className={`h-full w-full ${product.logo_url ? 'object-contain' : 'object-cover'}`} />
+          </span>
+        )}
+        <div className="min-w-0">
+          <h3 className="font-display text-2xl text-cream leading-tight">{product.name}</h3>
+          <button
+            type="button"
+            onClick={onGoToOption}
+            className="text-left text-sm text-gold-soft leading-snug hover:text-gold underline decoration-gold/30 underline-offset-2 hover:decoration-gold"
+            title={t('product.go_to_option')}
+          >
+            {localized(option, 'name', lang)} <span aria-hidden>↓</span>
+          </button>
+        </div>
+      </div>
 
       {urgentDayLabel && (
-        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-xs text-gold-soft">
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-xs text-gold-soft">
           ⚡ Pocos lugares el {urgentDayLabel}
           {urgentDay?.remaining != null ? ` (quedan ${urgentDay.remaining})` : ''}
         </p>
       )}
 
-      {/* Preview sincronizado con la card de la opción: cambia acá apenas se toca
-          un stepper o se elige fecha allá, sin que haya que hacer nada más. */}
-      <div className="mt-3 divide-y divide-gold/10 text-sm">
-        <div className="flex items-center justify-between py-1.5">
-          <span className="text-cream/50">{t('checkout.adults')}</span>
-          <span className="text-cream/90 font-medium">{preview.adults}</span>
+      {/* Fecha arriba del desglose: es lo primero que el cliente quiere confirmar. */}
+      <div className={`mt-3 rounded-lg border px-3 py-2 flex items-center justify-between gap-3 text-sm ${
+        preview.capacityBlocked ? 'border-bordeaux-light/40 bg-bordeaux-deep/10'
+          : preview.date ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-gold/15 bg-ink/30'
+      }`}>
+        <span className="text-cream/60">📅 {t('checkout.service_date')}</span>
+        <span className={preview.capacityBlocked ? 'text-bordeaux-light font-medium' : preview.date ? 'text-emerald-400 font-medium' : 'text-cream/40'}>
+          {preview.date ? formatShortDate(preview.date) : t('product.no_date')}
+        </span>
+      </div>
+
+      {/* Desglose sincronizado con la tarjeta del servicio: cambia apenas se toca algo allá. */}
+      <div className="mt-2 divide-y divide-gold/10 text-sm">
+        <div className={row}>
+          <span className="text-cream/70">
+            {t('checkout.adults')}
+            <span className="block text-[11px] text-cream/40">{preview.adults} × USD {option.price_adult_usd}</span>
+          </span>
+          <span className="text-cream/90 font-medium whitespace-nowrap">USD {adultsUsd}</span>
         </div>
         {showChildPrice && (
-          <div className="flex items-center justify-between py-1.5">
-            <span className="text-cream/50">
+          <div className={row}>
+            <span className="text-cream/70">
               {t('product.children')}{product.children_age_label ? ` (${product.children_age_label})` : ''}
+              <span className="block text-[11px] text-cream/40">{preview.children} × USD {option.price_child_usd}</span>
             </span>
-            <span className="text-cream/90 font-medium">{preview.children}</span>
+            <span className="text-cream/90 font-medium whitespace-nowrap">USD {childrenUsd}</span>
           </div>
         )}
-        <div className="flex items-center justify-between py-1.5">
-          <span className="text-cream/50">
-            {t('checkout.infants')}{product.infant_age_label ? ` (${product.infant_age_label})` : ''}
-          </span>
-          <span className="text-cream/90 font-medium">{preview.infants}</span>
-        </div>
+        {preview.infants > 0 && (
+          <div className={row}>
+            <span className="text-cream/70">
+              {t('checkout.infants')}{product.infant_age_label ? ` (${product.infant_age_label})` : ''}
+              <span className="block text-[11px] text-cream/40">{preview.infants} × {t('product.infant_free')}</span>
+            </span>
+            <span className="text-emerald-400 font-medium whitespace-nowrap">USD 0</span>
+          </div>
+        )}
         {showTransferRow && (
-          <div className="flex items-center justify-between py-1.5">
-            <span className="text-cream/50">{t('checkout.transfer')}</span>
-            <span className="text-cream/90 font-medium">
-              {option.transfer_mode === 'included' ? t('product.transfer_included') : preview.transferQty}
+          <div className={row}>
+            <span className="text-cream/70 min-w-0">
+              🚐 {t('checkout.transfer')}
+              {preview.transferQty > 0 && option.transfer_mode === 'optional' && (
+                <span className="block text-[11px] text-cream/40">
+                  {transferPax} × USD {zoneRange.hasZonePricing && !preview.transferHotel ? `${t('product.transfer_from')} ${zoneRange.min}` : transferUnit}
+                </span>
+              )}
+              {preview.transferHotel && <span className="block text-[11px] text-cream/50 truncate">{preview.transferHotel}</span>}
+            </span>
+            <span className="font-medium whitespace-nowrap">
+              {preview.transferQty === 0
+                ? <span className="text-cream/40">{t('transfer_ui.no')}</span>
+                : option.transfer_mode === 'included'
+                  ? <span className="text-emerald-400">{t('product.transfer_included_free')}</span>
+                  : <span className="text-cream/90">USD {round2(transferUsd + infantTransferUsd)}</span>}
             </span>
           </div>
         )}
-        <div className="flex items-center justify-between py-1.5">
-          <span className="text-cream/50">{t('checkout.service_date')}</span>
-          <span className={preview.capacityBlocked ? 'text-bordeaux-light font-medium' : preview.date ? 'text-emerald-400 font-medium' : 'text-cream/40'}>
-            {preview.date ? formatShortDate(preview.date) : t('product.no_date')}
-          </span>
-        </div>
       </div>
 
       {preview.capacityBlocked && (
         <p className="mt-2 text-xs text-bordeaux-light">⚠ {t('product.no_capacity_for_pax')}</p>
       )}
 
-      <div className="mt-3 flex items-end justify-between gap-3">
-        <span className="text-sm text-cream/50">{t('checkout.total')}</span>
+      <div className="mt-1 pt-3 border-t border-gold/25 flex items-end justify-between gap-3">
+        <span className="text-sm text-cream/60">
+          {t('checkout.total')}
+          {transferUsd > 0 && zoneRange.hasZonePricing && !preview.transferHotel && <span className="block text-[10px] text-cream/40">({t('product.transfer_from')})</span>}
+        </span>
         <div className="text-right">
-          <p className="text-2xl font-display text-gold leading-tight">USD {totalUsd}</p>
+          <p className="text-3xl font-display text-gold leading-tight">USD {totalUsd}</p>
           {totalArs != null && <p className="text-xs text-cream/40">ARS {totalArs.toLocaleString('es-AR')}</p>}
         </div>
       </div>

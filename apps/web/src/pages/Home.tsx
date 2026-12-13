@@ -151,6 +151,8 @@ export default function Home() {
                 placeholder={t('hero.quick_select.placeholder_house')}
                 value={selectedHouseSlug}
                 onChange={handleHouseSelect}
+                // Regla: el cartel está siempre que no haya una casa elegida (no solo la primera visita).
+                hint={!selectedHouseSlug ? t('hero.quick_select.hint_house') : null}
                 options={houses.map((p) => {
                   const services = localizedArray(p, 'option_names', lang);
                   const shortDesc = localized(p, 'short_description', lang);
@@ -183,6 +185,8 @@ export default function Home() {
                 }
                 value=""
                 onChange={handleServiceSelect}
+                // Elegida la casa, el cartel pasa al selector de servicio: es el paso que sigue.
+                hint={selectedHouseSlug && selectedHouseDetail ? t('hero.quick_select.hint_service') : null}
                 disabled={!selectedHouseDetail}
                 loading={Boolean(selectedHouseSlug) && !selectedHouseDetail}
                 options={(selectedHouseDetail?.options ?? []).map((opt) => {

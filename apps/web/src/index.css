@@ -177,7 +177,26 @@
     animation: logo-fade-in 0.7s ease-out;
   }
 
+  /* Cartel de la home que señala el selector de casas (primera visita): el borde "respira" y el
+     cartel flota apenas. Solo opacity/box-shadow y un transform en un elemento sin hijos posicionados. */
+  @keyframes hint-glow {
+    0%, 100% { opacity: 0.35; box-shadow: 0 0 0 0 rgba(200, 168, 90, 0); }
+    50% { opacity: 1; box-shadow: 0 0 18px 2px rgba(200, 168, 90, 0.45); }
+  }
+  .animate-hint-glow {
+    animation: hint-glow 1.8s ease-in-out infinite;
+  }
+  @keyframes hint-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  .animate-hint-float {
+    animation: hint-float 1.8s ease-in-out infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .animate-hint-glow { animation: none; opacity: 1; }
+    .animate-hint-float { animation: none; }
     .animate-page-enter,
     .animate-modal-backdrop,
     .animate-modal-panel,
@@ -190,6 +209,12 @@
 }
 
 @layer components {
+  /* Destino de un scroll en la web pública: el menú de arriba es fijo (60/64 px + el margen de los iPhone),
+     así que al llegar con scrollIntoView o un #ancla, el borde del elemento queda justo debajo y se ve entero. */
+  .scroll-below-header {
+    scroll-margin-top: calc(5rem + env(safe-area-inset-top, 0px));
+  }
+
   /* Botones: compactos, con un degradé y un brillo mínimos. Pensados para verse bien en todo el sitio, en el
      portal del recomendador y en el panel admin. Las clases de tamaño (text-base, px-8…) siguen pudiendo
      sobreescribirlos porque las utilidades de Tailwind van después de esta capa. */

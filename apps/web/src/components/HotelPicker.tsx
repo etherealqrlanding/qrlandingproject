@@ -9,12 +9,14 @@ interface Props {
   onHotelChange: (v: string) => void;
   onRoomChange: (v: string) => void;
   lang?: 'es' | 'en' | 'pt';
+  /** El aviso de "solo estos hoteles / punto de encuentro" ya lo muestra quien lo contiene (TransferSection). */
+  hideListedNote?: boolean;
 }
 
 // Buscador de hotel + habitación, con la lista de hoteles habilitados para pickup.
 // Extraído de TransferSection para poder reusarlo también al EDITAR el hotel de un
 // traslado que ya está activo (no solo al activarlo por primera vez).
-export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, lang = 'es' }: Props) {
+export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, lang = 'es', hideListedNote = false }: Props) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -77,7 +79,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
 
   return (
     <div className="space-y-2">
-      {!hotel && (
+      {!hotel && !hideListedNote && (
         <div className="rounded-md border border-gold/20 bg-ink/40 px-3 py-2 flex items-start gap-2">
           <span aria-hidden className="shrink-0">ℹ️</span>
           <p className="text-xs text-cream/70">

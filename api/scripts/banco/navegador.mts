@@ -172,6 +172,10 @@ async function comprarEnLaWeb(page: any, nombre: string) {
   const cerrar = page.locator('button[aria-label="Cerrar"], button[aria-label="Close"]').first();
   if (await cerrar.isVisible().catch(() => false)) await cerrar.click(); // bienvenida del recomendador
   await captura(page, `${nombre}-show`);
+  // La fecha del servicio es obligatoria: el primer día habilitado, en la tarjeta del servicio elegido.
+  const card = page.locator('[id^=product-option-][aria-pressed=true]').first();
+  await card.locator('[data-date-trigger]').click();
+  await card.locator('[data-date-popover] button:not([disabled])').filter({ hasText: /^\d+$/ }).first().click();
   await page.getByRole('button', { name: 'Pagar con Tarjeta' }).first().click();
   const form = page.locator('form').filter({ has: page.locator('#checkout-terms') });
   await form.locator('input[type=text]').first().fill('Prueba Turista');

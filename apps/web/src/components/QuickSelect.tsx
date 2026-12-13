@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, MousePointerClick } from 'lucide-react';
 import { dropdownOption, dropdownPanel } from './nav/navStyles';
 import { Listbox, ListboxButton, ListboxLabel, ListboxOption, ListboxOptions } from '@headlessui/react';
 
@@ -25,6 +25,8 @@ interface QuickSelectProps {
   onChange: (value: string) => void;
   disabled?: boolean;
   loading?: boolean;
+  /** Cartelito que señala este selector a quien entra por primera vez (con borde que titila). null = sin cartel. */
+  hint?: string | null;
 }
 
 /**
@@ -33,18 +35,37 @@ interface QuickSelectProps {
  * panel abierto también respeta la paleta oscura/dorada de la marca.
  */
 export default function QuickSelect({
-  label, icon, placeholder, options, value, onChange, disabled, loading,
+  label, icon, placeholder, options, value, onChange, disabled, loading, hint,
 }: QuickSelectProps) {
   const selected = options.find((o) => o.value === value) ?? null;
   const isDisabled = Boolean(disabled) || options.length === 0;
 
   return (
-    <Listbox as="div" value={value} onChange={onChange} disabled={isDisabled}>
+    <Listbox as="div" value={value} onChange={onChange} disabled={isDisabled} data-quickselect className="scroll-below-header">
+      {({ open: listOpen }) => (<>
       <ListboxLabel className="block text-[10px] sm:text-xs font-medium uppercase tracking-[0.2em] sm:tracking-[0.25em] text-gold-soft mb-1 sm:mb-2">
         {label}
       </ListboxLabel>
       <div className="relative">
+        {hint && !isDisabled && !listOpen && (
+          <>
+            {/* Borde dorado que "respira" alrededor del selector + cartel que lo señala. */}
+            <span aria-hidden className="pointer-events-none absolute -inset-1 rounded-2xl border-2 border-gold animate-hint-glow" />
+            <span
+              role="note"
+              className="pointer-events-none absolute -top-3 right-2 z-10 inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-0.5 text-[11px] sm:text-xs font-semibold text-ink shadow-lg shadow-black/40 animate-hint-float"
+            >
+              <MousePointerClick className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
+              {hint}
+            </span>
+          </>
+        )}
         <ListboxButton
+          // Selector clave: al abrirlo, la página sube hasta dejar el rótulo ("Casa de Tango" / "Servicio") arriba
+          // de la pantalla, así la lista se despliega con todo el alto disponible y se ven muchas opciones sin scrollear.
+          onClick={(e) => {
+            e.currentTarget.closest('[data-quickselect]')?.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior });
+          }}
           className={`w-full flex items-center gap-2.5 sm:gap-3 rounded-xl border px-2.5 py-2 sm:px-3.5 sm:py-3 md:py-[clamp(0.75rem,1.8vh,1rem)] text-left transition ${
             isDisabled
               ? 'border-gold/10 bg-ink/40 text-cream/30 cursor-not-allowed'
@@ -77,8 +98,10 @@ export default function QuickSelect({
         <ListboxOptions
           transition
           modal={false}
-          anchor="bottom start"
-          className={`z-50 w-[var(--button-width)] [--anchor-gap:0.5rem] max-h-[28rem] sm:max-h-96 overflow-auto ${dropdownPanel}`}
+          // padding 5: la lista termina 5 px antes del borde inferior de la pantalla, nunca pegada al filo.
+          // El alto máximo es todo el espacio que queda bajo el botón (--anchor-max-height), en cada resolución.
+          anchor={{ to: 'bottom start', gap: 8, padding: 5 }}
+          className={`z-50 w-[var(--button-width)] max-h-[var(--anchor-max-height)] overflow-auto ${dropdownPanel}`}
         >
           {options.map((opt) => (
             <ListboxOption
@@ -129,6 +152,7 @@ export default function QuickSelect({
           ))}
         </ListboxOptions>
       </div>
+      </>)}
     </Listbox>
   );
 }

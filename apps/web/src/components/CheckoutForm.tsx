@@ -41,6 +41,9 @@ interface Props {
   // opciones — así el precio no le salta al abrir el checkout. Solo aplica a
   // transfer_mode === 'optional' (ver transferWanted más abajo).
   initialTransferWanted?: boolean;
+  // Hotel y habitación elegidos en la tarjeta del servicio: llegan ya cargados.
+  initialTransferHotel?: string;
+  initialTransferRoom?: string;
 }
 
 const PixIcon = (
@@ -63,7 +66,7 @@ const NATIONALITIES = [
   'Italia', 'Francia', 'Alemania', 'Chile', 'Uruguay', 'México', 'Otra',
 ];
 
-export default function CheckoutForm({ product, option, onClose, initialPaymentMethod, showCash, showCard, initialDate, initialAdults, initialChildren, initialInfants, initialTransferWanted }: Props) {
+export default function CheckoutForm({ product, option, onClose, initialPaymentMethod, showCash, showCard, initialDate, initialAdults, initialChildren, initialInfants, initialTransferWanted, initialTransferHotel, initialTransferRoom }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage;
   const exchangeRate = useExchangeRate();
@@ -88,8 +91,8 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
   // "No" (el cliente decide si lo suma, con costo aparte). 'included' arranca en
   // "Sí" (ya viene sin costo, el cliente puede rechazarlo si no lo necesita).
   const [transferWanted, setTransferWanted] = useState(initialTransferWanted ?? (option.transfer_mode === 'included'));
-  const [transferHotel, setTransferHotel] = useState('');
-  const [transferRoom, setTransferRoom] = useState('');
+  const [transferHotel, setTransferHotel] = useState(initialTransferHotel ?? '');
+  const [transferRoom, setTransferRoom] = useState(initialTransferRoom ?? '');
   const [termsAccepted, setTermsAccepted] = useState(false);
   // Validación en tiempo real: se marca "touched" recién al salir del campo (blur),
   // para no tirarle un error en la cara al pasajero mientras todavía está escribiendo.

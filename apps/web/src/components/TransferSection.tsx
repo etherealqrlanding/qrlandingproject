@@ -88,6 +88,12 @@ export default function TransferSection({
         </div>
       </div>
 
+      {/* Cómo funciona el traslado, siempre a la vista (13/12): antes solo aparecía al decir "Sí", y
+          muchos no entendían que pasa por hoteles de una lista y que el resto usa el más cercano. */}
+      <div className="rounded-md border border-gold/20 bg-ink/40 px-3 py-2 flex items-start gap-2">
+        <span aria-hidden className="shrink-0">ℹ️</span>
+        <p className="text-xs text-cream/70">{t('transfer_ui.only_listed')}</p>
+      </div>
       {showDetails && (
         <Collapse className="space-y-2">
           <p className="text-xs text-cream/60">
@@ -103,7 +109,7 @@ export default function TransferSection({
             </div>
           )}
 
-          <HotelPicker hotel={hotel} room={room} onHotelChange={onHotelChange} onRoomChange={onRoomChange} lang={lang} />
+          <HotelPicker hotel={hotel} room={room} onHotelChange={onHotelChange} onRoomChange={onRoomChange} lang={lang} hideListedNote />
         </Collapse>
       )}
     </div>

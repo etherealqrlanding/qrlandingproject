@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ProductOption } from '../../types/api';
 import MenuBlock from '../MenuBlock';
 import Collapse from '../Collapse';
+import { fmtArs, useExchangeRate } from '../../lib/useExchangeRate';
 import { ArrowRight, Bus, ChevronRight, Clock3, Drama, Sparkles, UtensilsCrossed } from 'lucide-react';
 
 const DAY = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -22,33 +23,48 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
   const hasTimes = option.pickup_window_es || option.dinner_time_es || option.show_time_es;
   const showChildPrice = option.price_child_usd != null;
   const [menuOpen, setMenuOpen] = useState(false);
+  const rate = useExchangeRate();
+  // Mismo redondeo que la tarjeta pública (ProductCard): pesos enteros.
+  const adultArs = rate != null ? Math.round(Number(option.price_adult_usd) * rate) : null;
+  const childArs = rate != null && option.price_child_usd != null ? Math.round(Number(option.price_child_usd) * rate) : null;
 
   return (
     <div className="rounded-2xl border border-gold/15 bg-ink/40 p-4 space-y-3 shadow-md shadow-black/15">
       {/* Nombre + precio */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <p className="text-cream font-semibold text-sm leading-snug">{option.name_es}</p>
+          <p className="font-display text-lg md:text-xl text-cream leading-tight">{option.name_es}</p>
           {option.name_en && option.name_en !== option.name_es && (
-            <p className="text-xs text-cream/35 italic">{option.name_en}</p>
+            <p className="text-xs text-cream/35 italic mt-0.5">{option.name_en}</p>
           )}
           {option.description_es && (
             <p className="text-xs text-cream/60 mt-1 leading-relaxed">{option.description_es}</p>
           )}
         </div>
-        <div className="text-right shrink-0">
-          <p className="text-gold font-display text-xl leading-none">USD {option.price_adult_usd}</p>
+        <div className="sm:text-right shrink-0">
+          <p className="text-gold font-display text-xl leading-none whitespace-nowrap">
+            USD {option.price_adult_usd}
+            {adultArs != null && (
+              <> <span className="text-cream/30">/</span> <span className="text-lg">{fmtArs(adultArs)}</span></>
+            )}
+          </p>
           <p className="text-[10px] text-cream/40 mt-0.5">por adulto</p>
           {showChildPrice && (
             <p className="text-xs text-cream/50 mt-1">
               Menor{productChildrenAgeLabel ? ` (${productChildrenAgeLabel})` : ''}: USD {option.price_child_usd}
+              {childArs != null && <> / {fmtArs(childArs)}</>}
             </p>
+          )}
+          {rate != null && (
+            // Es el dólar con el que se cobra la tarjeta (oficial + markup), el mismo del checkout:
+            // la referencia en pesos coincide con lo que paga el cliente online.
+            <p className="text-[10px] text-cream/35 mt-0.5">Dólar de hoy: {fmtArs(rate)}</p>
           )}
           {commissionPercent != null && (
             <p className="text-[11px] text-gold-soft mt-1.5">Tu incentivo online: {commissionPercent.toFixed(1)}%</p>
           )}
           {commissionPercent != null && sellsCash && (
-            <p className="text-[10px] text-cream/40 mt-0.5 max-w-[10rem] ml-auto">En efectivo: lo que cobres menos el neto a rendir</p>
+            <p className="text-[10px] text-cream/40 mt-0.5 sm:max-w-[10rem] sm:ml-auto">En efectivo: lo que cobres menos el neto a rendir</p>
           )}
         </div>
       </div>

@@ -189,12 +189,20 @@ const ordenPorCliente = async (nombre: string) => (await pool.query(
           oi.adults, oi.children, oi.infants, oi.transfer_qty AS qty, oi.transfer_hotel AS hotel, to_char(oi.service_date,'YYYY-MM-DD') AS fecha
      FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.customer_name = $1 ORDER BY o.id DESC LIMIT 1`, [nombre])).rows[0];
 
+/** La fecha del servicio es obligatoria (13/12): se elige en la tarjeta del servicio elegido, el primer día habilitado. */
+async function elegirFecha(page: any) {
+  const card = page.locator('[id^=product-option-][aria-pressed=true]').first();
+  await card.locator('[data-date-trigger]').click();
+  await card.locator('[data-date-popover] button:not([disabled])').filter({ hasText: /^\d+$/ }).first().click();
+  await page.waitForTimeout(300);
+}
 async function abrirCompra(page: any, slug: string) {
   await page.goto(`${SITIO}/shows/${slug}?ref=${CODIGO}`);
   await page.waitForLoadState('networkidle');
   // Cartel de bienvenida del recomendador: aparece con un instante de demora.
   const explorar = page.getByRole('button', { name: /Explorar experiencias/ });
-  await explorar.waitFor({ state: 'visible', timeout: 4000 }).then(() => explorar.click()).catch(() => {});
+  await explorar.waitFor({ state: 'visible', timeout: 8000 }).then(() => explorar.click()).catch(() => {});
+  await elegirFecha(page);
   await page.getByRole('button', { name: 'Pagar con Tarjeta' }).first().click();
   return page.locator('form').filter({ has: page.locator('#checkout-terms') });
 }
@@ -922,6 +930,74 @@ try {
     });
   }
 
+  for (const celular of [true, false]) {
+    await escenario(`Página de la casa (${celular ? 'celular' : 'escritorio'}): info de la casa arriba y nada se sale`, async (page) => {
+      await page.goto(`${SITIO}/shows/flujos-opcional?ref=${CODIGO}`);
+      await page.waitForLoadState('networkidle');
+      const cerrar = page.getByRole('button', { name: /Explorar/ });
+      await cerrar.waitFor({ state: 'visible', timeout: 10000 }).then(() => cerrar.click()).catch(() => {});
+      const ancho = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, ventana: window.innerWidth }));
+      check('la página no se sale de costado', ancho.doc <= ancho.ventana + 1, JSON.stringify(ancho));
+      // Como texto (igual que `medir` más abajo): tsx le agrega a las funciones con nombre un ayudante que el navegador no tiene.
+      const orden = await page.evaluate(`(() => {
+        const y = (sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().top : null; };
+        return { info: y('#house-info-title'), opciones: y('#product-options') };
+      })()`);
+      check('la info de la casa queda antes de los servicios', orden.info != null && orden.opciones != null && orden.info < orden.opciones, JSON.stringify(orden));
+      const enCard = await page.evaluate(`(() => {
+        const c = document.querySelector('[id^=product-option-]');
+        const top = (txt) => { const p = [...c.querySelectorAll('p,span')].find((x) => (x.textContent || '').trim().startsWith(txt)); return p ? p.getBoundingClientRect().top : null; };
+        return { dias: top('Días'), armar: top('Armá tu reserva') };
+      })()`);
+      check('en la tarjeta, la info del servicio va antes que "Armá tu reserva"', enCard.armar != null && (enCard.dias == null || enCard.dias < enCard.armar), JSON.stringify(enCard));
+      await captura(page, `casa-${celular ? 'celular' : 'escritorio'}`);
+    }, { celular });
+  }
+
+  await escenario('Tarjeta del servicio: traslado con hotel y botón para seguir', async (page) => {
+    await page.goto(`${SITIO}/shows/flujos-opcional?ref=${CODIGO}`);
+    await page.waitForLoadState('networkidle');
+    const cerrar = page.getByRole('button', { name: /Explorar/ });
+    await cerrar.waitFor({ state: 'visible', timeout: 10000 }).then(() => cerrar.click()).catch(() => {});
+    const card = page.locator('[id^=product-option-]').first();
+    check('sin fecha, la tarjeta dice qué falta', /Elegí la fecha del servicio para seguir/.test(await card.innerText()));
+    await card.getByRole('button', { name: 'Sí', exact: true }).click();
+    check('con traslado pedido aparece el buscador de hotel en la tarjeta', await card.getByPlaceholder('Nombre del hotel o barrio...').isVisible());
+    await elegirHotel(page, card, CENTRO);
+    // Escribir un espacio en la habitación no puede "apretar" la tarjeta ni perderse.
+    await card.getByPlaceholder(/Ej: 305/).fill('');
+    await card.getByPlaceholder(/Ej: 305/).pressSequentially('Suite 12');
+    check('la habitación se escribe completa (con espacio)', (await card.getByPlaceholder(/Ej: 305/).inputValue()) === 'Suite 12');
+    await card.getByRole('button', { name: /Continuar con la reserva/ }).click();
+    await page.waitForTimeout(400);
+    check('sin fecha no deja seguir y lo dice', /Seleccioná primero la fecha del servicio/.test(await card.innerText()) && await page.locator('#checkout-terms').count() === 0);
+    await page.getByRole('button', { name: 'Pagar con Tarjeta' }).first().click();
+    await page.waitForTimeout(300);
+    check('desde "Tu elección" tampoco se sigue sin fecha', await page.locator('#checkout-terms').count() === 0);
+    await card.locator('[data-date-popover] button:not([disabled])').filter({ hasText: /^\d+$/ }).first().click();
+    await page.waitForTimeout(300);
+    check('al elegir la fecha, el aviso se va', !/Seleccioná primero la fecha del servicio/.test(await card.innerText()));
+    const resumen = await page.locator('aside').innerText();
+    check('"Tu elección" muestra la casa, el precio por adulto, el traslado y el hotel',
+      /Casa de prueba opcional/.test(resumen) && /1 × USD/.test(resumen) && /Traslado/.test(resumen) && resumen.includes(CENTRO), resumen.slice(0, 400));
+    await page.evaluate('window.scrollTo(0, document.body.scrollHeight)');
+    await page.waitForTimeout(400);
+    await page.locator('aside').getByRole('button', { name: /Cena de prueba/ }).click();
+    await page.waitForTimeout(1200);
+    const enPantalla = await page.evaluate(`(() => { const r = document.querySelector('[id^=product-option-]').getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; })()`);
+    check('tocar el servicio en "Tu elección" lleva a su tarjeta', enPantalla === true);
+    await card.getByRole('button', { name: /Continuar con la reserva/ }).click();
+    const form = page.locator('form').filter({ has: page.locator('#checkout-terms') });
+    await form.waitFor({ state: 'visible' });
+    check('el formulario llega con la habitación cargada', (await form.getByPlaceholder(/Ej: 305/).inputValue()) === 'Suite 12');
+    await completarDatos(page, form, 'Turista Tarjeta');
+    await form.locator('button[type=submit]').click();
+    await page.waitForTimeout(1500);
+    const h = (await pool.query(`SELECT payload FROM checkout_holds WHERE payload->'customer'->>'name' = 'Turista Tarjeta'`)).rows[0];
+    check('la reserva sale con el hotel y la habitación elegidos en la tarjeta',
+      String(h?.payload.item.transfer_hotel ?? '').startsWith(CENTRO) && h?.payload.item.transfer_room === 'Suite 12', JSON.stringify(h?.payload?.item));
+  }, { celular: false });
+
   await escenario('Turista en portugués: PIX imitado y aviso de hotel', async (page) => {
     await page.goto(`${SITIO}/shows/flujos-opcional?ref=${CODIGO}`);
     await page.waitForLoadState('networkidle');
@@ -929,6 +1005,7 @@ try {
     await cerrar.waitFor({ state: 'visible', timeout: 4000 }).then(() => cerrar.click()).catch(() => {});
     await page.getByRole('button', { name: 'Cambiar idioma a PT' }).first().click();
     await page.waitForTimeout(800);
+    await elegirFecha(page);
     await page.getByRole('button', { name: /PIX/ }).first().click();
     const form = page.locator('form').filter({ has: page.locator('#checkout-terms') });
     await completarDatos(page, form, 'Turista Pix');

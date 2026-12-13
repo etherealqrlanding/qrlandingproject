@@ -46,6 +46,11 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - El cliente elige casa → servicio (tier) → fecha en el calendario → adultos, menores e infantes →
   traslado (si el tier lo ofrece) → datos personales (la nacionalidad es obligatoria) y acepta los
   términos.
+- **La tarjeta de cada servicio arma la reserva:** ahí mismo elige pasajeros, fecha y, si quiere traslado, el hotel y la
+  habitación. Debajo del total está el botón **"Continuar con la reserva"**, con un aviso de qué falta ("Elegí la fecha…",
+  "Elegí tu hotel…") que pasa a "¡Listo!" cuando está todo. Lo elegido llega ya cargado al formulario final, donde solo
+  se completan los datos personales y el medio de pago. En la home, la primera visita ve un cartel que señala el
+  buscador de casas ("Empezá acá"). Las tarjetas muestran las fotos de la casa pasando, en lugar del logo.
 - **El calendario** muestra solo fechas vendibles: que la casa Y el servicio operen ese día de la
   semana, que no esté cerrada a mano, dentro del horizonte de venta (por defecto 3 meses) y, para hoy,
   antes del horario límite. "Quedan pocos" aparece por debajo del umbral del servicio; el número exacto
