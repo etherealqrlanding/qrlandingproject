@@ -44,7 +44,7 @@ código. Las fuentes están citadas para poder verificarlas.
 
 | Medio | Comisión del vendedor | Quién le paga a quién | Marca de liquidación |
 |---|---|---|---|
-| **Online** (tarjeta MP/Payway, PIX) | `commission_percent% × total` | Nosotros cobramos y **le liquidamos** la comisión | `order_attributions.paid_to_seller_at` |
+| **Online** (tarjeta MP/Payway, PIX) | `commission_percent% × servicio` (adultos y menores, **sin traslado**; ver abajo) | Nosotros cobramos y **le liquidamos** la comisión | `order_attributions.paid_to_seller_at` |
 | **Efectivo** | `total − neto` | El vendedor cobra todo y **nos rinde el neto** | `order_attributions.net_settled_at` |
 
 **Liquidaciones** (`repos/sellers.ts`, paneles del admin y del portal):
@@ -72,6 +72,13 @@ código. Las fuentes están citadas para poder verificarlas.
   es una decisión comercial, no un bug.
 - **Pendiente:** saldo a favor/en contra automático para las diferencias de comisiones ya
   liquidadas (hoy se ajustan a mano con el evento `commission_frozen_after_payout`).
+
+**Base de la comisión online (desde el 14/12, migr. 081):** el % se aplica solo al **servicio** (adultos × precio adulto +
+menores × precio menor), no al traslado ni a los infantes. Ej.: 2 adultos a USD 108 con traslado a USD 12 → el 20 % va sobre
+USD 216, no sobre USD 240. Las ventas se marcan con `order_attributions.commission_service_only` (TRUE las creadas desde esa
+versión; FALSE las anteriores, que **conservan la regla vieja**: % × total cobrado, sin recalcular nada). Después la comisión se
+mueve por delta (`commissionBaseLogic.ts`): ampliar o reducir suma o resta el % de lo que vale el servicio que cambia (quitar solo
+el traslado no la toca); un reintegro parcial manual la baja en la proporción de lo cobrado. Efectivo no cambia (rinde el neto).
 
 **Totales de una reserva nueva** (entradas, traslado por zona, infantes y neto): una sola función,
 `computeBookingTotals` en `bookingTotalsLogic.ts`, que usan el checkout, el portal y la carga del admin.

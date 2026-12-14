@@ -14,6 +14,7 @@ import { refundPayment } from '../../services/mercadopago.js';
 import { createOrderCardLink, refundCardPayment } from '../../services/cardCharge.js';
 import { ORDER_LINK_EXPIRY_HOURS } from '../../services/paymentWindows.js';
 import { sendOrderPaidNotifications, sendOrderRefundedNotifications, sendOrderModifiedNotifications, sendOrderIncreasedNotifications, sendCashCollectedNotifications, sendAdminCancelledNotifications, sendOrderRescheduledNotifications, sendCashOrderNotifications, sendCashAddonPendingNotifications, sendFreeOrderUpdateNotifications, sendPaymentLinkEmail } from '../../services/email.js';
+import { commissionAfterPartialRefund } from '../../services/commissionBaseLogic.js';
 import { logPaymentEvent, applyOrderReduction, archiveOrders, restoreFromArchive, listAdminArchive, ConcurrentModificationError, createPendingOrder, failOrderWithoutCharge, setOrderPixCharge, updateTransferHotel, updateAttributionCommission } from '../../repos/orders.js';
 import { computeOrderReduction, type OrderReductionSnapshot } from '../../services/orderReduction.js';
 import { recomputeCashCommission, netUnitsFromRow } from '../../services/orderCommission.js';
@@ -597,6 +598,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
       id: number; status: string; mp_payment_id: string | null; payment_method: string; card_provider: string | null;
       total_usd: number; total_ars: number; exchange_rate_used: number; commission_exchange_rate_used: number;
       service_date: string | Date; commission_percent: number | null; refunded_amount_ars: number;
+      commission_service_only: boolean | null; commission_amount_usd: number | null;
     }>(
       `SELECT o.id, o.status::text AS status, o.mp_payment_id, o.payment_method, o.card_provider,
               o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
@@ -604,7 +606,8 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
               o.exchange_rate_used::float AS exchange_rate_used,
               COALESCE(o.commission_exchange_rate_used, o.exchange_rate_used)::float AS commission_exchange_rate_used,
               oi.service_date,
-              a.commission_percent_snapshot::float AS commission_percent
+              a.commission_percent_snapshot::float AS commission_percent,
+              a.commission_service_only, a.commission_amount_usd::float AS commission_amount_usd
          FROM orders o
          JOIN order_items oi ON oi.order_id = o.id
          LEFT JOIN order_attributions a ON a.order_id = o.id
@@ -708,8 +711,13 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
 
     const newTotalUsd = isPartial ? round2(order.total_usd - (amountUsdToRefund ?? 0)) : null;
     const newTotalArs = isPartial ? round2(order.total_ars - (amountArs ?? 0)) : null;
+    // Regla nueva (migr. 081): la comisión baja en la proporción de lo cobrado, porque el monto reintegrado
+    // puede ser del servicio o del traslado. Las ventas anteriores siguen con % × lo que queda cobrado.
     const newCommissionUsd = (isPartial && order.commission_percent != null)
-      ? round2((newTotalUsd ?? 0) * order.commission_percent / 100) : null;
+      ? (order.commission_service_only && order.commission_amount_usd != null
+        ? commissionAfterPartialRefund(order.commission_amount_usd, order.total_usd, newTotalUsd ?? 0)
+        : round2((newTotalUsd ?? 0) * order.commission_percent / 100))
+      : null;
     const newCommissionArs = newCommissionUsd != null ? round2(newCommissionUsd * order.commission_exchange_rate_used) : null;
 
     await client.query(
@@ -860,6 +868,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       infants: number; infant_transfer_usd: number;
       service_date: string | Date;
       commission_percent: number | null;
+      commission_service_only: boolean | null; commission_amount_usd: number | null;
     }>(
       `SELECT o.id AS order_id, o.status::text AS status, o.payment_method, o.card_provider, o.mp_payment_id,
               o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
@@ -873,7 +882,8 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
               oi.transfer_qty, oi.transfer_hotel,
               oi.infants, oi.infant_transfer_usd::float AS infant_transfer_usd,
               oi.service_date,
-              a.commission_percent_snapshot::float AS commission_percent
+              a.commission_percent_snapshot::float AS commission_percent,
+              a.commission_service_only, a.commission_amount_usd::float AS commission_amount_usd
          FROM orders o
          JOIN order_items oi ON oi.order_id = o.id
          LEFT JOIN order_attributions a ON a.order_id = o.id
@@ -930,6 +940,8 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       exchangeRateUsed: row.exchange_rate_used,
       commissionExchangeRateUsed: row.commission_exchange_rate_used,
       commissionPercent: row.commission_percent,
+      commissionServiceOnly: row.commission_service_only ?? false,
+      currentCommissionUsd: row.commission_amount_usd,
     };
     const calc = computeOrderReduction(snap, {
       adults: parsed.data.adults,

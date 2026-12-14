@@ -4,6 +4,7 @@ import { checkAvailabilityTxLocked } from './availability.js';
 import { computeOrderIncrease, type OrderIncreaseSnapshot } from '../services/orderIncrease.js';
 import { recomputeCashCommission, netUnitsFromRow } from '../services/orderCommission.js';
 import { updateAttributionCommission } from './orders.js';
+import { commissionAfterServiceChange, serviceUsd } from '../services/commissionBaseLogic.js';
 import { planReschedule, moveOrderDate } from './reschedule.js';
 
 // Objeto con .query — sirve tanto para el pool como para un client dentro de una transacción.
@@ -275,6 +276,7 @@ export async function applyAddonPayment(
       subtotal_usd: number; transfer_qty: number; infant_transfer_usd: number;
       transfer_mode: 'none' | 'optional' | 'included';
       commission_percent: number | null; seller_id: number | null; net_total_usd: number | null; net_settled_at: string | null;
+      commission_service_only: boolean | null; commission_amount_usd: number | null;
       net_adult: number | null; net_child: number | null; net_transfer: number | null;
     }>(
       `SELECT o.id AS order_id, o.status::text AS status,
@@ -291,7 +293,8 @@ export async function applyAddonPayment(
               oi.net_adult_usd_snapshot::float AS net_adult, oi.net_child_usd_snapshot::float AS net_child,
               oi.net_transfer_usd_snapshot::float AS net_transfer,
               a.commission_percent_snapshot::float AS commission_percent,
-              a.seller_id, a.net_total_usd_snapshot::float AS net_total_usd, a.net_settled_at
+              a.seller_id, a.net_total_usd_snapshot::float AS net_total_usd, a.net_settled_at,
+              a.commission_service_only, a.commission_amount_usd::float AS commission_amount_usd
          FROM orders o
          JOIN order_items oi ON oi.order_id = o.id
          JOIN product_options po ON po.id = oi.option_id
@@ -443,8 +446,14 @@ export async function applyAddonPayment(
         newCommissionUsd = cash.newCommissionUsd;
         newNetTotalUsd = cash.newNetTotalUsd;
       } else {
-        // Online: % congelado × lo cobrado (igual que la reducción y el reintegro parcial).
-        newCommissionUsd = round2(newTotalUsd * (cur.commission_percent ?? 0) / 100);
+        // Online: regla nueva (migr. 081) = comisión actual + % × lo que vale el servicio que se suma (sin traslado);
+        // ventas anteriores: % congelado × lo cobrado (igual que la reducción y el reintegro parcial).
+        newCommissionUsd = cur.commission_service_only && cur.commission_amount_usd != null
+          ? commissionAfterServiceChange(
+            cur.commission_amount_usd, cur.commission_percent ?? 0,
+            serviceUsd(addon.extra_adults, addon.extra_children, cur.unit_price_adult_usd, cur.unit_price_child_usd),
+          )
+          : round2(newTotalUsd * (cur.commission_percent ?? 0) / 100);
       }
       const newCommissionArs = round2(newCommissionUsd * cur.commission_exchange_rate_used);
       // Si la comisión ya se liquidó, no se recalcula (queda la diferencia registrada).

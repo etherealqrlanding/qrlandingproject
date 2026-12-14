@@ -5,6 +5,7 @@ import { showAlreadyPassed, SHOW_PASSED_MESSAGE } from '../services/orderChangeL
 import { checkAvailabilityTxLocked } from './availability.js';
 import { getArchiveRetentionDays } from '../services/settings.js';
 import { computeEffectiveCommissionPercent } from '../services/commission.js';
+import { onlineCommissionOnService, serviceUsd } from '../services/commissionBaseLogic.js';
 import { decidePaymentUpdate, plausiblePaidAt, type PaymentDecision, type OrderStatus } from '../services/paymentTransitionLogic.js';
 
 export interface CreateOrderInput {
@@ -127,6 +128,7 @@ async function insertOrderItemAndAttribution(
         ? 0
         : await computeEffectiveCommissionPercent(seller.kind, item.option_id);
       let commissionUsd = 0;
+      let serviceOnly = false;
 
       if (ctx.payment_method === 'cash') {
         // Efectivo: el vendedor cobra el total y se queda con (total − neto).
@@ -140,8 +142,15 @@ async function insertOrderItemAndAttribution(
           netTotalUsd = Math.max(0, Math.round((ctx.total_usd - commissionUsd) * 100) / 100);
         }
       } else {
-        // Mercado Pago / PIX: nosotros cobramos y le liquidamos su comisión = % × total.
-        commissionUsd = Math.max(0, Math.round((ctx.total_usd * commissionPercent / 100) * 100) / 100);
+        // Mercado Pago / PIX: nosotros cobramos y le liquidamos su comisión = % × servicio (adultos y menores
+        // a su precio, SIN el traslado; pedido del 14/12, migr. 081). Se marca la venta para que las
+        // modificaciones posteriores sigan la misma regla.
+        commissionUsd = onlineCommissionOnService(
+          commissionPercent,
+          serviceUsd(item.adults, item.children, item.unit_price_adult_usd, item.unit_price_child_usd),
+          ctx.total_usd,
+        );
+        serviceOnly = true;
       }
 
       const commissionArs = Math.round(commissionUsd * ctx.commission_exchange_rate_used * 100) / 100;
@@ -149,9 +158,9 @@ async function insertOrderItemAndAttribution(
         `INSERT INTO order_attributions (
            order_id, seller_id,
            net_total_usd_snapshot, commission_percent_snapshot,
-           commission_amount_usd, commission_amount_ars, seller_member_id
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-        [orderId, seller.id, netTotalUsd, commissionPercent, commissionUsd, commissionArs, ctx.seller_member_id ?? null],
+           commission_amount_usd, commission_amount_ars, seller_member_id, commission_service_only
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [orderId, seller.id, netTotalUsd, commissionPercent, commissionUsd, commissionArs, ctx.seller_member_id ?? null, serviceOnly],
       );
     }
   }

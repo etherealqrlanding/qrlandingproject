@@ -240,6 +240,26 @@ try {
   await pool.query(`UPDATE product_options SET net_price_child_usd=45 WHERE id=$1`, [DES]);
   await reducir(cambiado, 1, 0, 0);
   check('cambiar el neto del catálogo no afecta ventas hechas', (await neto(cambiado)) === 80, String(await neto(cambiado)));
+
+  decir('\n── 6. Comisión online: solo sobre el servicio, sin el traslado (14/12)');
+  // Tier DES: adulto 100, traslado opcional 10 por persona. Comisión base del perfil: 10 %.
+  const nuevaOnline = async (adults: number, traslado: boolean) => {
+    const r = await api('POST', '/admin/orders', { option_id: DES, service_date: dia, adults, children: 0, infants: 0, customer: cliente, seller_id: sellerId, payment_method: 'mercadopago',
+      transfer_qty: traslado ? adults : 0, ...(traslado ? { transfer_hotel: hotel } : {}) });
+    const id = r.data?.public_id ?? r.data?.order_public_id;
+    if (!id) throw new Error(`alta online ${r.status} ${JSON.stringify(r.json).slice(0, 300)}`);
+    return id as string;
+  };
+  const marca = async (id: string) => (await pool.query(
+    `SELECT x.commission_service_only s FROM order_attributions x JOIN orders o ON o.id=x.order_id WHERE o.public_id=$1`, [id])).rows[0].s as boolean;
+  const conTraslado = await nuevaOnline(2, true);
+  const f6 = await foto(conTraslado);
+  check('con traslado: el total lo incluye (2 × 100 + 2 × 10)', f6.total === 220, String(f6.total));
+  check('la comisión va solo sobre el servicio (10 % de 200, no de 220)', f6.com === 20, `${f6.com}`);
+  check('y la venta queda marcada con la regla nueva', (await marca(conTraslado)) === true);
+  const sinTraslado = await nuevaOnline(2, false);
+  check('sin traslado da lo mismo que antes (10 % de 200)', (await foto(sinTraslado)).com === 20, `${(await foto(sinTraslado)).com}`);
+  check('en efectivo no cambia y no se marca', (await marca(await con(DES, 2, 0, true))) === false);
 } catch (e) {
   fallas++;
   decir('✗ se cortó:', (e as Error).stack);

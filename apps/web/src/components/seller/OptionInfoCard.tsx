@@ -61,7 +61,7 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
             <p className="text-[10px] text-cream/35 mt-0.5">Dólar de hoy: {fmtArs(rate)}</p>
           )}
           {commissionPercent != null && (
-            <p className="text-[11px] text-gold-soft mt-1.5">Tu incentivo online: {commissionPercent.toFixed(1)}%</p>
+            <p className="text-[11px] text-gold-soft mt-1.5">Tu incentivo online: {commissionPercent.toFixed(1)}% del servicio, sin el traslado</p>
           )}
           {commissionPercent != null && sellsCash && (
             <p className="text-[10px] text-cream/40 mt-0.5 sm:max-w-[10rem] sm:ml-auto">En efectivo: lo que cobres menos el neto a rendir</p>

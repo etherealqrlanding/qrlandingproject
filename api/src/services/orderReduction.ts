@@ -2,6 +2,8 @@
 // Trabaja solo con los precios CONGELADOS en la orden — no depende del precio actual
 // de la opción, que pudo haber cambiado desde la compra.
 
+import { serviceUsd, commissionAfterServiceChange } from './commissionBaseLogic.js';
+
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 export interface OrderReductionSnapshot {
@@ -27,6 +29,11 @@ export interface OrderReductionSnapshot {
   // para la comisión, nunca para el reintegro al cliente (ver getBaseExchangeRate).
   commissionExchangeRateUsed: number;
   commissionPercent: number | null; // % del vendedor (null si no hay atribución)
+  // Regla nueva (migr. 081): la comisión online es % × servicio, sin traslado. Solo las ventas creadas
+  // desde esa versión la tienen en TRUE; el resto sigue con % × total cobrado. La reducción mueve la
+  // comisión actual por delta (necesita `currentCommissionUsd`, lo guardado en la atribución).
+  commissionServiceOnly?: boolean;
+  currentCommissionUsd?: number | null;
 }
 
 export interface ReductionTarget {
@@ -145,7 +152,13 @@ export function computeOrderReduction(
   let newCommissionUsd: number | null = null;
   let newCommissionArs: number | null = null;
   if (snap.commissionPercent != null) {
-    newCommissionUsd = round2(newTotalUsd * snap.commissionPercent / 100);
+    newCommissionUsd = snap.commissionServiceOnly && snap.currentCommissionUsd != null
+      ? commissionAfterServiceChange(
+        snap.currentCommissionUsd, snap.commissionPercent,
+        -(serviceUsd(snap.origAdults, snap.origChildren, unitAdult, snap.unitPriceChildUsd)
+          - serviceUsd(target.adults, target.children, unitAdult, snap.unitPriceChildUsd)),
+      )
+      : round2(newTotalUsd * snap.commissionPercent / 100);
     newCommissionArs = round2(newCommissionUsd * snap.commissionExchangeRateUsed);
   }
 
