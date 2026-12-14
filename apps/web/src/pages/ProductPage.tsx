@@ -597,7 +597,9 @@ function OptionCard({
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(); } }}
       className={`scroll-below-header text-left rounded-lg border p-5 transition cursor-pointer select-none ${
         selected
-          ? 'border-gold/70 bg-gold/5 ring-1 ring-gold/40'
+          // Tinte dorado sobre fondo SÓLIDO: con bg-gold/5 solo, se veían las chispas del fondo
+          // (NightSky) a través de la tarjeta elegida.
+          ? 'border-gold/70 bg-ink-soft bg-gradient-to-b from-gold/5 to-gold/5 ring-1 ring-gold/40'
           : 'border-gold/10 bg-ink-soft hover:border-gold/30'
       }`}
     >
@@ -1109,7 +1111,8 @@ function BookingSummary({
   const row = 'flex items-start justify-between gap-3 py-2';
 
   return (
-    <div className="rounded-xl border border-gold/25 bg-ink-soft/80 p-4 shadow-xl shadow-black/30">
+    // Fondo opaco a propósito: translúcido dejaba ver las chispas del fondo detrás de "Tu elección".
+    <div className="rounded-xl border border-gold/25 bg-ink-soft p-4 shadow-xl shadow-black/30">
       <p className="text-[11px] uppercase tracking-widest text-gold-soft">{t('product.your_selection')}</p>
 
       {/* Casa (con su logo) y servicio elegido. */}
