@@ -163,6 +163,7 @@ export default function Home() {
                 onChange={handleHouseSelect}
                 // Regla: el cartel está siempre que no haya una casa elegida (no solo la primera visita).
                 hint={!selectedHouseSlug ? t('hero.quick_select.hint_house') : null}
+                hintShort={t('hero.quick_select.hint_house_short')}
                 options={houses.map((p) => {
                   const services = localizedArray(p, 'option_names', lang);
                   const shortDesc = localized(p, 'short_description', lang);

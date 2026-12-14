@@ -67,6 +67,7 @@
       "group_services": "Servicio",
       "placeholder_house": "Elegí una casa…",
       "hint_house": "Empezá acá: buscá tu casa de tango",
+      "hint_house_short": "Empezá acá",
       "hint_service": "Ahora elegí un servicio",
       "placeholder_service": "Elegí un servicio…",
       "placeholder_service_locked": "Primero elegí una casa",

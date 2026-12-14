@@ -27,6 +27,8 @@ interface QuickSelectProps {
   loading?: boolean;
   /** Cartelito que señala este selector a quien entra por primera vez (con borde que titila). null = sin cartel. */
   hint?: string | null;
+  /** Versión corta del cartel para el celular (si no se pasa, se usa `hint` en todos los tamaños). */
+  hintShort?: string;
 }
 
 /**
@@ -35,7 +37,7 @@ interface QuickSelectProps {
  * panel abierto también respeta la paleta oscura/dorada de la marca.
  */
 export default function QuickSelect({
-  label, icon, placeholder, options, value, onChange, disabled, loading, hint,
+  label, icon, placeholder, options, value, onChange, disabled, loading, hint, hintShort,
 }: QuickSelectProps) {
   const selected = options.find((o) => o.value === value) ?? null;
   const isDisabled = Boolean(disabled) || options.length === 0;
@@ -56,7 +58,14 @@ export default function QuickSelect({
               className="pointer-events-none absolute -top-3 right-2 z-10 inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-0.5 text-[11px] sm:text-xs font-semibold text-ink shadow-lg shadow-black/40 animate-hint-float"
             >
               <MousePointerClick className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
-              {hint}
+              {/* En el celular, la versión corta: la frase completa es más ancha que el lugar libre al lado
+                  del rótulo y lo tapaba ("CASA DE TANGO"). */}
+              {hintShort ? (
+                <>
+                  <span className="sm:hidden">{hintShort}</span>
+                  <span className="hidden sm:inline">{hint}</span>
+                </>
+              ) : hint}
             </span>
           </>
         )}
