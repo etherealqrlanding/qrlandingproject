@@ -30,7 +30,7 @@ export default function Navbar() {
 
   return (
     <header
-      className="sticky top-0 z-30 border-b border-gold/15 bg-[#05070d]/70 backdrop-blur-xl"
+      className="sticky top-0 z-30 border-b border-gold/15 bg-[#05070d]"
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >
       <div className="container-narrow flex items-center justify-between h-[60px] md:h-16">

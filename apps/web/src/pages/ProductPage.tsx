@@ -336,7 +336,7 @@ export default function ProductPage() {
           Sin ella, en mobile había que scrollear hasta el resumen para reservar. */}
       {selectedOption && !checkoutOpen && (
         <div
-          className="md:hidden fixed inset-x-0 z-40 border-t border-gold/20 bg-[#05070d]/90 backdrop-blur-xl px-4 py-3 flex items-center justify-between gap-3"
+          className="md:hidden fixed inset-x-0 z-40 border-t border-gold/20 bg-[#05070d] px-4 py-3 flex items-center justify-between gap-3"
           style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom, 0px))' }}
         >
           <div className="min-w-0">
@@ -958,7 +958,7 @@ function HouseQuickFacts({ product, lang }: { product: ProductDetail; lang: stri
 
   if (!hasDays && !schedule && !neighborhood && !address && !anyDinner && !anyTransfer && !anyTransferAvailable) return null;
 
-  const tile = 'rounded-xl border border-gold/15 bg-ink/40 p-4 flex gap-3 items-start';
+  const tile = 'rounded-xl border border-gold/15 bg-ink-soft p-4 flex gap-3 items-start';
   const iconBox = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold/30 bg-gold/10 text-gold';
 
   // 13/12: pasó de la columna del costado a debajo de "Sobre la experiencia", en mosaicos, para

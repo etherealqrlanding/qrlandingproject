@@ -48,7 +48,7 @@ export default function Faq() {
       )}
 
       {items.length > 0 && (
-        <Reveal className="mt-8 max-w-2xl divide-y divide-gold/10 rounded-2xl border border-gold/15 bg-ink-soft/40">
+        <Reveal className="mt-8 max-w-2xl divide-y divide-gold/10 rounded-2xl border border-gold/15 bg-ink-soft">
           {items.map((it, i) => {
             const isOpen = open === i;
             return (

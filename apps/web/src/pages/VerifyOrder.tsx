@@ -44,7 +44,7 @@ export default function VerifyOrder() {
           Este estado se consulta en el momento — siempre es el más actual, sin importar qué comprobante te muestren.
         </p>
 
-        <div className="mt-8 rounded-xl border border-gold/15 bg-ink-soft/70 p-6 md:p-8">
+        <div className="mt-8 rounded-xl border border-gold/15 bg-ink-soft p-6 md:p-8">
           {loading && (
             <div className="space-y-3">
               <div className="h-6 rounded bg-ink/40 animate-pulse" />

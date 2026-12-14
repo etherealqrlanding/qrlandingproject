@@ -146,7 +146,7 @@ export default function Home() {
             {t('hero.title')}
           </h1>
 
-          <div className="w-full max-w-3xl md:max-w-4xl rounded-2xl border border-gold/40 bg-ink-soft/80 backdrop-blur-sm p-3.5 sm:p-5 md:p-[clamp(1.5rem,4vh,2.75rem)] shadow-2xl shadow-gold/10 ring-1 ring-inset ring-gold/10">
+          <div className="w-full max-w-3xl md:max-w-4xl rounded-2xl border border-gold/40 bg-ink-soft p-3.5 sm:p-5 md:p-[clamp(1.5rem,4vh,2.75rem)] shadow-2xl shadow-gold/10 ring-1 ring-inset ring-gold/10">
             <p className="font-display text-xl md:text-[clamp(1.5rem,3.6vh,2.1rem)] text-gold leading-tight">
               {t('hero.quick_select.label')}
             </p>
@@ -239,7 +239,7 @@ export default function Home() {
           </div>
 
           {/* Cómo funciona: guía para el cliente que recién llega por el QR del vendedor */}
-          <Reveal className="mt-6 sm:mt-8 w-full text-left rounded-2xl border border-gold/15 bg-ink-soft/40 p-4 sm:p-6 md:p-8">
+          <Reveal className="mt-6 sm:mt-8 w-full text-left rounded-2xl border border-gold/15 bg-ink-soft p-4 sm:p-6 md:p-8">
             <p className="font-display text-xl sm:text-2xl text-cream">{t('hero.how_title')}</p>
             <p className="mt-1 text-sm text-cream/60 max-w-2xl">{t('hero.how_subtitle')}</p>
 

@@ -168,7 +168,7 @@ export default function PixCheckoutPage() {
           <p className="mt-2 text-cream/60 text-sm">{t('pix.subtitle')}</p>
         </div>
 
-        <div className="mt-8 rounded-2xl border border-gold/15 bg-ink-soft/70 p-6">
+        <div className="mt-8 rounded-2xl border border-gold/15 bg-ink-soft p-6">
           {/* Monto */}
           <div className="flex items-baseline justify-between border-b border-gold/10 pb-4">
             <span className="text-sm text-cream/60">{t('pix.amount_to_pay')}</span>

@@ -133,7 +133,7 @@ export default function CheckoutReturn({ variant }: Props) {
         </p>
 
         {orderId && (
-          <div className="mt-8 rounded-lg border border-gold/15 bg-ink-soft/70 p-6 text-left">
+          <div className="mt-8 rounded-lg border border-gold/15 bg-ink-soft p-6 text-left">
             <p className="text-xs uppercase tracking-widest text-gold-soft">{t('return.order_ref')}</p>
             <p className="mt-1 font-mono text-sm text-cream/80 break-all">{orderId}</p>
 

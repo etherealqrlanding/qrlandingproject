@@ -17,7 +17,7 @@ export default function Contact() {
         {t('contact.subtitle')}
       </p>
 
-      <Reveal className="mt-8 max-w-xl rounded-2xl border border-gold/15 bg-ink-soft/40 p-6 sm:p-8">
+      <Reveal className="mt-8 max-w-xl rounded-2xl border border-gold/15 bg-ink-soft p-6 sm:p-8">
         <div className="flex items-start gap-4">
           <span className="shrink-0 rounded-full bg-gold/10 p-2.5 text-gold">
             <svg aria-hidden viewBox="0 0 24 24" fill="none" className="h-5 w-5">
