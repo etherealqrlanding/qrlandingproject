@@ -6,6 +6,10 @@
 // prod. Se suben al Storage propio para que develop no dependa de prod si allá se borra una imagen.
 //
 // Idempotente: reemplaza el set de imágenes de cada casa (mismo criterio que import-house-images.ts).
+//
+// En la compu: `npm --workspace api run copy:prod-images -- --enlazar`. El inicio de sesión simulado
+// (dev:auth) no tiene Storage, así que no se sube nada: la base local guarda las URLs públicas de prod
+// tal cual. Solo se aceptan con una base local.
 import { pool } from '../db.js';
 import { config } from '../config.js';
 import { supabaseAdmin } from '../services/supabase.js';
@@ -13,6 +17,7 @@ import { supabaseAdmin } from '../services/supabase.js';
 const PROD_REF = 'bpymiyknouduzhqlheco';
 const PROD_API = (process.env.PROD_PUBLIC_API_URL ?? 'https://ethereal-api-dsk7.onrender.com').replace(/\/$/, '');
 const BUCKET = 'product-images';
+const ENLAZAR = process.argv.includes('--enlazar');
 
 type ProdImage = { url: string; alt_text: string | null; is_hero: boolean; display_order: number };
 type ProdProduct = { slug: string; name?: string; logo_url?: string | null; video_url?: string | null; images?: ProdImage[] };
@@ -26,6 +31,7 @@ const unwrap = (j: unknown): unknown => (j && typeof j === 'object' && 'data' in
 
 // Copia un archivo público de prod al bucket de destino, en la misma ruta. Devuelve la URL nueva.
 async function copyFile(srcUrl: string): Promise<string> {
+  if (ENLAZAR) return srcUrl;
   const m = srcUrl.match(/\/storage\/v1\/object\/public\/[^/]+\/(.+)$/);
   if (!m) return srcUrl; // no es de Storage (ej. URL externa): se deja igual
   const path = decodeURIComponent(m[1]);
@@ -61,7 +67,12 @@ async function main() {
   if (config.SUPABASE_URL.includes(PROD_REF) || config.DATABASE_URL.includes(PROD_REF)) {
     throw new Error('El destino es el proyecto de PRODUCCIÓN: este script solo escribe en develop/local.');
   }
-  await ensureBucket();
+  if (ENLAZAR) {
+    const host = new URL(config.DATABASE_URL).hostname;
+    if (!['localhost', '127.0.0.1'].includes(host)) throw new Error('--enlazar es solo para la base local.');
+  } else {
+    await ensureBucket();
+  }
 
   const list = unwrap(await getJson('/api/products')) as ProdProduct[] | { products: ProdProduct[] };
   const slugs = (Array.isArray(list) ? list : list.products).map((p) => p.slug);
@@ -100,7 +111,7 @@ async function main() {
     }
     console.log(`  ✓ ${rows[0].name}: ${copied.length} fotos${logo ? ' + logo' : ''}${product.video_url ? ' + video' : ''}`);
   }
-  console.log('✅ Imágenes copiadas.');
+  console.log(ENLAZAR ? '✅ Imágenes enlazadas (URLs públicas de prod).' : '✅ Imágenes copiadas.');
 }
 
 main()

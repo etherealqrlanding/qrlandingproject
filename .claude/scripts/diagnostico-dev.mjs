@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CONFIGURAR = 'node .claude/scripts/configurar-dev.mjs <ruta/tangoqr-variables.env>';
@@ -57,9 +57,11 @@ if (api) {
 
 // La API valida sus variables al arrancar: se comprueba igual, sin levantarla. El error nombra la
 // variable y la regla que incumple, nunca su valor.
-const tsx = join(raiz, 'node_modules', '.bin', 'tsx');
+// Se llama al cli.mjs de tsx con este mismo node: en Windows `.bin/tsx` es un .cmd que spawnSync no
+// ejecuta sin shell, y el chequeo daba "rechaza la configuración" aunque estuviera bien.
+const tsx = join(raiz, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 if (api && existsSync(tsx)) {
-  const r = spawnSync(tsx, ['-e', "import('./src/config.ts')"], { cwd: join(raiz, 'api'), encoding: 'utf8', timeout: 60_000 });
+  const r = spawnSync(process.execPath, [tsx, '-e', "import('./src/config.ts')"], { cwd: join(raiz, 'api'), encoding: 'utf8', timeout: 60_000 });
   if (r.status === 0) bien('La API acepta la configuración');
   else {
     const detalle = `${r.stdout}${r.stderr}`.split('\n').filter((l) => /Invalid environment|^\s*[A-Z_]+:/.test(l)).join(' ').slice(0, 300);
@@ -72,7 +74,8 @@ const url = api?.get('DATABASE_URL');
 if (url && !esLocal(url)) {
   mal('DATABASE_URL de api/.env NO es local', 'en la compu solo se usa la base local: nunca develop ni producción');
 } else if (url && existsSync(join(raiz, 'node_modules', 'pg'))) {
-  const { default: pg } = await import(join(raiz, 'node_modules', 'pg', 'lib', 'index.js'));
+  // import() necesita una URL file:// (en Windows una ruta "c:\..." no sirve).
+  const { default: pg } = await import(pathToFileURL(join(raiz, 'node_modules', 'pg', 'lib', 'index.js')).href);
   const c = new pg.Client({ connectionString: url, connectionTimeoutMillis: 3000 });
   try {
     await c.connect();

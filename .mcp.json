@@ -12,6 +12,14 @@
       "type": "http",
       "url": "https://mcp.render.com/mcp",
       "oauth": { "clientId": "claude" }
+    },
+    "resend": {
+      "type": "http",
+      "url": "https://mcp.resend.com/mcp"
+    },
+    "uptimerobot": {
+      "type": "http",
+      "url": "https://mcp.uptimerobot.com/mcp"
     }
   }
 }
