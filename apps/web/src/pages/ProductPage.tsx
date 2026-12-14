@@ -22,7 +22,7 @@ import { computeBookingTotals, round2, transferPriceRange, transferUnitPrice } f
 import { zoneForHotel } from '../lib/hotels';
 import TransferSection from '../components/TransferSection';
 import { Bus, CalendarDays, MapPin, Sparkles } from 'lucide-react';
-import { buildHouseScheduleSummary } from '../lib/schedule';
+import { buildHouseScheduleLines } from '../lib/schedule';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
 import { payKey, howToBookStep3, cardTextKey } from '../lib/paymentCopy';
@@ -943,10 +943,9 @@ function HowToBookCard({ cardOn, pixOn, showCash }: { cardOn: boolean; pixOn: bo
 // tener que bajar hasta las secciones completas (que siguen existiendo más abajo).
 function HouseQuickFacts({ product, lang }: { product: ProductDetail; lang: string | undefined }) {
   const { t } = useTranslation();
-  const schedule = buildHouseScheduleSummary(product);
+  const scheduleLines = buildHouseScheduleLines(product);
   const neighborhood = localized(product, 'neighborhood', lang);
   const address = localized(product, 'address', lang);
-  const anyDinner = product.options.some((o) => o.has_dinner);
   // Esta sección es "Servicios incluidos" — un traslado opcional (con costo) no
   // cuenta acá, solo el que ya viene incluido en el precio sin cargo extra.
   const anyTransfer = product.options.some((o) => o.transfer_mode === 'included');
@@ -956,7 +955,7 @@ function HouseQuickFacts({ product, lang }: { product: ProductDetail; lang: stri
   const anyTransferAvailable = product.options.some((o) => o.transfer_mode !== 'none');
   const hasDays = product.available_days.length > 0;
 
-  if (!hasDays && !schedule && !neighborhood && !address && !anyDinner && !anyTransfer && !anyTransferAvailable) return null;
+  if (!hasDays && scheduleLines.length === 0 && !neighborhood && !address && !anyTransfer && !anyTransferAvailable) return null;
 
   const tile = 'rounded-xl border border-gold/15 bg-ink-soft p-4 flex gap-3 items-start';
   const iconBox = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold/30 bg-gold/10 text-gold';
@@ -967,7 +966,7 @@ function HouseQuickFacts({ product, lang }: { product: ProductDetail; lang: stri
     <section className="mt-8 md:mt-10 scroll-below-header" aria-labelledby="house-info-title">
       <h2 id="house-info-title" className="font-display text-2xl md:text-3xl text-cream">{t('product.house_info_title')}</h2>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {(hasDays || schedule) && (
+        {(hasDays || scheduleLines.length > 0) && (
           <div className={tile}>
             <span className={iconBox}><CalendarDays className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden /></span>
             <div className="min-w-0">
@@ -988,7 +987,20 @@ function HouseQuickFacts({ product, lang }: { product: ProductDetail; lang: stri
                   ))}
                 </div>
               )}
-              {schedule && <p className="text-sm text-cream/75">{schedule}</p>}
+              {scheduleLines.length > 0 && (
+                <ul className="mt-2 space-y-2">
+                  {scheduleLines.map((l) => (
+                    <li key={l.kind} className="text-sm text-cream/80">
+                      {scheduleLines.length > 1 && (
+                        <span className="block text-[11px] uppercase tracking-wider text-cream/45">
+                          {t(l.kind === 'dinner' ? 'product.schedule_dinner' : 'product.schedule_show_only')}
+                        </span>
+                      )}
+                      {l.text}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         )}
@@ -1009,17 +1021,14 @@ function HouseQuickFacts({ product, lang }: { product: ProductDetail; lang: stri
           </div>
         )}
 
-        {(anyDinner || anyTransfer) && (
+        {anyTransfer && (
           <div className={tile}>
             <span className={iconBox}><Sparkles className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden /></span>
             <div className="min-w-0">
               <p className="text-[11px] uppercase tracking-wider text-gold-soft mb-1.5">{t('product.services_included')}</p>
               <div className="flex flex-wrap gap-1.5">
-                {anyDinner && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border border-amber-700/40 bg-amber-900/20 text-amber-300">
-                    🍽 {t('product.dinner_included')}
-                  </span>
-                )}
+                {/* La cena no se afirma a nivel casa: hay casas con servicios sin cena (Solo Show); lo que incluye
+                    cada servicio está en su tarjeta (pedido del 14/12). */}
                 {anyTransfer && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border border-sky-700/40 bg-sky-900/20 text-sky-300">
                     🚐 {t('product.transfer_included')}

@@ -1,33 +1,8 @@
 import { pool } from '../db.js';
 import type { Category, ProductDetail, ProductImage, ProductMenu, ProductOption, ProductSummary } from '../types.js';
 
-// Resuelve los horarios EFECTIVOS de un tier a partir de los 4 horarios
-// configurados una sola vez a nivel casa + los checks del propio tier
-// (has_dinner / show_only_time_enabled) -- reemplaza los viejos campos de
-// texto libre por tier (pickup_window/dinner_time/show_time), que ya no
-// existen en product_options. Si un tier tiene ambos checks activos, el
-// traslado muestra las dos ventanas (son horarios distintos).
-export function resolveOptionSchedule(
-  product: {
-    dinner_show_time_es: string | null;
-    show_only_time_es: string | null;
-    dinner_transfer_window_es: string | null;
-    show_only_transfer_window_es: string | null;
-  },
-  option: { has_dinner: boolean; show_only_time_enabled: boolean },
-): { pickup_window_es: string | null; dinner_time_es: string | null; show_time_es: string | null } {
-  const dinner_time_es = option.has_dinner ? product.dinner_show_time_es : null;
-  const show_time_es = option.show_only_time_enabled ? product.show_only_time_es : null;
-  const pickupParts = [
-    option.has_dinner ? product.dinner_transfer_window_es : null,
-    option.show_only_time_enabled ? product.show_only_transfer_window_es : null,
-  ].filter((v): v is string => Boolean(v));
-  return {
-    dinner_time_es,
-    show_time_es,
-    pickup_window_es: pickupParts.length > 0 ? pickupParts.join(' · ') : null,
-  };
-}
+export { resolveOptionSchedule } from '../services/optionScheduleLogic.js';
+import { resolveOptionSchedule } from '../services/optionScheduleLogic.js';
 
 interface MenuRow {
   id: number;

@@ -242,7 +242,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   - **Tarjeta habilitada:** puede generar ventas con link de tarjeta o PIX desde su portal;
   - **Mi equipo:** puede tener personas que firman con PIN; con o sin PIN obligatorio ("modo abierto");
   - personalización de su landing y botón de WhatsApp.
-- **Comisión:** base por perfil (Settings → "Comisión base por perfil", por defecto 10 %) + ajuste del
+- **Comisión:** (online: el % se aplica solo al servicio, adultos y menores, **sin el traslado**; las ventas anteriores al 14/12 conservan el cálculo viejo sobre el total) base por perfil (Settings → "Comisión base por perfil", por defecto 10 %) + ajuste del
   servicio, salvo un ajuste especial para esa combinación, que reemplaza al del servicio. Se congela al
   crear la venta.
 - **Portal del recomendador:** Catálogo (con su comisión por servicio), Nueva reserva, Órdenes (sus
