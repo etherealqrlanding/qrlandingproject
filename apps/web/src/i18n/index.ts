@@ -17,10 +17,16 @@ i18n
     fallbackLng: 'es',
     supportedLngs: ['es', 'en', 'pt'],
     interpolation: { escapeValue: false },
+    // Se entra siempre en español: NO se toma el idioma del navegador (pedido del 13/12; antes un
+    // navegador en inglés o portugués abría el sitio en ese idioma). Solo cambia si el link trae
+    // ?lng=en|pt o si el visitante ya eligió otro idioma con el selector (queda en la cookie).
     detection: {
-      order: ['querystring', 'cookie', 'navigator'],
+      order: ['querystring', 'cookie'],
       lookupQuerystring: 'lng',
-      lookupCookie: 'et_lang',
+      // Cookie nueva a propósito: la anterior (et_lang) también guardaba el idioma detectado del
+      // navegador, así que quien entró con el navegador en inglés seguía en inglés. Con el nombre nuevo
+      // todos arrancan una vez en español y desde ahí solo cuenta lo que elijan con el selector.
+      lookupCookie: 'et_idioma',
       caches: ['cookie'],
     },
   });

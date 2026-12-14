@@ -194,9 +194,127 @@
     animation: hint-float 1.8s ease-in-out infinite;
   }
 
+  /* "Cómo reservás" (home): una luz recorre los pasos en relevo. Cada número se enciende y una estela
+     viaja por la línea hasta el siguiente; al llegar al último se apaga todo y vuelve a empezar.
+     Todos comparten el mismo ciclo (--step-cycle) y se escalonan con animation-delay desde Home.tsx.
+     La estela se mueve con transform, pero en un span sin hijos dentro de un contenedor overflow-hidden:
+     no afecta a ningún modal fixed. */
+  @keyframes step-node-glow {
+    0%, 22%, 100% {
+      box-shadow: 0 0 0 0 rgba(200, 168, 90, 0);
+      background-color: rgba(200, 168, 90, 0.1);
+      border-color: rgba(200, 168, 90, 0.4);
+    }
+    5%, 12% {
+      box-shadow: 0 0 0 4px rgba(200, 168, 90, 0.14), 0 0 24px 2px rgba(200, 168, 90, 0.55);
+      background-color: rgba(200, 168, 90, 0.28);
+      border-color: rgba(232, 208, 145, 0.95);
+    }
+  }
+  .animate-step-node {
+    animation: step-node-glow var(--step-cycle, 6s) ease-in-out infinite both;
+  }
+  @keyframes step-line-x {
+    0% { transform: translateX(-100%); opacity: 0; }
+    3% { opacity: 1; }
+    20% { transform: translateX(100%); opacity: 1; }
+    24%, 100% { transform: translateX(100%); opacity: 0; }
+  }
+  @keyframes step-line-y {
+    0% { transform: translateY(-100%); opacity: 0; }
+    3% { opacity: 1; }
+    20% { transform: translateY(100%); opacity: 1; }
+    24%, 100% { transform: translateY(100%); opacity: 0; }
+  }
+  .animate-step-line-x {
+    animation: step-line-x var(--step-cycle, 6s) cubic-bezier(0.45, 0, 0.55, 1) infinite both;
+  }
+  .animate-step-line-y {
+    animation: step-line-y var(--step-cycle, 6s) cubic-bezier(0.45, 0, 0.55, 1) infinite both;
+  }
+
+  /* "Tu reserva, sin vueltas" (PlatformShowcase): luces de fondo que se mueven despacio, chispas que
+     suben, un brillo que recorre el texto, un destello que pasa por cada tarjeta en relevo y otro por
+     el botón. Solo capas aria-hidden sin hijos. */
+  @keyframes aurora-drift {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    33% { transform: translate3d(6%, -4%, 0) scale(1.08); }
+    66% { transform: translate3d(-5%, 5%, 0) scale(0.95); }
+  }
+  .animate-aurora {
+    animation: aurora-drift 18s ease-in-out infinite;
+  }
+  .animate-aurora-slow {
+    animation: aurora-drift 26s ease-in-out infinite reverse;
+  }
+  @keyframes spark-rise {
+    0% { transform: translateY(0) scale(0.6); opacity: 0; }
+    15% { opacity: 1; }
+    50% { opacity: 0.45; }
+    70% { opacity: 1; }
+    100% { transform: translateY(-180px) scale(1.1); opacity: 0; }
+  }
+  .animate-spark {
+    animation: spark-rise var(--spark-dur, 9s) ease-in-out infinite both;
+  }
+  @keyframes text-shimmer {
+    0% { background-position: 200% 50%; }
+    100% { background-position: -200% 50%; }
+  }
+  .text-shimmer {
+    background-image: linear-gradient(100deg, #c8a85a 0%, #c8a85a 40%, #fff4d6 50%, #c8a85a 60%, #c8a85a 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: text-shimmer 5s linear infinite;
+  }
+  @keyframes card-sheen {
+    0% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+    2% { opacity: 1; }
+    16% { transform: translateX(320%) skewX(-18deg); opacity: 1; }
+    18%, 100% { transform: translateX(320%) skewX(-18deg); opacity: 0; }
+  }
+  .animate-card-sheen {
+    animation: card-sheen var(--sheen-cycle, 8s) ease-in-out infinite both;
+  }
+  @keyframes card-ring {
+    0%, 22%, 100% { border-color: rgba(200, 168, 90, 0); box-shadow: inset 0 0 0 0 rgba(200, 168, 90, 0); }
+    7%, 12% { border-color: rgba(232, 208, 145, 0.7); box-shadow: inset 0 0 36px 0 rgba(200, 168, 90, 0.14), 0 0 28px -4px rgba(200, 168, 90, 0.45); }
+  }
+  .animate-card-ring {
+    animation: card-ring var(--sheen-cycle, 8s) ease-in-out infinite both;
+  }
+  @keyframes icon-glow {
+    0%, 20%, 100% { box-shadow: 0 0 0 0 rgba(200, 168, 90, 0); }
+    8% { box-shadow: 0 0 0 5px rgba(200, 168, 90, 0.12), 0 0 26px 4px rgba(200, 168, 90, 0.5); }
+  }
+  .animate-icon-glow {
+    animation: icon-glow var(--sheen-cycle, 8s) ease-in-out infinite both;
+  }
+  @keyframes btn-shine {
+    0%, 70% { transform: translateX(-160%) skewX(-20deg); }
+    85%, 100% { transform: translateX(260%) skewX(-20deg); }
+  }
+  .animate-btn-shine {
+    animation: btn-shine 4.5s ease-in-out infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .animate-hint-glow { animation: none; opacity: 1; }
     .animate-hint-float { animation: none; }
+    /* Sin movimiento: la línea queda tenue, sin estela, y el texto dorado fijo. */
+    .animate-step-node,
+    .animate-aurora,
+    .animate-aurora-slow,
+    .animate-icon-glow,
+    .animate-card-ring { animation: none; }
+    .animate-step-line-x,
+    .animate-step-line-y,
+    .animate-spark,
+    .animate-card-sheen,
+    .animate-btn-shine { animation: none; opacity: 0; }
+    .text-shimmer { animation: none; color: #c8a85a; background-image: none; }
     .animate-page-enter,
     .animate-modal-backdrop,
     .animate-modal-panel,

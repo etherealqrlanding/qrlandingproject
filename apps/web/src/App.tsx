@@ -24,6 +24,7 @@ import PixCheckoutPage from './pages/PixCheckoutPage';
 import PaywaySandboxPage from './pages/PaywaySandboxPage';
 import VerifyOrder from './pages/VerifyOrder';
 import Navbar from './components/Navbar';
+import NightSky from './components/NightSky';
 import Footer from './components/Footer';
 import BottomNavPublic from './components/BottomNavPublic';
 
@@ -247,7 +248,10 @@ function PublicApp() {
   }
 
   return (
-    <div className="min-h-[100dvh] flex flex-col pb-24 md:pb-0">
+    // relative isolate: el fondo nocturno (fixed, -z-10) queda detrás de todo lo de adentro, header y
+    // footer incluidos, sin irse detrás del body.
+    <div className="relative isolate min-h-[100dvh] flex flex-col pb-24 md:pb-0">
+      <NightSky />
       <Navbar />
       <main className="flex-1">
         <div key={location.pathname} className="animate-page-enter">

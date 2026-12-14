@@ -28,7 +28,7 @@ export default function BottomNavPublic() {
 
   return (
     <nav
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-ink/[0.97] backdrop-blur-xl border-t border-gold/20"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#05070d]/90 backdrop-blur-xl border-t border-gold/20"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       <div className="flex h-[68px] items-stretch px-1">

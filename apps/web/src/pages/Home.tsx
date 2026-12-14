@@ -9,6 +9,7 @@ import HeroSlideshow from '../components/HeroSlideshow';
 import QuickSelect from '../components/QuickSelect';
 import PaymentMethods from '../components/PaymentMethods';
 import PlatformShowcase from '../components/PlatformShowcase';
+import GoldSparks from '../components/GoldSparks';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
 import ShareButton from '../components/ShareButton';
 import Reveal from '../components/Reveal';
@@ -49,6 +50,12 @@ interface HeroStep {
 }
 
 const HOUSES_CATEGORY = 'shows-de-tango';
+
+// "Cómo reservás": cada paso se enciende STEP_S segundos después del anterior. La estela sale de su
+// línea LINE_LAG_S después y tarda el 20 % del ciclo (index.css), así llega justo cuando se enciende el
+// número siguiente: con 4 pasos, ciclo de 6 s, estela de 1,2 s que sale a los 0,3 s.
+const STEP_S = 1.5;
+const LINE_LAG_S = 0.3;
 
 export default function Home() {
   const { t, i18n } = useTranslation();
@@ -115,13 +122,16 @@ export default function Home() {
   return (
     <>
       <section className="relative overflow-hidden">
-        <HeroSlideshow images={heroImages} />
-        {/* Oscurecido para legibilidad del texto sobre las fotos */}
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-ink/80 via-ink/85 to-ink" />
-        <div
-          aria-hidden
-          className="absolute inset-0 opacity-25 bg-[radial-gradient(circle_at_20%_20%,#c8a85a40,transparent_50%),radial-gradient(circle_at_80%_60%,#3a4d7355,transparent_55%)]"
-        />
+        {/* Fotos + oscurecido, con una máscara que las desvanece hacia abajo: al pie se ve el fondo
+            nocturno de toda la web (NightSky), sin una línea de corte. */}
+        <div aria-hidden className="absolute inset-0 [mask-image:linear-gradient(to_bottom,black_55%,transparent_100%)]">
+          <HeroSlideshow images={heroImages} />
+          {/* Oscurecido para legibilidad del texto sobre las fotos, en el azul noche del fondo */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#05070d]/80 via-[#05070d]/85 to-[#05070d]/90" />
+        </div>
+        {/* Chispas por encima de las fotos (las del fondo quedan tapadas por ellas). Una sola tanda, a
+            propósito: con más se veía recargado (pedido del 13/12). */}
+        <GoldSparks />
         <div className="relative container-narrow pb-8 sm:pb-16 md:pb-24 flex flex-col items-center text-center">
           {/* PRIMERA PANTALLA: todo hasta la nota de moneda entra en el alto visible, en celular y escritorio.
               Tamaños y separaciones salen del alto de la pantalla (vh) para que quede proporcionado. */}
@@ -232,15 +242,37 @@ export default function Home() {
             <p className="font-display text-xl sm:text-2xl text-cream">{t('hero.how_title')}</p>
             <p className="mt-1 text-sm text-cream/60 max-w-2xl">{t('hero.how_subtitle')}</p>
 
-            <ol className="mt-4 sm:mt-7 grid gap-3.5 sm:gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {/* La luz recorre los pasos en relevo (index.css, "Cómo reservás"): el número i se enciende a
+                los i × STEP_S segundos y la estela sale por su línea hasta el siguiente. */}
+            <ol
+              className="mt-4 sm:mt-7 grid gap-3.5 sm:gap-5 sm:grid-cols-2 lg:grid-cols-4"
+              style={{ '--step-cycle': `${steps.length * STEP_S}s` } as React.CSSProperties}
+            >
               {steps.map((step, i) => (
                 <li key={step.title} className="relative flex gap-3 sm:block">
+                  {/* Celular: los pasos van en columna, la línea baja del número al siguiente. */}
+                  {i < steps.length - 1 && (
+                    <span aria-hidden className="sm:hidden absolute left-4 top-10 -bottom-2.5 w-0.5 -translate-x-1/2 overflow-hidden rounded-full bg-gold/15">
+                      <span
+                        className="absolute inset-0 animate-step-line-y bg-gradient-to-b from-transparent via-gold-soft to-gold"
+                        style={{ animationDelay: `${i * STEP_S + LINE_LAG_S}s` }}
+                      />
+                    </span>
+                  )}
                   <div className="flex items-start sm:items-center gap-3">
-                    <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-gold/40 bg-gold/10 font-display text-base sm:text-lg text-gold">
+                    <span
+                      className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border border-gold/40 bg-gold/10 font-display text-base sm:text-lg text-gold animate-step-node"
+                      style={{ animationDelay: `${i * STEP_S}s` }}
+                    >
                       {i + 1}
                     </span>
                     {i < steps.length - 1 && (
-                      <span aria-hidden className="hidden lg:block h-px flex-1 bg-gradient-to-r from-gold/30 to-transparent" />
+                      <span aria-hidden className="hidden lg:block relative h-0.5 flex-1 overflow-hidden rounded-full bg-gradient-to-r from-gold/30 to-gold/10">
+                        <span
+                          className="absolute inset-0 animate-step-line-x bg-gradient-to-r from-transparent via-gold-soft to-gold"
+                          style={{ animationDelay: `${i * STEP_S + LINE_LAG_S}s` }}
+                        />
+                      </span>
                     )}
                   </div>
                   <div className="min-w-0">
@@ -258,7 +290,12 @@ export default function Home() {
         </div>
       </section>
 
-      <Reveal as="section" id="shows" className="container-narrow py-12 md:py-20">
+      {/* "Casas destacadas" y "Tu reserva, sin vueltas" no pintan fondo ni borde propio: van sobre el
+          fondo nocturno de toda la web (NightSky, App.tsx), así se ven como una sola superficie. */}
+      <div className="relative">
+      {/* El id "shows" (ancla) queda en la sección de afuera; el contenido sigue en container-narrow. */}
+      <section id="shows" className="relative">
+      <Reveal className="relative container-narrow py-12 md:py-20">
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">
@@ -297,10 +334,12 @@ export default function Home() {
           </Link>
         </div>
       </Reveal>
+      </section>
 
       <Reveal>
         <PlatformShowcase showCard={cardOn} showPix={pixOn} />
       </Reveal>
+      </div>
     </>
   );
 }

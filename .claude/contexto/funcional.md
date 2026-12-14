@@ -75,6 +75,9 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   solo a los pocos segundos; con el mouse encima se queda.
 - **Errores siempre a la vista:** si algo no se pudo hacer (falta un dato, no se puede borrar, no hay cupo), la pantalla
   se desplaza sola hasta el mensaje que explica por qué, en la web, el portal y el panel.
+- **Idioma:** el sitio se abre siempre en **español**, sin importar el idioma del navegador. El cliente
+  lo cambia con el selector ES/EN/PT y esa elección se recuerda en sus próximas visitas. Un link con
+  `?lng=en` o `?lng=pt` abre directo en ese idioma.
 - **En el celular**, "atrás" cierra la ventana abierta (compra, modificar, carga, filtros) sin salir de la
   página. Las fechas se muestran como día/mes/año en pantallas, emails, avisos y comprobante.
 - **Página de retorno:** después de pagar, la página consulta varias veces el estado real antes de

@@ -336,7 +336,7 @@ export default function ProductPage() {
           Sin ella, en mobile había que scrollear hasta el resumen para reservar. */}
       {selectedOption && !checkoutOpen && (
         <div
-          className="md:hidden fixed inset-x-0 z-40 border-t border-gold/20 bg-ink/95 backdrop-blur-xl px-4 py-3 flex items-center justify-between gap-3"
+          className="md:hidden fixed inset-x-0 z-40 border-t border-gold/20 bg-[#05070d]/90 backdrop-blur-xl px-4 py-3 flex items-center justify-between gap-3"
           style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom, 0px))' }}
         >
           <div className="min-w-0">

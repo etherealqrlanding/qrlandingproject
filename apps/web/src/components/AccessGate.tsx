@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Logo from './Logo';
 import LanguageSwitcher from './LanguageSwitcher';
+import NightSky from './NightSky';
 import { api, ApiError } from '../lib/api';
 import { asAlias, isValidRef } from '../lib/referral';
 
@@ -48,7 +49,10 @@ export default function AccessGate({
   };
 
   return (
-    <div className="h-[100dvh] overflow-y-auto bg-ink">
+    // Mismo fondo nocturno que el resto de la web pública: es lo primero que ve un cliente sin código.
+    // relative isolate para que el fondo (fixed, -z-10) quede detrás del contenido y no del body.
+    <div className="relative isolate h-[100dvh] overflow-y-auto">
+      <NightSky />
       <div className="fixed top-5 right-6 z-10"><LanguageSwitcher /></div>
 
       <div className="min-h-full flex flex-col items-center justify-center px-6 py-8 text-center">
