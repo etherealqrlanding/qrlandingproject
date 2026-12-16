@@ -103,11 +103,12 @@ export default function SellerCatalog() {
                 }`}
               >
                 {/* Header del producto */}
-                <div className="w-full flex items-center gap-2 px-5 py-4 hover:bg-gold/5 transition">
+                {/* En el celular los botones van en una segunda fila: así el nombre de la casa se lee entero. */}
+                <div className="w-full flex flex-wrap items-center gap-x-2 gap-y-3 px-5 py-4 hover:bg-gold/5 transition sm:flex-nowrap">
                   <button
                     type="button"
                     onClick={() => handleToggle(product.slug)}
-                    className="flex-1 min-w-0 flex items-center gap-4 text-left"
+                    className="w-full sm:w-auto flex-1 min-w-0 flex items-center gap-4 text-left"
                   >
                     {product.hero_image && (
                       <FadeImg
@@ -131,23 +132,27 @@ export default function SellerCatalog() {
                     </div>
                     <ChevronDown aria-hidden className={`sm:hidden h-4 w-4 shrink-0 text-gold/60 transition-transform ${isOpen ? 'rotate-180' : ''}`} strokeWidth={2} />
                   </button>
+                  <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setCheckingAvailability({ slug: product.slug, name: product.name }); }}
-                    className="btn-ghost shrink-0 !px-3 !py-1.5 text-xs whitespace-nowrap"
+                    className="btn-ghost flex-1 justify-center sm:flex-none shrink-0 !px-3 !py-1.5 text-xs whitespace-nowrap"
                   >
                     <CalendarSearch className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden />
+                    <span className="sm:hidden">Disponibilidad</span>
                     <span className="hidden sm:inline">Verificar disponibilidad</span>
                   </button>
                   {me?.alias && (
                     <ShareButton
-                      className="shrink-0"
+                      className="flex-1 sm:flex-none sm:shrink-0"
+                      fullWidth
                       url={buildShareUrl(`/shows/${product.slug}`, me.alias)}
                       title={product.name}
                       waMessage={`Hola! Te paso el link para reservar la experiencia: ${buildShareUrl(`/shows/${product.slug}`, me.alias)}`}
                       label="Compartir"
                     />
                   )}
+                  </div>
                 </div>
 
                 {/* Detalle expandido */}

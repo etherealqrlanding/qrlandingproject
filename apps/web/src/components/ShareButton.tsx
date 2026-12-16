@@ -10,11 +10,13 @@ interface Props {
   waMessage: string;
   label: string;
   className?: string;
+  /** El botón ocupa todo el ancho de su contenedor (filas de botones en el celular). */
+  fullWidth?: boolean;
 }
 
 const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
-export default function ShareButton({ url, title, waMessage, label, className }: Readonly<Props>) {
+export default function ShareButton({ url, title, waMessage, label, className, fullWidth = false }: Readonly<Props>) {
   const [copied, setCopied] = useState(false);
   const [showFallback, setShowFallback] = useState(false);
   const waUrl = `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
@@ -44,7 +46,7 @@ export default function ShareButton({ url, title, waMessage, label, className }:
       <button
         type="button"
         onClick={handleClick}
-        className="btn-ghost !px-3 !py-1.5 text-xs whitespace-nowrap"
+        className={`btn-ghost !px-3 !py-1.5 text-xs whitespace-nowrap ${fullWidth ? 'w-full justify-center' : ''}`}
       >
         <Share2 className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden />
         {label.replace(/^↗\s*/, '')}
