@@ -17,6 +17,9 @@ interface Props {
   // Cantidad de pasajeros a filtrar (adultos + menores comparten un único pool de cupo).
   // Sin pasar nada, el server asume 1 — mismo comportamiento que antes de este prop.
   pax?: number;
+  // Deja elegir el día de hoy aunque ya haya pasado el horario límite de reservas (reason 'cutoff'), para que
+  // quien lo toca reciba el aviso con el horario en vez de encontrar el día apagado sin explicación.
+  allowCutoffDay?: boolean;
 }
 
 const DAYS = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do'];
@@ -24,7 +27,7 @@ const DAYS = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa', 'Do'];
 function startOfMonth(y: number, m: number) { return new Date(y, m, 1); }
 function addMonths(d: Date, n: number) { return new Date(d.getFullYear(), d.getMonth() + n, 1); }
 
-export default function AvailabilityCalendar({ optionId, value, currentDate, onChange, onDayInfo, compact, pax }: Props) {
+export default function AvailabilityCalendar({ optionId, value, currentDate, onChange, onDayInfo, compact, pax, allowCutoffDay }: Props) {
   const today = useMemo(() => hoyBuenosAires(), []);
   // 3 = fallback mientras carga el valor real configurado en el admin.
   const [horizonMonths, setHorizonMonths] = useState<number | null>(3);
@@ -37,7 +40,8 @@ export default function AvailabilityCalendar({ optionId, value, currentDate, onC
   }, [horizonMonths]);
 
   const [viewDate, setViewDate] = useState<Date>(() => {
-    const [y, m] = value.split('-').map(Number);
+    // `value` puede venir vacío (todavía no se eligió fecha): el calendario abre en el mes de hoy.
+    const [y, m] = (value || hoyBuenosAires()).split('-').map(Number);
     return startOfMonth(y, m - 1);
   });
   const [avMap, setAvMap] = useState<Map<string, AvailabilityDay>>(new Map());
@@ -106,7 +110,8 @@ export default function AvailabilityCalendar({ optionId, value, currentDate, onC
           const avDay = avMap.get(iso);
           const status = avDay?.status;
           const isPast = iso < today || iso > horizon;
-          const isDisabled = isPast || status === 'full' || status === 'closed';
+          const cutoffPickable = !!allowCutoffDay && status === 'closed' && avDay?.reason === 'cutoff' && !isPast;
+          const isDisabled = !cutoffPickable && (isPast || status === 'full' || status === 'closed');
           const isSelected = iso === value;
           const isOriginal = iso === currentDate && !isSelected;
           const dayNum = Number(iso.slice(-2));

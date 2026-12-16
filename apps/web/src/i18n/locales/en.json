@@ -139,6 +139,7 @@
     "per_adult": "per adult",
     "per_adult_short": "adult",
     "pick_date": "Pick a date",
+    "cutoff_today": "Bookings for today close at {{time}} (Buenos Aires time). That time has passed: please pick another date.",
     "no_date": "No date",
     "no_capacity_for_pax": "Not enough spots for that many people on this date",
     "children": "Children",

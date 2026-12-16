@@ -139,6 +139,7 @@
     "per_adult": "por adulto",
     "per_adult_short": "adulto",
     "pick_date": "Elegí fecha",
+    "cutoff_today": "Para hoy se reserva hasta las {{time}} hs (hora de Buenos Aires). Ya pasó el horario: elegí otra fecha.",
     "no_date": "Sin fecha",
     "no_capacity_for_pax": "No hay cupo para esa cantidad en esta fecha",
     "children": "Menores",

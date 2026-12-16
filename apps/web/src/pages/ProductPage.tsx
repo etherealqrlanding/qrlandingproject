@@ -482,7 +482,6 @@ function OptionCard({
   // el mismo calendario del checkout, y al elegir un día habilitado (el propio calendario
   // ya deshabilita los sin cupo) se cierra solo y el trigger queda mostrando la fecha con
   // el semáforo de disponibilidad en verde/ámbar.
-  const today = useMemo(() => hoyBuenosAires(), []);
   const [dateOpen, setDateOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined);
   const dateFieldRef = useRef<HTMLDivElement>(null);
@@ -500,10 +499,6 @@ function OptionCard({
     if (dateNudge > 0 && selected) askForDate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateNudge]);
-  // Sin fecha elegida, validamos contra HOY por default (mismo criterio que el
-  // checkout) — así el tope de adultos/menores nunca queda "suelto" en 20.
-  const effectiveDate = selectedDate ?? today;
-
   useEffect(() => {
     if (!dateOpen) return;
     const handler = (e: MouseEvent) => {
@@ -513,29 +508,32 @@ function OptionCard({
     return () => document.removeEventListener('mousedown', handler);
   }, [dateOpen]);
 
-  // Cupo REAL de esta opción para effectiveDate — se re-verifica cada vez que cambia
-  // la fecha (elegida acá o el default de hoy), así nunca queda desactualizado. Si al
-  // llegar la respuesta la cantidad ya cargada de pasajeros no entra, se recorta sola
-  // (mismo criterio que CheckoutForm) en vez de dejar pasar un pedido imposible.
-  const [dateCapacity, setDateCapacity] = useState<{ remaining: number; status: string } | null>(null);
+  // Cupo REAL de esta opción para la fecha ELEGIDA — se re-verifica cada vez que cambia. Sin fecha elegida no se
+  // consulta nada (14/12): antes se validaba contra hoy por default y, pasado el horario límite, el cliente veía un
+  // cartel rojo sin haber tocado ninguna fecha. Si al llegar la respuesta la cantidad ya cargada de pasajeros no
+  // entra, se recorta sola (mismo criterio que CheckoutForm).
+  const [dateCapacity, setDateCapacity] = useState<{ remaining: number; status: string; reason?: string } | null>(null);
+  const [cutoffTime, setCutoffTime] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     setDateCapacity(null);
-    api.availability.remainingForDate(option.id, effectiveDate)
+    if (!selectedDate) return;
+    api.availability.remainingForDate(option.id, selectedDate)
       .then((d) => {
         if (cancelled) return;
-        setDateCapacity({ remaining: d.remaining, status: d.status });
+        setDateCapacity({ remaining: d.remaining, status: d.status, reason: d.reason });
         const total = adults + children;
-        if (d.remaining < total) {
+        if (d.remaining < total && d.status !== 'closed') {
           const newAdults = Math.max(1, Math.min(adults, d.remaining));
           setAdults(newAdults);
           setChildren(Math.max(0, d.remaining - newAdults));
         }
+        if (d.reason === 'cutoff') api.settings.bookingCutoff().then((c) => { if (!cancelled) setCutoffTime(c.time); }).catch(() => {});
       })
       .catch(() => {});
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [option.id, effectiveDate]);
+  }, [option.id, selectedDate]);
 
   const remaining = dateCapacity?.remaining ?? null;
   const maxAdults = remaining != null ? Math.min(20, Math.max(1, remaining - children)) : 20;
@@ -776,8 +774,10 @@ function OptionCard({
               <p role="alert" className="mt-1 text-[11px] font-medium text-bordeaux-light">⚠ {t('product.date_required')}</p>
             )}
             {dateBlocked && (
-              <p className="mt-1 text-[11px] text-bordeaux-light">
-                {dateOverCapacity ? t('product.no_capacity_for_pax') : t('checkout.capacity_max_reached')}
+              <p role="alert" className="mt-1 text-[11px] text-bordeaux-light">
+                {dateCapacity?.reason === 'cutoff'
+                  ? (cutoffTime ? t('product.cutoff_today', { time: cutoffTime }) : t('checkout.date_closed_cutoff'))
+                  : dateOverCapacity ? t('product.no_capacity_for_pax') : t('checkout.capacity_max_reached')}
               </p>
             )}
 
@@ -789,10 +789,11 @@ function OptionCard({
               >
                 <AvailabilityCalendar
                   optionId={option.id}
-                  value={selectedDate ?? today}
-                  currentDate={today}
+                  value={selectedDate ?? ''}
+                  currentDate=""
                   onChange={(d) => { setSelectedDate(d); setDateOpen(false); setDateError(false); }}
                   pax={totalPax}
+                  allowCutoffDay
                   compact
                 />
               </div>

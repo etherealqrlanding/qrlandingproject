@@ -139,6 +139,7 @@
     "per_adult": "por adulto",
     "per_adult_short": "adulto",
     "pick_date": "Escolha a data",
+    "cutoff_today": "As reservas para hoje vão até às {{time}} h (horário de Buenos Aires). Esse horário já passou: escolha outra data.",
     "no_date": "Sem data",
     "no_capacity_for_pax": "Não há vagas para essa quantidade nesta data",
     "children": "Crianças",
