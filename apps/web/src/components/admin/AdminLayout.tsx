@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import InstallAppBanner from '../InstallAppBanner';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { useNavIndicator } from '../../hooks/useNavIndicator';
@@ -280,6 +281,7 @@ export default function AdminLayout() {
         </header>
 
         <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden pb-24 md:pb-0">
+          <InstallAppBanner app="admin" />
           <div key={location.pathname} className="animate-page-enter">
             <Outlet />
           </div>
