@@ -1860,77 +1860,117 @@ adminOrdersRouter.post('/:publicId/archive', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// POST /api/admin/orders/:publicId/delete — BORRA la orden de la base, sin vuelta atrás (pedido del 2026-12-16: limpiar las
-// órdenes de prueba de los primeros clientes, y poder así borrar recomendadores que tenían una). Se lleva por cascada sus
-// ítems, atribución (comisión/liquidación), ampliaciones, links de acción y reclamos; también los avisos que el recomendador
-// tenía de esa orden. Queda un solo rastro: un evento `order_deleted_by_admin` con quién, cuándo, por qué y los datos
-// básicos (sin nombre ni mail del cliente). El Operador no puede (la ruta no está en su lista de permitidas).
-// Ojo: "archivar" sigue siendo lo normal; esto es solo para limpiar pruebas.
+// ─── Borrado definitivo ───────────────────────────────────────────────────────
+// Se pidió el 2026-12-16 para limpiar las órdenes de prueba de los primeros clientes, y poder así borrar recomendadores que tenían
+// una. BORRA la orden de la base, sin vuelta atrás: se lleva por cascada sus ítems, atribución (comisión/liquidación),
+// ampliaciones, links de acción y reclamos, y los avisos que el recomendador tenía de esa orden. Queda un solo rastro: un evento
+// `order_deleted_by_admin` con quién, cuándo, por qué y los datos básicos (sin nombre ni mail del cliente). El Operador no puede.
+// Lo normal sigue siendo archivar. Una o varias órdenes van en UNA transacción: si una está bloqueada (dinero online sin
+// devolver, venta saldada) no se borra ninguna hasta que el admin confirme.
+const purgeSchema = z.object({
+  note: z.string().max(500),
+  without_refund: z.boolean().optional(),
+  confirm_settled: z.boolean().optional(),
+});
+
+type PurgeResult =
+  | { ok: true; deleted: number }
+  | { ok: false; status: number; body: { error: string; code?: string; details?: unknown } };
+
+async function purgeOrders(
+  publicIds: string[], input: z.infer<typeof purgeSchema>, admin: { id: string; email: string },
+): Promise<PurgeResult> {
+  const client: PoolClient = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{
+      id: number; public_id: string; order_number: number; status: string; payment_method: string; total_usd: number;
+      net_settled_at: string | null; paid_to_seller_at: string | null; seller_code: string | null; service_date: string | null;
+      has_paid_online_addon: boolean;
+    }>(
+      `SELECT o.id, o.public_id::text AS public_id, o.order_number, o.status::text AS status, o.payment_method, o.total_usd::float AS total_usd,
+              a.net_settled_at, a.paid_to_seller_at, s.code AS seller_code,
+              (SELECT to_char(MIN(oi.service_date), 'YYYY-MM-DD') FROM order_items oi WHERE oi.order_id = o.id) AS service_date,
+              EXISTS (SELECT 1 FROM order_addons ad WHERE ad.order_id = o.id AND ad.status = 'paid' AND ad.mp_payment_id IS NOT NULL) AS has_paid_online_addon
+         FROM orders o
+         LEFT JOIN order_attributions a ON a.order_id = o.id
+         LEFT JOIN sellers s ON s.id = a.seller_id
+        WHERE o.public_id::text = ANY($1)
+        ORDER BY o.id
+          FOR UPDATE OF o`,
+      [publicIds],
+    );
+    if (rows.length !== publicIds.length) {
+      await client.query('ROLLBACK');
+      return { ok: false, status: 404, body: { error: publicIds.length === 1 ? 'Not found' : 'Alguna de las órdenes ya no existe: recargá la lista.' } };
+    }
+
+    const plans = rows.map((o) => ({
+      o,
+      verdict: planOrderDeletion({
+        status: o.status, paymentMethod: o.payment_method, hasPaidOnlineAddon: o.has_paid_online_addon,
+        netSettledAt: o.net_settled_at, paidToSellerAt: o.paid_to_seller_at,
+        withoutRefund: input.without_refund === true, confirmSettled: input.confirm_settled === true,
+        note: input.note,
+      }),
+    }));
+    const blocked = plans.find((p) => !p.verdict.ok);
+    if (blocked && !blocked.verdict.ok) {
+      await client.query('ROLLBACK');
+      const v = blocked.verdict;
+      const n = plans.filter((p) => !p.verdict.ok && p.verdict.code === v.code).length;
+      const prefix = publicIds.length > 1 && n > 0 ? `${n} de las ${publicIds.length} órdenes: ` : '';
+      return { ok: false, status: v.status, body: { error: prefix + v.error, ...(v.code ? { code: v.code } : {}) } };
+    }
+
+    for (const { o, verdict } of plans) {
+      if (!verdict.ok) continue;
+      await client.query(`DELETE FROM seller_notifications WHERE metadata->>'order_public_id' = $1`, [o.public_id]);
+      await client.query('DELETE FROM orders WHERE id = $1', [o.id]);
+      await client.query(
+        `INSERT INTO payment_events (order_id, event_type, mp_resource_id, payload) VALUES (NULL, 'order_deleted_by_admin', $1, $2::jsonb)`,
+        [o.public_id, JSON.stringify({
+          order_number: o.order_number, status: o.status, payment_method: o.payment_method, total_usd: o.total_usd,
+          service_date: o.service_date, seller_code: o.seller_code, paid_online: verdict.paidOnline, settled: verdict.settled,
+          note: input.note.trim(), admin_id: admin.id, admin_email: admin.email,
+        })],
+      );
+    }
+    await client.query('COMMIT');
+    return { ok: true, deleted: rows.length };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// POST /api/admin/orders/bulk-delete — borra varias órdenes a la vez (selección de la lista).
+adminOrdersRouter.post('/bulk-delete', async (req, res, next) => {
+  try {
+    const parsed = purgeSchema.extend({
+      public_ids: z.array(z.string().regex(/^[0-9a-f-]{8,40}$/i)).min(1).max(100),
+    }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
+    if (req.admin?.role === 'operator') return res.status(403).json({ error: OPERATOR_MESSAGE });
+    const ids = [...new Set(parsed.data.public_ids.map((x) => x.toLowerCase()))];
+    const r = await purgeOrders(ids, parsed.data, req.admin!);
+    if (!r.ok) return res.status(r.status).json(r.body);
+    res.json({ data: { deleted: r.deleted } });
+  } catch (err) { next(err); }
+});
+
+// POST /api/admin/orders/:publicId/delete — borra una orden (detalle).
 adminOrdersRouter.post('/:publicId/delete', async (req, res, next) => {
   try {
     const publicId = req.params.publicId;
     if (!/^[0-9a-f-]{8,40}$/i.test(publicId)) return res.status(400).json({ error: 'Invalid id' });
-    const parsed = z.object({
-      note: z.string().max(500),
-      without_refund: z.boolean().optional(),
-      confirm_settled: z.boolean().optional(),
-    }).safeParse(req.body);
+    const parsed = purgeSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.flatten() });
     if (req.admin?.role === 'operator') return res.status(403).json({ error: OPERATOR_MESSAGE });
-
-    const client: PoolClient = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const { rows } = await client.query<{
-        id: number; order_number: number; status: string; payment_method: string; total_usd: number;
-        net_settled_at: string | null; paid_to_seller_at: string | null; seller_code: string | null; service_date: string | null;
-        has_paid_online_addon: boolean;
-      }>(
-        `SELECT o.id, o.order_number, o.status::text AS status, o.payment_method, o.total_usd::float AS total_usd,
-                a.net_settled_at, a.paid_to_seller_at, s.code AS seller_code,
-                (SELECT to_char(MIN(oi.service_date), 'YYYY-MM-DD') FROM order_items oi WHERE oi.order_id = o.id) AS service_date,
-                EXISTS (SELECT 1 FROM order_addons ad WHERE ad.order_id = o.id AND ad.status = 'paid' AND ad.mp_payment_id IS NOT NULL) AS has_paid_online_addon
-           FROM orders o
-           LEFT JOIN order_attributions a ON a.order_id = o.id
-           LEFT JOIN sellers s ON s.id = a.seller_id
-          WHERE o.public_id = $1
-          FOR UPDATE OF o`,
-        [publicId],
-      );
-      const o = rows[0];
-      if (!o) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Not found' }); }
-
-      const verdict = planOrderDeletion({
-        status: o.status, paymentMethod: o.payment_method, hasPaidOnlineAddon: o.has_paid_online_addon,
-        netSettledAt: o.net_settled_at, paidToSellerAt: o.paid_to_seller_at,
-        withoutRefund: parsed.data.without_refund === true, confirmSettled: parsed.data.confirm_settled === true,
-        note: parsed.data.note,
-      });
-      if (!verdict.ok) {
-        await client.query('ROLLBACK');
-        return res.status(verdict.status).json({ error: verdict.error, ...(verdict.code ? { code: verdict.code } : {}) });
-      }
-
-      await client.query(
-        `DELETE FROM seller_notifications WHERE metadata->>'order_public_id' = $1`,
-        [publicId],
-      );
-      await client.query('DELETE FROM orders WHERE id = $1', [o.id]);
-      await client.query(
-        `INSERT INTO payment_events (order_id, event_type, mp_resource_id, payload) VALUES (NULL, 'order_deleted_by_admin', $1, $2::jsonb)`,
-        [publicId, JSON.stringify({
-          order_number: o.order_number, status: o.status, payment_method: o.payment_method, total_usd: o.total_usd,
-          service_date: o.service_date, seller_code: o.seller_code, paid_online: verdict.paidOnline, settled: verdict.settled,
-          note: parsed.data.note.trim(), admin_id: req.admin!.id, admin_email: req.admin!.email,
-        })],
-      );
-      await client.query('COMMIT');
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw err;
-    } finally {
-      client.release();
-    }
+    const r = await purgeOrders([publicId.toLowerCase()], parsed.data, req.admin!);
+    if (!r.ok) return res.status(r.status).json(r.body);
     res.json({ data: { ok: true } });
   } catch (err) { next(err); }
 });

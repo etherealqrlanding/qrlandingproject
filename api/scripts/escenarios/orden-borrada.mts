@@ -48,12 +48,24 @@ const seller = (await pool.query(`SELECT code FROM sellers WHERE is_active AND N
 const fecha = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
 const ids: number[] = [];
 
+// El código de un recomendador borrado queda retirado para siempre (QR impresos): cada corrida usa uno nuevo.
+const CODIGO_PRUEBA = 'DEL' + Date.now().toString(36).toUpperCase();
 let ip = 0;
 const borrar = async (publicId: string, body: object, quien = 't-admin') => {
   ip++;
   const r = await fetch(`http://localhost:${PUERTO}/api/admin/orders/${publicId}/delete`, {
     method: 'POST', headers: { authorization: `Bearer ${quien}`, 'content-type': 'application/json', 'x-forwarded-for': `10.8.0.${ip & 255}` },
     body: JSON.stringify(body),
+  });
+  let json: any = {};
+  try { json = await r.json(); } catch { /* sin cuerpo */ }
+  return { status: r.status, json };
+};
+const borrarVarias = async (public_ids: string[], body: object, quien = 't-admin') => {
+  ip++;
+  const r = await fetch(`http://localhost:${PUERTO}/api/admin/orders/bulk-delete`, {
+    method: 'POST', headers: { authorization: `Bearer ${quien}`, 'content-type': 'application/json', 'x-forwarded-for': `10.8.0.${ip & 255}` },
+    body: JSON.stringify({ public_ids, ...body }),
   });
   let json: any = {};
   try { json = await r.json(); } catch { /* sin cuerpo */ }
@@ -123,14 +135,27 @@ try {
 
   // 4) El recomendador con una venta de prueba no se podía borrar; sin la venta, sí
   const { deleteSeller, createSeller } = await import('../../src/repos/sellers.ts');
-  const sid = await createSeller({ code: 'DELTEST1', name: 'Borrable', contact_email: 'del-seller@ejemplo.com', kind: 'freelance', commission_percent: 10, is_active: true } as Parameters<typeof createSeller>[0]);
-  const d = await nueva('Cliente Borrar Cuatro', 'cash', 'DELTEST1');
+  const sid = await createSeller({ code: CODIGO_PRUEBA, name: 'Borrable', contact_email: 'del-seller@ejemplo.com', kind: 'freelance', commission_percent: 10, is_active: true } as Parameters<typeof createSeller>[0]);
+  const d = await nueva('Cliente Borrar Cuatro', 'cash', CODIGO_PRUEBA);
   const bloqueado = await deleteSeller(sid).then(() => 'borrado', (e: any) => e.code);
   check('con una venta, el recomendador no se puede borrar', bloqueado === 'HAS_ORDERS', String(bloqueado));
   const r4 = await borrar(d.public_id, { note: 'orden de prueba' });
   check('se borra la venta de prueba', r4.status === 200, `${r4.status}`);
   const libre = await deleteSeller(sid);
   check('sin ventas, el recomendador se puede borrar', libre.deleted === true);
+
+  // 5) Varias a la vez: todo o nada
+  const e1 = await nueva('Cliente Lote Uno');
+  const e2 = await nueva('Cliente Lote Dos', 'mercadopago');
+  await pool.query(`UPDATE orders SET status = 'paid' WHERE id = $1`, [e2.id]);
+  const lOp = await borrarVarias([e1.public_id, e2.public_id], { note: 'limpieza de pruebas' }, 't-op');
+  check('el Operador no puede borrar en lote', lOp.status === 403 && await existe(e1.id), `${lOp.status}`);
+  const l1 = await borrarVarias([e1.public_id, e2.public_id], { note: 'limpieza de pruebas' });
+  check('🔴 si una del lote tiene dinero online, no se borra ninguna', l1.status === 409 && l1.json.code === 'REFUND_REQUIRED' && await existe(e1.id) && await existe(e2.id), `${l1.status} ${l1.json.code}`);
+  const l2 = await borrarVarias([e1.public_id, e2.public_id], { note: 'limpieza de pruebas', without_refund: true });
+  check('confirmado, se borran todas', l2.status === 200 && l2.json.data?.deleted === 2 && !(await existe(e1.id)) && !(await existe(e2.id)), `${l2.status}`);
+  const l3 = await borrarVarias([e1.public_id], { note: 'limpieza de pruebas' });
+  check('una que ya no existe da 404', l3.status === 404, `${l3.status}`);
 } finally {
   for (const t of ['order_addons', 'order_attributions', 'order_items']) {
     await pool.query(`DELETE FROM ${t} WHERE order_id = ANY($1)`, [ids]).catch(() => {});
@@ -138,7 +163,8 @@ try {
   await pool.query(`DELETE FROM payment_events WHERE event_type='order_deleted_by_admin' AND payload->>'admin_email' = 'del-admin@ejemplo.com'`).catch(() => {});
   await pool.query(`DELETE FROM payment_events WHERE order_id = ANY($1)`, [ids]).catch(() => {});
   await pool.query(`DELETE FROM orders WHERE id = ANY($1)`, [ids]);
-  await pool.query(`DELETE FROM sellers WHERE code = 'DELTEST1'`).catch(() => {});
+  await pool.query(`DELETE FROM sellers WHERE code = '${CODIGO_PRUEBA}'`).catch(() => {});
+  await pool.query(`DELETE FROM retired_seller_codes WHERE code = '${CODIGO_PRUEBA}'`).catch(() => {});
   await pool.query(`DELETE FROM admin_users WHERE email IN ('del-admin@ejemplo.com','del-op@ejemplo.com')`);
   await pool.end().catch(() => {});
 }

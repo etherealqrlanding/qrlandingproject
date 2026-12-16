@@ -24,6 +24,8 @@ interface ConfirmDialogProps {
   requireText?: string;
   /** Muestra spinner y deshabilita los botones mientras se procesa. */
   loading?: boolean;
+  /** Deshabilita el botón de confirmar por una condición del que lo usa (ej. falta escribir un motivo). */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -39,6 +41,7 @@ export default function ConfirmDialog({
   hideCancel = false,
   requireText,
   loading = false,
+  confirmDisabled: externalDisabled = false,
   onConfirm,
   onCancel,
 }: Readonly<ConfirmDialogProps>) {
@@ -59,7 +62,7 @@ export default function ConfirmDialog({
   if (!open) return null;
 
   const textOk = !requireText || typed.trim() === requireText.trim();
-  const confirmDisabled = loading || !textOk;
+  const confirmDisabled = loading || !textOk || externalDisabled;
   const tone = toneProp ?? (danger ? 'danger' : 'info');
   const TONES: Record<string, { Icon: LucideIcon; box: string; border: string; destructive: boolean }> = {
     danger: { Icon: TriangleAlert, box: 'border-bordeaux-light/50 bg-bordeaux-light/10 text-bordeaux-light', border: 'border-bordeaux-light/30', destructive: true },

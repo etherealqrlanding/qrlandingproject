@@ -216,7 +216,8 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   tarjeta/PIX, o ampliación pagada) pide `REFUND_REQUIRED`: se reintegra antes o se confirma que ya se devolvió por fuera. Si la
   venta ya está saldada (neto rendido o comisión pagada) pide `SETTLED_CONFIRM_REQUIRED`. Único rastro: evento
   `order_deleted_by_admin` en `payment_events` (quién, cuándo, motivo, número, estado, monto, código del recomendador; sin datos del
-  cliente). Lo normal sigue siendo archivar.
+  cliente). También en lote (`POST /api/admin/orders/bulk-delete`, hasta 100, una transacción: si una está bloqueada no se borra
+  ninguna). Lo normal sigue siendo archivar.
 - Las órdenes canceladas, reintegradas, caducadas o fallidas se auto-archivan tras N días
   (`autoArchiveOrders.ts`). El vendedor puede restaurarlas.
 - Los webhooks son **idempotentes**: un webhook que llega para una orden ya en estado terminal se

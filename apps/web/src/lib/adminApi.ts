@@ -931,6 +931,16 @@ export const adminApi = {
           ...(confirmSettled ? { confirm_settled: true } : {}),
         }),
       }),
+    /** Borrado definitivo de varias órdenes (todo o nada). */
+    bulkDeletePermanently: (publicIds: string[], note: string, withoutRefund = false, confirmSettled = false) =>
+      request<{ deleted: number }>('/api/admin/orders/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({
+          public_ids: publicIds, note,
+          ...(withoutRefund ? { without_refund: true } : {}),
+          ...(confirmSettled ? { confirm_settled: true } : {}),
+        }),
+      }),
     bulkArchive: (publicIds: string[]) =>
       request<{ archived: number }>('/api/admin/orders/bulk-archive', {
         method: 'POST', body: JSON.stringify({ public_ids: publicIds }),
