@@ -253,16 +253,16 @@ export default function AdminLayout() {
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Header móvil */}
         <header className="md:hidden sticky top-0 z-30 border-b border-gold/15 bg-ink/80 backdrop-blur-xl" style={{ paddingTop: 'env(safe-area-inset-top, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}>
-          <div className="flex h-[48px] items-center justify-between gap-2 px-5">
-            <Logo className="h-9 w-auto shrink-0" />
-            <div className="flex min-w-0 items-center gap-2">
-              {me && <p className="truncate max-w-[88px] text-[11px] text-cream/50">{me.admin.email}</p>}
+          <div className="flex h-[48px] items-center justify-between gap-2 px-4">
+            <Logo className="h-8 w-auto shrink-0" />
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+              {me && <p className="min-w-0 truncate text-[11px] text-cream/50">{me.admin.email}</p>}
               <button
                 type="button"
                 onClick={handlePreviewSite}
                 disabled={previewLoading}
                 aria-label="Ver sitio"
-                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border border-gold/35 bg-gold/[0.06] px-3 text-xs font-medium text-gold-soft active:scale-95 transition disabled:opacity-50"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-gold/35 bg-gold/[0.06] px-3 text-xs font-medium text-gold-soft active:scale-95 transition disabled:opacity-50"
               >
                 {previewLoading ? '...' : <>Sitio <ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden /></>}
               </button>

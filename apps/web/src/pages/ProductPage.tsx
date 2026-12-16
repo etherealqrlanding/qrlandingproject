@@ -25,6 +25,7 @@ import { buildHouseScheduleLines } from '../lib/schedule';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
 import { payKey, howToBookStep3, cardTextKey } from '../lib/paymentCopy';
+import FadeImg from '../components/FadeImg';
 
 // Convierte un link normal de YouTube (watch?v=, youtu.be/, shorts/) a su URL de embed.
 // Devuelve null si no se pudo reconocer el formato (el video simplemente no se muestra).
@@ -199,7 +200,7 @@ export default function ProductPage() {
             <span className={`shrink-0 h-16 w-16 sm:h-20 sm:w-20 md:h-24 md:w-24 rounded-2xl overflow-hidden border border-gold/30 shadow-lg shadow-black/30 ring-1 ring-inset ring-gold/10 ${
               product.logo_url ? 'bg-ink-soft p-2' : 'bg-ink'
             }`}>
-              <img
+              <FadeImg
                 src={product.logo_url ?? product.hero_image ?? ''}
                 alt={product.logo_url ? `Logo de ${product.name}` : ''}
                 className={`h-full w-full ${product.logo_url ? 'object-contain' : 'object-cover'}`}
@@ -1127,7 +1128,7 @@ function BookingSummary({
       <div className="mt-2.5 flex items-center gap-3">
         {thumb && (
           <span className={`shrink-0 h-14 w-14 rounded-xl overflow-hidden border border-gold/30 ring-1 ring-inset ring-gold/10 ${product.logo_url ? 'bg-ink p-1.5' : 'bg-ink'}`}>
-            <img src={thumb} alt="" className={`h-full w-full ${product.logo_url ? 'object-contain' : 'object-cover'}`} />
+            <FadeImg src={thumb} alt="" className={`h-full w-full ${product.logo_url ? 'object-contain' : 'object-cover'}`} />
           </span>
         )}
         <div className="min-w-0">

@@ -154,6 +154,11 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   PIX a la hora (o cuando venza el último QR), siempre consultando antes al proveedor (nunca se caduca
   un pago real). Al caducar o
   cerrarse una orden se cancelan sus ampliaciones pendientes.
+- **Borrar definitivamente** (detalle de la orden, solo super_admin y admin): borra la orden de la base, sin vuelta atrás; desaparece
+  también del portal del recomendador y de sus liquidaciones. Pide un motivo y escribir BORRAR. Si la orden tiene dinero online sin
+  devolver, antes hay que reintegrarla (o confirmar que ya se devolvió por fuera); si la venta ya estaba rendida o liquidada, pide una
+  confirmación extra. Sirve para limpiar órdenes de prueba y para poder borrar a un recomendador que solo tenía ventas de prueba
+  (un recomendador con ventas no se puede borrar). Lo normal es **archivar**.
 - **Archivo:** las órdenes cerradas se archivan solas a los N días (Settings → "Archivo automático",
   por defecto 5). Se pueden restaurar.
 

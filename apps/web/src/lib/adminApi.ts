@@ -921,6 +921,16 @@ export const adminApi = {
       }),
     archive: (publicId: string) =>
       request<{ ok: true }>(`/api/admin/orders/${encodeURIComponent(publicId)}/archive`, { method: 'POST' }),
+    /** Borrado definitivo (irreversible, solo admin): ver la ruta `/delete` del servidor. */
+    deletePermanently: (publicId: string, note: string, withoutRefund = false, confirmSettled = false) =>
+      request<{ ok: true }>(`/api/admin/orders/${encodeURIComponent(publicId)}/delete`, {
+        method: 'POST',
+        body: JSON.stringify({
+          note,
+          ...(withoutRefund ? { without_refund: true } : {}),
+          ...(confirmSettled ? { confirm_settled: true } : {}),
+        }),
+      }),
     bulkArchive: (publicIds: string[]) =>
       request<{ archived: number }>('/api/admin/orders/bulk-archive', {
         method: 'POST', body: JSON.stringify({ public_ids: publicIds }),

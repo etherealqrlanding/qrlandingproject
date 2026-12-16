@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import FadeImg from './FadeImg';
 import type { ProductImage } from '../types/api';
 
 interface Props {
@@ -69,10 +70,10 @@ export default function Carousel({ images, videoEmbedUrl, videoTitle, autoPlayMs
           }`}
         >
           {slide.kind === 'image' ? (
-            <img
+            <FadeImg
               src={slide.img.url}
               alt={slide.img.alt_text ?? ''}
-              loading={i === 0 ? 'eager' : 'lazy'}
+              priority={i === 0}
               className="h-full w-full object-cover"
             />
           ) : (

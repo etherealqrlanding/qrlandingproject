@@ -209,6 +209,14 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   se reintegra. Solo se puede si el admin confirma que el dinero ya se devolvió por fuera y anota
   el motivo (queda `sin_reintegro_confirmado` en el historial).
 - Al cerrarse una orden (cancelada, caducada o reintegrada) se cancelan sus ampliaciones pendientes.
+- **Borrado definitivo (2026-12-16, `orderDeleteLogic.ts`, `POST /api/admin/orders/:id/delete`):** solo `super_admin` y `admin` (el Operador
+  no). Pensado para limpiar órdenes de prueba de los primeros clientes y, de paso, poder borrar recomendadores que tenían una venta.
+  Irreversible: se lleva ítems, atribución (comisión/liquidación), ampliaciones, links de acción, reclamos y los avisos del
+  recomendador sobre esa orden; el cupo se libera solo. **Exige motivo** (≥5 letras). Si hay dinero online sin devolver (pagada con
+  tarjeta/PIX, o ampliación pagada) pide `REFUND_REQUIRED`: se reintegra antes o se confirma que ya se devolvió por fuera. Si la
+  venta ya está saldada (neto rendido o comisión pagada) pide `SETTLED_CONFIRM_REQUIRED`. Único rastro: evento
+  `order_deleted_by_admin` en `payment_events` (quién, cuándo, motivo, número, estado, monto, código del recomendador; sin datos del
+  cliente). Lo normal sigue siendo archivar.
 - Las órdenes canceladas, reintegradas, caducadas o fallidas se auto-archivan tras N días
   (`autoArchiveOrders.ts`). El vendedor puede restaurarlas.
 - Los webhooks son **idempotentes**: un webhook que llega para una orden ya en estado terminal se

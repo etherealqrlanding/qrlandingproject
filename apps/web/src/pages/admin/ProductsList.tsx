@@ -10,6 +10,7 @@ import { confirmDialog } from '../../lib/dialogs';
 import IconInput from '../../components/form/IconInput';
 import { CalendarDays, ChevronDown, ChevronRight, Plus, Search, Store } from 'lucide-react';
 import { toast } from '../../lib/toast';
+import FadeImg from '../../components/FadeImg';
 
 const LAST_VIEWED_KEY = 'lastViewedProductId';
 
@@ -155,7 +156,7 @@ function ProductCard({ p, toggling, onToggle, expanded, onToggleExpand, rate, hi
         {/* Thumbnail hero */}
         <div className="shrink-0 w-12 h-12 rounded-xl overflow-hidden bg-ink-soft/60 border border-gold/15">
           {p.hero_image_url
-            ? <img src={p.hero_image_url} alt="" className="w-full h-full object-cover" />
+            ? <FadeImg src={p.hero_image_url} alt="" className="w-full h-full object-cover" />
             : <span className="w-full h-full flex items-center justify-center text-cream/25"><Store className="h-5 w-5" strokeWidth={1.6} aria-hidden /></span>}
         </div>
         <div className="flex-1 min-w-0 flex items-start justify-between gap-2">
@@ -338,7 +339,7 @@ export default function ProductsList() {
                     <td className="py-2 px-3">
                       <div className="w-10 h-10 rounded-xl overflow-hidden bg-ink-soft/60 border border-gold/15 shrink-0">
                         {p.hero_image_url
-                          ? <img src={p.hero_image_url} alt="" className="w-full h-full object-cover" />
+                          ? <FadeImg src={p.hero_image_url} alt="" className="w-full h-full object-cover" />
                           : <span className="w-full h-full flex items-center justify-center text-cream/25"><Store className="h-4 w-4" strokeWidth={1.6} aria-hidden /></span>}
                       </div>
                     </td>

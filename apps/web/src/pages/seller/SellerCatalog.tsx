@@ -13,6 +13,7 @@ import { buildShareUrl } from '../../lib/shareLinks';
 import { buildHouseScheduleSummary } from '../../lib/schedule';
 import IconBox from '../../components/ui/IconBox';
 import { CalendarSearch, ChevronDown, Clock3, Info, MapPin, Store } from 'lucide-react';
+import FadeImg from '../../components/FadeImg';
 
 export default function SellerCatalog() {
   const { me } = useSellerAuth();
@@ -109,7 +110,7 @@ export default function SellerCatalog() {
                     className="flex-1 min-w-0 flex items-center gap-4 text-left"
                   >
                     {product.hero_image && (
-                      <img
+                      <FadeImg
                         src={product.hero_image}
                         alt=""
                         className="h-14 w-14 rounded-xl object-cover shrink-0 border border-gold/15"
@@ -192,7 +193,7 @@ export default function SellerCatalog() {
                         {detail.images.filter((img) => !img.is_hero).length > 0 && (
                           <div className="flex gap-2 overflow-x-auto pb-1">
                             {detail.images.filter((img) => !img.is_hero).map((img) => (
-                              <img
+                              <FadeImg
                                 key={img.id}
                                 src={img.url}
                                 alt={img.alt_text ?? ''}

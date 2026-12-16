@@ -27,6 +27,7 @@ import { CircleCheck, Undo2, Check } from 'lucide-react';
 import BackLink from '../../components/ui/BackLink';
 import ModalClose from '../../components/ModalClose';
 import { toast } from '../../lib/toast';
+import { useAdminAuth } from '../../hooks/useAdminAuth';
 
 interface AddonHistoryItem {
   public_id: string;
@@ -111,9 +112,14 @@ interface OrderFull {
 export default function OrderDetail() {
   const { publicId } = useParams<{ publicId: string }>();
   const navigate = useNavigate();
+  const { me } = useAdminAuth();
   const [order, setOrder] = useState<OrderFull | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // Borrado definitivo (solo admin): motivo + confirmación escribiendo BORRAR.
+  const [purgeOpen, setPurgeOpen] = useState(false);
+  const [purgeNote, setPurgeNote] = useState('');
+  const [purging, setPurging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [newStatus, setNewStatus] = useState<string>('');
   const [note, setNote] = useState('');
@@ -356,6 +362,37 @@ export default function OrderDetail() {
       setDeleteOpen(false);
     } finally {
       setDeleting(false);
+    }
+  };
+
+  // El servidor puede pedir dos confirmaciones más (dinero online sin reintegrar, venta ya saldada): se preguntan de a una.
+  const runPurge = async () => {
+    if (!publicId) return;
+    setPurging(true);
+    let withoutRefund = false;
+    let confirmSettled = false;
+    try {
+      for (;;) {
+        try {
+          await adminApi.orders.deletePermanently(publicId, purgeNote.trim(), withoutRefund, confirmSettled);
+          toast('Orden borrada definitivamente', { detail: 'Ya no existe en el panel ni en el portal del recomendador. Quedó anotado quién la borró y por qué.' });
+          navigate('/admin/orders');
+          return;
+        } catch (err) {
+          const e = err as AdminApiError;
+          const code = (e.details as { code?: string } | undefined)?.code;
+          const needsRefundOk = code === 'REFUND_REQUIRED' && !withoutRefund;
+          const needsSettledOk = code === 'SETTLED_CONFIRM_REQUIRED' && !confirmSettled;
+          if (!needsRefundOk && !needsSettledOk) { setPurgeOpen(false); notify(e.message); return; }
+          const question = needsRefundOk
+            ? '¿Confirmás que el dinero YA se devolvió al cliente por fuera del sistema (o que nunca hubo un cobro real)? Se borra igual.'
+            : '¿Borrarla igual? Después hay que ajustar las cuentas con el recomendador a mano.';
+          if (!await confirmDialog(`${e.message}\n\n${question}`, { title: 'Confirmación requerida', confirmLabel: 'Sí, borrar igual', danger: true })) { setPurgeOpen(false); return; }
+          if (needsRefundOk) withoutRefund = true; else confirmSettled = true;
+        }
+      }
+    } finally {
+      setPurging(false);
     }
   };
 
@@ -775,8 +812,45 @@ export default function OrderDetail() {
               Archivar orden
             </button>
           </div>
+
+          {/* Borrar definitivamente: solo super_admin y admin (el Operador no puede; el servidor lo hace cumplir). */}
+          {me?.admin.role !== 'operator' && (
+            <div className="rounded-2xl border border-bordeaux-light/30 bg-bordeaux/10 p-4 md:p-5">
+              <p className="text-xs uppercase tracking-widest text-bordeaux-light">Borrar definitivamente</p>
+              <p className="mt-2 text-sm text-cream/60">
+                Para limpiar órdenes de prueba. La borra de la base sin vuelta atrás: desaparece también del portal del recomendador y de sus
+                liquidaciones. Lo normal es archivarla.
+              </p>
+              <label className="mt-3 block text-xs text-cream/60" htmlFor="purge-note">Motivo (queda anotado)</label>
+              <input
+                id="purge-note" type="text" value={purgeNote} onChange={(e) => setPurgeNote(e.target.value)} maxLength={200}
+                placeholder="Ej: orden de prueba del cliente X" className="input mt-1 w-full text-sm"
+              />
+              <button type="button" disabled={purgeNote.trim().length < 5} onClick={() => setPurgeOpen(true)}
+                className="mt-3 w-full rounded-xl border border-bordeaux-light/50 px-4 py-2.5 text-sm font-medium text-bordeaux-light transition hover:bg-bordeaux-light/10 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Borrar definitivamente
+              </button>
+            </div>
+          )}
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={purgeOpen}
+        title="Borrar orden definitivamente"
+        message={
+          <>
+            <p>Vas a borrar la orden <strong className="text-cream">#{order.order_number}</strong> de <strong className="text-cream">{order.customer_name}</strong> (USD {montoUsd(order.total_usd, 'es')}).</p>
+            <p>No se puede deshacer ni restaurar. Si solo querés sacarla de la vista, archivala.</p>
+          </>
+        }
+        confirmLabel="Borrar para siempre"
+        requireText="BORRAR"
+        loading={purging}
+        onConfirm={runPurge}
+        onCancel={() => setPurgeOpen(false)}
+      />
 
       <ConfirmDialog
         open={deleteOpen}

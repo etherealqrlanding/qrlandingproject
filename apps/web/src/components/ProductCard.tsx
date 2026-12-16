@@ -5,6 +5,7 @@ import { ArrowRight, MapPin, Star } from 'lucide-react';
 import type { ProductSummary } from '../types/api';
 import { localized, localizedArray } from '../lib/i18nFields';
 import { useExchangeRate } from '../lib/useExchangeRate';
+import FadeImg from './FadeImg';
 
 const MAX_OPTION_TAGS = 2;
 // Mobile es texto plano (sin el padding/borde de los pills de desktop), así que entran
@@ -19,10 +20,12 @@ interface Props {
   onNavigate?: () => void;
   /** Clases extra para el link raíz (ej. ocultar la card en ciertos breakpoints). */
   className?: string;
+  /** Una de las primeras tarjetas de la pantalla: su foto baja primero. */
+  priority?: boolean;
 }
 
 const ProductCard = forwardRef<HTMLAnchorElement, Props>(function ProductCard(
-  { product, highlighted, onNavigate, className },
+  { product, highlighted, onNavigate, className, priority },
   ref,
 ) {
   const { t, i18n } = useTranslation();
@@ -50,10 +53,10 @@ const ProductCard = forwardRef<HTMLAnchorElement, Props>(function ProductCard(
       {/* Foto: tira arriba en mobile (flujo normal, no se corta nada del texto), overlay completo desde sm+ */}
       <div className="relative aspect-[4/3] sm:absolute sm:inset-0 sm:aspect-auto">
         {product.hero_image ? (
-          <img
+          <FadeImg
+            priority={priority}
             src={product.hero_image}
             alt={product.name}
-            loading="lazy"
             className="absolute inset-0 h-full w-full object-cover opacity-90 sm:opacity-70 transition duration-700 group-hover:scale-105 group-hover:opacity-90"
           />
         ) : (

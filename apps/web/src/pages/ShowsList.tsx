@@ -86,9 +86,10 @@ export default function ShowsList() {
 
       {products && products.length > 0 && (
         <div className="mt-10 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-          {products.map((p) => (
+          {products.map((p, i) => (
             <ProductCard
               key={p.id}
+              priority={i < 4}
               product={p}
               highlighted={p.slug === highlightedSlug}
               ref={p.slug === highlightedSlug ? highlightedRef : undefined}

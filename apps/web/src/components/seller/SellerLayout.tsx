@@ -315,24 +315,24 @@ export default function SellerLayout() {
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Header móvil */}
         <header className="md:hidden sticky top-0 z-30 border-b border-gold/15 bg-ink/80 backdrop-blur-xl" style={{ paddingTop: 'env(safe-area-inset-top, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}>
-          <div className="flex h-[48px] items-center justify-between gap-2 px-5">
-            <Logo className="h-9 w-auto shrink-0" />
-            <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-[48px] items-center justify-between gap-2 px-4">
+            <Logo className="h-8 w-auto shrink-0" />
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
               {me && (
                 <button
                   type="button"
                   onClick={handleShareCode}
                   title="Compartir tu alias"
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-cream/15 bg-cream/[0.03] px-3 font-mono text-[10px] uppercase tracking-wider text-gold-soft active:scale-95 transition"
+                  className="inline-flex h-8 min-w-0 shrink items-center gap-1 rounded-full border border-cream/15 bg-cream/[0.03] px-3 font-mono text-[10px] uppercase tracking-wider text-gold-soft active:scale-95 transition"
                 >
-                  {codeCopied ? <><Check className="h-3 w-3" strokeWidth={2.4} aria-hidden /> Copiado</> : <>{me.alias} <ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden /></>}
+                  {codeCopied ? <><Check className="h-3 w-3" strokeWidth={2.4} aria-hidden /> Copiado</> : <><span className="truncate">{me.alias}</span> <ExternalLink className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /></>}
                 </button>
               )}
               <button
                 type="button"
                 onClick={handlePreviewSite}
                 aria-label="Ver sitio"
-                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border border-gold/35 bg-gold/[0.06] px-3 text-xs font-medium text-gold-soft active:scale-95 transition"
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-gold/35 bg-gold/[0.06] px-3 text-xs font-medium text-gold-soft active:scale-95 transition"
               >
                 Sitio <ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden />
               </button>

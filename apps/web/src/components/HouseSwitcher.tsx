@@ -6,6 +6,7 @@ import { Check, ChevronDown, Landmark } from 'lucide-react';
 import { api } from '../lib/api';
 import type { ProductSummary } from '../types/api';
 import { dropdownOption, dropdownPanel } from './nav/navStyles';
+import FadeImg from './FadeImg';
 
 // Se baja una sola vez por visita: cambiar de casa no vuelve a pedir la lista.
 let cache: ProductSummary[] | null = null;
@@ -56,7 +57,7 @@ export default function HouseSwitcher({ currentSlug, className = '' }: { current
                   <>
                     <span className={`shrink-0 h-10 w-10 rounded-md overflow-hidden border border-gold/15 bg-ink ${h.logo_url ? 'p-1' : ''}`}>
                       {thumb
-                        ? <img src={thumb} alt="" loading="lazy" className={`h-full w-full ${h.logo_url ? 'object-contain' : 'object-cover'}`} />
+                        ? <FadeImg src={thumb} alt="" className={`h-full w-full ${h.logo_url ? 'object-contain' : 'object-cover'}`} />
                         : <span className="flex h-full w-full items-center justify-center text-cream/20"><Landmark className="h-4 w-4" aria-hidden /></span>}
                     </span>
                     <span className="min-w-0 flex-1">

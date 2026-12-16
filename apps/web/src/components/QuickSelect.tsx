@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Check, ChevronDown, MousePointerClick } from 'lucide-react';
 import { dropdownOption, dropdownPanel } from './nav/navStyles';
 import { Listbox, ListboxButton, ListboxLabel, ListboxOption, ListboxOptions } from '@headlessui/react';
+import FadeImg from './FadeImg';
 
 export interface QuickSelectOption {
   value: string;
@@ -123,7 +124,7 @@ export default function QuickSelect({
                   {opt.thumbnail !== undefined && (
                     <span className="shrink-0 h-10 w-10 rounded-md overflow-hidden bg-ink border border-gold/10">
                       {opt.thumbnail ? (
-                        <img src={opt.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        <FadeImg src={opt.thumbnail} alt="" className="h-full w-full object-cover" />
                       ) : (
                         <span className="flex h-full w-full items-center justify-center text-cream/15">{icon}</span>
                       )}
