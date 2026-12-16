@@ -19,8 +19,7 @@ import { Archive, Banknote, CheckCheck, Clock, CreditCard, Plus, QrCode, Sliders
 import { numeroReserva } from '../../lib/formato';
 import { toast } from '../../lib/toast';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
-import ConfirmDialog from '../../components/ConfirmDialog';
-import { confirmDialog } from '../../lib/dialogs';
+import PurgeOrdersDialog from '../../components/admin/PurgeOrdersDialog';
 
 
 
@@ -430,8 +429,7 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { me } = useAdminAuth();
   const [purgeOpen, setPurgeOpen] = useState(false);
-  const [purgeNote, setPurgeNote] = useState('');
-  const [purging, setPurging] = useState(false);
+
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -532,42 +530,6 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
       if (next.has(publicId)) next.delete(publicId); else next.add(publicId);
       return next;
     });
-  }
-
-  // Borrado definitivo en lote (solo admin): motivo + escribir BORRAR; el servidor puede pedir confirmaciones extra (todo o nada).
-  async function handlePurge() {
-    setPurging(true);
-    let withoutRefund = false;
-    let confirmSettled = false;
-    const ids = Array.from(selected);
-    try {
-      for (;;) {
-        try {
-          const r = await adminApi.orders.bulkDeletePermanently(ids, purgeNote.trim(), withoutRefund, confirmSettled);
-          toast(r.deleted === 1 ? 'Orden borrada definitivamente' : `${r.deleted} órdenes borradas definitivamente`, {
-            detail: 'Ya no existen en el panel ni en el portal del recomendador. Quedó anotado quién las borró y por qué.',
-          });
-          setSelected(new Set());
-          setPurgeOpen(false);
-          setPurgeNote('');
-          reload();
-          return;
-        } catch (err) {
-          const e = err as { message: string; details?: { code?: string } };
-          const code = e.details?.code;
-          const needsRefundOk = code === 'REFUND_REQUIRED' && !withoutRefund;
-          const needsSettledOk = code === 'SETTLED_CONFIRM_REQUIRED' && !confirmSettled;
-          if (!needsRefundOk && !needsSettledOk) { setPurgeOpen(false); setError(e.message); return; }
-          const question = needsRefundOk
-            ? '¿Confirmás que el dinero YA se devolvió por fuera del sistema (o que nunca hubo un cobro real)? Se borran igual.'
-            : '¿Borrarlas igual? Después hay que ajustar las cuentas con el recomendador a mano.';
-          if (!await confirmDialog(`${e.message}\n\n${question}`, { title: 'Confirmación requerida', confirmLabel: 'Sí, borrar igual', danger: true })) { setPurgeOpen(false); return; }
-          if (needsRefundOk) withoutRefund = true; else confirmSettled = true;
-        }
-      }
-    } finally {
-      setPurging(false);
-    }
   }
 
   async function handleBulkDelete() {
@@ -900,25 +862,12 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
         deleting={deleting}
       />
 
-      <ConfirmDialog
+      <PurgeOrdersDialog
         open={purgeOpen}
-        title="Borrar definitivamente"
-        message={
-          <>
-            <p>Vas a borrar <strong className="text-cream">{selected.size} {selected.size === 1 ? 'orden' : 'órdenes'}</strong> de la base. No se puede deshacer ni restaurar: desaparecen también del portal del recomendador y de sus liquidaciones. Si solo querés sacarlas de la vista, archivalas.</p>
-            <label className="mt-3 block text-xs text-cream/60" htmlFor="bulk-purge-note">Motivo (queda anotado)</label>
-            <input
-              id="bulk-purge-note" type="text" value={purgeNote} onChange={(e) => setPurgeNote(e.target.value)} maxLength={200}
-              placeholder="Ej: órdenes de prueba de los primeros clientes" className="input mt-1 w-full text-sm"
-            />
-          </>
-        }
-        confirmLabel="Borrar para siempre"
-        requireText="BORRAR"
-        confirmDisabled={purgeNote.trim().length < 5}
-        loading={purging}
-        onConfirm={handlePurge}
-        onCancel={() => setPurgeOpen(false)}
+        publicIds={Array.from(selected)}
+        onClose={() => setPurgeOpen(false)}
+        onDone={() => { setSelected(new Set()); reload(); }}
+        onError={setError}
       />
     </div>
   );

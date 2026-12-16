@@ -177,7 +177,7 @@ export async function deleteSeller(
   const orderCount = parseInt(check[0].cnt, 10);
   if (orderCount > 0 && !opts.force) {
     const err = new Error(
-      `El recomendador tiene ${orderCount} venta(s) asociada(s): no se puede borrar. Desactivalo: sus ventas, liquidaciones y QR se conservan.`,
+      `El recomendador tiene ${orderCount} venta(s) asociada(s): no se puede borrar. Desactivalo: sus ventas, liquidaciones y QR se conservan. Si son ventas de prueba, borralas primero (Órdenes y también el Archivo, que cuenta aunque no se vea en la lista) y después podés borrar al recomendador.`,
     );
     (err as Error & { code: string; orderCount: number }).code = 'HAS_ORDERS';
     (err as Error & { code: string; orderCount: number }).orderCount = orderCount;
