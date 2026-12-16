@@ -434,6 +434,8 @@
     }
   },
   "transfer_ui": {
+    "zones": "Neighborhoods",
+    "zone_all": "All",
     "included_on": "✓ Your transfer is included",
     "included_off": "🚐 Included transfer available",
     "ask": "🚐 Want to add transfer?",

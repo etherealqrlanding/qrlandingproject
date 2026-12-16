@@ -434,6 +434,8 @@
     }
   },
   "transfer_ui": {
+    "zones": "Bairros",
+    "zone_all": "Todos",
     "included_on": "✓ Seu transporte está incluído",
     "included_off": "🚐 Transporte incluído disponível",
     "ask": "🚐 Quer adicionar transporte?",

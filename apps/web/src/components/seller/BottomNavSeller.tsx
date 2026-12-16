@@ -42,9 +42,9 @@ export default function BottomNavSeller({ unread }: Readonly<Props>) {
   return (
     <nav
       className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-ink/[0.97] backdrop-blur-xl border-t border-gold/20"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) * 0.6)' }}
     >
-      <div className="flex h-[68px] items-stretch px-1">
+      <div className="flex h-[60px] items-stretch px-3">
         {PINNED.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => tabClass(isActive)}>
             {({ isActive }) => (

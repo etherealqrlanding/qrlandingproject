@@ -434,6 +434,8 @@
     }
   },
   "transfer_ui": {
+    "zones": "Barrios",
+    "zone_all": "Todos",
     "included_on": "✓ Tu traslado está incluido",
     "included_off": "🚐 Traslado incluido disponible",
     "ask": "🚐 ¿Querés agregar traslado?",

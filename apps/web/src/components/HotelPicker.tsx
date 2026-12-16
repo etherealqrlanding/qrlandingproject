@@ -19,11 +19,13 @@ interface Props {
 export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, lang = 'es', hideListedNote = false }: Props) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
+  // Barrio elegido en los botones del selector (null = todos): atajo para llegar rápido al hotel.
+  const [zone, setZone] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // El dropdown se porta a document.body (position: fixed) porque a veces vive dentro
   // de un <Collapse>, que necesita overflow-hidden para animar su alto -- eso recortaría
   // cualquier menú posicionado absoluto que se salga de esa caja.
-  const [dropdownRect, setDropdownRect] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [dropdownRect, setDropdownRect] = useState<{ top: number; left: number; width: number; maxH: number } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -31,21 +33,26 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
       const el = inputRef.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      setDropdownRect({ top: r.bottom, left: r.left, width: r.width });
+      // Con el teclado del celular abierto la pantalla útil es más baja: el menú no se pasa de ahí.
+      const viewH = window.visualViewport?.height ?? window.innerHeight;
+      setDropdownRect({ top: r.bottom, left: r.left, width: r.width, maxH: Math.max(220, Math.min(viewH * 0.6, viewH - r.bottom - 12)) });
     };
     updateRect();
     window.addEventListener('scroll', updateRect, true);
     window.addEventListener('resize', updateRect);
+    window.visualViewport?.addEventListener('resize', updateRect);
     return () => {
       window.removeEventListener('scroll', updateRect, true);
       window.removeEventListener('resize', updateRect);
+      window.visualViewport?.removeEventListener('resize', updateRect);
     };
   }, [open]);
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return HOTELS_BY_NEIGHBORHOOD;
+    const base = zone ? HOTELS_BY_NEIGHBORHOOD.filter((n) => n.label === zone) : HOTELS_BY_NEIGHBORHOOD;
+    if (!query.trim()) return base;
     const q = query.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    return HOTELS_BY_NEIGHBORHOOD.map((n) => ({
+    return base.map((n) => ({
       ...n,
       hotels: n.hotels.filter((h) => {
         const name = h.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -53,7 +60,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
         return name.includes(q) || addr.includes(q) || n.label.toLowerCase().includes(q);
       }),
     })).filter((n) => n.hotels.length > 0);
-  }, [query]);
+  }, [query, zone]);
 
   const allFiltered = useMemo(
     () => ALL_HOTELS.filter((h) => {
@@ -71,6 +78,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
   const selectHotel = (name: string, address: string) => {
     onHotelChange(`${name} – ${address}`);
     setQuery('');
+    setZone(null);
     setOpen(false);
   };
 
@@ -117,9 +125,30 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
           />
           {open && dropdownRect && createPortal(
             <div
-              style={{ position: 'fixed', top: dropdownRect.top + 4, left: dropdownRect.left, width: dropdownRect.width }}
-              className="z-50 max-h-64 overflow-y-auto rounded-lg border border-gold/20 bg-ink-soft shadow-xl"
+              style={{ position: 'fixed', top: dropdownRect.top + 4, left: dropdownRect.left, width: dropdownRect.width, maxHeight: dropdownRect.maxH }}
+              className="z-50 overflow-y-auto rounded-lg border border-gold/20 bg-ink-soft shadow-xl"
             >
+              {/* Barrios como botones grandes que se acomodan en renglones (sin scroll lateral): en el celular
+                  se tocan con el dedo y el listado baja directo a ese barrio. onMouseDown + preventDefault
+                  para que el campo no pierda el foco y cierre el menú antes del toque. */}
+              <div className="sticky top-0 z-10 flex flex-wrap gap-2 border-b border-gold/10 bg-ink-soft px-3 py-2.5" role="group" aria-label={t('transfer_ui.zones')}>
+                {[null, ...HOTELS_BY_NEIGHBORHOOD.map((n) => n.label)].map((z) => {
+                  const active = zone === z;
+                  return (
+                    <button
+                      key={z ?? 'all'}
+                      type="button"
+                      aria-pressed={active}
+                      onMouseDown={(e) => { e.preventDefault(); setZone(z); }}
+                      className={`min-h-[40px] rounded-full border px-3.5 text-sm transition ${
+                        active ? 'border-gold bg-gold text-ink font-medium' : 'border-gold/30 text-cream/80 hover:bg-gold/10'
+                      }`}
+                    >
+                      {z ?? t('transfer_ui.zone_all')}
+                    </button>
+                  );
+                })}
+              </div>
               {filtered.length === 0 ? (
                 <div className="px-4 py-8 text-center">
                   <p className="text-sm text-cream/50">
@@ -129,7 +158,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
               ) : (
                 filtered.map((n) => (
                   <div key={n.label}>
-                    <p className="sticky top-0 px-3 py-1.5 text-xs uppercase tracking-widest text-gold-soft bg-ink-soft/95 border-b border-gold/10">
+                    <p className="px-3 py-1.5 text-xs uppercase tracking-widest text-gold-soft bg-ink-soft/95 border-b border-gold/10">
                       {n.label}
                     </p>
                     {n.hotels.map((h) => (

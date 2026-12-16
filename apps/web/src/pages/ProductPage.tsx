@@ -15,7 +15,6 @@ import CheckoutForm from '../components/CheckoutForm';
 import ShareButton from '../components/ShareButton';
 import HouseSwitcher from '../components/HouseSwitcher';
 import Collapse from '../components/Collapse';
-import TransferHotelsInfo from '../components/TransferHotelsInfo';
 import { useExchangeRate } from '../lib/useExchangeRate';
 import NumberStepper from '../components/NumberStepper';
 import { computeBookingTotals, round2, transferPriceRange, transferUnitPrice } from '../lib/pricing';
@@ -1045,8 +1044,7 @@ function HouseQuickFacts({ product, lang }: { product: ProductDetail; lang: stri
             <span className={iconBox}><Bus className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden /></span>
             <div className="min-w-0 flex-1">
               <p className="text-[11px] uppercase tracking-wider text-gold-soft mb-1.5">{t('product.transfer_hotels_title')}</p>
-              <p className="text-sm text-cream/70 mb-2">{t('product.transfer_hotels_intro')}</p>
-              <TransferHotelsInfo />
+              <p className="text-sm text-cream/70">{t('product.transfer_hotels_intro')}</p>
             </div>
           </div>
         )}

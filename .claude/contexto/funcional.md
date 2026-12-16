@@ -61,6 +61,9 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   costo. Traslado: todo o nada para el grupo; Palermo puede tener su propio precio. Si se lleva
   traslado (también el incluido en el precio) **hay que elegir el hotel** para poder reservar; quien
   no lo necesita lo indica. Vale igual en la web, el portal y la carga del admin.
+- **Listado de hoteles:** la página de la casa solo explica el traslado (no tiene el listado, para que nadie lo mire antes de
+  elegir servicio). El listado vive en el selector de hotel de cada tarjeta/reserva, con botones por barrio (Todos, San Telmo,
+  Puerto Madero, Palermo, Retiro, Recoleta, Centro) que filtran la lista, además del buscador.
 - **Tarjeta (Mercado Pago):** se cobra en ARS al dólar del día con el markup del admin. Al ir a pagar
   se crea un **cupo en espera de 30 minutos** (el link vence junto con él). No se aceptan Rapipago,
   Pago Fácil ni cajero. La orden recién se crea cuando el pago se confirma.

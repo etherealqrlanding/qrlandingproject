@@ -29,9 +29,9 @@ export default function BottomNavPublic() {
   return (
     <nav
       className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#05070d] border-t border-gold/20"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) * 0.6)' }}
     >
-      <div className="flex h-[68px] items-stretch px-1">
+      <div className="flex h-[60px] items-stretch px-3">
         <NavLink to="/" end className={({ isActive }) => tabClass(isActive)}>
           {({ isActive }) => (<><NavIconBox icon={House} active={isActive} /><span className={tabLabelClass}>{t('nav.home')}</span></>)}
         </NavLink>

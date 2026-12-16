@@ -8,7 +8,7 @@ import type { LucideIcon } from 'lucide-react';
 export function NavIconBox({ icon: Icon, active, badge, size = 'tab' }: Readonly<{
   icon: LucideIcon; active: boolean; badge?: number; size?: 'tab' | 'tile' | 'side';
 }>) {
-  const dims = size === 'tab' ? 'h-9 w-12 rounded-xl' : size === 'side' ? 'h-8 w-8 rounded-xl' : 'h-11 w-11 rounded-2xl';
+  const dims = size === 'tab' ? 'h-8 w-11 rounded-xl' : size === 'side' ? 'h-8 w-8 rounded-xl' : 'h-11 w-11 rounded-2xl';
   return (
     <span
       className={`relative flex items-center justify-center border transition-all duration-150 ${dims} ${
@@ -29,7 +29,7 @@ export function NavIconBox({ icon: Icon, active, badge, size = 'tab' }: Readonly
 
 /** Clases del contenedor de una pestaña de la barra inferior (`active` solo cambia el color de la etiqueta). */
 export const tabClass = (active: boolean) =>
-  `group flex flex-1 min-w-0 flex-col items-center justify-center gap-1 py-1.5 transition-colors ${
+  `group flex flex-1 min-w-0 flex-col items-center justify-center gap-0.5 py-1 transition-colors ${
     active ? 'text-gold' : 'text-cream/50'
   }`;
 
