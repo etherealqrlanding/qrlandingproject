@@ -9,7 +9,10 @@ const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.1
 
 test('detecta la plataforma', () => {
   assert.equal(detectPlatform(IPHONE_SAFARI), 'ios-safari');
-  assert.equal(detectPlatform(IPHONE_CHROME), 'ios-other');
+  assert.equal(detectPlatform(IPHONE_CHROME), 'ios-chrome');
+  assert.equal(detectPlatform(IPHONE_CHROME.replace('CriOS/123.0', 'EdgiOS/123.0')), 'ios-chrome');
+  assert.equal(detectPlatform(IPHONE_CHROME.replace('CriOS/123.0', 'FxiOS/123.0')), 'ios-other');
+  assert.equal(detectPlatform(IPHONE_SAFARI + ' Instagram 300.0'), 'ios-other');
   assert.equal(detectPlatform(ANDROID), 'android');
   assert.equal(detectPlatform(MAC), 'other');
   assert.equal(detectPlatform(MAC, 5), 'ios-safari'); // iPad que se presenta como Mac
@@ -22,6 +25,7 @@ test('qué se muestra', () => {
   assert.equal(installMode({ ...base, standalone: true }), 'none');
   assert.equal(installMode({ ...base, dismissed: true }), 'none');
   assert.equal(installMode({ ...base, platform: 'ios-safari', hasPrompt: false }), 'ios-steps');
+  assert.equal(installMode({ ...base, platform: 'ios-chrome', hasPrompt: false }), 'ios-chrome-steps');
   assert.equal(installMode({ ...base, platform: 'ios-other', hasPrompt: false }), 'ios-open-safari');
   assert.equal(installMode({ ...base, platform: 'other' }), 'none');
 });

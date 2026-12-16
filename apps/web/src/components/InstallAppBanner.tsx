@@ -95,8 +95,15 @@ export default function InstallAppBanner({ app }: Readonly<{ app: PwaApp }>) {
               <li>Tocá <strong className="text-cream/85">Agregar</strong>. Listo: queda el ícono.</li>
             </ol>
           )}
+          {mode === 'ios-chrome-steps' && (
+            <ol className="mt-1 space-y-1 text-xs text-cream/65 list-decimal pl-4">
+              <li>Tocá <Share className="inline h-3.5 w-3.5 text-gold-soft align-text-bottom" aria-hidden /> <strong className="text-cream/85">Compartir</strong>, arriba a la derecha, junto a la barra de direcciones.</li>
+              <li>Elegí <strong className="text-cream/85">Agregar a pantalla de inicio</strong> (si no la ves, deslizá la lista hacia abajo).</li>
+              <li>Tocá <strong className="text-cream/85">Agregar</strong>. Listo: queda el ícono.</li>
+            </ol>
+          )}
           {mode === 'ios-open-safari' && (
-            <p className="mt-0.5 text-xs text-cream/60">En iPhone se instala desde <strong className="text-cream/85">Safari</strong>: abrí esta misma página ahí y tocá Compartir → Agregar a pantalla de inicio.</p>
+            <p className="mt-0.5 text-xs text-cream/60">Desde acá no se puede instalar. Abrí esta misma página en <strong className="text-cream/85">Safari o Chrome</strong> (en WhatsApp o Instagram, el menú ⋯ → "Abrir en el navegador") y seguí los pasos.</p>
           )}
         </div>
         <button type="button" onClick={close} aria-label="Cerrar" className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-cream/40 active:bg-gold/10">

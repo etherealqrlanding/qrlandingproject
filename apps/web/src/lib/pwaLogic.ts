@@ -2,7 +2,7 @@
 // Sin DOM: se testea con node:test (apps/web/tests/pwaLogic.test.ts).
 
 export type PwaApp = 'seller' | 'admin';
-export type PwaPlatform = 'ios-safari' | 'ios-other' | 'android' | 'other';
+export type PwaPlatform = 'ios-safari' | 'ios-chrome' | 'ios-other' | 'android' | 'other';
 
 export const PWA_APPS: Record<PwaApp, { manifest: string; title: string }> = {
   seller: { manifest: '/manifest-seller.json', title: 'Tango QR' },
@@ -14,9 +14,10 @@ export function detectPlatform(userAgent: string, maxTouchPoints = 0): PwaPlatfo
   const ua = userAgent || '';
   const isIos = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && maxTouchPoints > 1);
   if (isIos) {
-    // Chrome, Firefox, Edge y las vistas internas en iPhone traen su propia marca; Safari no.
-    const otherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|FBAN|FBAV|Instagram|Line\//i.test(ua);
-    return otherBrowser ? 'ios-other' : 'ios-safari';
+    // Chrome y Edge en iPhone (desde iOS 16.4) también agregan a la pantalla de inicio, desde su botón Compartir.
+    if (/CriOS|EdgiOS/i.test(ua)) return 'ios-chrome';
+    // Firefox y las vistas internas de WhatsApp, Instagram, Facebook, etc. no pueden: hay que abrir otro navegador.
+    return /FxiOS|OPiOS|FBAN|FBAV|Instagram|Line\//i.test(ua) ? 'ios-other' : 'ios-safari';
   }
   if (/Android/i.test(ua)) return 'android';
   return 'other';
@@ -36,9 +37,10 @@ export function isDismissed(dismissedAtMs: number | null, nowMs: number): boolea
  */
 export function installMode(args: {
   platform: PwaPlatform; standalone: boolean; hasPrompt: boolean; dismissed: boolean;
-}): 'none' | 'prompt' | 'ios-steps' | 'ios-open-safari' {
+}): 'none' | 'prompt' | 'ios-steps' | 'ios-chrome-steps' | 'ios-open-safari' {
   if (args.standalone || args.dismissed) return 'none';
   if (args.platform === 'ios-safari') return 'ios-steps';
+  if (args.platform === 'ios-chrome') return 'ios-chrome-steps';
   if (args.platform === 'ios-other') return 'ios-open-safari';
   if (args.platform === 'android' && args.hasPrompt) return 'prompt';
   return 'none';
