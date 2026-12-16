@@ -97,9 +97,9 @@ export default function InstallAppBanner({ app }: Readonly<{ app: PwaApp }>) {
           )}
           {mode === 'ios-chrome-steps' && (
             <ol className="mt-1 space-y-1 text-xs text-cream/65 list-decimal pl-4">
-              <li>Tocá <Share className="inline h-3.5 w-3.5 text-gold-soft align-text-bottom" aria-hidden /> <strong className="text-cream/85">Compartir</strong>, arriba a la derecha, junto a la barra de direcciones.</li>
-              <li>Elegí <strong className="text-cream/85">Agregar a pantalla de inicio</strong> (si no la ves, deslizá la lista hacia abajo).</li>
-              <li>Tocá <strong className="text-cream/85">Agregar</strong>. Listo: queda el ícono.</li>
+              <li>Tocá <Share className="inline h-3.5 w-3.5 text-gold-soft align-text-bottom" aria-hidden /> <strong className="text-cream/85">Compartir</strong>, a la izquierda de la barra de direcciones.</li>
+              <li>Elegí <strong className="text-cream/85">Añadir a pantalla de inicio</strong> (si no la ves, deslizá la lista hacia abajo).</li>
+              <li>Tocá <strong className="text-cream/85">Añadir</strong>. Listo: queda el ícono.</li>
             </ol>
           )}
           {mode === 'ios-open-safari' && (
