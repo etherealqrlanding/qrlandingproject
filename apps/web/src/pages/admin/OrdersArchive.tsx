@@ -12,8 +12,6 @@ import { useReturnHighlight } from '../../hooks/useReturnHighlight';
 import { paymentLabel } from '../../lib/paymentLabels';
 import { numeroReserva } from '../../lib/formato';
 import { toast } from '../../lib/toast';
-import { useAdminAuth } from '../../hooks/useAdminAuth';
-import PurgeOrdersDialog from '../../components/admin/PurgeOrdersDialog';
 
 const LAST_VIEWED_KEY = 'lastViewedArchivedOrderId';
 
@@ -104,8 +102,6 @@ export default function OrdersArchive() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  const { me } = useAdminAuth();
-  const [purgeOpen, setPurgeOpen] = useState(false);
   const { isHighlighted, highlightedRef, markVisited } = useReturnHighlight(
     LAST_VIEWED_KEY, orders, (o: ArchivedOrderItem) => o.public_id,
   );
@@ -276,12 +272,6 @@ export default function OrdersArchive() {
             className="ml-auto rounded-lg border border-gold/30 px-4 py-1.5 text-sm text-gold hover:bg-gold/10 transition disabled:opacity-50">
             {busy ? 'Restaurando...' : 'Restaurar al panel'}
           </button>
-          {me && me.admin.role !== 'operator' && (
-            <button type="button" onClick={() => setPurgeOpen(true)} disabled={busy}
-              className="rounded-lg border border-bordeaux-light/50 px-4 py-1.5 text-sm text-bordeaux-light hover:bg-bordeaux-light/10 transition disabled:opacity-50">
-              Borrar…
-            </button>
-          )}
           <button type="button" onClick={() => setSelected(new Set())}
             className="text-xs text-cream/40 hover:text-cream transition">✕</button>
         </div>
@@ -421,14 +411,6 @@ export default function OrdersArchive() {
           </div>
         </div>
       )}
-
-      <PurgeOrdersDialog
-        open={purgeOpen}
-        publicIds={[...selected]}
-        onClose={() => setPurgeOpen(false)}
-        onDone={() => load(page, search, status, ref, from, to)}
-        onError={setError}
-      />
     </div>
   );
 }

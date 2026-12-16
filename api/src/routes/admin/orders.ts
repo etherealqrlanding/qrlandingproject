@@ -55,6 +55,9 @@ const listQuery = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   search: z.string().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
+  // Ficha de un recomendador: incluye también sus órdenes archivadas (para poder borrarlas por recomendador). Solo vale junto con
+  // `ref`: no hay forma de listar el archivo de todos mezclado desde acá.
+  include_archived: z.enum(['true']).optional(),
 });
 
 // POST /api/admin/orders — reserva manual cargada por el equipo y asignada a un
@@ -353,7 +356,7 @@ adminOrdersRouter.get('/', async (req, res, next) => {
     const parsed = listQuery.safeParse(req.query);
     if (!parsed.success) return res.status(400).json({ error: 'Invalid filters', details: parsed.error.flatten() });
 
-    const where: string[] = ['o.archived_at IS NULL'];
+    const where: string[] = parsed.data.include_archived && parsed.data.ref ? [] : ['o.archived_at IS NULL'];
     const params: unknown[] = [];
     const add = (sql: string, ...vals: unknown[]) => {
       vals.forEach((v) => { params.push(v); });
@@ -386,7 +389,7 @@ adminOrdersRouter.get('/', async (req, res, next) => {
          o.total_usd::float AS total_usd, o.total_ars::float AS total_ars,
          o.exchange_rate_used::float AS exchange_rate_used,
          o.ref_code, o.mp_payment_id, o.mp_payment_status, o.payment_method,
-         o.created_at, o.paid_at, o.admin_viewed_at, o.cash_collected_currency,
+         o.created_at, o.paid_at, o.admin_viewed_at, o.cash_collected_currency, o.archived_at,
          oi.product_name_snapshot AS product_name,
          oi.option_name_snapshot AS option_name,
          to_char(oi.service_date, 'YYYY-MM-DD') AS service_date,

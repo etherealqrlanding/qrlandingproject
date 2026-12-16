@@ -167,12 +167,19 @@ const STATUS_STYLE: Record<string, { label: string; pill: string; dot: string }>
   refunded: { label: 'Reintegrada', pill: 'text-sky-300 border-sky-400/30 bg-sky-400/10', dot: 'bg-sky-400' },
 };
 
-function StatusPill({ status }: Readonly<{ status: string }>) {
+function StatusPill({ status, archived }: Readonly<{ status: string; archived?: boolean }>) {
   const st = STATUS_STYLE[status] ?? { label: status, pill: 'text-cream/60 border-cream/20', dot: 'bg-cream/40' };
   return (
+    <>
+    {archived && (
+      <span className="mr-1.5 inline-flex h-6 items-center gap-1 rounded-full border border-gold/25 px-2 text-[11px] text-gold-soft whitespace-nowrap">
+        <Archive className="h-3 w-3" aria-hidden />Archivada
+      </span>
+    )}
     <span className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium whitespace-nowrap ${st.pill}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} aria-hidden />{st.label}
     </span>
+    </>
   );
 }
 
@@ -229,7 +236,7 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <StatusPill status={o.status} />
+              <StatusPill status={o.status} archived={Boolean(o.archived_at)} />
               <span className="text-[10px] text-cream/40 tabular-nums whitespace-nowrap">{fmtShortDateTime(o.created_at)}</span>
             </div>
             <PaymentMeta o={o} />
@@ -466,7 +473,9 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
   const reload = (currentFilters = filters) => {
     setLoading(true);
     setError(null);
-    const params = Object.fromEntries(Object.entries(currentFilters).filter(([, v]) => v));
+    const params: Record<string, string> = Object.fromEntries(Object.entries(currentFilters).filter(([, v]) => v));
+    // En la ficha de un recomendador también se ven (y se pueden borrar) sus órdenes archivadas.
+    if (fixedRef) params.include_archived = 'true';
     adminApi.orders.list(params)
       .then((data) => { setOrders(data); setLoading(false); })
       .catch((err) => { setError((err as Error).message); setLoading(false); });
@@ -653,7 +662,7 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
                     ) : <span className="text-[12px] text-cream/30">Sin recomendador</span>}
                   </td>
                   <td className="py-2.5 px-3 whitespace-nowrap">
-                    <StatusPill status={o.status} />
+                    <StatusPill status={o.status} archived={Boolean(o.archived_at)} />
                     <PaymentMeta o={o} />
                   </td>
                   <td className="py-2.5 px-3 text-right text-cream/85 tabular-nums text-[12px] whitespace-nowrap">
@@ -855,7 +864,8 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
         count={selected.size}
         onClear={() => { setSelected(new Set()); setConfirming(false); }}
         onDelete={() => setConfirming(true)}
-        onPurge={me && me.admin.role !== 'operator' ? () => setPurgeOpen(true) : undefined}
+        // Borrar definitivamente solo por recomendador (ficha) o desde el detalle de una orden: nunca en la lista general.
+        onPurge={fixedRef && me && me.admin.role !== 'operator' ? () => setPurgeOpen(true) : undefined}
         confirming={confirming}
         onConfirm={handleBulkDelete}
         onCancelConfirm={() => setConfirming(false)}

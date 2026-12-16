@@ -467,6 +467,8 @@ export interface AdminOrderListItem {
   seller_member_name: string | null;
   was_reduced: boolean;
   has_paid_addon: boolean;
+  /** Solo la ficha de un recomendador trae también las archivadas. */
+  archived_at?: string | null;
   commission_amount_usd: number | null;
   commission_amount_ars: number | null;
   net_total_usd: number | null;
@@ -897,7 +899,7 @@ export const adminApi = {
         method: 'POST',
         body: JSON.stringify(input),
       }),
-    list: (filters?: { status?: string; ref?: string; member_id?: string; from?: string; to?: string; search?: string; limit?: number }) => {
+    list: (filters?: { status?: string; ref?: string; member_id?: string; from?: string; to?: string; search?: string; limit?: number; include_archived?: string }) => {
       const qs = filters
         ? '?' + Object.entries(filters).filter(([_, v]) => v != null && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
         : '';

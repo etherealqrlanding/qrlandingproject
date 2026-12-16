@@ -159,7 +159,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   devolver, antes hay que reintegrarla (o confirmar que ya se devolvió por fuera); si la venta ya estaba rendida o liquidada, pide una
   confirmación extra. Sirve para limpiar órdenes de prueba y para poder borrar a un recomendador que solo tenía ventas de prueba
   (un recomendador con ventas no se puede borrar). También se puede hacer **en lote**: al seleccionar varias órdenes en la lista aparece
-  "Borrar…" (junto a Archivar), con el mismo motivo y confirmaciones; es todo o nada (si una está bloqueada, no se borra ninguna). Lo normal es **archivar**.
+  "Borrar…" (junto a Archivar), solo en la pestaña Órdenes de la ficha de un recomendador (donde se ven también sus órdenes archivadas, marcadas) y nunca en la lista general ni en el Archivo, para no borrar por error órdenes de otros; mismo motivo y confirmaciones; es todo o nada (si una está bloqueada, no se borra ninguna). Lo normal es **archivar**.
 - **Archivo:** las órdenes cerradas se archivan solas a los N días (Settings → "Archivo automático",
   por defecto 5). Se pueden restaurar.
 

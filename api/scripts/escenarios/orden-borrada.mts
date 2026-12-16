@@ -156,6 +156,21 @@ try {
   check('confirmado, se borran todas', l2.status === 200 && l2.json.data?.deleted === 2 && !(await existe(e1.id)) && !(await existe(e2.id)), `${l2.status}`);
   const l3 = await borrarVarias([e1.public_id], { note: 'limpieza de pruebas' });
   check('una que ya no existe da 404', l3.status === 404, `${l3.status}`);
+
+  // 6) La ficha del recomendador ve también sus archivadas (solo con ref); la lista general no
+  const f1 = await nueva('Cliente Archivada Uno');
+  await pool.query(`UPDATE orders SET archived_at = NOW() WHERE id = $1`, [f1.id]);
+  const listar = async (qs: string) => {
+    ip++;
+    const r = await fetch(`http://localhost:${PUERTO}/api/admin/orders?${qs}`, { headers: { authorization: 'Bearer t-admin', 'x-forwarded-for': `10.8.1.${ip & 255}` } });
+    const j: any = await r.json();
+    return (j.data ?? []).map((o: any) => o.public_id) as string[];
+  };
+  check('la lista normal no trae la archivada', !(await listar(`ref=${seller.code}`)).includes(f1.public_id));
+  check('con include_archived y ref (ficha) sí la trae', (await listar(`ref=${seller.code}&include_archived=true`)).includes(f1.public_id));
+  check('🔴 include_archived sin ref no destapa el archivo', !(await listar('include_archived=true')).includes(f1.public_id));
+  const bf = await borrarVarias([f1.public_id], { note: 'limpieza de pruebas' });
+  check('la archivada se puede borrar', bf.status === 200 && !(await existe(f1.id)), `${bf.status}`);
 } finally {
   for (const t of ['order_addons', 'order_attributions', 'order_items']) {
     await pool.query(`DELETE FROM ${t} WHERE order_id = ANY($1)`, [ids]).catch(() => {});
