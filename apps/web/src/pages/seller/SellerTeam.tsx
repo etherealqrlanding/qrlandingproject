@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useState } from 'react';
 import SellerTeamSection from '../../components/seller/SellerTeamSection';
 import SellerTeamStats from '../../components/seller/SellerTeamStats';
@@ -13,9 +14,14 @@ export default function SellerTeam() {
     <div className="p-4 md:p-8 max-w-4xl space-y-4 md:space-y-6">
       <header>
         <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Mi Equipo</h1>
-        <p className="mt-1 text-sm text-cream/50">
-          Sub-recomendadores que venden bajo tu mismo código (ej. conserjes de un hotel) — alta, PIN, y quién cerró cada venta.
-        </p>
+        <RotatingSubtitle
+          lines={[
+            "Sub-recomendadores que venden bajo tu mismo código (ej. conserjes de un hotel) — alta, PIN, y quién cerró cada venta.",
+            "Las personas de tu equipo no tienen usuario: firman cada venta con su PIN",
+            "Es trazabilidad interna: no cambia tu comisión ni la liquidación, cobrás vos",
+            "Si alguien reclama una venta online que entró sin recomendador, la aprobás con tu PIN de administrador",
+          ]}
+        />
       </header>
 
       <Tabs

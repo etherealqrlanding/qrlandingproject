@@ -1,7 +1,7 @@
 // Fuente única del menú del admin — la usan tanto el sidebar de desktop
 // (AdminLayout) como la barra inferior de mobile (BottomNavAdmin), para que
 // una sección nueva se agregue en un solo lugar y aparezca en los dos.
-import { CalendarDays, ClipboardList, Hourglass, LayoutDashboard, PencilLine, Settings, ShieldCheck, Store, UserRoundCheck, type LucideIcon } from 'lucide-react';
+import { Archive, CalendarDays, ClipboardList, Hourglass, LayoutDashboard, PencilLine, Settings, ShieldCheck, Store, UserRoundCheck, type LucideIcon } from 'lucide-react';
 
 // `Icon` (lucide) lo usan el sidebar de desktop y la barra inferior de mobile.
 export interface AdminNavItem { to: string; label: string; Icon: LucideIcon; end?: boolean }
@@ -12,6 +12,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { to: '/admin/products/bulk-capacity', label: 'Cupos', Icon: CalendarDays },
   { to: '/admin/orders', label: 'Órdenes', Icon: ClipboardList },
   { to: '/admin/sellers', label: 'Recomendadores', Icon: UserRoundCheck },
+  { to: '/admin/archivo', label: 'Archivo', Icon: Archive },
   { to: '/admin/holds', label: 'Cupos en espera', Icon: Hourglass },
   { to: '/admin/content', label: 'Contenido', Icon: PencilLine },
   { to: '/admin/settings', label: 'Settings', Icon: Settings },

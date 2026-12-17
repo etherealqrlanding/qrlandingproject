@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi, type AdminSeller } from '../../lib/adminApi';
@@ -236,6 +237,15 @@ export default function SellersList() {
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Incentivos</p>
           <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Recomendadores</h1>
+          <RotatingSubtitle
+            lines={[
+              "Las personas y negocios que recomiendan Tango QR",
+              "El QR lleva el código, que nunca cambia: un flyer impreso no se reimprime",
+              "Un recomendador con ventas no se puede borrar: se desactiva",
+              "En la ficha, la pestaña Órdenes muestra todas sus ventas, también las archivadas",
+              "El punto verde «En línea» indica que tiene el portal abierto ahora",
+            ]}
+          />
         </div>
         <Link to="/admin/sellers/new" className="btn-primary"><Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden /> Nuevo</Link>
       </header>

@@ -19,7 +19,7 @@ const PANTALLAS: Pantalla[] = [
     ruta: /^\/admin\/orders$/,
     params: { estado: /^(pending|paid|failed|cancelled|expired|refunded)$/, recomendador: /^[A-Za-z0-9_-]{2,40}$/, desde: FECHA, hasta: FECHA },
   },
-  { ruta: new RegExp(`^/admin/orders/(archivo|${UUID})$`) },
+  { ruta: new RegExp(`^/admin/(orders/${UUID}|archivo)$`) },
   { ruta: /^\/admin\/(holds|admins)$/ },
   { ruta: new RegExp(`^/admin/products(/new)?$`) },
   { ruta: new RegExp(`^/admin/products/${ID}$`), params: { tab: /^(general|options|menu|availability|images|commission)$/ } },

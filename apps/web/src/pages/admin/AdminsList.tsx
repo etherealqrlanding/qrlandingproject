@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useEffect, useState } from 'react';
 import SimpleSelect from '../../components/SimpleSelect';
 import { adminApi, AdminApiError, type AdminUserRow } from '../../lib/adminApi';
@@ -225,6 +226,14 @@ export default function AdminsList() {
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Panel administrativo</p>
           <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Admins</h1>
+          <RotatingSubtitle
+            lines={[
+              "Quién puede entrar al panel y con qué rol",
+              "Super admin: todo. Admin: todo lo operativo. Operador: consulta y cambia estados de órdenes",
+              "Si desactivás a alguien, el cambio puede tardar hasta 1 minuto en aplicarse",
+              "Al invitar a un admin le llega un mail con el acceso",
+            ]}
+          />
         </div>
         <button type="button" onClick={() => setShowInvite(true)} className="btn-primary">
           <Plus className="h-4 w-4" strokeWidth={2.3} aria-hidden /> Invitar admin

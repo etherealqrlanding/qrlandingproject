@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useEffect, useState } from 'react';
 import { sellerApi, SellerApiError } from '../../lib/sellerApi';
 import { useSupportWhatsapp } from '../../lib/useSupportWhatsapp';
@@ -76,7 +77,13 @@ export default function SellerHelp() {
     <div className="p-4 md:p-8 max-w-3xl space-y-8 md:space-y-12">
       <header>
         <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Ayuda</h1>
-        <p className="mt-1 text-sm text-cream/50">Todo lo que necesitás para operar con el portal</p>
+                <RotatingSubtitle
+          lines={[
+            "Todo lo que necesitás para operar con el portal",
+            "Tu alias y tu QR acreditan la venta a tu nombre: compartí el que te quede más cómodo",
+            "El código de tu QR no cambia nunca: lo impreso sigue valiendo",
+          ]}
+        />
       </header>
 
       {/* ── Contacto ── */}

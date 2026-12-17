@@ -64,12 +64,12 @@ export default function BottomNavSeller({ unread }: Readonly<Props>) {
 
       {moreOpen && (
         <MoreSheet title="Más" onClose={() => setMoreOpen(false)}>
-          <div className="px-3 pb-2 grid grid-cols-3 gap-1.5">
-            {MORE.map((item) => (
-              <NavLink key={item.to} to={item.to} className={({ isActive }) => tileClass(isActive)}>
+          <div className="px-4 pb-3 grid grid-cols-3 gap-2.5">
+            {MORE.map((item, i) => (
+              <NavLink key={item.to} to={item.to} className={({ isActive }) => tileClass(isActive, i)}>
                 {({ isActive }) => (
                   <>
-                    <NavIconBox icon={item.icon} active={isActive} size="tile" />
+                    <NavIconBox icon={item.icon} active={isActive} size="tile" tone={i} />
                     <span className={tileLabelClass}>{item.label}</span>
                   </>
                 )}

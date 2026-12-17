@@ -48,15 +48,15 @@ export default function BottomNavPublic() {
 
       {moreOpen && (
         <MoreSheet title={t('nav.more')} onClose={() => setMoreOpen(false)}>
-          <div className="px-3 pb-2 grid grid-cols-2 gap-1.5">
+          <div className="px-4 pb-3 grid grid-cols-2 gap-2.5">
             {[
               { to: '/preguntas-frecuentes', icon: CircleHelp, label: t('nav.faq_short') },
               { to: '/nosotros', icon: Sparkles, label: t('nav.about') },
               { to: '/terminos-y-condiciones', icon: FileText, label: t('nav.terms_short') },
               { to: '/contacto', icon: Phone, label: t('nav.contact') },
-            ].map((it) => (
-              <NavLink key={it.to} to={it.to} className={({ isActive }) => tileClass(isActive)}>
-                {({ isActive }) => (<><NavIconBox icon={it.icon} active={isActive} size="tile" /><span className={tileLabelClass}>{it.label}</span></>)}
+            ].map((it, i) => (
+              <NavLink key={it.to} to={it.to} className={({ isActive }) => tileClass(isActive, i)}>
+                {({ isActive }) => (<><NavIconBox icon={it.icon} active={isActive} size="tile" tone={i} /><span className={tileLabelClass}>{it.label}</span></>)}
               </NavLink>
             ))}
           </div>

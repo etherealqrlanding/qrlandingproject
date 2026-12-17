@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminSetting, type EmailContactsResponse, type EmailContactSource } from '../../lib/adminApi';
 import { SELLER_KINDS } from '../../lib/sellerKinds';
@@ -571,6 +572,15 @@ export default function SettingsPage() {
       <header>
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Configuración</p>
         <h1 className="mt-1.5 font-display text-[1.65rem] md:text-4xl text-cream">Settings</h1>
+        <RotatingSubtitle
+          lines={[
+            "Ajustes generales del negocio",
+            "Medios de pago: tiene que quedar al menos uno prendido y con credenciales",
+            "El dólar puede ser automático (oficial + markup %) o manual; la comisión se calcula sin el markup",
+            "El email del admin y la dirección de respuesta se cambian acá",
+            "El modo mantenimiento apaga las ventas de la web pública: usalo con cuidado",
+          ]}
+        />
       </header>
 
       {/* Escritorio ancho: dos columnas explícitas, cada una con su separación (07/12: en una sola columna

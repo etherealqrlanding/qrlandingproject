@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { Link } from 'react-router-dom';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import StatCard from '../../components/seller/StatCard';
@@ -123,6 +124,14 @@ export default function AdminDashboard() {
           Bienvenido, {me.admin.full_name ?? me.admin.email}
         </p>
         <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Dashboard</h1>
+        <RotatingSubtitle
+          lines={[
+            'Un vistazo al negocio de hoy',
+            'Tocá cualquier tarjeta para ir directo a esa pantalla',
+            'Las alertas [URGENTE] (doble cobro, pago sin reserva, mail que no llegó) te llegan por mail: no las dejes para después',
+            'El asistente (botón flotante) responde sobre órdenes, cupos y recomendadores, y arma tickets para el equipo',
+          ]}
+        />
       </header>
 
       {/* Stats */}

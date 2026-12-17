@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi, type AdminProductSummary, type AdminProductOptionPreview } from '../../lib/adminApi';
@@ -399,6 +400,15 @@ export default function ProductsList() {
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Catálogo</p>
           <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Productos</h1>
+          <RotatingSubtitle
+            lines={[
+              "Casas de tango y sus servicios",
+              "Revisá los precios de menor: muchos son provisorios (50 % del precio de adulto)",
+              "Cada servicio puede tener su propio ajuste de comisión",
+              "El traslado tiene un precio general y uno propio para Palermo",
+              "Con «Cupos» cargás la capacidad por fecha de varios servicios a la vez",
+            ]}
+          />
         </div>
         <div className="flex items-center gap-2 md:gap-3">
           <Link to="/admin/products/bulk-capacity" className="btn-ghost"><CalendarDays className="h-4 w-4" strokeWidth={1.9} aria-hidden /> Cupos</Link>

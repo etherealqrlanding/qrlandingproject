@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { sellerApi, SellerApiError, type SellerArchivedOrder, type SellerMember, type ArchivePage } from '../../lib/sellerApi';
@@ -151,9 +152,13 @@ export default function SellerArchive() {
       <header className="mb-4 md:mb-6 flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Archivo</h1>
-          <p className="mt-0.5 text-xs md:text-sm text-cream/50">
-            Tus órdenes terminadas o rendidas. No se borran — siempre disponibles acá.
-          </p>
+          <RotatingSubtitle
+            lines={[
+              "Tus órdenes terminadas o rendidas. No se borran — siempre disponibles acá.",
+              "Si archivaste una orden por error, podés restaurarla",
+              "Descargá tu archivo para llevar tu propio registro",
+            ]}
+          />
         </div>
         <button type="button" onClick={handleDownload} disabled={loading || total === 0}
           className="btn-ghost mt-1 !px-3 !py-1.5 text-xs whitespace-nowrap">

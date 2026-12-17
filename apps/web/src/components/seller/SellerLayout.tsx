@@ -252,7 +252,7 @@ export default function SellerLayout() {
               style={{ top: navIndicator.top, height: navIndicator.height }}
             />
           )}
-          {navItems.map((item) => {
+          {navItems.map((item, i) => {
             const isNotifItem = item.to === '/seller/notificaciones';
             return (
               <NavLink
@@ -270,7 +270,7 @@ export default function SellerLayout() {
               >
                 {({ isActive }) => (
                   <>
-                    <NavIconBox icon={item.Icon} active={isActive} size="side" badge={collapsed && isNotifItem ? unread : undefined} />
+                    <NavIconBox icon={item.Icon} active={isActive} size="side" tone={i} badge={collapsed && isNotifItem ? unread : undefined} />
                     {!collapsed && <span className="flex-1">{item.label}</span>}
                     {!collapsed && isNotifItem && unread > 0 && (
                       <span className="rounded-full bg-gold text-ink text-[10px] font-bold px-1.5 py-0.5 leading-none min-w-[18px] text-center">

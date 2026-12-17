@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { Fragment, useEffect, useState } from 'react';
 import { sellerApi, SellerApiError, SELLER_NOTIFICATION_EVENT, type SellerCommission, type SellerCommissionOrder } from '../../lib/sellerApi';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
@@ -313,9 +314,15 @@ export default function SellerCommissions() {
     <div className="p-4 md:p-8 max-w-5xl">
       <header className="mb-4 md:mb-6">
         <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Liquidaciones</h1>
-        <p className="mt-0.5 text-xs md:text-sm text-cream/50">
-          Historial de pagos de incentivos por recomendación acreditados a tu cuenta
-        </p>
+        <RotatingSubtitle
+          lines={[
+            "Historial de pagos de incentivos por recomendación acreditados a tu cuenta",
+            "Online (tarjeta y PIX): nosotros cobramos y te liquidamos tu comisión",
+            "Efectivo: vos cobrás todo, te quedás tu comisión y nos rendís el neto",
+            "La comisión online se calcula solo sobre el servicio, sin el traslado",
+            "Cada liquidación te llega por mail y como aviso en el portal",
+          ]}
+        />
       </header>
 
       {me && me.commission_pending_usd > 0 && (

@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { adminApi, type AdminOrderListItem, type AdminSeller, type AdminSellerMember } from '../../lib/adminApi';
@@ -547,7 +548,7 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
       await adminApi.orders.bulkArchive(Array.from(selected));
       toast(selected.size === 1 ? 'Orden archivada' : `${selected.size} órdenes archivadas`, {
         detail: 'Salen de esta lista pero no se borran: quedan en el Archivo y se pueden restaurar.',
-        action: { label: 'Ver archivo', to: '/admin/orders/archivo' },
+        action: { label: 'Ver archivo', to: '/admin/archivo' },
       });
       setSelected(new Set());
       setConfirming(false);
@@ -717,6 +718,15 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Ventas</p>
           <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Órdenes</h1>
+          <RotatingSubtitle
+            lines={[
+              'Todas las reservas y su estado',
+              'Buscá una reserva por su número: #1042 o 1042',
+              'Una reserva en efectivo sin cobrar caduca sola a las 24 horas y libera el cupo',
+              'Seleccioná varias órdenes para archivarlas de una vez; las cerradas se archivan solas',
+              'Una orden pagada online no se cancela a mano: se reintegra desde el detalle',
+            ]}
+          />
         </div>
         <div className="flex items-center gap-2 mt-1">
           <button
@@ -726,7 +736,7 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden /> Nueva reserva
           </button>
-          <Link to="/admin/orders/archivo" className="btn-ghost !px-3 !py-2 text-xs">
+          <Link to="/admin/archivo" className="btn-ghost !px-3 !py-2 text-xs">
             <Archive className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden /> Archivo
           </Link>
         </div>

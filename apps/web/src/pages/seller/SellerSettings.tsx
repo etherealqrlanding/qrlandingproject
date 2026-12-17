@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { hoyBuenosAires } from '../../lib/fechas';
 import SimpleSelect from '../../components/SimpleSelect';
 import { useEffect, useMemo, useState } from 'react';
@@ -66,7 +67,13 @@ export default function SellerSettings() {
     <div className="p-4 md:p-8 max-w-4xl space-y-7 md:space-y-10">
       <header>
         <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Configuración</h1>
-        <p className="mt-1 text-sm text-cream/50">Valores definidos por el equipo que afectan tus reservas — siempre actualizados.</p>
+                <RotatingSubtitle
+          lines={[
+            "Valores definidos por el equipo que afectan tus reservas — siempre actualizados.",
+            "Acá ves el dólar del día, las ventanas de modificación y el horario límite",
+            "Pasada la anticipación mínima ya no se puede modificar ni cancelar una reserva",
+          ]}
+        />
       </header>
 
       {loading && (

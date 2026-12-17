@@ -25,7 +25,7 @@ export default function MoreSheet({ title, onClose, children }: Readonly<Props>)
       >
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-cream/15" aria-hidden />
         <div className="flex items-center justify-between px-5 pt-3 pb-2">
-          <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">{title}</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.3em] text-gold-soft">{title}</p>
           <button
             type="button"
             onClick={onClose}
@@ -35,7 +35,7 @@ export default function MoreSheet({ title, onClose, children }: Readonly<Props>)
             <X className="h-4 w-4" strokeWidth={2} aria-hidden />
           </button>
         </div>
-        {children}
+        <div className="max-h-[70vh] overflow-y-auto overscroll-contain">{children}</div>
       </div>
     </div>
   );

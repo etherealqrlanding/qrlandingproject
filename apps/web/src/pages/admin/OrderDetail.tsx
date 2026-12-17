@@ -354,7 +354,7 @@ export default function OrderDetail() {
       await adminApi.orders.archive(publicId);
       toast('Orden archivada', {
         detail: 'No se borró: queda en el Archivo y se puede restaurar.',
-        action: { label: 'Ver archivo', to: '/admin/orders/archivo' },
+        action: { label: 'Ver archivo', to: '/admin/archivo' },
       });
       navigate('/admin/orders');
     } catch (err) {

@@ -40,7 +40,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
     adminApi.sellers.list()
       // ADMINPREVIEW es el código interno de "Ver sitio en vivo" (services/admin/index.ts) —
       // no es un vendedor real, no debería poder atribuírsele una reserva.
-      .then((rows) => setSellers(rows.filter((s) => s.is_active && s.code !== 'ADMINPREVIEW')))
+      .then((rows) => setSellers(rows.filter((s) => s.is_active && !s.code.startsWith('ADMINPREVIEW'))))
       .catch((err) => setSellerListError((err as Error).message));
     adminApi.settings.getSellerKindCommission().then(setKindBaseCommissions).catch(() => {});
   }, []);

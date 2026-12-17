@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { hoyBuenosAires } from '../../lib/fechas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -879,7 +880,15 @@ export default function SellerOrders() {
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
           <div>
             <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Órdenes</h1>
-            <p className="mt-0.5 text-xs md:text-sm text-cream/50">Órdenes generadas con tu alias</p>
+                        <RotatingSubtitle
+              lines={[
+                "Órdenes generadas con tu alias",
+                "En efectivo, confirmá el cobro apenas lo recibas: si pasan 24 h la reserva caduca y se libera el lugar",
+                "También podés confirmar o cancelar desde el link del mail que te llega",
+                "Con una ampliación sin cobrar no se puede volver a modificar la reserva",
+                "Una venta en efectivo ya rendida no se puede modificar ni cancelar",
+              ]}
+            />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

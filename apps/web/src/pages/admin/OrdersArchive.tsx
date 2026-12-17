@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { Fragment, useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Archive } from 'lucide-react';
@@ -209,9 +210,13 @@ export default function OrdersArchive() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Archivo</h1>
-            <p className="mt-1 text-xs text-cream/50">
-              Órdenes archivadas manualmente. Nunca se borran — pueden restaurarse en cualquier momento.
-            </p>
+            <RotatingSubtitle
+              lines={[
+                "Órdenes archivadas manualmente. Nunca se borran — pueden restaurarse en cualquier momento.",
+                "Las órdenes cerradas (canceladas, caducadas, reintegradas) se archivan solas a los pocos días; se configura en Settings",
+                "Restaurar una orden la devuelve a la lista principal",
+              ]}
+            />
           </div>
           <button type="button" onClick={handleDownload} disabled={loading || total === 0}
             className="px-3 py-1.5 rounded-md border border-gold/20 text-xs text-cream/60 hover:text-cream hover:border-gold/40 transition disabled:opacity-40">

@@ -16,7 +16,7 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { ruta: '/admin/orders?recomendador={codigo}', nombre: 'Órdenes de un recomendador', para: 'se puede combinar con estado, desde y hasta' },
   { ruta: '/admin/orders?desde={YYYY-MM-DD}&hasta={YYYY-MM-DD}', nombre: 'Órdenes por fecha de compra', para: 'rango por el día en que se creó la orden (no el día del show)' },
   { ruta: '/admin/orders/{id_completo}', nombre: 'Detalle de una orden', para: 'historial y las acciones que permita su estado y medio de pago (cobrar, modificar, reprogramar, cancelar, reintegrar solo si está pagada con tarjeta). Usá el enlace que traen los datos' },
-  { ruta: '/admin/orders/archivo', nombre: 'Archivo de órdenes', para: 'órdenes archivadas; restaurarlas' },
+  { ruta: '/admin/archivo', nombre: 'Archivo de órdenes', para: 'órdenes archivadas; restaurarlas' },
   { ruta: '/admin/holds', nombre: 'Cupos en espera', para: 'clientes pagando ahora mismo' },
 
   { ruta: '/admin/products', nombre: 'Productos', para: 'casas de tango' },

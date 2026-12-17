@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRefCapture } from './hooks/useRefCapture';
 import { useScrollToAlerts } from './hooks/useScrollToAlerts';
@@ -123,7 +123,8 @@ export default function App() {
             <Route path="admins" element={<AdminsList />} />
             <Route path="holds" element={<HoldsList />} />
             <Route path="orders" element={<OrdersList />} />
-            <Route path="orders/archivo" element={<OrdersArchive />} />
+            <Route path="archivo" element={<OrdersArchive />} />
+            <Route path="orders/archivo" element={<Navigate to="/admin/archivo" replace />} />
             <Route path="orders/:publicId" element={<OrderDetail />} />
             <Route path="content" element={<ContentPage />} />
             <Route path="settings" element={<SettingsPage />} />

@@ -188,7 +188,7 @@ export default function AdminLayout() {
               style={{ top: navIndicator.top, height: navIndicator.height }}
             />
           )}
-          {navItems.map((item) => (
+          {navItems.map((item, i) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -204,7 +204,7 @@ export default function AdminLayout() {
             >
               {({ isActive }) => (
                 <>
-                  <NavIconBox icon={item.Icon} active={isActive} size="side" badge={collapsed && item.to === '/admin/orders' ? newOrdersCount : undefined} />
+                  <NavIconBox icon={item.Icon} active={isActive} size="side" tone={i} badge={collapsed && item.to === '/admin/orders' ? newOrdersCount : undefined} />
                   {!collapsed && (
                     <span className="flex-1 flex items-center gap-2">
                       {item.label}

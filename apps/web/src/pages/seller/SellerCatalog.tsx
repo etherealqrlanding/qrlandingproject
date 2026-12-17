@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { sellerApi } from '../../lib/sellerApi';
@@ -62,9 +63,15 @@ export default function SellerCatalog() {
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Portal de Recomendadores</p>
           <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Catálogo de Shows</h1>
-          <p className="mt-0.5 text-xs md:text-sm text-cream/50">
-            Info completa de cada servicio para asesorar a tus pasajeros
-          </p>
+          <RotatingSubtitle
+            lines={[
+              'Info completa de cada servicio para asesorar a tus pasajeros',
+              'Tocá un show para ver horarios, qué incluye y los días disponibles',
+              'Con «Disponibilidad» ves qué fechas tienen lugar antes de prometerle algo al pasajero',
+              'Con «Compartir» le mandás el show a tu pasajero con tu alias, y la venta queda a tu nombre',
+              'El % que ves en cada servicio es tu comisión por venta online (tarjeta o PIX)',
+            ]}
+          />
         </div>
         <SellerQuickSettings />
       </header>

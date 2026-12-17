@@ -3,7 +3,7 @@
 // cobro…), para que quien recién conoce la herramienta sepa que salió bien, qué más pasó y cómo seguir.
 // Los errores NO van acá: se muestran junto al formulario (role="alert") o con notify().
 //   toast('Orden archivada');
-//   toast('Orden archivada', { detail: 'Queda en el Archivo; la podés restaurar.', action: { label: 'Ver archivo', to: '/admin/orders/archivo' } });
+//   toast('Orden archivada', { detail: 'Queda en el Archivo; la podés restaurar.', action: { label: 'Ver archivo', to: '/admin/archivo' } });
 
 export type ToastTone = 'success' | 'info';
 

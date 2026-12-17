@@ -155,26 +155,37 @@ const PREVIEW_SELLER_CODE = 'ADMINPREVIEW';
 
 adminRouter.get('/preview-link', async (_req, res, next) => {
   try {
-    const { rows } = await pool.query<{ id: number }>(
-      `SELECT id FROM sellers WHERE code = $1 LIMIT 1`,
+    // Se busca por nombre y no solo por código: si alguien borró este recomendador, su código quedó retirado
+    // para siempre (QR permanente) y hay que crear otro con un código nuevo.
+    const { rows } = await pool.query<{ id: number; code: string }>(
+      `SELECT id, code FROM sellers
+        WHERE is_house AND (code = $1 OR code ~ '^ADMINPREVIEW[0-9]*$')
+        ORDER BY (code = $1) DESC, id LIMIT 1`,
       [PREVIEW_SELLER_CODE],
     );
     if (rows[0]) {
       // Por si alguna vez quedó desactivado a mano, nos aseguramos de que siga sirviendo.
       await pool.query(`UPDATE sellers SET is_active = TRUE WHERE id = $1`, [rows[0].id]);
-    } else {
-      await pool.query(
-        `INSERT INTO sellers (code, name, commission_percent, is_active, is_house, notes)
-         VALUES ($1, $2, 0, TRUE, TRUE, $3)
-         ON CONFLICT (code) DO NOTHING`,
-        [
-          PREVIEW_SELLER_CODE,
-          'Vista previa (equipo)',
-          'Código interno para que el equipo revise el sitio público como si fuera un cliente. No se usa para ventas reales — excluido de estadísticas de vendedores.',
-        ],
-      );
+      res.json({ data: { ref_code: rows[0].code } });
+      return;
     }
-    res.json({ data: { ref_code: PREVIEW_SELLER_CODE } });
+    const { rows: retired } = await pool.query<{ code: string }>(
+      `SELECT code FROM retired_seller_codes WHERE code ~ '^ADMINPREVIEW[0-9]*$'`,
+    );
+    const usados = new Set(retired.map((r) => r.code));
+    let code = PREVIEW_SELLER_CODE;
+    for (let n = 2; usados.has(code); n++) code = `${PREVIEW_SELLER_CODE}${n}`;
+    await pool.query(
+      `INSERT INTO sellers (code, name, commission_percent, is_active, is_house, notes)
+       VALUES ($1, $2, 0, TRUE, TRUE, $3)
+       ON CONFLICT (code) DO NOTHING`,
+      [
+        code,
+        'Vista previa (equipo)',
+        'Código interno para que el equipo revise el sitio público como si fuera un cliente. No se usa para ventas reales — excluido de estadísticas de vendedores.',
+      ],
+    );
+    res.json({ data: { ref_code: code } });
   } catch (err) { next(err); }
 });
 

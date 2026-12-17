@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { Fragment, useEffect, useState } from 'react';
 import { adminApi, type AdminHoldRow } from '../../lib/adminApi';
 import DetailRow from '../../components/DetailRow';
@@ -101,10 +102,14 @@ export default function HoldsList() {
       <header className="mb-4 md:mb-8">
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Checkout público</p>
         <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Cupos en espera</h1>
-        <p className="mt-2 text-sm text-cream/50">
-          Checkouts con tarjeta o PIX en curso, con el cupo congelado hasta que se confirme
-          el pago o venza el link/QR. Se actualiza solo cada 10s.
-        </p>
+        <RotatingSubtitle
+          lines={[
+            "Checkouts con tarjeta o PIX en curso, con el cupo congelado hasta que se confirme el pago o venza el link/QR. Se actualiza solo cada 10s.",
+            "Duran lo que dura el link o el QR: unos 30 minutos. Si vencen, liberan el lugar",
+            "Si un pago se aprueba después de vencer su cupo, la orden se crea igual y te llega una alerta [URGENTE]",
+            "Si el cliente vuelve a intentar pagar, el lugar se reserva de nuevo solo si sigue libre",
+          ]}
+        />
       </header>
 
       {error && (

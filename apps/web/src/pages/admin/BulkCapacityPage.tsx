@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { adminApi, AdminApiError, type AdminDateAvailabilityRow } from '../../lib/adminApi';
@@ -83,9 +84,15 @@ export default function BulkCapacityPage() {
       <header className="mt-3 mb-5 md:mb-8">
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Operaciones</p>
         <h1 className="mt-1.5 font-display text-[1.65rem] md:text-4xl text-cream">Cupos</h1>
-        <p className="mt-1 text-sm text-cream/50">
-          Configuración operativa global y cupo por fecha para cada tier.
-        </p>
+        <RotatingSubtitle
+          lines={[
+            "Configuración operativa global y cupo por fecha para cada tier.",
+            "Pasado el horario límite no se vende para hoy en la web ni en el portal; el admin sí puede cargar",
+            "El horizonte de venta rige para todos, incluido el admin y las reprogramaciones",
+            "Podés cerrar una fecha a mano sin tocar la capacidad",
+            "Ocupado = pagadas + pendientes + ampliaciones pendientes + cupos en espera",
+          ]}
+        />
       </header>
 
       {/* ── Horario límite global ── */}

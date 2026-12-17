@@ -1,3 +1,4 @@
+import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AboutContent, type TermsContent, type FaqItem, type SellerFaqItem } from '../../lib/adminApi';
 import Spinner, { LoadingBlock } from '../../components/Spinner';
@@ -15,7 +16,13 @@ export default function ContentPage() {
   return (
     <div className="p-4 md:p-8 max-w-6xl">
       <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Contenido</h1>
-      <p className="mt-1 text-sm text-cream/50">Editá las secciones del sitio y del portal de recomendadores.</p>
+            <RotatingSubtitle
+        lines={[
+          "Editá las secciones del sitio y del portal de recomendadores.",
+          "Los textos de la landing y las preguntas frecuentes se cambian desde acá",
+          "Después de editar, mirá cómo quedó con «Ver sitio» antes de avisarle a nadie",
+        ]}
+      />
 
       <Tabs
         className="mt-4 md:mt-6"
