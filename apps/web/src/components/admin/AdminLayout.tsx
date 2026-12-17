@@ -46,13 +46,27 @@ export default function AdminLayout() {
 
   // Abre el sitio público en otra pestaña ya "adentro" del muro de exclusividad, sin
   // tener que pedirle el código a un vendedor real (ver GET /api/admin/preview-link).
+  // El código se pide de antemano: en la app instalada (PWA) el navegador solo deja abrir una ventana si
+  // se hace en el mismo instante del toque; si primero había que esperar a la API, la bloqueaba en silencio.
+  const previewCode = useRef<string | null>(null);
+  useEffect(() => {
+    adminApi.previewLink().then((r) => { previewCode.current = r.ref_code; }).catch(() => { /* se reintenta al tocar */ });
+  }, []);
+
+  const openSite = (code: string) => {
+    const url = new URL('/', window.location.origin);
+    url.searchParams.set('ref', code);
+    // Si el navegador bloquea la ventana nueva, se abre en esta misma para no quedarse sin respuesta.
+    if (!window.open(url.toString(), '_blank')) window.location.href = url.toString();
+  };
+
   const handlePreviewSite = async () => {
+    if (previewCode.current) { openSite(previewCode.current); return; }
     setPreviewLoading(true);
     try {
       const { ref_code } = await adminApi.previewLink();
-      const url = new URL('/', window.location.origin);
-      url.searchParams.set('ref', ref_code);
-      window.open(url.toString(), '_blank', 'noopener');
+      previewCode.current = ref_code;
+      openSite(ref_code);
     } catch {
       notify('No se pudo abrir la vista previa del sitio. Probá de nuevo en un momento.');
     } finally {
