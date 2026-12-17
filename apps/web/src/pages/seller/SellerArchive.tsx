@@ -149,7 +149,7 @@ export default function SellerArchive() {
 
   return (
     <div className="p-4 md:p-8 max-w-3xl">
-      <header className="mb-4 md:mb-6 flex items-start justify-between gap-3">
+      <header className="mb-2 md:mb-3 flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Archivo</h1>
           <RotatingSubtitle

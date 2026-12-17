@@ -62,7 +62,7 @@ export default function SellerBooking() {
 
   return (
     <div className="p-4 md:p-8 max-w-4xl">
-      <header className="mb-4 md:mb-6 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+      <header className="mb-2 md:mb-3 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Portal de Recomendadores</p>
           <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Nueva Reserva</h1>

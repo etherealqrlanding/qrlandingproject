@@ -18,8 +18,12 @@ export default function BottomNavAdmin({ items, newOrdersCount = 0 }: Readonly<P
   // propios links), lo cerramos — evita que quede colgado sobre la pantalla nueva.
   useEffect(() => { setMoreOpen(false); }, [location.pathname]);
 
-  const pinned = items.filter((item) => BOTTOM_NAV_PINNED_PATHS.has(item.to));
-  const rest = items.filter((item) => !BOTTOM_NAV_PINNED_PATHS.has(item.to));
+  // Regla: el panel "Más" siempre muestra 6 opciones (3 arriba y 3 abajo). Con la sección Admins (solo super_admin) sobra
+  // una, así que en ese caso Settings pasa a la barra fija.
+  const hasAdmins = items.some((item) => item.to === '/admin/admins');
+  const isPinned = (to: string) => BOTTOM_NAV_PINNED_PATHS.has(to) || (hasAdmins && to === '/admin/settings');
+  const pinned = items.filter((item) => isPinned(item.to));
+  const rest = items.filter((item) => !isPinned(item.to));
 
   return (
     <nav

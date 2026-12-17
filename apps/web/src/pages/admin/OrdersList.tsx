@@ -714,7 +714,7 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
   return (
     <div className={`${fixedSeller ? '' : 'p-4 md:p-8 max-w-7xl'} ${selected.size > 0 ? 'pb-24' : ''}`}>
       {!fixedSeller && (
-      <header className="mb-4 md:mb-8 flex items-start justify-between gap-4 flex-wrap">
+      <header className="mb-2 md:mb-3 flex items-start justify-between gap-4 flex-wrap">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Ventas</p>
           <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Órdenes</h1>

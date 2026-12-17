@@ -81,7 +81,7 @@ export default function BulkCapacityPage() {
     <div className="p-4 md:p-8 max-w-6xl">
       <BackLink to="/admin/products">Volver a productos</BackLink>
 
-      <header className="mt-3 mb-5 md:mb-8">
+      <header className="mt-3 mb-2 md:mb-3">
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Operaciones</p>
         <h1 className="mt-1.5 font-display text-[1.65rem] md:text-4xl text-cream">Cupos</h1>
         <RotatingSubtitle

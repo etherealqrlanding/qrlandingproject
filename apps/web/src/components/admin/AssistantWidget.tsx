@@ -266,10 +266,9 @@ export default function AssistantWidget({ role }: { role: string }) {
           disabled
           title="Asistente no configurado en este entorno (falta ANTHROPIC_API_KEY, ASSISTANT_AGENT_ID o ASSISTANT_ENVIRONMENT_ID en api/.env)"
           aria-label="Asistente no configurado en este entorno"
-          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-30 flex h-14 w-14 cursor-not-allowed items-center justify-center rounded-full border border-dashed border-gold/40 bg-ink-soft text-gold/50 opacity-70 md:h-auto md:w-auto md:gap-2 md:rounded-2xl md:py-2.5 md:pl-3.5 md:pr-4 md:text-sm md:font-semibold"
+          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-30 flex h-14 w-14 cursor-not-allowed items-center justify-center rounded-full border border-dashed border-gold/40 bg-ink-soft text-gold/50 opacity-70"
         >
-          <RobotClaude className="h-6 w-8 shrink-0 md:h-5 md:w-[26px]" cuerpo="currentColor" ojos="#1a1612" />
-          <span className="hidden md:inline">Asistente (sin configurar)</span>
+          <RobotClaude className="h-6 w-8 shrink-0" cuerpo="currentColor" ojos="#1a1612" />
         </button>
       );
     }
@@ -345,17 +344,16 @@ export default function AssistantWidget({ role }: { role: string }) {
     <AlNavegar.Provider value={() => setOpen(false)}>
       {!open && (
         // z-30: por debajo de la barra inferior (z-40), para que su menú "Más" lo tape.
-        // Celular: solo el robot de Claude, en un botón redondo dorado; desde tablet suma el texto.
+        // Botón redondo dorado con el robot de Claude y el aro naranja de Claude; sin texto en ningún tamaño.
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-30 flex h-14 w-14 items-center justify-center rounded-full border border-gold-soft/60 bg-gradient-to-b from-gold-soft to-gold text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_24px_-8px_rgba(200,168,90,0.8)] ring-4 ring-ink/70 transition duration-150 hover:brightness-105 active:scale-95 md:h-auto md:w-auto md:gap-2 md:rounded-2xl md:py-2.5 md:pl-3.5 md:pr-4 md:text-sm md:font-semibold md:ring-0"
+          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-30 flex h-14 w-14 items-center justify-center rounded-full border border-gold-soft/60 bg-gradient-to-b from-gold-soft to-gold text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_24px_-8px_rgba(200,168,90,0.8)] ring-[3px] ring-[#D97757] ring-offset-2 ring-offset-ink transition duration-150 hover:brightness-105 active:scale-95"
           aria-label="Abrir el asistente"
           title="Asistente"
         >
           {/* Sobre el dorado, el robot va oscuro y con los ojos del color del botón. */}
-          <RobotClaude className="h-6 w-8 shrink-0 md:h-5 md:w-[26px]" cuerpo="currentColor" ojos="#c8a85a" />
-          <span className="hidden md:inline">Asistente</span>
+          <RobotClaude className="h-6 w-8 shrink-0" cuerpo="currentColor" ojos="#c8a85a" />
         </button>
       )}
       {open && (

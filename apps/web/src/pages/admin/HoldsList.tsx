@@ -99,7 +99,7 @@ export default function HoldsList() {
 
   return (
     <div className="p-4 md:p-8 max-w-6xl">
-      <header className="mb-4 md:mb-8">
+      <header className="mb-2 md:mb-3">
         <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Checkout público</p>
         <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Cupos en espera</h1>
         <RotatingSubtitle

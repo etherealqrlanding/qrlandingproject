@@ -20,18 +20,20 @@ const toneOf = (i: number) => TILE_TONES[((i % TILE_TONES.length) + TILE_TONES.l
 export function NavIconBox({ icon: Icon, active, badge, size = 'tab', tone = 0 }: Readonly<{
   icon: LucideIcon; active: boolean; badge?: number; size?: 'tab' | 'tile' | 'side'; tone?: number;
 }>) {
-  const dims = size === 'tab' ? 'h-8 w-11 rounded-xl' : size === 'side' ? 'h-8 w-8 rounded-xl' : 'h-14 w-14 rounded-2xl';
+  const dims = size === 'tab' ? 'h-8 w-11 rounded-xl' : size === 'side' ? 'h-8 w-8 rounded-xl' : 'h-12 w-12 rounded-2xl';
   return (
     <span
       className={`relative flex items-center justify-center border transition-all duration-150 ${dims} ${
         active
           ? 'border-gold/70 bg-gold/15 text-gold shadow-[0_0_14px_-4px_rgba(200,168,90,0.55)]'
-          : size === 'tile' || size === 'side'
+          : size === 'tile'
+            ? 'border-gold/30 bg-gold/[0.07] text-gold-soft/90 group-active:scale-95'
+            : size === 'side'
             ? `${toneOf(tone).box} group-active:scale-95`
             : 'border-cream/15 bg-cream/[0.03] text-cream/60 group-active:scale-95 group-active:border-gold/40'
       }`}
     >
-      <Icon className={size === 'tab' ? 'h-[19px] w-[19px]' : size === 'side' ? 'h-4 w-4' : 'h-6 w-6'} strokeWidth={active ? 2.1 : 1.75} aria-hidden />
+      <Icon className={size === 'tab' ? 'h-[19px] w-[19px]' : size === 'side' ? 'h-4 w-4' : 'h-[22px] w-[22px]'} strokeWidth={active ? 2.1 : 1.75} aria-hidden />
       {badge != null && badge > 0 && (
         <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-bordeaux-light px-1 text-[9px] font-bold leading-none text-white ring-2 ring-ink">
           {badge > 99 ? '99+' : badge}
@@ -50,12 +52,12 @@ export const tabClass = (active: boolean) =>
 export const tabLabelClass = 'w-full truncate px-0.5 text-center text-[10px] font-medium leading-none';
 
 /** Clases de una baldosa del panel "Más": tarjeta con degradé del color de su opción; la activa va en dorado. */
-export const tileClass = (active: boolean, tone = 0) =>
-  `group flex min-h-[104px] flex-col items-center justify-center gap-2.5 rounded-2xl border bg-gradient-to-b to-transparent px-1 py-3.5 transition-all active:scale-[0.97] ${
-    active ? 'border-gold/60 from-gold/20 text-gold' : `${toneOf(tone).card} text-cream/90`
+export const tileClass = (active: boolean, _tone = 0) =>
+  `group flex min-h-[96px] flex-col items-center justify-center gap-2 rounded-2xl border px-1 py-3 transition-all active:scale-[0.97] ${
+    active ? 'border-gold/50 bg-gold/10 text-gold' : 'border-cream/10 bg-cream/[0.03] text-cream/80'
   }`;
 
-export const tileLabelClass = 'px-1 text-center text-[13px] font-medium leading-tight';
+export const tileLabelClass = 'px-1 text-center text-[12.5px] font-medium leading-tight';
 
 // ── Desplegables (selectores, buscador de recomendadores, calendario, menú del navbar) ──
 /** Panel flotante: redondeado, translúcido, con sombra profunda y animación de escala desde arriba. */

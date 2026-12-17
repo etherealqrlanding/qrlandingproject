@@ -396,7 +396,7 @@ export default function ProductsList() {
 
   return (
     <div className="p-4 md:p-8 max-w-7xl">
-      <header className="flex flex-wrap items-center justify-between gap-3 mb-4 md:mb-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 mb-2 md:mb-3">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Catálogo</p>
           <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Productos</h1>

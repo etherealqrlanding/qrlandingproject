@@ -114,10 +114,6 @@
      real y perdían el scroll. Sin fill-mode, al terminar la animación el
      transform se libera solo (el resultado visual es idéntico: to { } ya
      coincide con el estado de reposo). */
-  @keyframes tip-progress {
-    from { transform: scaleX(0); }
-    to { transform: scaleX(1); }
-  }
   @keyframes page-enter {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }

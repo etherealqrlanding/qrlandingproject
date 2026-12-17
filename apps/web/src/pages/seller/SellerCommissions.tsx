@@ -312,7 +312,7 @@ export default function SellerCommissions() {
 
   return (
     <div className="p-4 md:p-8 max-w-5xl">
-      <header className="mb-4 md:mb-6">
+      <header className="mb-2 md:mb-3">
         <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Liquidaciones</h1>
         <RotatingSubtitle
           lines={[

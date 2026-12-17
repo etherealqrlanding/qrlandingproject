@@ -876,7 +876,7 @@ export default function SellerOrders() {
       </div>
     )}
     <div className="p-4 md:p-8 max-w-6xl">
-      <header className="mb-4 md:mb-6">
+      <header className="mb-2 md:mb-3">
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
           <div>
             <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">Órdenes</h1>

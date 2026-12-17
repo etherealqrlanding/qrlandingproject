@@ -14,10 +14,12 @@ const PINNED: { to: string; label: string; icon: LucideIcon; end?: boolean; noti
   { to: '/seller/catalogo', label: 'Catálogo', icon: Ticket },
   { to: '/seller/nueva-reserva', label: 'Nueva', icon: CirclePlus },
   { to: '/seller/ventas', label: 'Órdenes', icon: ClipboardList },
-  { to: '/seller/notificaciones', label: 'Alertas', icon: Bell, notif: true },
 ];
 
-const MORE_BASE: { to: string; label: string; icon: LucideIcon }[] = [
+// Regla: el panel "Más" muestra 6 opciones (3 arriba y 3 abajo). Con "Mi equipo" habilitado son 6; las Alertas viven acá
+// (la barra fija quedó con 4 pestañas + "Más") y el contador de sin leer se ve sobre el botón "Más" y sobre su baldosa.
+const MORE_BASE: { to: string; label: string; icon: LucideIcon; notif?: boolean }[] = [
+  { to: '/seller/notificaciones', label: 'Alertas', icon: Bell, notif: true },
   { to: '/seller/configuracion', label: 'Configuración', icon: Settings },
   { to: '/seller/liquidaciones', label: 'Liquidaciones', icon: Wallet },
   { to: '/seller/archivo', label: 'Archivo', icon: Archive },
@@ -36,7 +38,7 @@ export default function BottomNavSeller({ unread }: Readonly<Props>) {
   // propios links), lo cerramos — evita que quede colgado sobre la pantalla nueva.
   useEffect(() => { setMoreOpen(false); }, [location.pathname]);
 
-  const MORE = me?.team_enabled ? [NAV_TEAM, ...MORE_BASE] : MORE_BASE;
+  const MORE: typeof MORE_BASE = me?.team_enabled ? [NAV_TEAM, ...MORE_BASE] : MORE_BASE;
   const moreActive = MORE.some((item) => location.pathname.startsWith(item.to));
 
   return (
@@ -57,7 +59,7 @@ export default function BottomNavSeller({ unread }: Readonly<Props>) {
         ))}
 
         <button type="button" onClick={() => setMoreOpen(true)} aria-label="Más opciones" className={tabClass(moreActive)}>
-          <NavIconBox icon={Ellipsis} active={moreActive} />
+          <NavIconBox icon={Ellipsis} active={moreActive} badge={unread} />
           <span className={tabLabelClass}>Más</span>
         </button>
       </div>
@@ -69,7 +71,7 @@ export default function BottomNavSeller({ unread }: Readonly<Props>) {
               <NavLink key={item.to} to={item.to} className={({ isActive }) => tileClass(isActive, i)}>
                 {({ isActive }) => (
                   <>
-                    <NavIconBox icon={item.icon} active={isActive} size="tile" tone={i} />
+                    <NavIconBox icon={item.icon} active={isActive} size="tile" tone={i} badge={item.notif ? unread : undefined} />
                     <span className={tileLabelClass}>{item.label}</span>
                   </>
                 )}
