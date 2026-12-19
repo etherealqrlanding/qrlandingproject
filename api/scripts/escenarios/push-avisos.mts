@@ -146,6 +146,13 @@ try {
   check('el otro dispositivo de la misma cuenta sí recibe el aviso', enviados.some((e) => e.endpoint === sub('v1').endpoint));
   devolver410 = null;
 
+  // 5b) Aviso de prueba desde el botón: llega solo a los dispositivos de esta cuenta
+  enviados.length = 0;
+  r = await api('POST', '/seller/me/push/test', {}, 'vendedor');
+  check('el botón de prueba manda un aviso a los dispositivos de la cuenta', r.status === 200 && r.data?.sent === 1 && enviados.length === 1 && /funcionan/.test(enviados[0].msg.title), `${r.status} ${JSON.stringify(r.data)}`);
+  r = await api('POST', '/seller/me/push/test', {}, 'vendedor');
+  check('pedir otra prueba enseguida se frena (429)', r.status === 429, `${r.status}`);
+
   // 6) Baja
   r = await api('POST', '/seller/me/push/unsubscribe', { endpoint: sub('v1').endpoint }, 'vendedor');
   check('el recomendador puede desactivar los avisos de su celular', r.status === 200 && (await filas('v1')).length === 0);

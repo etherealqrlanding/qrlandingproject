@@ -83,6 +83,24 @@ export async function pushToAdmins(kind: AdminPushKind, orderPublicId?: string |
   }
 }
 
+/** Aviso de prueba a los dispositivos de ESTA cuenta, para comprobar que los avisos llegan. Devuelve cuántos se enviaron. */
+export async function pushTest(who: { kind: 'seller'; sellerId: number } | { kind: 'admin'; adminId: string }): Promise<number> {
+  if (!pushEnabled()) return 0;
+  const { rows } = await pool.query<Target>(
+    who.kind === 'seller'
+      ? `SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE kind = 'seller' AND seller_id = $1`
+      : `SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE kind = 'admin' AND admin_id = $1`,
+    [who.kind === 'seller' ? who.sellerId : who.adminId],
+  );
+  if (rows.length === 0) return 0;
+  return deliver(rows, {
+    title: '✅ Los avisos funcionan',
+    body: 'Así te vamos a avisar de lo que pase con tus reservas.',
+    url: who.kind === 'seller' ? '/seller/notificaciones' : '/admin/settings',
+    tag: 'prueba',
+  });
+}
+
 export async function saveSubscription(
   who: { kind: 'seller'; sellerId: number } | { kind: 'admin'; adminId: string },
   sub: { endpoint: string; p256dh: string; auth: string },

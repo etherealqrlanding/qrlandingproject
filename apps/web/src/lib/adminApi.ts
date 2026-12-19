@@ -688,6 +688,7 @@ export const adminApi = {
       request<{ ok: true }>('/api/admin/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
     check: (endpoint: string) =>
       request<{ subscribed: boolean }>(`/api/admin/push/check?endpoint=${encodeURIComponent(endpoint)}`),
+    test: () => request<{ sent: number }>('/api/admin/push/test', { method: 'POST', body: '{}' }),
   },
   me: () => request<AdminMe>('/api/admin/me'),
   forgotPassword: (email: string) =>

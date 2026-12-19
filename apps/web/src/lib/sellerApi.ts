@@ -402,6 +402,7 @@ export const sellerApi = {
       request<{ ok: true }>('/api/seller/me/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
     check: (endpoint: string) =>
       request<{ subscribed: boolean }>(`/api/seller/me/push/check?endpoint=${encodeURIComponent(endpoint)}`),
+    test: () => request<{ sent: number }>('/api/seller/me/push/test', { method: 'POST', body: '{}' }),
   },
   me: () => request<SellerMe>('/api/seller/me'),
   // Comisión EFECTIVA de cada tier/servicio activo del catálogo para tu perfil (base +

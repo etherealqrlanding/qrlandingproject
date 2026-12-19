@@ -7,6 +7,7 @@ export interface PushApi {
   subscribe: (subscription: unknown) => Promise<unknown>;
   unsubscribe: (endpoint: string) => Promise<unknown>;
   check: (endpoint: string) => Promise<{ subscribed: boolean }>;
+  test: () => Promise<{ sent: number }>;
 }
 
 export type PushState =
@@ -32,11 +33,27 @@ function claveABytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+// Espera a que el service worker nuevo esté activo. Una app instalada antes de este cambio tiene el service worker
+// viejo (sin la parte que muestra los avisos): hay que actualizarlo ANTES de suscribir, o el aviso llega y no se ve.
+function esperarActivo(sw: ServiceWorker | null | undefined): Promise<void> {
+  if (!sw || sw.state === 'activated') return Promise.resolve();
+  return new Promise((resolve) => {
+    const fin = setTimeout(resolve, 8000);
+    sw.addEventListener('statechange', () => { if (sw.state === 'activated') { clearTimeout(fin); resolve(); } });
+  });
+}
+
 async function registro(): Promise<ServiceWorkerRegistration> {
-  const existente = await navigator.serviceWorker.getRegistration('/');
-  if (existente) return existente;
-  await navigator.serviceWorker.register('/sw.js');
-  return navigator.serviceWorker.ready;
+  let reg = await navigator.serviceWorker.getRegistration('/');
+  if (!reg) {
+    await navigator.serviceWorker.register('/sw.js');
+    return navigator.serviceWorker.ready;
+  }
+  // Busca la versión nueva del service worker y la deja activa (el archivo trae skipWaiting).
+  try { await reg.update(); } catch { /* sin red: se sigue con el que hay */ }
+  reg = (await navigator.serviceWorker.getRegistration('/')) ?? reg;
+  await esperarActivo(reg.installing ?? reg.waiting);
+  return reg;
 }
 
 export async function getPushState(adapter: PushApi): Promise<PushState> {

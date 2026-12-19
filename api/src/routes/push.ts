@@ -1,7 +1,7 @@
 // Avisos push: clave pública, y alta/baja/consulta de la suscripción del dispositivo (recomendador y admin).
 import { Router } from 'express';
 import { z } from 'zod';
-import { hasSubscription, publicKey, removeSubscription, saveSubscription } from '../services/push.js';
+import { hasSubscription, publicKey, pushTest, removeSubscription, saveSubscription } from '../services/push.js';
 import { parseSubscription } from '../services/pushLogic.js';
 
 const subscribeSchema = z.object({ subscription: z.unknown() });
@@ -33,6 +33,22 @@ function buildRouter(whoOf: (req: Parameters<Parameters<Router['get']>[1]>[0]) =
       if (!parsed.success) return res.status(400).json({ error: 'Invalid input' });
       await removeSubscription(who, parsed.data.endpoint);
       res.json({ data: { ok: true } });
+    } catch (err) { next(err); }
+  });
+
+  // Aviso de prueba a los dispositivos de la cuenta (uno cada 10 segundos por cuenta, para que no se use de metralleta).
+  const ultimaPrueba = new Map<string, number>();
+  router.post('/test', async (req, res, next) => {
+    try {
+      const who = whoOf(req);
+      if (!who) return res.status(401).json({ error: 'Not authenticated' });
+      const clave = who.kind === 'seller' ? `s${who.sellerId}` : `a${who.adminId}`;
+      const ahora = Date.now();
+      if (ahora - (ultimaPrueba.get(clave) ?? 0) < 10_000) {
+        return res.status(429).json({ error: 'Esperá unos segundos antes de mandar otra prueba.' });
+      }
+      ultimaPrueba.set(clave, ahora);
+      res.json({ data: { sent: await pushTest(who) } });
     } catch (err) { next(err); }
   });
 

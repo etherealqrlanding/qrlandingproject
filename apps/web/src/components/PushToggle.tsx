@@ -40,6 +40,16 @@ export default function PushToggle({ api, audience }: Readonly<{ api: PushApi; a
       setError('No pudimos activar los avisos. Probá de nuevo en un momento.');
     } finally { setBusy(false); }
   };
+  const probar = async () => {
+    setBusy(true); setError(null);
+    try {
+      const { sent } = await api.test();
+      if (sent > 0) toast('Aviso de prueba enviado', { detail: 'Tiene que llegarte en unos segundos, aunque cierres la app.' });
+      else setError('Este dispositivo no figura como suscripto. Desactivá y volvé a activar los avisos.');
+    } catch (e) {
+      setError((e as Error).message || 'No pudimos mandar la prueba.');
+    } finally { setBusy(false); }
+  };
   const desactivar = async () => {
     setBusy(true); setError(null);
     try {
@@ -68,9 +78,14 @@ export default function PushToggle({ api, audience }: Readonly<{ api: PushApi; a
         </button>
       )}
       {state === 'on' && (
-        <button type="button" onClick={desactivar} disabled={busy} className="btn-ghost shrink-0 text-sm disabled:opacity-50">
-          {busy ? '…' : 'Desactivar'}
-        </button>
+        <div className="flex shrink-0 gap-2">
+          <button type="button" onClick={probar} disabled={busy} className="btn-ghost text-sm disabled:opacity-50">
+            {busy ? '…' : 'Enviar aviso de prueba'}
+          </button>
+          <button type="button" onClick={desactivar} disabled={busy} className="btn-ghost text-sm disabled:opacity-50">
+            Desactivar
+          </button>
+        </div>
       )}
     </div>
   );
