@@ -64,7 +64,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   no lo necesita lo indica. Vale igual en la web, el portal y la carga del admin.
 - **Listado de hoteles:** la página de la casa solo explica el traslado (no tiene el listado, para que nadie lo mire antes de
   elegir servicio). El listado vive en el selector de hotel de cada tarjeta/reserva, con botones por barrio (Todos, San Telmo,
-  Puerto Madero, Palermo, Retiro, Recoleta, Centro) que filtran la lista, además del buscador.
+  Puerto Madero, Palermo, Retiro, Recoleta, Centro) que filtran la lista, además del buscador. **En el celular** el selector se abre a pantalla completa (como el de casas): buscador arriba, barrios en una sola fila que se desliza y la lista compacta ocupando todo el alto, que se acomoda al teclado del navegador.
 - **Tarjeta (Mercado Pago):** se cobra en ARS al dólar del día con el markup del admin. Al ir a pagar
   se crea un **cupo en espera de 30 minutos** (el link vence junto con él). No se aceptan Rapipago,
   Pago Fácil ni cajero. La orden recién se crea cuando el pago se confirma.
@@ -73,6 +73,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Sin conexión:** si la web no puede hablar con el servidor, dice que no pudo conectar y reintenta
   sola; el comprobante que abre la casa avisa que es la conexión (no que la reserva no exista), y la
   vuelta del pago no dice "confirmada" hasta comprobarlo.
+- **Tarjetas que se despliegan** (catálogo y reservas del recomendador, órdenes, archivo, liquidaciones y, en el panel, órdenes, cupos en espera, productos y archivo): al abrir una, la pantalla la lleva arriba de todo y la mantiene ahí, en el celular y en la computadora, para leerla desde el principio aunque la que estaba abierta se achique (`revealCard` en `lib/scrollToTarget.ts`).
 - **Confirmación de cada acción:** al guardar, eliminar, archivar, restaurar, cobrar, liquidar o modificar, aparece arriba un
   cartel verde que dice qué se hizo ("Orden archivada", "Cobro confirmado"), qué más pasó o cómo seguir ("queda en el
   Archivo y se puede restaurar", "el recomendador recibe un aviso") y, a veces, un botón para ir ahí ("Ver archivo"). Se va

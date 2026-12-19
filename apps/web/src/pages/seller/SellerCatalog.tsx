@@ -9,6 +9,7 @@ import SellerQuickSettings from '../../components/seller/SellerQuickSettings';
 import AvailabilityCheckModal from '../../components/AvailabilityCheckModal';
 import ShareButton from '../../components/ShareButton';
 import Collapse from '../../components/Collapse';
+import { revealCard } from '../../lib/scrollToTarget';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { buildShareUrl } from '../../lib/shareLinks';
 import { buildHouseScheduleSummary } from '../../lib/schedule';
@@ -47,6 +48,7 @@ export default function SellerCatalog() {
       return;
     }
     setExpanded(slug);
+    revealCard(slug);
     if (details[slug]) return;
     setDetails((prev) => ({ ...prev, [slug]: 'loading' }));
     try {
@@ -105,6 +107,7 @@ export default function SellerCatalog() {
             return (
               <div
                 key={product.id}
+                data-reveal={product.slug}
                 className={`rounded-2xl border overflow-hidden transition-colors shadow-md shadow-black/20 ${
                   isOpen ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/40'
                 }`}

@@ -7,6 +7,7 @@ import { paymentLabel } from '../../lib/paymentLabels';
 import Pagination from '../../components/ui/Pagination';
 import IconBox from '../../components/ui/IconBox';
 import { ChevronRight, Hourglass, Wallet } from 'lucide-react';
+import { revealCard } from '../../lib/scrollToTarget';
 
 const PAGE_SIZE = 10;
 const SKELETON_KEYS = ['sk-a', 'sk-b', 'sk-c', 'sk-d'];
@@ -60,7 +61,7 @@ function CommissionCard({
   detailState: DetailState | undefined;
 }>) {
   return (
-    <div className={`rounded-2xl border transition-colors overflow-hidden shadow-md shadow-black/20 ${isOpen ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/40'}`}>
+    <div data-reveal={c.paid_date} className={`rounded-2xl border transition-colors overflow-hidden shadow-md shadow-black/20 ${isOpen ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/40'}`}>
       <button type="button" onClick={onToggle}
         className="w-full flex items-center gap-3 px-4 py-4 text-left hover:bg-gold/5 transition">
         <div className="flex-1 min-w-0">
@@ -191,6 +192,7 @@ export default function SellerCommissions() {
   const toggleRow = (date: string) => {
     if (expanded === date) { setExpanded(null); return; }
     setExpanded(date);
+    revealCard(date);
     if (detail[date]) return;
     setDetail((prev) => ({ ...prev, [date]: { loading: true, orders: null, error: null } }));
     sellerApi.commissionOrders(date)
@@ -258,6 +260,7 @@ export default function SellerCommissions() {
                 return (
                   <Fragment key={c.paid_date}>
                     <tr
+                      data-reveal={c.paid_date}
                       onClick={() => toggleRow(c.paid_date)}
                       className={`border-b border-gold/5 cursor-pointer select-none transition ${isOpen ? 'bg-gold/5' : 'hover:bg-ink-soft/30'}`}
                     >

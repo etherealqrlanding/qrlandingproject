@@ -12,6 +12,7 @@ import IconBox from '../../components/ui/IconBox';
 import { Archive, Check, ChevronLeft, ChevronRight, Download, RotateCcw } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
 import { toast } from '../../lib/toast';
+import { revealCard } from '../../lib/scrollToTarget';
 
 const STATUS_TABS = [
   { value: '', label: 'Todas' },
@@ -208,9 +209,9 @@ export default function SellerArchive() {
             const isOpen = expanded === o.public_id;
             const canRestore = !!o.archived_at || !!o.net_settled_at;
             return (
-              <div key={o.public_id} className="rounded-2xl border border-gold/15 bg-ink-soft/40 overflow-hidden shadow-md shadow-black/15">
+              <div key={o.public_id} data-reveal={o.public_id} className="rounded-2xl border border-gold/15 bg-ink-soft/40 overflow-hidden shadow-md shadow-black/15">
                 <div
-                  onClick={() => setExpanded(isOpen ? null : o.public_id)}
+                  onClick={() => { setExpanded(isOpen ? null : o.public_id); if (!isOpen) revealCard(o.public_id); }}
                   className="p-4 cursor-pointer select-none"
                 >
                   <div className="flex items-start justify-between gap-3 mb-2">

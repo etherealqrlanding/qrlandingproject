@@ -2,6 +2,7 @@ import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { sellerApi } from '../../lib/sellerApi';
+import { revealCard } from '../../lib/scrollToTarget';
 import type { ProductDetail, ProductOption, ProductSummary } from '../../types/api';
 import SellerBookingModal from '../../components/seller/SellerBookingModal';
 import { OptionInfoCard } from '../../components/seller/OptionInfoCard';
@@ -48,6 +49,7 @@ export default function SellerBooking() {
       return;
     }
     setExpandedSlug(slug);
+    revealCard(slug);
     setExpandedDetail(null);
     setLoadingDetail(true);
     try {
@@ -110,6 +112,7 @@ export default function SellerBooking() {
             return (
               <div
                 key={product.id}
+                data-reveal={product.slug}
                 className={`rounded-2xl border overflow-hidden transition-colors shadow-md shadow-black/20 ${
                   isExpanded ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/40'
                 }`}

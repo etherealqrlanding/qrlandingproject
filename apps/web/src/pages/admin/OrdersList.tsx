@@ -21,6 +21,7 @@ import { numeroReserva } from '../../lib/formato';
 import { toast } from '../../lib/toast';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import PurgeOrdersDialog from '../../components/admin/PurgeOrdersDialog';
+import { revealCard } from '../../lib/scrollToTarget';
 
 
 
@@ -222,6 +223,7 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
   return (
     <div
       id={`order-row-mobile-${o.public_id}`}
+      data-reveal={o.public_id}
       className={`rounded-2xl border transition overflow-hidden shadow-md shadow-black/20 ${highlighted ? 'ring-2 ring-inset ring-gold/60 border-gold/60' : selected ? 'border-gold/50 bg-gold/5' : 'border-gold/15 bg-ink-soft/40 hover:bg-ink-soft/60'}`}
     >
       {/* Mismo diseño que la tabla (07/12): pastilla de estado de altura fija + línea de medio y
@@ -453,6 +455,7 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
   function toggleExpand(publicId: string) {
     const next = expandedRow === publicId ? null : publicId;
     setExpandedRow(next);
+    if (next) revealCard(next);
     if (next && !eventsByOrder[next]) {
       adminApi.orders.events(next)
         .then((evs) => setEventsByOrder((prev) => ({ ...prev, [next]: evs })))
@@ -622,6 +625,7 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
                 <Fragment key={o.id}>
                 <tr
                   id={`order-row-desktop-${o.public_id}`}
+                  data-reveal={o.public_id}
                   className={`border-t border-gold/5 transition cursor-pointer ${
                     o.public_id === highlight
                       ? 'bg-gold/10 border-y-2 border-y-gold/60'

@@ -12,6 +12,7 @@ import IconInput from '../../components/form/IconInput';
 import { CalendarDays, ChevronDown, ChevronRight, Plus, Search, Store } from 'lucide-react';
 import { toast } from '../../lib/toast';
 import FadeImg from '../../components/FadeImg';
+import { revealCard } from '../../lib/scrollToTarget';
 
 const LAST_VIEWED_KEY = 'lastViewedProductId';
 
@@ -149,6 +150,7 @@ function ProductCard({ p, toggling, onToggle, expanded, onToggleExpand, rate, hi
   return (
     <div
       ref={cardRef}
+      data-reveal={`prod-${p.id}`}
       className={`rounded-2xl border transition duration-500 overflow-hidden shadow-md shadow-black/20 ${
         highlighted ? 'border-gold bg-gold/10 shadow-[inset_0_0_0_1.5px_rgba(200,168,90,0.55)]' : 'border-gold/15 bg-ink-soft/40 hover:bg-ink-soft/60'
       }`}
@@ -223,6 +225,7 @@ export default function ProductsList() {
   );
 
   const toggleExpand = (id: number) => {
+    if (!expanded.has(id)) revealCard(`prod-${id}`);
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);

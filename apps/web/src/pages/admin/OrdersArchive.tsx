@@ -13,6 +13,7 @@ import { useReturnHighlight } from '../../hooks/useReturnHighlight';
 import { paymentLabel } from '../../lib/paymentLabels';
 import { numeroReserva } from '../../lib/formato';
 import { toast } from '../../lib/toast';
+import { revealCard } from '../../lib/scrollToTarget';
 
 const LAST_VIEWED_KEY = 'lastViewedArchivedOrderId';
 
@@ -327,7 +328,8 @@ export default function OrdersArchive() {
                   <Fragment key={o.public_id}>
                   <tr
                     ref={isHighlighted(o.public_id) ? highlightedRef : undefined}
-                    onClick={() => { markVisited(o.public_id); setExpandedRow(expandedRow === o.public_id ? null : o.public_id); }}
+                    data-reveal={o.public_id}
+                    onClick={() => { markVisited(o.public_id); setExpandedRow(expandedRow === o.public_id ? null : o.public_id); if (expandedRow !== o.public_id) revealCard(o.public_id); }}
                     className={`border-b transition duration-500 cursor-pointer ${
                       isHighlighted(o.public_id)
                         ? 'bg-gold/10 shadow-[inset_0_0_0_1.5px_rgba(200,168,90,0.55)]'
@@ -377,7 +379,7 @@ export default function OrdersArchive() {
                         >Ver →</Link>
                         <ExpandToggle
                           open={expandedRow === o.public_id}
-                          onClick={() => setExpandedRow(expandedRow === o.public_id ? null : o.public_id)}
+                          onClick={() => { setExpandedRow(expandedRow === o.public_id ? null : o.public_id); if (expandedRow !== o.public_id) revealCard(o.public_id); }}
                         />
                       </div>
                     </td>

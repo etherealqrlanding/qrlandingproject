@@ -20,23 +20,36 @@ const MARGEN_POR_DEFECTO_PX = 80;
 
 let cancelarActual: (() => void) | null = null;
 
-function scroller(): HTMLElement {
-  return (document.scrollingElement ?? document.documentElement) as HTMLElement;
+/** El contenedor que de verdad se desplaza: en la web pública es la página; en el portal del recomendador y en
+ *  el panel es el `<main>` (el menú queda afuera), así que ahí hay que mover ese contenedor, no la ventana. */
+function contenedorDeScroll(el: Element): HTMLElement | null {
+  let nodo = el.parentElement;
+  while (nodo && nodo !== document.body && nodo !== document.documentElement) {
+    const o = getComputedStyle(nodo).overflowY;
+    if ((o === 'auto' || o === 'scroll') && nodo.scrollHeight > nodo.clientHeight + 1) return nodo;
+    nodo = nodo.parentElement;
+  }
+  return null; // la página
 }
 
-/** Cuánto tiene que quedar libre arriba del elemento (el menú fijo): lo que dice su `scroll-margin-top`. */
-function margenSuperior(el: Element): number {
+/** Cuánto tiene que quedar libre arriba del elemento: su `scroll-margin-top` (la web pública lo usa por el menú
+ *  fijo). Sin ese margen: 80 px en la página (menú fijo) o un respiro de 12 px dentro de un panel. */
+function margenSuperior(el: Element, enPagina: boolean): number {
   const px = parseFloat(getComputedStyle(el).scrollMarginTop);
-  return Number.isFinite(px) ? px : MARGEN_POR_DEFECTO_PX;
+  if (Number.isFinite(px) && px > 0) return px;
+  return enPagina ? MARGEN_POR_DEFECTO_PX : 12;
 }
 
-/** Posición de scroll a la que el elemento queda bajo el menú, medida AHORA. El navegador la acota solo al
- *  fondo de la página, así que un elemento que no puede llegar arriba (el último) queda lo más arriba posible. */
-export function destinoDeScroll(el: Element): number {
-  const raiz = scroller();
-  const arriba = el.getBoundingClientRect().top + raiz.scrollTop - margenSuperior(el);
-  const maximo = Math.max(0, raiz.scrollHeight - window.innerHeight);
-  return Math.min(Math.max(0, Math.round(arriba)), maximo);
+/** Posición de scroll a la que el elemento queda arriba, medida AHORA. El navegador la acota solo al fondo,
+ *  así que un elemento que no puede llegar arriba (el último) queda lo más arriba posible. */
+export function destinoDeScroll(el: Element, caja: HTMLElement | null = contenedorDeScroll(el)): number {
+  if (caja) {
+    const arriba = el.getBoundingClientRect().top - caja.getBoundingClientRect().top + caja.scrollTop - margenSuperior(el, false);
+    return Math.min(Math.max(0, Math.round(arriba)), Math.max(0, caja.scrollHeight - caja.clientHeight));
+  }
+  const raiz = (document.scrollingElement ?? document.documentElement) as HTMLElement;
+  const arriba = el.getBoundingClientRect().top + raiz.scrollTop - margenSuperior(el, true);
+  return Math.min(Math.max(0, Math.round(arriba)), Math.max(0, raiz.scrollHeight - window.innerHeight));
 }
 
 const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
@@ -45,7 +58,8 @@ export function scrollToTarget(el: Element | null | undefined, opciones: { anima
   if (!el || typeof window === 'undefined') return;
   cancelarActual?.();
 
-  const raiz = scroller();
+  const caja = contenedorDeScroll(el);
+  const raiz = caja ?? ((document.scrollingElement ?? document.documentElement) as HTMLElement);
   const reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const animar = (opciones.animar ?? true) && !reducir;
   const inicio = raiz.scrollTop;
@@ -73,7 +87,8 @@ export function scrollToTarget(el: Element | null | undefined, opciones: { anima
   const ro = typeof ResizeObserver !== 'undefined'
     ? new ResizeObserver(() => { ultimoCambio = performance.now(); })
     : null;
-  ro?.observe(document.body);
+  ro?.observe(caja ?? document.body);
+  if (caja && caja.firstElementChild) ro?.observe(caja.firstElementChild);
 
   const cuadro = (ahora: number) => {
     if (terminado) return;
@@ -81,11 +96,12 @@ export function scrollToTarget(el: Element | null | undefined, opciones: { anima
     // Cambios de alto que el observador no ve (la altura de scroll cambia sin que cambie el body).
     if (raiz.scrollHeight !== ultimoAlto) { ultimoAlto = raiz.scrollHeight; ultimoCambio = ahora; }
 
-    const destino = destinoDeScroll(el);
+    const destino = destinoDeScroll(el, caja);
     const progreso = animar ? Math.min(1, transcurrido / ANIMACION_MS) : 1;
     const y = progreso >= 1 ? destino : inicio + (destino - inicio) * easeOutCubic(progreso);
     // 'instant' a propósito: la página tiene `scroll-behavior: smooth` y suavizaría cada cuadro, peleándose con esta animación.
-    window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
+    if (caja) caja.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
+    else window.scrollTo({ top: y, left: 0, behavior: 'instant' as ScrollBehavior });
 
     const asentado = progreso >= 1
       && transcurrido >= ANIMACION_MS + TRABA_MINIMA_MS
@@ -94,4 +110,19 @@ export function scrollToTarget(el: Element | null | undefined, opciones: { anima
     raf = requestAnimationFrame(cuadro);
   };
   raf = requestAnimationFrame(cuadro);
+}
+
+/**
+ * Lleva a la vista una tarjeta que acaba de desplegarse. La tarjeta lleva `data-reveal="<clave>"`. Si la misma
+ * clave está dos veces (una versión de celular y otra de escritorio, una oculta), se usa la que se ve.
+ * Así, al tocar una tarjeta larga, queda arriba de la pantalla y se lee desde el principio, en el celular y en
+ * la computadora, aunque la que estaba abierta antes se achique.
+ */
+export function revealCard(clave: string | number): void {
+  if (typeof document === 'undefined') return;
+  requestAnimationFrame(() => {
+    const todas = Array.from(document.querySelectorAll<HTMLElement>(`[data-reveal="${String(clave).replace(/"/g, '')}"]`));
+    const visible = todas.find((e) => e.getClientRects().length > 0) ?? null;
+    scrollToTarget(visible);
+  });
 }

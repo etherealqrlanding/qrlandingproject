@@ -43,6 +43,7 @@ import IconBox from '../../components/ui/IconBox';
 import { numeroReserva } from '../../lib/formato';
 import ModalClose from '../../components/ModalClose';
 import { toast } from '../../lib/toast';
+import { revealCard } from '../../lib/scrollToTarget';
 
 // Estado mostrado al vendedor según método de pago + sub-estado real de la orden:
 //  - Pendiente: reservó, todavía no se cobró.
@@ -940,8 +941,9 @@ export default function SellerOrders() {
               return (
                 <div
                   key={o.order_id}
+                  data-reveal={o.order_id}
                   ref={isHighlighted ? highlightRowRef : null}
-                  onClick={() => setExpanded(isOpen ? null : o.order_id)}
+                  onClick={() => { setExpanded(isOpen ? null : o.order_id); if (!isOpen) revealCard(o.order_id); }}
                   className={`rounded-2xl border overflow-hidden cursor-pointer select-none transition shadow-md shadow-black/20
                     ${isOpen ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/30 hover:border-gold/30'}
                     ${isHighlighted ? 'ring-1 ring-gold/40' : ''}`}
@@ -1184,8 +1186,9 @@ export default function SellerOrders() {
                     <>
                       <tr
                         key={o.order_id}
+                        data-reveal={o.order_id}
                         ref={isHighlighted ? highlightRowRef : null}
-                        onClick={() => setExpanded(isOpen ? null : o.order_id)}
+                        onClick={() => { setExpanded(isOpen ? null : o.order_id); if (!isOpen) revealCard(o.order_id); }}
                         className={`border-b border-gold/5 cursor-pointer select-none transition ${isOpen ? 'bg-gold/5' : 'hover:bg-ink-soft/30'} ${isHighlighted ? 'ring-1 ring-inset ring-gold/40' : ''}`}
                       >
                         <td className="px-3 py-2 whitespace-nowrap">

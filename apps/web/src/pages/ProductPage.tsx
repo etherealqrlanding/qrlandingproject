@@ -24,6 +24,7 @@ import { Bus, CalendarDays, MapPin, Sparkles } from 'lucide-react';
 import { buildHouseScheduleLines } from '../lib/schedule';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import { scrollToTarget } from '../lib/scrollToTarget';
+import { useIsPhone } from '../lib/useIsPhone';
 import { createPortal } from 'react-dom';
 import BackClose from '../components/BackClose';
 import ModalClose from '../components/ModalClose';
@@ -82,19 +83,6 @@ const CreditCardIcon = (
     <path d="M4.5 13H8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
   </svg>
 );
-
-/** Celular: menos de 768 px (el mismo corte `md` de Tailwind). Se actualiza si se gira la pantalla. */
-function useIsPhone(): boolean {
-  const query = '(max-width: 767px)';
-  const [es, setEs] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const on = () => setEs(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return es;
-}
 
 export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>();

@@ -7,6 +7,7 @@ import Collapse from '../../components/Collapse';
 import { fechaCorta } from '../../lib/formato';
 import IconBox from '../../components/ui/IconBox';
 import { Hourglass } from 'lucide-react';
+import { revealCard } from '../../lib/scrollToTarget';
 
 const POLL_MS = 10_000;
 
@@ -138,7 +139,7 @@ export default function HoldsList() {
             {holds.map((h) => {
               const expanded = expandedRow === h.id;
               return (
-                <div key={h.id} className="rounded-2xl border border-gold/15 bg-ink-soft/40 overflow-hidden shadow-md shadow-black/20">
+                <div key={h.id} data-reveal={h.id} className="rounded-2xl border border-gold/15 bg-ink-soft/40 overflow-hidden shadow-md shadow-black/20">
                   <div className="p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -157,7 +158,7 @@ export default function HoldsList() {
                     <p className="mt-1 text-xs text-cream/40 truncate">{h.customer_name} · {h.customer_email}</p>
                     <div className="mt-2 flex items-center justify-between">
                       <span className="font-mono text-sm text-gold">{fmtRemaining(h.expires_at, now)}</span>
-                      <ExpandToggle open={expanded} onClick={() => setExpandedRow(expanded ? null : h.id)} />
+                      <ExpandToggle open={expanded} onClick={() => { setExpandedRow(expanded ? null : h.id); if (!expanded) revealCard(h.id); }} />
                     </div>
                   </div>
                   {expanded && (
@@ -192,7 +193,7 @@ export default function HoldsList() {
                   const expanded = expandedRow === h.id;
                   return (
                     <Fragment key={h.id}>
-                      <tr className="border-t border-gold/5 hover:bg-gold/5">
+                      <tr data-reveal={h.id} className="border-t border-gold/5 hover:bg-gold/5">
                         <td className="py-2.5 px-3 text-xs">
                           <p className="text-cream">{h.customer_name}</p>
                           <p className="text-cream/40">{h.customer_email}</p>
@@ -212,7 +213,7 @@ export default function HoldsList() {
                           {fmtRemaining(h.expires_at, now)}
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          <ExpandToggle open={expanded} onClick={() => setExpandedRow(expanded ? null : h.id)} />
+                          <ExpandToggle open={expanded} onClick={() => { setExpandedRow(expanded ? null : h.id); if (!expanded) revealCard(h.id); }} />
                         </td>
                       </tr>
                       {expanded && (
