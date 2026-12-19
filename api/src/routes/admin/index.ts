@@ -18,6 +18,7 @@ import { adminHoldsRouter } from './holds.js';
 import { adminAssistantRouter } from './assistant.js';
 import { operatorMayDo, OPERATOR_MESSAGE } from '../../services/adminRoleLogic.js';
 import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
+import { adminPushRouter } from '../push.js';
 
 export const adminRouter = Router();
 
@@ -260,6 +261,7 @@ async function ensureStorageBucket() {
 
 // ─── Sub-routers ─────────────────────────────────────────
 adminRouter.use('/products', adminProductsRouter);
+adminRouter.use('/push', adminPushRouter);
 adminRouter.use('/sellers', adminSellersRouter);
 adminRouter.use('/orders', adminOrdersRouter);
 adminRouter.use('/settings', adminSettingsRouter);

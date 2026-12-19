@@ -394,6 +394,15 @@ export async function getNotificationStreamUrl(): Promise<string | null> {
 }
 
 export const sellerApi = {
+  // Avisos push en este celular (ver lib/push.ts).
+  push: {
+    subscribe: (subscription: unknown) =>
+      request<{ ok: true }>('/api/seller/me/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription }) }),
+    unsubscribe: (endpoint: string) =>
+      request<{ ok: true }>('/api/seller/me/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
+    check: (endpoint: string) =>
+      request<{ subscribed: boolean }>(`/api/seller/me/push/check?endpoint=${encodeURIComponent(endpoint)}`),
+  },
   me: () => request<SellerMe>('/api/seller/me'),
   // Comisión EFECTIVA de cada tier/servicio activo del catálogo para tu perfil (base +
   // ajuste del tier, o su override puntual) -- separado del catálogo público, que

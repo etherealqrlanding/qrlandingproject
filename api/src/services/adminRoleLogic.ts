@@ -10,6 +10,8 @@ const PERMITIDO: Array<[string, RegExp]> = [
   ['POST', new RegExp(`^${ORDEN}/archive$`)],
   ['POST', /^\/orders\/bulk-archive$/],
   ['POST', /^\/orders\/archive\/restore$/],
+  // Avisos en el celular: es una preferencia personal de ese dispositivo, no un cambio del negocio.
+  ['POST', /^\/push\/(subscribe|unsubscribe)$/],
 ];
 
 export const OPERATOR_MESSAGE = 'Tu usuario (Operador) puede consultar y cambiar estados de órdenes. Para esto pedile a un administrador.';

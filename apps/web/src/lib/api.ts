@@ -135,6 +135,9 @@ export interface AvailabilityDay {
 }
 
 export const api = {
+  push: {
+    publicKey: () => request<{ enabled: boolean; key: string | null }>('/api/push/public-key'),
+  },
   categories: {
     list: () => request<Category[]>('/api/categories'),
   },

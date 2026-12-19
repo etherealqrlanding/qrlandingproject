@@ -7,6 +7,7 @@ import Switch from '../../components/ui/Switch';
 import IconBox from '../../components/ui/IconBox';
 import { Archive, CircleDollarSign, Clock3, Mail, MessageCircle, Percent, TriangleAlert } from 'lucide-react';
 import { toast } from '../../lib/toast';
+import PushToggle from '../../components/PushToggle';
 
 // Preview en vivo del tipo de cambio con markup mientras el admin edita el %, sin
 // esperar a guardar -- solo para mostrar, el cálculo real lo hace el backend al guardar.
@@ -582,6 +583,8 @@ export default function SettingsPage() {
           ]}
         />
       </header>
+
+      <PushToggle api={adminApi.push} audience="admin" />
 
       {/* Escritorio ancho: dos columnas explícitas, cada una con su separación (07/12: en una sola columna
           había que bajar mucho, y el mosaico con columnas de CSS dejaba tarjetas pegadas). En celular, una

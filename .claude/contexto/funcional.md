@@ -360,6 +360,20 @@ sumar, PIX pagado de un QR viejo.
 
 ---
 
+## 10b. Avisos push en el celular (PWA)
+
+- **Qué son:** avisos que llegan al celular con la app cerrada, como un mensaje, para el recomendador y para el admin. Cada persona los activa **en su propio dispositivo** con el botón **"Activar avisos"** (recomendador: pantalla Notificaciones; admin: Settings). Se pueden desactivar con el mismo botón.
+- **iPhone:** solo funcionan con la app **instalada en la pantalla de inicio** (Compartir → Agregar a inicio) y abierta desde ese ícono (iOS 16.4 o más). La pantalla lo explica. En Android y en computadora funcionan desde el navegador.
+- **El permiso lo da cada persona:** si lo bloquea en el navegador, la tarjeta dice cómo habilitarlo.
+- **Recomendador recibe un aviso por cada novedad de sus órdenes** (las mismas que ya ve en su campanita): venta confirmada, reserva nueva para cobrar, reserva o ampliación que le cargó el equipo, modificación o cancelación hecha por el equipo, reserva caducada, ampliación anulada, rendición y liquidación. Al tocar el aviso se abre la venta.
+- **Admin recibe:** venta pagada, reserva en efectivo nueva, reserva cancelada por un recomendador y alerta [URGENTE] de pago. Al tocarlo se abre la orden.
+- **Texto corto y sin datos del cliente:** solo un título y el número de reserva (#1042), nunca nombres ni montos, porque el aviso pasa por los servidores de Apple y Google. El detalle se ve al abrir la app.
+- **Si no están las claves** (`VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`), la tarjeta no aparece y el resto de la app anda igual.
+
+**Dónde mirar:** `api/src/services/push.ts`, `pushLogic.ts` (textos), `api/src/routes/push.ts`, `repos/notifications.ts` (donde nacen los avisos), `apps/web/src/lib/push.ts`, `components/PushToggle.tsx`, `public/sw.js`.
+
+---
+
 ## 11. Configuración (Settings) y contenido
 
 - **Medios de pago** (solo super_admin y admin): prender o apagar Mercado Pago, Payway y PIX para

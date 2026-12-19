@@ -13,6 +13,7 @@ import { cashNetArs as netoEnPesos } from './settlementLogic.js';
 import { paxText, paxWords } from './paxText.js';
 import { fechasLegibles } from './fechasLegibles.js';
 import { emailLogEvent } from './emailLogLogic.js';
+import { pushToAdmins } from './push.js';
 
 // Carpeta de salida del modo dry-run (ver TEST_EMAIL_DRY_RUN más abajo). Gitignoreada.
 const DRY_RUN_DIR = path.resolve(process.cwd(), 'tmp-test-emails');
@@ -733,6 +734,7 @@ export async function sendCriticalPaymentAlert(input: {
   paymentId: string | null;
   reason: string;
 }): Promise<void> {
+  void pushToAdmins('urgent_alert');
   if (!adminEmail()) {
     console.warn('[email] Sin ADMIN_NOTIFICATION_EMAIL: no se pudo avisar el pago a reconciliar', input.reference);
     return;
@@ -847,6 +849,8 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
 
   const baseData: OrderEmailData = toOrderData(data);
   const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
+  // Aviso push al admin: se tomó una reserva con pago en efectivo.
+  void pushToAdmins('cash_booking', data.public_id as string);
 
   // 1) Cliente — la reserva queda PENDIENTE hasta que el recomendador confirme que
   // cobró: este email solo avisa que se registró y guía el siguiente paso (pagar).
@@ -1777,6 +1781,8 @@ export async function sendSellerCancelledNotifications(
   if (!data) return;
 
   const orderData = toOrderData(data);
+  // Aviso push al admin: un recomendador canceló una reserva.
+  void pushToAdmins('order_cancelled', data.public_id as string);
   const sellerLabel = data.seller_name ? escapeHtml(data.seller_name) : 'el recomendador';
   const reasonLine = reason ? `<p style="color:rgba(245,239,230,0.7)">Motivo indicado: ${escapeHtml(reason)}</p>` : '';
   // Esta función solo se usa para cancelaciones de reservas en EFECTIVO (el vendedor no

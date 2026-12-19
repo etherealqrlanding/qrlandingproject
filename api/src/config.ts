@@ -68,6 +68,12 @@ const schema = z.object({
   // ni panel ni esta variable, se usa el email de admin. Ver emailContactsLogic.ts.
   EMAIL_REPLY_TO: z.string().email().optional(),
   ADMIN_NOTIFICATION_EMAIL: z.string().email().optional(),
+  // Avisos push en el celular (PWA). Claves VAPID: se generan una sola vez con `npx web-push generate-vapid-keys`
+  // y se cargan (las tres) en cada entorno. Sin ellas los avisos push quedan apagados y el resto de la app anda igual.
+  VAPID_PUBLIC_KEY: z.string().min(20).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(20).optional(),
+  // Quien identifica a este servidor ante los servicios de push: una URL https o un mailto.
+  VAPID_SUBJECT: z.string().min(8).default('https://tangoqr.net'),
   // SMTP (Gmail u otro). Para Gmail: host=smtp.gmail.com, port=465, user=tu@gmail.com,
   // pass=contraseña de aplicación (requiere 2FA). EMAIL_FROM debe usar ese mismo gmail.
   SMTP_HOST: z.string().min(1).optional(),

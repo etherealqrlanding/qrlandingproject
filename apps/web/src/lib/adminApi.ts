@@ -680,6 +680,15 @@ export interface AdminNewOrderPaidEvent {
 }
 
 export const adminApi = {
+  // Avisos push en este celular (ver lib/push.ts).
+  push: {
+    subscribe: (subscription: unknown) =>
+      request<{ ok: true }>('/api/admin/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription }) }),
+    unsubscribe: (endpoint: string) =>
+      request<{ ok: true }>('/api/admin/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
+    check: (endpoint: string) =>
+      request<{ subscribed: boolean }>(`/api/admin/push/check?endpoint=${encodeURIComponent(endpoint)}`),
+  },
   me: () => request<AdminMe>('/api/admin/me'),
   forgotPassword: (email: string) =>
     publicRequest<{ ok: true }>('/api/admin/auth/forgot-password', {

@@ -17,6 +17,7 @@ import { AvailabilityError } from './repos/availability.js';
 import { PendingAddonError } from './repos/addons.js';
 import { RescheduleError } from './repos/reschedule.js';
 import { emailWebhookRouter } from './routes/emailWebhook.js';
+import { pushPublicRouter } from './routes/push.js';
 import { TRUST_PROXY } from './trustProxy.js';
 
 const app = express();
@@ -70,6 +71,7 @@ app.use('/health', healthRouter);
 app.use('/api', catalogRouter);
 app.use('/api/checkout', checkoutRouter);
 app.use('/api/admin', adminRouter);
+app.use('/api/push', pushPublicRouter);
 app.use('/api/seller', sellerRouter);
 app.use('/api/action', actionRouter);
 app.use('/api/webhooks', emailWebhookRouter);

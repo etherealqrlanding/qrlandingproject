@@ -5,6 +5,7 @@ import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { useSupportWhatsapp } from '../../lib/useSupportWhatsapp';
 import IconBox from '../../components/ui/IconBox';
 import { ArrowRight, Banknote, Bell, CircleX, Coins, HandCoins, Hourglass, MessageCircle, PencilLine, Trophy, X, type LucideIcon } from 'lucide-react';
+import PushToggle from '../../components/PushToggle';
 
 const TYPE_CONFIG: Record<string, { Icon: LucideIcon; tone: 'gold' | 'emerald' | 'red' | 'neutral'; accent: string }> = {
   order_paid:           { Icon: Trophy, tone: 'gold', accent: 'border-gold/30 bg-gold/5' },
@@ -77,6 +78,8 @@ export default function SellerNotifications() {
           </p>
         )}
       </header>
+
+      <PushToggle api={sellerApi.push} audience="seller" />
 
       {error && (
         <div role="alert" className="rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90 mb-6">

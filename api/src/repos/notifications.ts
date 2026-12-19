@@ -1,5 +1,6 @@
 import { pool } from '../db.js';
 import { notifySeller, notifyAdmins } from '../services/sseNotifier.js';
+import { pushToAdmins, pushToSeller } from '../services/push.js';
 import { paxWords } from '../services/paxText.js';
 import { fechasLegibles } from '../services/fechasLegibles.js';
 
@@ -30,6 +31,8 @@ export async function createNotification(input: {
   const row = rows[0];
   if (row) {
     notifySeller(input.seller_id, 'notification', row);
+    // Además, aviso push al celular (si activó los avisos): texto corto y sin datos del cliente.
+    void pushToSeller(input.seller_id, input.type, input.metadata);
   }
 }
 
@@ -101,6 +104,7 @@ export async function notifyAdminsNewOrderPaid(orderId: number): Promise<void> {
   const row = rows[0];
   if (!row) return;
 
+  void pushToAdmins('order_paid', row.public_id);
   notifyAdmins('new_order_paid', {
     order_id: orderId,
     public_id: row.public_id,

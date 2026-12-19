@@ -19,3 +19,11 @@ test('no toca plata, precios, configuración ni recomendadores', () => {
     ['POST', `${orden}/status/../refund`],
   ]) assert.equal(operatorMayDo(m, p), false, `${m} ${p}`);
 });
+
+test('el Operador puede activar o quitar los avisos de SU celular, pero no otras acciones', async () => {
+  const { operatorMayDo } = await import('../src/services/adminRoleLogic.js');
+  assert.equal(operatorMayDo('POST', '/push/subscribe'), true);
+  assert.equal(operatorMayDo('POST', '/push/unsubscribe'), true);
+  assert.equal(operatorMayDo('GET', '/push/check'), true);
+  assert.equal(operatorMayDo('POST', '/push/otra-cosa'), false);
+});

@@ -46,6 +46,7 @@ import { announceAddonClosed } from '../../services/addonClosed.js';
 import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
 import { sellerQrUrl } from '../../services/sellerQrLogic.js';
 import { attachBreakdowns } from '../../services/eventBreakdown.js';
+import { sellerPushRouter } from '../push.js';
 
 export const sellerRouter = Router();
 
@@ -209,6 +210,9 @@ sellerRouter.use((req, res, next) => {
 // afecta comisión ni liquidación (esas siguen siendo 100% a nivel de este vendedor).
 // Requiere que el admin haya habilitado la función para esta cuenta (team_enabled).
 sellerRouter.use('/me/members', requireTeamEnabled, sellerMembersRouter);
+
+// Avisos push en el celular: alta/baja de este dispositivo.
+sellerRouter.use('/me/push', sellerPushRouter);
 
 // Personalización de la landing pública (logo/lema/teléfono) — solo si el admin lo habilitó.
 sellerRouter.use('/me/branding', sellerBrandingRouter);
