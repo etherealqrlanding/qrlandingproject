@@ -1,6 +1,7 @@
 import { pool } from '../db.js';
 import { notifySeller, notifyAdmins } from '../services/sseNotifier.js';
 import { pushToAdmins, pushToSeller } from '../services/push.js';
+import { CASH_ORDER_EXPIRY_HOURS } from '../services/paymentWindows.js';
 import { paxWords } from '../services/paxText.js';
 import { fechasLegibles } from '../services/fechasLegibles.js';
 
@@ -197,7 +198,7 @@ export async function createCashBookingNotification(orderId: number): Promise<vo
   });
 }
 
-// Crea notificación cuando una reserva en efectivo caduca por no marcarse el cobro en 24 hs.
+// Crea notificación cuando una reserva en efectivo caduca por no marcarse el cobro a tiempo.
 export async function createOrderExpiredNotification(orderId: number): Promise<void> {
   const { rows } = await pool.query<{
     seller_id: number;
@@ -228,7 +229,7 @@ export async function createOrderExpiredNotification(orderId: number): Promise<v
     seller_id: row.seller_id,
     type: 'order_expired',
     title: '⏰ Reserva caducada',
-    body: `La reserva de ${row.customer_name} para "${row.option_name}" (${row.service_date}) caducó porque no se marcó el cobro dentro de las 24 hs. Si la cobraste igual, contactá al equipo.`,
+    body: `La reserva de ${row.customer_name} para "${row.option_name}" (${row.service_date}) caducó porque no se marcó el cobro a tiempo (${CASH_ORDER_EXPIRY_HOURS} hs). Si la cobraste igual, contactá al equipo.`,
     metadata: { order_id: orderId, order_public_id: row.public_id, total_ars: row.total_ars, service_date: row.service_date },
   });
 }

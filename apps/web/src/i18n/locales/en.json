@@ -279,7 +279,7 @@
     "cash_step1": "Meet your recommender and hand over the payment for the service.",
     "cash_step2": "Your recommender marks the booking as paid from their account.",
     "cash_step3": "At that moment we email you your confirmed booking and your ticket: it is the voucher you show at the tango house.",
-    "cash_deadline": "You have 24 hours to pay. If the payment is not confirmed in that time, the booking expires and the spot is released.",
+    "cash_deadline": "You have 12 hours to pay. If the payment is not confirmed in that time, the booking expires and the spot is released.",
     "cash_method": "Payment: cash to recommender",
     "pending_title": "Payment in progress",
     "pending_subtitle": "Your payment is being processed. We'll email you as soon as it's confirmed.",

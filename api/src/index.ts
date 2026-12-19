@@ -104,7 +104,7 @@ app.listen(config.PORT, () => {
   const mpToken = config.MP_ACCESS_TOKEN;
   console.log(`   Mercado Pago: ${mpToken ? (mpToken.startsWith('TEST-') ? 'configurado (TEST)' : 'configurado') : 'sin token'}`);
   console.log(`   Resend: ${config.RESEND_API_KEY ? 'enabled (' + config.EMAIL_FROM + ')' : 'disabled'}`);
-  // Caducidad automática de reservas en efectivo no cobradas (>24h).
+  // Caducidad automática de reservas en efectivo no cobradas (>12h).
   startExpiryJob();
   // Reconciliación + purga de checkout_holds (cupo congelado del checkout público MP/PIX).
   startHoldSweepJob();

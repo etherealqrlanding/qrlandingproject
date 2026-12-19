@@ -39,6 +39,7 @@ const { pool } = await import('../../src/db.ts');
 await import('../../src/index.ts');
 const { setPushSender } = await import('../../src/services/push.ts');
 const { createNotification } = await import('../../src/repos/notifications.ts');
+const { pushToAdmins } = await import('../../src/services/push.ts');
 await dormir(1500);
 
 const CODIGO = 'PUSHAVISOS';
@@ -153,6 +154,40 @@ try {
   r = await api('POST', '/seller/me/push/test', {}, 'vendedor');
   check('pedir otra prueba enseguida se frena (429)', r.status === 429, `${r.status}`);
 
+  // 5c) Preferencias: tipos de aviso y "no molestar"
+  const horaBA = (desplazarMin: number) => {
+    const t = new Date(Date.now() + desplazarMin * 60_000);
+    return new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
+  };
+  r = await api('GET', '/seller/me/push/preferences', undefined, 'vendedor');
+  check('sin preferencias guardadas: todo prendido, sin "no molestar" y con la lista de tipos de aviso',
+    r.status === 200 && r.data?.preferences?.quiet?.enabled === false && r.data?.categories?.length === 5, `${r.status}`);
+  r = await api('PUT', '/seller/me/push/preferences', { categories: {}, quiet: { enabled: true, from: '25:00', to: '08:00' } }, 'vendedor');
+  check('🔴 un horario mal escrito se rechaza (400)', r.status === 400, `${r.status}`);
+  r = await api('PUT', '/seller/me/push/preferences', { categories: { inventada: false }, quiet: { enabled: false, from: '22:00', to: '08:00' } }, 'vendedor');
+  check('🔴 un tipo de aviso que no existe se rechaza (400)', r.status === 400, `${r.status}`);
+  r = await api('PUT', '/seller/me/push/preferences', { categories: { cobros: false }, quiet: { enabled: false, from: '22:00', to: '08:00' } }, 'vendedor');
+  check('el recomendador apaga "Cobros y vencimientos"', r.status === 200 && r.data?.preferences?.categories?.cobros === false, `${r.status}`);
+  enviados.length = 0;
+  await createNotification({ seller_id: sellerId, type: 'order_expiring', title: 'x', body: 'y', metadata: {} });
+  await createNotification({ seller_id: sellerId, type: 'order_paid', title: 'x', body: 'y', metadata: {} });
+  await dormir(800);
+  check('un tipo apagado no manda push (pero el aviso queda en el portal) y los demás sí',
+    enviados.length === 1 && /venta confirmada/i.test(enviados[0].msg.title)
+      && (await pool.query(`SELECT 1 FROM seller_notifications WHERE seller_id = $1 AND type = 'order_expiring'`, [sellerId])).rowCount === 1, `${enviados.length} push`);
+  r = await api('PUT', '/seller/me/push/preferences', { categories: {}, quiet: { enabled: true, from: horaBA(-60), to: horaBA(60) } }, 'vendedor');
+  enviados.length = 0;
+  await createNotification({ seller_id: sellerId, type: 'order_paid', title: 'x', body: 'y', metadata: {} });
+  await dormir(800);
+  check('en horario de "no molestar" no llega el push', r.status === 200 && enviados.length === 0, `${r.status} ${enviados.length} push`);
+  r = await api('PUT', '/seller/me/push/preferences', { categories: {}, quiet: { enabled: false, from: horaBA(-60), to: horaBA(60) } }, 'vendedor');
+  enviados.length = 0;
+  await createNotification({ seller_id: sellerId, type: 'order_paid', title: 'x', body: 'y', metadata: {} });
+  await dormir(800);
+  check('apagando el "no molestar" vuelve a llegar', enviados.length === 1, `${enviados.length} push`);
+  r = await api('POST', '/seller/me/push/test', {}, 'vendedor');
+  // la prueba manual también llega aunque haya "no molestar" (la pide la persona): se verifica más abajo con el admin.
+
   // 6) Baja
   r = await api('POST', '/seller/me/push/unsubscribe', { endpoint: sub('v1').endpoint }, 'vendedor');
   check('el recomendador puede desactivar los avisos de su celular', r.status === 200 && (await filas('v1')).length === 0);
@@ -169,6 +204,21 @@ try {
   await dormir(1800);
   const avAdmin = enviados.find((e) => e.endpoint === sub('a1').endpoint);
   check('una reserva en efectivo nueva le avisa al admin, sin datos del cliente', creada2.status < 300 && !!avAdmin && !/Otro|Cliente|ARS|USD/.test(`${avAdmin.msg.title} ${avAdmin.msg.body}`), JSON.stringify(avAdmin?.msg));
+
+  // Admin con "no molestar": lo normal no suena, la alerta urgente de pago sí
+  r = await api('PUT', '/admin/push/preferences', { categories: {}, quiet: { enabled: true, from: horaBA(-60), to: horaBA(60) } }, 'admin');
+  enviados.length = 0;
+  await pushToAdmins('order_paid', null);
+  await pushToAdmins('urgent_alert');
+  await dormir(800);
+  check('admin en "no molestar": la venta pagada no suena y la alerta urgente de pago sí',
+    r.status === 200 && enviados.length === 1 && /URGENTE/.test(enviados[0].msg.title), `${r.status} ${enviados.length} push`);
+  r = await api('PUT', '/admin/push/preferences', { categories: { alertas: false }, quiet: { enabled: false, from: '22:00', to: '08:00' } }, 'admin');
+  enviados.length = 0;
+  await pushToAdmins('urgent_alert');
+  await pushToAdmins('order_paid', null);
+  await dormir(800);
+  check('admin con "Alertas" apagadas: no recibe la urgente pero sí las ventas', enviados.length === 1 && /Venta pagada/.test(enviados[0].msg.title), `${enviados.length} push`);
 } catch (e) {
   fallas++;
   decir('✗ se cortó:', (e as Error).stack);

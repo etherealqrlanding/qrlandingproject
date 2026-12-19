@@ -1,7 +1,7 @@
 // Avisos push: clave pública, y alta/baja/consulta de la suscripción del dispositivo (recomendador y admin).
 import { Router } from 'express';
 import { z } from 'zod';
-import { hasSubscription, publicKey, pushTest, removeSubscription, saveSubscription } from '../services/push.js';
+import { getPreferences, hasSubscription, publicKey, pushTest, removeSubscription, savePreferences, saveSubscription } from '../services/push.js';
 import { parseSubscription } from '../services/pushLogic.js';
 
 const subscribeSchema = z.object({ subscription: z.unknown() });
@@ -49,6 +49,25 @@ function buildRouter(whoOf: (req: Parameters<Parameters<Router['get']>[1]>[0]) =
       }
       ultimaPrueba.set(clave, ahora);
       res.json({ data: { sent: await pushTest(who) } });
+    } catch (err) { next(err); }
+  });
+
+  // Preferencias de la cuenta: qué avisos recibe y el horario de "no molestar".
+  router.get('/preferences', async (req, res, next) => {
+    try {
+      const who = whoOf(req);
+      if (!who) return res.status(401).json({ error: 'Not authenticated' });
+      res.json({ data: await getPreferences(who) });
+    } catch (err) { next(err); }
+  });
+
+  router.put('/preferences', async (req, res, next) => {
+    try {
+      const who = whoOf(req);
+      if (!who) return res.status(401).json({ error: 'Not authenticated' });
+      const saved = await savePreferences(who, req.body);
+      if (!saved) return res.status(400).json({ error: 'Las preferencias no son válidas. Revisá los horarios.' });
+      res.json({ data: { preferences: saved } });
     } catch (err) { next(err); }
   });
 

@@ -156,10 +156,10 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 `pending` → `paid` | `failed` | `cancelled` | `refunded` | `expired`
 
 - Una orden en efectivo creada por un vendedor queda `pending` hasta que confirma el cobro. Si no lo
-  confirma en **24 h**, pasa a `expired` ("Caducada"). Lo hace un barrido cada 15 min
+  confirma en **12 h** (hasta el 2026-12-19 eran 24 h), pasa a `expired` ("Caducada"). Lo hace un barrido cada 15 min
   (`expireOrders.ts`).
   Al caducar se avisa **por mail a las tres partes** (cliente, recomendador y admin), y los mails de "falta el
-  pago" dicen el plazo de 24 h. Una reserva que el admin reactiva (Pendiente) tiene otras 24 h desde ese momento.
+  pago" dicen el plazo de 12 h. Una reserva que el admin reactiva (Pendiente) tiene otras 12 h desde ese momento. **Transición:** las reservas (y ampliaciones) que ya estaban pendientes cuando se aplicó el cambio conservan sus 24 h; el momento del cambio queda en el ajuste `cash_expiry_12h_since` (migración 084) y `cashExpiryHours` / el barrido de `expireOrders.ts` lo usan. **Aviso previo:** a 3 h de caducar, el recomendador recibe un aviso en el portal y un push ("Reserva por caducar"), una sola vez por reserva (`cash_expiry_reminder_sent` en el historial).
 - **Efectivo: los mails al cliente no muestran importes** (el recomendador cobra el monto que define; lo único
   que vale es el neto que rinde). Al recomendador le dicen qué hacer ("devolvele al pasajero la diferencia",
   "cobrá el nuevo importe") y su neto a rendir. "Este email es tu entrada" y el voucher salen **solo con la reserva

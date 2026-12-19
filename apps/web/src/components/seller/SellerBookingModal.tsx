@@ -144,7 +144,7 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
                 La reserva fue registrada como <strong className="text-cream/90">ingresada manualmente por el recomendador</strong>.
                 Le enviamos un email al pasajero (a la casilla que cargaste) con los pasos para pagar. Cuando recibas el dinero,
                 <strong className="text-cream/90"> marcá la reserva como cobrada</strong> desde «Ver mis ventas» (o desde el botón del email que te mandamos):
-                en ese momento a él le llega su ticket. Tenés 24 horas.
+                en ese momento a él le llega su ticket. Tenés 12 horas.
               </p>
               <div className="flex gap-3">
                 <button

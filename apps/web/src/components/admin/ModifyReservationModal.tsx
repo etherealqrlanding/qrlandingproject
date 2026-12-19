@@ -396,8 +396,8 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
           await handlers.increaseCash({ adults, children, infants, ...transferFields, ...dateField, reason: reason.trim() || undefined, notify_customer: notify, ...memberFields });
           toast('Ampliación registrada: queda pendiente de cobro', {
             detail: isAdmin
-              ? 'Cuando el recomendador la cobre, se confirma en el detalle de la orden. Si no se cobra en 24 h, vence y libera el cupo.'
-              : 'Cobrala y confirmá el cobro en tus órdenes. Si no se cobra en 24 h, vence y libera el cupo.',
+              ? 'Cuando el recomendador la cobre, se confirma en el detalle de la orden. Si no se cobra en 12 h, vence y libera el cupo.'
+              : 'Cobrala y confirmá el cobro en tus órdenes. Si no se cobra en 12 h, vence y libera el cupo.',
           });
           onDone();
         }

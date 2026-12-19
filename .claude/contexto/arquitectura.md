@@ -64,7 +64,7 @@ tests/                node:test (lógica pura de lib/)
 | Resend / SMTP | emails transaccionales (remitente `@tangoqr.net`: DKIM/SPF/DMARC ok, **sin MX**). El **email de admin y el reply-to se configuran en el panel** (Settings → Emails, setting `email_contacts`); las variables de entorno son solo respaldo (ver `emailContactsLogic.ts`). Reintenta fallas transitorias. **Webhook de entrega** `POST /api/webhooks/resend` (firma Svix; rebotes, quejas, entregado, demora; `emailWebhook.ts`) | `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `SMTP_*`, `EMAIL_FROM`, `ADMIN_NOTIFICATION_EMAIL`/`EMAIL_REPLY_TO` (respaldo) |
 | dolarapi.com | dólar oficial | — |
 | Anthropic (Claude Managed Agents) | asistente IA del panel (beta). Agente y entorno creados con `asistente:setup`; uno por entorno | `ANTHROPIC_API_KEY`, `ASSISTANT_AGENT_ID`, `ASSISTANT_ENVIRONMENT_ID` (opcionales: sin ellas el asistente no aparece); `ASSISTANT_GITHUB_TOKEN` + `ASSISTANT_REPO_BRANCH` para que lea el código |
-| Web Push (PWA) | avisos al celular del recomendador y del admin (`web-push`, claves VAPID propias; sin costo). Suscripciones por dispositivo en `push_subscriptions` (migr. 083). Sin las claves quedan apagados | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (opcional). Generarlas una vez con `npx web-push generate-vapid-keys` y cargarlas en cada entorno |
+| Web Push (PWA) | avisos al celular del recomendador y del admin (`web-push`, claves VAPID propias; sin costo). Suscripciones por dispositivo en `push_subscriptions` (migr. 083) y preferencias por cuenta (tipos de aviso y "no molestar") en `push_preferences` (migr. 085; lógica pura en `pushPreferencesLogic.ts`). Sin las claves quedan apagados | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (opcional). Generarlas una vez con `npx web-push generate-vapid-keys` y cargarlas en cada entorno |
 | Trello | tickets del asistente: botón "Subir a Trello" (crea tarjetas en una lista) y lectura de ese tablero | `TRELLO_API_KEY`, `TRELLO_TOKEN`, `TRELLO_LIST_ID` (opcionales) |
 | Render | hosting de API y web, deploy desde GitHub (ver Entornos). MCP en solo lectura | — |
 
@@ -123,7 +123,7 @@ de develop son plata real y aparecen en la cuenta de MP de prod.
   ejecutarse. Si cambiaste una consulta, corré el escenario que la ejecuta (`api/scripts/escenarios/`)
   o la consulta misma contra la base local antes de subir.
 - **Plan free: la API de prod se duerme.** Los jobs corren con `setInterval` dentro del proceso
-  web, así que dormida no caduca órdenes en efectivo (24 h), no purga holds ni sincroniza el dólar.
+  web, así que dormida no caduca órdenes en efectivo (12 h), no purga holds ni sincroniza el dólar.
   Medido: 18 arranques en frío en 7 días (21–27/11/2026), con huecos de hasta ~12 h. El primer
   cliente o webhook después de una siesta espera el arranque (~1 min). Si algún día hay más de una
   instancia, los jobs corren duplicados: todo job tiene que ser idempotente.

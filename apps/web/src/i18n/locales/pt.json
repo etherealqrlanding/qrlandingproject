@@ -279,7 +279,7 @@
     "cash_step1": "Procure seu recomendador e entregue a ele o pagamento do serviço.",
     "cash_step2": "Seu recomendador marca a reserva como paga na conta dele.",
     "cash_step3": "Nesse momento enviamos por e-mail sua reserva confirmada e seu ingresso: é o comprovante que você apresenta na casa de tango.",
-    "cash_deadline": "Você tem 24 horas para pagar. Se o pagamento não for confirmado nesse prazo, a reserva expira e a vaga é liberada.",
+    "cash_deadline": "Você tem 12 horas para pagar. Se o pagamento não for confirmado nesse prazo, a reserva expira e a vaga é liberada.",
     "cash_method": "Pagamento: dinheiro ao recomendador",
     "pending_title": "Pagamento em processamento",
     "pending_subtitle": "Seu pagamento está sendo processado. Avisaremos por e-mail assim que for confirmado.",

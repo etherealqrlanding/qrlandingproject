@@ -91,7 +91,7 @@ import { toast } from '../../lib/toast';
 //  - Cobrada:   efectivo cobrado por el vendedor, neto aún no rendido.
 //  - Rendida:   efectivo cobrado y neto ya rendido al operador.
 //  - Pagada:    Mercado Pago confirmado.
-//  - Caducada:  efectivo no cobrado dentro de las 24 hs (cancelada automáticamente).
+//  - Caducada:  efectivo no cobrado dentro de las 12 hs (cancelada automáticamente).
 type DerivedKey = 'pending' | 'collected' | 'settled' | 'paid' | 'expired' | 'cancelled' | 'refunded' | 'failed';
 
 const STATUS_CLASS: Record<DerivedKey, string> = {
@@ -983,7 +983,7 @@ export default function SellerOrders() {
                         <RotatingSubtitle
               lines={[
                 "Órdenes generadas con tu alias",
-                "En efectivo, confirmá el cobro apenas lo recibas: si pasan 24 h la reserva caduca y se libera el lugar",
+                "En efectivo, confirmá el cobro apenas lo recibas: si pasan 12 h la reserva caduca y se libera el lugar",
                 "También podés confirmar o cancelar desde el link del mail que te llega",
                 "Con una ampliación sin cobrar no se puede volver a modificar la reserva",
                 "Una venta en efectivo ya rendida no se puede modificar ni cancelar",

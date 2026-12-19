@@ -129,7 +129,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 | **Fallida** | El pago fue rechazado |
 | **Cancelada** | La canceló el admin o el recomendador |
 | **Reintegrada** | Se devolvió el dinero completo |
-| **Caducada** | Efectivo no cobrado en 24 h, o link/QR abandonado sin pago |
+| **Caducada** | Efectivo no cobrado en 12 h, o link/QR abandonado sin pago |
 
 - **Número de reserva:** cada reserva tiene un número corto (`#1042`) que se ve en pantallas, mails y voucher; para encontrar una
   reserva se busca por ese número en Órdenes (o se lo pide al asistente). Es solo una etiqueta para entenderse: el código largo
@@ -154,7 +154,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Devoluciones hechas fuera del panel** (contracargo o reintegro desde Mercado Pago): la reserva se
   anula, llega una alerta al admin y un aviso al recomendador.
 - Si no se puede generar el link o el QR, la reserva queda **Fallida** y no ocupa lugar.
-- **Caducidad automática:** efectivo pendiente a las 24 h; links de tarjeta abandonados a las 3 h y
+- **Caducidad automática:** efectivo pendiente a las 12 h (las reservas que ya estaban pendientes el 19/12/2026 conservan sus 24 h); a 3 h de caducar el recomendador recibe un aviso "Reserva por caducar" (portal y push); links de tarjeta abandonados a las 3 h y
   PIX a la hora (o cuando venza el último QR), siempre consultando antes al proveedor (nunca se caduca
   un pago real). Al caducar o
   cerrarse una orden se cancelan sus ampliaciones pendientes.
@@ -196,7 +196,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   - PIX: no hay reintegro automático (se gestiona a mano desde Nautt).
 - **Sumar pasajeros (ampliación):**
   - tarjeta: el admin genera un **link de pago por la diferencia** (vence a las 3 h);
-  - efectivo: queda una **ampliación pendiente de cobro** (vence a las 24 h) que el recomendador cobra
+  - efectivo: queda una **ampliación pendiente de cobro** (vence a las 12 h) que el recomendador cobra
     y confirma.
   - El pasajero nuevo paga lo mismo que los originales (precios congelados). Si el grupo ya tenía
     traslado, se suma para los nuevos al mismo precio. Si no tenía, se puede activar para todos.
@@ -315,8 +315,8 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 
 - Solo recomendadores **permanentes**. La reserva queda **Pendiente** hasta que el recomendador (o el
   admin en su nombre) **confirma el cobro**, indicando si cobró en ARS o USD. Si no lo confirma en
-  24 h, caduca y libera el cupo.
-- **Qué recibe el cliente al tomar la reserva:** un email "Reserva registrada — falta el pago" (se manda aunque todavía no haya pagado) con los tres pasos —entregarle el pago al recomendador, que el recomendador la marque como pagada, y ahí le llega el ticket— y el plazo de 24 horas. La pantalla "¡Reserva tomada!" le dice a qué casilla se mandó ese email y repite los pasos (en español, inglés y portugués). El ticket (voucher) sale recién cuando se confirma el cobro. Al recomendador que carga la reserva desde su portal también se le avisa que el pasajero ya recibió el email y que debe marcarla como cobrada.
+  12 h, caduca y libera el cupo.
+- **Qué recibe el cliente al tomar la reserva:** un email "Reserva registrada — falta el pago" (se manda aunque todavía no haya pagado) con los tres pasos —entregarle el pago al recomendador, que el recomendador la marque como pagada, y ahí le llega el ticket— y el plazo de 12 horas. La pantalla "¡Reserva tomada!" le dice a qué casilla se mandó ese email y repite los pasos (en español, inglés y portugués). El ticket (voucher) sale recién cuando se confirma el cobro. Al recomendador que carga la reserva desde su portal también se le avisa que el pasajero ya recibió el email y que debe marcarla como cobrada.
 - El recomendador también puede confirmar o cancelar desde el **link del email** que recibe.
 - Puede cancelar sus ventas en efectivo (dentro de la ventana de cancelación y si no las rindió).
 
@@ -331,7 +331,7 @@ Settings → "Emails". Si un envío falla por un error transitorio, se reintenta
 
 | Cuándo | A quién |
 |---|---|
-| Reserva en efectivo caducada (24 h sin cobro) | cliente, recomendador, admin |
+| Reserva en efectivo caducada (12 h sin cobro) | cliente, recomendador, admin |
 | Pago confirmado | cliente (con voucher), recomendador, admin |
 | Reserva en efectivo creada / cobrada | cliente, recomendador, admin |
 | Link de pago (tarjeta/PIX desde portal o admin) | cliente |
@@ -365,8 +365,12 @@ sumar, PIX pagado de un QR viejo.
 - **Qué son:** avisos que llegan al celular con la app cerrada, como un mensaje, para el recomendador y para el admin. Cada persona los activa **en su propio dispositivo** con el botón **"Activar avisos"** (recomendador: pantalla Notificaciones; admin: Settings). Se pueden desactivar con el mismo botón.
 - **iPhone:** solo funcionan con la app **instalada en la pantalla de inicio** (Compartir → Agregar a inicio) y abierta desde ese ícono (iOS 16.4 o más). La pantalla lo explica. En Android y en computadora funcionan desde el navegador.
 - **El permiso lo da cada persona:** si lo bloquea en el navegador, la tarjeta dice cómo habilitarlo.
-- **Recomendador recibe un aviso por cada novedad de sus órdenes** (las mismas que ya ve en su campanita): venta confirmada, reserva nueva para cobrar, reserva o ampliación que le cargó el equipo, modificación o cancelación hecha por el equipo, reserva caducada, ampliación anulada, rendición y liquidación. Al tocar el aviso se abre la venta.
-- **Admin recibe:** venta pagada, reserva en efectivo nueva, reserva cancelada por un recomendador y alerta [URGENTE] de pago. Al tocarlo se abre la orden.
+- **Recomendador recibe un aviso por cada novedad de sus órdenes** (las mismas que ya ve en su campanita): venta confirmada, reserva nueva para cobrar, **reserva por caducar** (a 3 h de vencer sin marcar el cobro), reserva o ampliación que le cargó el equipo, modificación o cancelación hecha por el equipo, reserva caducada, ampliación anulada, rendición y liquidación. Al tocar el aviso se abre la venta.
+- **Admin recibe:** venta pagada, reserva en efectivo nueva, reserva cancelada por un recomendador, alerta [URGENTE] de pago y **mail que no llegó** (rebote, queja de spam o falla de envío: hay que revisar la reserva y avisarle al cliente por WhatsApp). Al tocarlo se abre la orden.
+- **Preferencias por persona** (en la misma tarjeta, una vez activados los avisos): cada cuenta elige **qué tipos de aviso recibe** y un horario de **"No molestar"** (hora de Buenos Aires; puede cruzar la medianoche, por ejemplo 22:00 a 08:00). Vale para todos los celulares de la cuenta y se guarda solo al tocar. Lo que se silencia no se manda después: el aviso igual queda en la campanita del portal. Sin preferencias guardadas, todo llega.
+  - **Recomendador elige entre:** Ventas y reservas nuevas · Cobros y vencimientos · Cambios en tus reservas · Liquidaciones y rendiciones · Otros avisos.
+  - **Admin elige entre:** Ventas y reservas · Cancelaciones · Alertas. La **alerta [URGENTE] de pago suena aunque esté en "No molestar"** (si apaga "Alertas", no llega).
+  - El botón "Enviar aviso de prueba" llega siempre.
 - **Texto corto y sin datos del cliente:** solo un título y el número de reserva (#1042), nunca nombres ni montos, porque el aviso pasa por los servidores de Apple y Google. El detalle se ve al abrir la app.
 - **Si no están las claves** (`VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`), la tarjeta no aparece y el resto de la app anda igual.
 

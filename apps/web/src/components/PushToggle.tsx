@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BellRing, BellOff } from 'lucide-react';
 import { disablePush, enablePush, getPushState, type PushApi, type PushState } from '../lib/push';
 import { toast } from '../lib/toast';
+import PushPreferencesPanel from './PushPreferencesPanel';
 
 const TEXTOS: Record<string, string> = {
   unsupported: 'Este navegador no permite avisos en el celular.',
@@ -61,7 +62,8 @@ export default function PushToggle({ api, audience }: Readonly<{ api: PushApi; a
   };
 
   return (
-    <div className="mb-5 rounded-2xl border border-gold/20 bg-ink-soft/40 p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-5 rounded-2xl border border-gold/20 bg-ink-soft/40 p-4">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3 min-w-0">
         <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${state === 'on' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300' : 'border-gold/30 bg-gold/10 text-gold'}`}>
           {state === 'on' ? <BellRing className="h-4 w-4" strokeWidth={1.9} aria-hidden /> : <BellOff className="h-4 w-4" strokeWidth={1.9} aria-hidden />}
@@ -87,6 +89,8 @@ export default function PushToggle({ api, audience }: Readonly<{ api: PushApi; a
           </button>
         </div>
       )}
+    </div>
+    {state === 'on' && <PushPreferencesPanel api={api} audience={audience} />}
     </div>
   );
 }

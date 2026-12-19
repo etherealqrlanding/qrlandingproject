@@ -763,6 +763,8 @@ export async function sendEmailDeliveryAlert(input: {
   reason: string | null;
   orderPublicId: string | null;
 }): Promise<void> {
+  // Aviso push al admin: es de los que hay que atender (un cliente sin voucher o sin su link de pago).
+  void pushToAdmins('email_undelivered', input.orderPublicId);
   if (!adminEmail()) {
     console.warn('[email] Sin ADMIN_NOTIFICATION_EMAIL: no se pudo avisar un mail no entregado');
     return;

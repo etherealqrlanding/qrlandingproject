@@ -11,7 +11,7 @@ import { pool } from '../../src/db.ts';
 import { createPendingOrder } from '../../src/repos/orders.ts';
 import { createCheckoutHold, purgeStaleHolds, listExpiredHoldsForSync } from '../../src/repos/checkoutHolds.ts';
 import { createOrderAddon, expireStaleCashAddons } from '../../src/repos/addons.ts';
-import { expireStaleCashOrders } from '../../src/services/expireOrders.ts';
+import { expireStaleCashOrders, remindCashOrdersAboutToExpire } from '../../src/services/expireOrders.ts';
 
 if (!/localhost|127\.0\.0\.1/.test(config.DATABASE_URL)) throw new Error('solo local');
 
@@ -92,6 +92,40 @@ try {
   await expireStaleCashAddons(24);
   const adSt = (await pool.query(`SELECT status FROM order_addons WHERE id = $1`, [ad.id])).rows[0].status;
   check('8. una ampliación en efectivo no cobrada en 24 h caduca y libera su cupo', adSt === 'expired' && (await booked()) === antes - 1);
+
+  // ── Plazo de 12 h (desde el 19/12/2026) con transición: las pendientes de antes conservan sus 24 h ──
+  const ajusteAntes = (await pool.query(`SELECT value FROM settings WHERE key = 'cash_expiry_12h_since'`)).rows[0]?.value ?? null;
+  const fijarDesde = async (sqlMomento: string) => pool.query(
+    `INSERT INTO settings (key, value, description) VALUES ('cash_expiry_12h_since', to_jsonb(to_char((${sqlMomento}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')), 'prueba')
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+  try {
+    await fijarDesde(`NOW() - INTERVAL '40 hours'`);           // todo lo creado en las últimas 40 h rige con 12 h
+    const n13 = await mk(13), n8 = await mk(8);
+    await expireStaleCashOrders();
+    check('9. 🔴 con el plazo nuevo, una reserva en efectivo sin cobrar a las 13 h caduca y una de 8 h no', (await st(n13)) === 'expired' && (await st(n8)) === 'pending');
+
+    await fijarDesde(`NOW() + INTERVAL '1 hour'`);             // todo lo ya creado es "de antes del cambio": conserva 24 h
+    const a14 = await mk(14), a26 = await mk(26);
+    await expireStaleCashOrders();
+    check('10. 🔴 una reserva pendiente de ANTES del cambio conserva sus 24 h (a las 14 h sigue) y a las 26 h caduca', (await st(a14)) === 'pending' && (await st(a26)) === 'expired');
+
+    // Aviso "por caducar": a ≤ 3 h del vencimiento, una sola vez, al recomendador
+    await fijarDesde(`NOW() - INTERVAL '40 hours'`);
+    const r10 = await mk(10), r5 = await mk(5);
+    const enviados1 = await remindCashOrdersAboutToExpire();
+    const enviados2 = await remindCashOrdersAboutToExpire();
+    const avisos = async (id: number) => (await pool.query(`SELECT COUNT(*)::int AS n FROM seller_notifications WHERE type = 'order_expiring' AND metadata->>'order_id' = $1`, [String(id)])).rows[0].n;
+    const marcas = async (id: number) => (await pool.query(`SELECT COUNT(*)::int AS n FROM payment_events WHERE order_id = $1 AND event_type = 'cash_expiry_reminder_sent'`, [id])).rows[0].n;
+    check('11. a 2 h de caducar (reserva de 10 h) el recomendador recibe UN aviso; a una de 5 h no se le avisa todavía', (await avisos(r10)) === 1 && (await marcas(r10)) === 1 && (await avisos(r5)) === 0, `${enviados1} / ${enviados2} nuevos`);
+    check('12. el aviso no se repite en el siguiente barrido', enviados2 === 0 && (await avisos(r10)) === 1);
+    await pool.query(`UPDATE orders SET status = 'paid' WHERE id IN ($1, $2)`, [r10, r5]);
+  } finally {
+    if (ajusteAntes != null) {
+      await pool.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'cash_expiry_12h_since'`, [JSON.stringify(ajusteAntes)]);
+    } else {
+      await pool.query(`DELETE FROM settings WHERE key = 'cash_expiry_12h_since'`);
+    }
+  }
 } catch (e) {
   // Sin esto, el process.exit del final escondía el error y el escenario daba verde.
   bad++;

@@ -32,6 +32,8 @@ export function sellerPush(type: string, orderNumber: number | null | undefined,
     case 'order_modified_by_admin':
     case 'order_changed_by_admin':
       return { title: '✎ Se modificó una venta tuya', body: conNumero('El equipo cambió la reserva', orderNumber), url: detalle, tag: `orden-${orderPublicId ?? 'cambio'}` };
+    case 'order_expiring':
+      return { title: '⏳ Reserva por caducar', body: conNumero('Quedan pocas horas para marcar el cobro', orderNumber), url: detalle, tag: `orden-${orderPublicId ?? 'caducando'}` };
     case 'order_expired':
       return { title: '⏰ Reserva caducada', body: conNumero('No se marcó el cobro a tiempo', orderNumber), url: detalle, tag: `orden-${orderPublicId ?? 'caducada'}` };
     case 'order_cancelled':
@@ -48,7 +50,7 @@ export function sellerPush(type: string, orderNumber: number | null | undefined,
   }
 }
 
-export type AdminPushKind = 'order_paid' | 'cash_booking' | 'order_cancelled' | 'urgent_alert';
+export type AdminPushKind = 'order_paid' | 'cash_booking' | 'order_cancelled' | 'urgent_alert' | 'email_undelivered';
 
 /** Aviso al admin. */
 export function adminPush(kind: AdminPushKind, orderNumber: number | null | undefined, orderPublicId?: string | null): PushMessage {
@@ -60,6 +62,8 @@ export function adminPush(kind: AdminPushKind, orderNumber: number | null | unde
       return { title: 'Nueva reserva en efectivo', body: conNumero('Quedó pendiente de cobro', orderNumber), url: detalle, tag: `orden-${orderPublicId ?? 'efectivo'}` };
     case 'order_cancelled':
       return { title: 'Reserva cancelada', body: conNumero('Un recomendador canceló una reserva', orderNumber), url: detalle, tag: `orden-${orderPublicId ?? 'cancelada'}` };
+    case 'email_undelivered':
+      return { title: '✉️ Un mail no llegó', body: conNumero('Revisá la reserva y avisale al cliente por WhatsApp', orderNumber), url: detalle, tag: `mail-${orderPublicId ?? 'sin-reserva'}` };
     case 'urgent_alert':
       return { title: '🚨 [URGENTE] Revisá un pago', body: 'Hay un pago para reconciliar. Mirá el mail de alerta.', url: '/admin/orders', tag: 'urgente' };
   }

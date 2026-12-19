@@ -75,7 +75,7 @@ export default function SellerBooking() {
             lines={[
               "Ingresá una reserva en nombre de un pasajero",
               "Si el servicio incluye traslado, el hotel de retiro es obligatorio; si no lo necesita, indicá «sin traslado»",
-              "Una reserva en efectivo queda pendiente hasta que confirmes el cobro; a las 24 h caduca",
+              "Una reserva en efectivo queda pendiente hasta que confirmes el cobro; a las 12 h caduca",
               "Revisá el calendario: solo muestra las fechas vendibles",
             ]}
           />

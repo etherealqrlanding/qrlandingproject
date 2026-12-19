@@ -3,7 +3,17 @@
 // cada uno pasa su adaptador (sus propias llamadas autenticadas a la API).
 import { api } from './api';
 
+export interface PushCategoryInfo { key: string; label: string; description: string }
+export interface PushPreferences {
+  categories: Record<string, boolean>;
+  quiet: { enabled: boolean; from: string; to: string };
+}
+
 export interface PushApi {
+  preferences: {
+    get: () => Promise<{ preferences: PushPreferences; categories: PushCategoryInfo[] }>;
+    save: (preferences: PushPreferences) => Promise<{ preferences: PushPreferences }>;
+  };
   subscribe: (subscription: unknown) => Promise<unknown>;
   unsubscribe: (endpoint: string) => Promise<unknown>;
   check: (endpoint: string) => Promise<{ subscribed: boolean }>;

@@ -13,6 +13,7 @@ const TYPE_CONFIG: Record<string, { Icon: LucideIcon; tone: 'gold' | 'emerald' |
   cash_booking_pending: { Icon: Banknote, tone: 'gold', accent: 'border-amber-400/30 bg-amber-400/5' },
   net_settled:          { Icon: HandCoins, tone: 'emerald', accent: 'border-emerald-400/30 bg-emerald-400/5' },
   order_expired:        { Icon: Hourglass, tone: 'neutral', accent: 'border-cream/15 bg-cream/[0.03]' },
+  order_expiring:       { Icon: Hourglass, tone: 'gold', accent: 'border-amber-400/30 bg-amber-400/5' },
   addon_closed:         { Icon: CircleX, tone: 'neutral', accent: 'border-cream/15 bg-cream/[0.03]' },
   order_changed_by_admin: { Icon: PencilLine, tone: 'gold', accent: 'border-gold/25 bg-gold/5' },
 };

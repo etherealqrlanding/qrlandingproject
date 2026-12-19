@@ -172,7 +172,7 @@ try {
   ms = await nuevos(m);
   const cliCreada = de(ms, 'CLIENTE');
   check('al tomar la reserva, el cliente recibe el mail con los 3 pasos (entregar el pago, que lo marquen pagado, ticket) y sin importes',
-    /Qué tenés que hacer ahora/.test(cliCreada) && /marca tu reserva como pagada/.test(cliCreada) && /reserva confirmada y tu ticket/.test(cliCreada) && /24 horas/.test(cliCreada) && sinMontos(cliCreada), cliCreada.slice(0, 80));
+    /Qué tenés que hacer ahora/.test(cliCreada) && /marca tu reserva como pagada/.test(cliCreada) && /reserva confirmada y tu ticket/.test(cliCreada) && /12 horas/.test(cliCreada) && sinMontos(cliCreada), cliCreada.slice(0, 80));
   r = await api('POST', `/seller/me/orders/${id}/increase-cash`, { adults: 2, children: 0 }, V);
   const addonJunto = r.data?.addon_public_id;
   await dormir(1300); m = marca();
@@ -225,8 +225,8 @@ try {
   await dormir(1300); m = marca();
   r = await api('POST', `/admin/orders/${id}/increase-cash`, { adults: 2, children: 0 });
   ms = await nuevos(m);
-  check('ampliación creada por el admin: mail al recomendador, y al cliente sin importes y con el plazo de 24 h',
-    /Tenés una ampliación para cobrar/.test(de(ms, 'VENDEDOR')) && sinMontos(de(ms, 'CLIENTE')) && /24 horas/.test(de(ms, 'CLIENTE')));
+  check('ampliación creada por el admin: mail al recomendador, y al cliente sin importes y con el plazo de 12 h',
+    /Tenés una ampliación para cobrar/.test(de(ms, 'VENDEDOR')) && sinMontos(de(ms, 'CLIENTE')) && /12 horas/.test(de(ms, 'CLIENTE')));
   await dormir(1300); m = marca();
   await api('POST', `/seller/me/orders/${id}/increase-cash`, { adults: 3, children: 0 }, V); // frena por ampliación pendiente
   ms = await nuevos(m);
@@ -246,7 +246,7 @@ try {
   ms = await nuevos(m);
   check('reactivar una cobrada: los mails son de efectivo, no de tarjeta', r.status === 200 && !/pagaste online/.test(de(ms, 'CLIENTE')) && /efectivo/.test(de(ms, 'CLIENTE')));
 
-  // 7) Caducidad: avisa a las tres partes y una reactivación tiene 24 h nuevas.
+  // 7) Caducidad: avisa a las tres partes y una reactivación tiene 12 h nuevas.
   id = await nueva(T);
   await pool.query(`UPDATE orders SET created_at = NOW() - INTERVAL '25 hours' WHERE public_id=$1`, [id]);
   await dormir(1300); m = marca();

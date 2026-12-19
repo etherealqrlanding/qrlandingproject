@@ -731,7 +731,7 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
             lines={[
               'Todas las reservas y su estado',
               'Buscá una reserva por su número: #1042 o 1042',
-              'Una reserva en efectivo sin cobrar caduca sola a las 24 horas y libera el cupo',
+              'Una reserva en efectivo sin cobrar caduca sola a las 12 horas y libera el cupo',
               'Seleccioná varias órdenes para archivarlas de una vez; las cerradas se archivan solas',
               'Una orden pagada online no se cancela a mano: se reintegra desde el detalle',
             ]}

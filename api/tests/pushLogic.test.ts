@@ -7,7 +7,7 @@ test('los avisos al recomendador son cortos, llevan el número de reserva y NO l
   assert.match(m.title, /reserva para cobrar/i);
   assert.match(m.body, /#1042/);
   assert.equal(m.url, '/seller/ventas?highlight=abc-123');
-  for (const t of ['order_paid', 'cash_booking_pending', 'order_changed_by_admin', 'order_expired', 'net_settled', 'algo_nuevo']) {
+  for (const t of ['order_paid', 'cash_booking_pending', 'order_changed_by_admin', 'order_expired', 'order_expiring', 'net_settled', 'algo_nuevo']) {
     const x = sellerPush(t, 7, 'id-1')!;
     assert.ok(x.title.length < 60 && x.body.length < 80, t);
     assert.doesNotMatch(`${x.title} ${x.body}`, /ARS|USD|\$/, `${t}: sin montos`);
@@ -54,4 +54,16 @@ test('parseSubscription exige endpoint conocido y las dos claves', () => {
   assert.equal(parseSubscription({ endpoint: 'https://example.com/x', keys: ok.keys }), null);
   assert.equal(parseSubscription(null), null);
   assert.equal(parseSubscription('texto'), null);
+});
+
+test('aviso de "reserva por caducar" y de "mail que no llegó": cortos, con número de reserva y sin datos del cliente', () => {
+  const por = sellerPush('order_expiring', 1042, 'uuid-1')!;
+  assert.match(por.title, /por caducar/i);
+  assert.match(por.body, /#1042/);
+  assert.equal(por.url, '/seller/ventas?highlight=uuid-1');
+  const mail = adminPush('email_undelivered', 1042, 'uuid-1');
+  assert.match(mail.title, /mail no lleg/i);
+  assert.equal(mail.url, '/admin/orders/uuid-1');
+  assert.equal(adminPush('email_undelivered', null, null).url, '/admin/orders');
+  assert.doesNotMatch(`${mail.title} ${mail.body} ${por.body}`, /@|ARS|USD/);
 });

@@ -1,7 +1,7 @@
 import { pool } from '../db.js';
 import { logPaymentEvent } from '../repos/orders.js';
-import { ORDER_LINK_EXPIRY_HOURS, CASH_ORDER_EXPIRY_HOURS } from './paymentWindows.js';
-import { createOrderExpiredNotification } from '../repos/notifications.js';
+import { ORDER_LINK_EXPIRY_HOURS, CASH_ORDER_EXPIRY_HOURS, CASH_ORDER_LEGACY_EXPIRY_HOURS, CASH_ORDER_REMINDER_BEFORE_HOURS } from './paymentWindows.js';
+import { createNotification, createOrderExpiredNotification } from '../repos/notifications.js';
 import { sendCashOrderExpiredNotifications } from './email.js';
 import { syncOrderWithMp, syncOrderWithNautt, syncAddonWithMp, syncLivePaywayLinks } from '../routes/checkout.js';
 import { listStalePendingAddons, expireAddon, expireStaleCashAddons, cancelPendingAddonsForOrder, ADDON_LINK_EXPIRY_HOURS } from '../repos/addons.js';
@@ -50,27 +50,41 @@ async function expireOrder(id: number, reason: string): Promise<void> {
 
 /**
  * Caduca las reservas en EFECTIVO que quedaron en 'pending' y no se marcaron como
- * cobradas dentro de las 24 hs de creadas. Pasan a estado 'expired' ("Caducada").
+ * cobradas dentro de las 12 hs de creadas (24 hs las que ya estaban pendientes cuando se cambió el plazo). Pasan a estado 'expired' ("Caducada").
  * Solo aplica a efectivo (vendedores permanentes); las de Mercado Pago se manejan aparte.
  * Devuelve la cantidad de órdenes caducadas.
  */
+/**
+ * Desde cuándo rige el plazo de 12 h (lo guarda la migración 084). Las reservas pendientes ANTES de ese momento
+ * conservan sus 24 h: ya habían leído "24 horas" en sus mails. null = sin transición (todo con el plazo nuevo).
+ */
+export async function getCashExpirySince(): Promise<Date | null> {
+  const { rows } = await pool.query<{ since: Date | null }>(
+    `SELECT (value #>> '{}')::timestamptz AS since FROM settings WHERE key = 'cash_expiry_12h_since'`,
+  );
+  return rows[0]?.since ?? null;
+}
+
+// Referencia de plazo de una reserva en efectivo: lo último entre que se creó y que el admin la reactivó (Pendiente).
+// Una reserva reactivada tiene un plazo nuevo desde ese momento: antes se volvía a caducar en el siguiente barrido
+// porque se medía desde que se creó. Mismo criterio que cashExpiryHours (paymentWindows.ts).
+const CASH_REF_AT = `GREATEST(o.created_at, COALESCE((
+          SELECT MAX(pe.created_at) FROM payment_events pe
+           WHERE pe.order_id = o.id AND pe.event_type = 'admin_status_change' AND pe.payload->>'status' = 'pending'
+        ), o.created_at))`;
+
 export async function expireStaleCashOrders(): Promise<number> {
+  const since = await getCashExpirySince();
   const { rows } = await pool.query<{ id: number }>(
     `UPDATE orders
         SET status = 'expired', updated_at = NOW()
-      WHERE payment_method = 'cash'
-        AND status = 'pending'
-        AND created_at < NOW() - make_interval(hours => $1)
-        -- Una reserva que el admin reactivó (pasó a Pendiente) tiene otras 24 h desde ese momento:
-        -- antes se volvía a caducar en el siguiente barrido porque se medía desde que se creó.
-        AND NOT EXISTS (
-          SELECT 1 FROM payment_events pe
-           WHERE pe.order_id = orders.id AND pe.event_type = 'admin_status_change'
-             AND pe.payload->>'status' = 'pending'
-             AND pe.created_at > NOW() - make_interval(hours => $1)
-        )
-      RETURNING id`,
-    [EXPIRY_HOURS],
+      FROM (SELECT o.id, ${CASH_REF_AT} AS ref_at
+              FROM orders o WHERE o.payment_method = 'cash' AND o.status = 'pending') r
+      WHERE orders.id = r.id
+        AND orders.status = 'pending'
+        AND r.ref_at < NOW() - make_interval(hours => CASE WHEN $2::timestamptz IS NOT NULL AND r.ref_at < $2::timestamptz THEN $3::int ELSE $1::int END)
+      RETURNING orders.id`,
+    [EXPIRY_HOURS, since, CASH_ORDER_LEGACY_EXPIRY_HOURS],
   );
 
   for (const { id } of rows) {
@@ -208,9 +222,50 @@ export async function expireStaleMpAddons(): Promise<number> {
   return expired;
 }
 
-/** Caduca las ampliaciones en efectivo no cobradas (>24h) y libera su cupo reservado. */
+/**
+ * Avisa al recomendador que a una reserva en efectivo le queda poco para caducar (a CASH_ORDER_REMINDER_BEFORE_HOURS
+ * horas): aviso en el portal y push al celular. Un solo aviso por reserva (queda anotado en su historial), y no
+ * se le avisa de una reserva que no tiene recomendador ni de una cuenta interna.
+ */
+export async function remindCashOrdersAboutToExpire(): Promise<number> {
+  const since = await getCashExpirySince();
+  const { rows } = await pool.query<{ id: number; seller_id: number; public_id: string; hours_left: number }>(
+    `SELECT x.id, x.seller_id, x.public_id,
+            GREATEST(1, ROUND(EXTRACT(EPOCH FROM (x.expires_at - NOW())) / 3600))::int AS hours_left
+       FROM (
+         SELECT o.id, o.public_id, a.seller_id, ${CASH_REF_AT} AS ref_at,
+                ${CASH_REF_AT} + make_interval(hours => CASE WHEN $2::timestamptz IS NOT NULL AND ${CASH_REF_AT} < $2::timestamptz THEN $3::int ELSE $1::int END) AS expires_at
+           FROM orders o
+           JOIN order_attributions a ON a.order_id = o.id
+           JOIN sellers s ON s.id = a.seller_id AND NOT s.is_house
+          WHERE o.payment_method = 'cash' AND o.status = 'pending'
+       ) x
+      WHERE x.expires_at > NOW()
+        AND x.expires_at - make_interval(hours => $4::int) <= NOW()
+        AND NOT EXISTS (
+          SELECT 1 FROM payment_events pe
+           WHERE pe.order_id = x.id AND pe.event_type = 'cash_expiry_reminder_sent' AND pe.created_at > x.ref_at
+        )`,
+    [EXPIRY_HOURS, since, CASH_ORDER_LEGACY_EXPIRY_HOURS, CASH_ORDER_REMINDER_BEFORE_HOURS],
+  );
+  for (const r of rows) {
+    // Se anota ANTES de avisar: si algo falla a mitad de camino, no se repite el aviso en cada barrido.
+    await logPaymentEvent(r.id, 'cash_expiry_reminder_sent', null, { hours_left: r.hours_left })
+      .catch((e) => console.error('[expire] no se pudo anotar el aviso de caducidad', r.id, e));
+    await createNotification({
+      seller_id: r.seller_id,
+      type: 'order_expiring',
+      title: '⏳ Reserva por caducar',
+      body: `Una reserva en efectivo tuya caduca en unas ${r.hours_left} hs si no marcás el cobro. Si ya la cobraste, marcala como Cobrada; si no, el lugar se libera.`,
+      metadata: { order_id: r.id, order_public_id: r.public_id, hours_left: r.hours_left },
+    }).catch((e) => console.error('[expire] aviso de caducidad falló', r.id, e));
+  }
+  return rows.length;
+}
+
+/** Caduca las ampliaciones en efectivo no cobradas (12 h; las anteriores al cambio, 24 h) y libera su cupo reservado. */
 export async function expireStaleCashAddonsJob(): Promise<number> {
-  const expired = await expireStaleCashAddons(CASH_ADDON_EXPIRY_HOURS);
+  const expired = await expireStaleCashAddons(CASH_ADDON_EXPIRY_HOURS, await getCashExpirySince(), CASH_ORDER_LEGACY_EXPIRY_HOURS);
   for (const { id, order_id } of expired) {
     await logPaymentEvent(order_id, 'addon_expired_auto', null, {
       reason: `Ampliación en efectivo no cobrada dentro de las ${CASH_ADDON_EXPIRY_HOURS} hs`, addon_id: id,
@@ -227,6 +282,7 @@ async function runSweep(): Promise<void> {
   // Primero Payway: confirma lo pagado antes de que algún barrido lo dé por abandonado.
   await syncLivePaywayLinks().catch((e) => console.error('[expire] sweep Payway falló:', e));
   await expireStaleCashOrders().catch((e) => console.error('[expire] sweep efectivo falló:', e));
+  await remindCashOrdersAboutToExpire().catch((e) => console.error('[expire] aviso de caducidad falló:', e));
   await expireStaleMpOrders().catch((e) => console.error('[expire] sweep MP falló:', e));
   await expireStalePixOrders().catch((e) => console.error('[expire] sweep PIX falló:', e));
   await expireStaleMpAddons().catch((e) => console.error('[expire] sweep addons MP falló:', e));

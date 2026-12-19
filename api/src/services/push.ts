@@ -5,6 +5,10 @@ import webpush from 'web-push';
 import { pool } from '../db.js';
 import { config } from '../config.js';
 import { isSubscriptionGone, sellerPush, adminPush, type AdminPushKind, type PushMessage } from './pushLogic.js';
+import {
+  adminCategory, decidePush, DEFAULT_PREFERENCES, parsePreferences, sellerCategory, categoriesFor,
+  type PushAudience, type PushCategory, type PushPreferences,
+} from './pushPreferencesLogic.js';
 
 export function pushEnabled(): boolean {
   return Boolean(config.VAPID_PUBLIC_KEY && config.VAPID_PRIVATE_KEY);
@@ -15,6 +19,42 @@ export function publicKey(): string | null {
 }
 
 interface Target { id: number; endpoint: string; p256dh: string; auth: string }
+type Who = { kind: 'seller'; sellerId: number } | { kind: 'admin'; adminId: string };
+
+interface PrefRow { categories: Record<string, boolean>; quiet_enabled: boolean; quiet_from: string; quiet_to: string }
+const toPrefs = (r: PrefRow | undefined): PushPreferences => (r
+  ? { categories: r.categories ?? {}, quiet: { enabled: r.quiet_enabled, from: r.quiet_from, to: r.quiet_to } }
+  : DEFAULT_PREFERENCES);
+
+export async function getPreferences(who: Who): Promise<{ preferences: PushPreferences; categories: PushCategory[] }> {
+  const { rows } = await pool.query<PrefRow>(
+    who.kind === 'seller'
+      ? `SELECT categories, quiet_enabled, quiet_from, quiet_to FROM push_preferences WHERE seller_id = $1`
+      : `SELECT categories, quiet_enabled, quiet_from, quiet_to FROM push_preferences WHERE admin_id = $1`,
+    [who.kind === 'seller' ? who.sellerId : who.adminId],
+  );
+  return { preferences: toPrefs(rows[0]), categories: categoriesFor(who.kind) };
+}
+
+/** Guarda las preferencias de la cuenta. null si lo que llegó no es válido. */
+export async function savePreferences(who: Who, input: unknown): Promise<PushPreferences | null> {
+  const audience: PushAudience = who.kind;
+  const prefs = parsePreferences(input, audience);
+  if (!prefs) return null;
+  await pool.query(
+    who.kind === 'seller'
+      ? `INSERT INTO push_preferences (kind, seller_id, categories, quiet_enabled, quiet_from, quiet_to)
+         VALUES ('seller', $1, $2::jsonb, $3, $4, $5)
+         ON CONFLICT (seller_id) DO UPDATE SET categories = EXCLUDED.categories, quiet_enabled = EXCLUDED.quiet_enabled,
+           quiet_from = EXCLUDED.quiet_from, quiet_to = EXCLUDED.quiet_to, updated_at = NOW()`
+      : `INSERT INTO push_preferences (kind, admin_id, categories, quiet_enabled, quiet_from, quiet_to)
+         VALUES ('admin', $1, $2::jsonb, $3, $4, $5)
+         ON CONFLICT (admin_id) DO UPDATE SET categories = EXCLUDED.categories, quiet_enabled = EXCLUDED.quiet_enabled,
+           quiet_from = EXCLUDED.quiet_from, quiet_to = EXCLUDED.quiet_to, updated_at = NOW()`,
+    [who.kind === 'seller' ? who.sellerId : who.adminId, JSON.stringify(prefs.categories), prefs.quiet.enabled, prefs.quiet.from, prefs.quiet.to],
+  );
+  return prefs;
+}
 type Sender = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => Promise<void>;
 
 // Reemplazable en las pruebas (no se manda nada a Apple/Google desde la base local).
@@ -59,6 +99,9 @@ export async function pushToSeller(sellerId: number, type: string, metadata: Rec
       `SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE kind = 'seller' AND seller_id = $1`, [sellerId],
     );
     if (rows.length === 0) return;
+    // Las preferencias de la persona: tipo de aviso apagado u "no molestar" → no se manda (queda en la campanita).
+    const { preferences } = await getPreferences({ kind: 'seller', sellerId });
+    if (decidePush(preferences, sellerCategory(type), new Date()) !== 'send') return;
     const publicId = typeof metadata?.order_public_id === 'string' ? metadata.order_public_id : null;
     const msg = sellerPush(type, await orderNumberOf(publicId), publicId);
     if (msg) await deliver(rows, msg);
@@ -71,13 +114,21 @@ export async function pushToSeller(sellerId: number, type: string, metadata: Rec
 export async function pushToAdmins(kind: AdminPushKind, orderPublicId?: string | null): Promise<void> {
   if (!pushEnabled()) return;
   try {
-    const { rows } = await pool.query<Target>(
-      `SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth
-         FROM push_subscriptions ps JOIN admin_users au ON au.id = ps.admin_id
+    const { rows } = await pool.query<Target & PrefRow & { has_prefs: boolean }>(
+      `SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth,
+              COALESCE(pp.categories, '{}'::jsonb) AS categories, COALESCE(pp.quiet_enabled, FALSE) AS quiet_enabled,
+              COALESCE(pp.quiet_from, '22:00') AS quiet_from, COALESCE(pp.quiet_to, '08:00') AS quiet_to
+         FROM push_subscriptions ps
+         JOIN admin_users au ON au.id = ps.admin_id
+         LEFT JOIN push_preferences pp ON pp.admin_id = ps.admin_id
         WHERE ps.kind = 'admin' AND au.is_active`,
     );
     if (rows.length === 0) return;
-    await deliver(rows, adminPush(kind, await orderNumberOf(orderPublicId), orderPublicId));
+    // Cada admin con sus preferencias; la alerta urgente de pago suena aunque esté en "no molestar".
+    const now = new Date();
+    const destinos = rows.filter((r) => decidePush(toPrefs(r), adminCategory(kind), now, { bypassQuiet: kind === 'urgent_alert' }) === 'send');
+    if (destinos.length === 0) return;
+    await deliver(destinos, adminPush(kind, await orderNumberOf(orderPublicId), orderPublicId));
   } catch (err) {
     console.error('[push] aviso al admin falló', (err as Error).message);
   }

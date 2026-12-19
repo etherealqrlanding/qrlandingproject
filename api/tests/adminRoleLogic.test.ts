@@ -26,5 +26,7 @@ test('el Operador puede activar o quitar los avisos de SU celular, pero no otras
   assert.equal(operatorMayDo('POST', '/push/unsubscribe'), true);
   assert.equal(operatorMayDo('POST', '/push/test'), true);
   assert.equal(operatorMayDo('GET', '/push/check'), true);
+  assert.equal(operatorMayDo('PUT', '/push/preferences'), true);
+  assert.equal(operatorMayDo('GET', '/push/preferences'), true);
   assert.equal(operatorMayDo('POST', '/push/otra-cosa'), false);
 });

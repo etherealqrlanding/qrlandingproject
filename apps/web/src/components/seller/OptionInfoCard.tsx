@@ -124,7 +124,7 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
         <div className="rounded-xl border border-gold/10 bg-ink-soft/30 px-3 py-2 flex flex-wrap gap-x-5 gap-y-1.5">
           {option.pickup_window_es && (
             <span className="inline-flex items-center gap-1.5 text-xs text-cream/60">
-              <Clock3 className="h-3.5 w-3.5 text-gold/70" strokeWidth={1.8} aria-hidden /> <span className="text-cream/40">Recogida:</span>{' '}
+              <Clock3 className="h-3.5 w-3.5 text-gold/70" strokeWidth={1.8} aria-hidden /> <span className="text-cream/40">Pick up:</span>{' '}
               <span className="text-cream/80 font-medium">{option.pickup_window_es}</span>
             </span>
           )}

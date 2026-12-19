@@ -592,13 +592,16 @@ export async function listStalePendingAddons(hours: number): Promise<Array<{ id:
 }
 
 /** Ampliaciones en EFECTIVO no cobradas con más de `hours` horas → caducan y liberan cupo. */
-export async function expireStaleCashAddons(hours: number): Promise<Array<{ id: number; order_id: number }>> {
+export async function expireStaleCashAddons(
+  hours: number, since: Date | null = null, legacyHours = hours,
+): Promise<Array<{ id: number; order_id: number }>> {
+  // Las ampliaciones creadas antes de `since` (cuando el plazo era de 24 h) conservan su plazo anterior.
   const { rows } = await pool.query<{ id: number; order_id: number }>(
     `UPDATE order_addons SET status = 'expired'
       WHERE status = 'pending' AND payment_method = 'cash'
-        AND created_at < NOW() - make_interval(hours => $1)
+        AND created_at < NOW() - make_interval(hours => CASE WHEN $2::timestamptz IS NOT NULL AND created_at < $2::timestamptz THEN $3::int ELSE $1::int END)
       RETURNING id, order_id`,
-    [hours],
+    [hours, since, legacyHours],
   );
   return rows;
 }

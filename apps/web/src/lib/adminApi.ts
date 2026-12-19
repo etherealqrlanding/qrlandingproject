@@ -689,6 +689,11 @@ export const adminApi = {
     check: (endpoint: string) =>
       request<{ subscribed: boolean }>(`/api/admin/push/check?endpoint=${encodeURIComponent(endpoint)}`),
     test: () => request<{ sent: number }>('/api/admin/push/test', { method: 'POST', body: '{}' }),
+    preferences: {
+      get: () => request<{ preferences: { categories: Record<string, boolean>; quiet: { enabled: boolean; from: string; to: string } }; categories: Array<{ key: string; label: string; description: string }> }>('/api/admin/push/preferences'),
+      save: (preferences: { categories: Record<string, boolean>; quiet: { enabled: boolean; from: string; to: string } }) =>
+        request<{ preferences: { categories: Record<string, boolean>; quiet: { enabled: boolean; from: string; to: string } } }>('/api/admin/push/preferences', { method: 'PUT', body: JSON.stringify(preferences) }),
+    },
   },
   me: () => request<AdminMe>('/api/admin/me'),
   forgotPassword: (email: string) =>

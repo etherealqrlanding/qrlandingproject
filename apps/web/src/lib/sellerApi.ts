@@ -403,6 +403,11 @@ export const sellerApi = {
     check: (endpoint: string) =>
       request<{ subscribed: boolean }>(`/api/seller/me/push/check?endpoint=${encodeURIComponent(endpoint)}`),
     test: () => request<{ sent: number }>('/api/seller/me/push/test', { method: 'POST', body: '{}' }),
+    preferences: {
+      get: () => request<{ preferences: { categories: Record<string, boolean>; quiet: { enabled: boolean; from: string; to: string } }; categories: Array<{ key: string; label: string; description: string }> }>('/api/seller/me/push/preferences'),
+      save: (preferences: { categories: Record<string, boolean>; quiet: { enabled: boolean; from: string; to: string } }) =>
+        request<{ preferences: { categories: Record<string, boolean>; quiet: { enabled: boolean; from: string; to: string } } }>('/api/seller/me/push/preferences', { method: 'PUT', body: JSON.stringify(preferences) }),
+    },
   },
   me: () => request<SellerMe>('/api/seller/me'),
   // Comisión EFECTIVA de cada tier/servicio activo del catálogo para tu perfil (base +
