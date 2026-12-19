@@ -23,6 +23,10 @@ import TransferSection from '../components/TransferSection';
 import { Bus, CalendarDays, MapPin, Sparkles } from 'lucide-react';
 import { buildHouseScheduleLines } from '../lib/schedule';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
+import { scrollToTarget } from '../lib/scrollToTarget';
+import { createPortal } from 'react-dom';
+import BackClose from '../components/BackClose';
+import ModalClose from '../components/ModalClose';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
 import { payKey, howToBookStep3, cardTextKey } from '../lib/paymentCopy';
 import FadeImg from '../components/FadeImg';
@@ -79,6 +83,19 @@ const CreditCardIcon = (
   </svg>
 );
 
+/** Celular: menos de 768 px (el mismo corte `md` de Tailwind). Se actualiza si se gira la pantalla. */
+function useIsPhone(): boolean {
+  const query = '(max-width: 767px)';
+  const [es, setEs] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setEs(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return es;
+}
+
 export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
@@ -104,7 +121,9 @@ export default function ProductPage() {
   // servicio elegido que muestre el error, abra el calendario y se ponga a la vista.
   const [dateNudge, setDateNudge] = useState(0);
   const goToOption = (id: number) => {
-    document.getElementById(`product-option-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // scrollToTarget re-mide la tarjeta en cada cuadro: la anterior se achica y esta se despliega mientras se
+    // desplaza la vista, y con un scroll de destino fijo quedaba unos píxeles más abajo (sobre todo en el celular).
+    scrollToTarget(document.getElementById(`product-option-${id}`));
   };
   // Si la cuenta no tiene tarjeta habilitada (sellers.card_enabled = false), el único
   // medio que le queda es pago manual -- evita abrir el checkout con Mercado Pago
@@ -156,7 +175,7 @@ export default function ProductPage() {
       requestAnimationFrame(() => {
         const target = document.getElementById(`product-option-${requestedOptionId}`)
           ?? document.getElementById('product-options');
-        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollToTarget(target);
       });
     });
   }, [product, requestedOptionId]);
@@ -486,6 +505,7 @@ function OptionCard({
   const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined);
   const dateFieldRef = useRef<HTMLDivElement>(null);
   const [dateError, setDateError] = useState(false);
+  const dateModal = useIsPhone();
   // Sin fecha no se sigue: aviso, calendario abierto y la tarjeta a la vista.
   const askForDate = () => {
     setDateError(false);
@@ -500,9 +520,18 @@ function OptionCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateNudge]);
   useEffect(() => {
+    if (!dateOpen || !dateModal) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [dateOpen, dateModal]);
+  useEffect(() => {
     if (!dateOpen) return;
     const handler = (e: MouseEvent) => {
-      if (dateFieldRef.current && !dateFieldRef.current.contains(e.target as Node)) setDateOpen(false);
+      const el = e.target as Element;
+      // El calendario del celular vive en un portal fuera de la tarjeta: tocarlo no es "tocar afuera".
+      if (el.closest?.('[data-date-popover]')) return;
+      if (dateFieldRef.current && !dateFieldRef.current.contains(el)) setDateOpen(false);
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -781,12 +810,8 @@ function OptionCard({
               </p>
             )}
 
-            {dateOpen && (
-              <div
-                data-date-popover
-                className="absolute z-20 mt-1 w-72 max-w-[80vw] rounded-lg bg-ink-soft shadow-xl shadow-black/40"
-                onClick={(e) => e.stopPropagation()}
-              >
+            {dateOpen && (() => {
+              const calendario = (
                 <AvailabilityCalendar
                   optionId={option.id}
                   value={selectedDate ?? ''}
@@ -794,10 +819,47 @@ function OptionCard({
                   onChange={(d) => { setSelectedDate(d); setDateOpen(false); setDateError(false); }}
                   pax={totalPax}
                   allowCutoffDay
-                  compact
+                  compact={!dateModal}
                 />
-              </div>
-            )}
+              );
+              // Celular (17/12): el calendario ya no es un cuadro suelto dentro de la tarjeta (se salía por la derecha
+              // y obligaba a hacer zoom): se abre CENTRADO, en una ventana a todo el ancho útil, sobre un fondo oscuro.
+              // Va en un portal a <body> para que ningún contenedor de la tarjeta lo recorte ni lo desplace.
+              if (dateModal) {
+                return createPortal(
+                  <div
+                    data-date-popover
+                    className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/85 backdrop-blur-sm p-4 animate-modal-backdrop"
+                    onClick={(e) => { e.stopPropagation(); setDateOpen(false); }}
+                  >
+                    <BackClose onClose={() => setDateOpen(false)} />
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={t('checkout.service_date')}
+                      className="relative w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-gold/25 bg-ink-soft p-4 pt-14 shadow-2xl shadow-black/60 animate-modal-panel"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <ModalClose onClose={() => setDateOpen(false)} />
+                      <p className="absolute left-4 top-4 right-16 text-sm font-semibold text-cream leading-9 truncate">
+                        {t('checkout.service_date')}
+                      </p>
+                      {calendario}
+                    </div>
+                  </div>,
+                  document.body,
+                );
+              }
+              return (
+                <div
+                  data-date-popover
+                  className="absolute z-20 mt-1 w-72 max-w-[80vw] rounded-lg bg-ink-soft shadow-xl shadow-black/40"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {calendario}
+                </div>
+              );
+            })()}
           </div>
         </div>
 

@@ -51,6 +51,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   "Elegí tu hotel…") que pasa a "¡Listo!" cuando está todo. Lo elegido llega ya cargado al formulario final, donde solo
   se completan los datos personales y el medio de pago. En la home, la primera visita ve un cartel que señala el
   buscador de casas ("Empezá acá"). Las tarjetas muestran las fotos de la casa pasando, en lugar del logo.
+- **En el celular**, al tocar la fecha de la tarjeta el calendario se abre **centrado en una ventana** (con fondo oscuro, X para cerrar y el "atrás" del celular), no suelto dentro de la tarjeta. Al elegir un servicio (desde el selector de la home o tocando otra tarjeta), la página lleva la tarjeta justo debajo del menú y la mantiene ahí aunque la página termine de acomodarse (`lib/scrollToTarget.ts`).
 - **El calendario** muestra solo fechas vendibles: que la casa Y el servicio operen ese día de la
   semana, que no esté cerrada a mano, dentro del horizonte de venta (por defecto 3 meses) y, para hoy,
   antes del horario límite. "Quedan pocos" aparece por debajo del umbral del servicio; el número exacto
