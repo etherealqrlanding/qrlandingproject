@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import SimpleSelect from '../../../components/SimpleSelect';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { adminApi, AdminApiError, type AdminSeller, type AdminSellerOrder } from '../../../lib/adminApi';
 import Checkbox from '../../../components/Checkbox';
 import DetailRow from '../../../components/DetailRow';
@@ -30,6 +30,7 @@ const SETTLEMENT_OPTIONS: { value: '' | 'pending' | 'settled'; label: string }[]
 ];
 
 export default function SellerOrdersSection({ seller }: Props) {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<AdminSellerOrder[] | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('paid');
   const [settlementFilter, setSettlementFilter] = useState<'' | 'pending' | 'settled'>('');
@@ -228,9 +229,12 @@ export default function SellerOrdersSection({ seller }: Props) {
               return (
                 <div
                   key={o.order_id}
-                  onClick={() => canSelect && toggleOne(o.order_id)}
-                  className={`rounded-xl border p-3 transition ${canSelect ? 'cursor-pointer active:scale-[0.99]' : ''} ${
-                    selected
+                  // Tocar la venta abre el detalle de la orden; marcarla para liquidar es solo con su casilla.
+                  onClick={(e) => { if (!(e.target as Element).closest('a,button,input,label')) navigate(`/admin/orders/${o.public_id}`); }}
+                  className={`rounded-xl border p-3 transition cursor-pointer active:scale-[0.99] ${
+                    expandedOrderId === o.order_id
+                      ? 'border-gold/80 ring-1 ring-gold/50 bg-ink-soft/70'
+                      : selected
                       ? 'border-gold/50 bg-gold/10'
                       : settledAt
                         ? 'border-emerald-500/20 bg-emerald-500/[0.06]'
@@ -334,6 +338,7 @@ export default function SellerOrdersSection({ seller }: Props) {
                   <Fragment key={o.order_id}>
                   <tr
                     className={`border-t transition-all duration-200 ${
+                      expandedOrderId === o.order_id ? 'shadow-[inset_3px_0_0_0_rgba(200,168,90,0.95),inset_0_0_0_1px_rgba(200,168,90,0.4)] bg-gold/10 border-gold/5' :
                       settledAt
                         ? 'border-emerald-500/10 bg-emerald-500/[0.06] hover:bg-emerald-500/10 hover:shadow-[inset_0_0_0_1px_rgba(52,211,153,0.3)]'
                         : 'border-gold/5 hover:bg-gold/5 hover:shadow-[inset_0_0_0_1px_rgba(200,168,90,0.35)]'
@@ -395,9 +400,9 @@ export default function SellerOrdersSection({ seller }: Props) {
                     </td>
                   </tr>
                   {expandedOrderId === o.order_id && (
-                    <tr className="border-t border-gold/5 bg-ink-soft/20">
+                    <tr className="border-t border-gold/5 bg-ink-soft/20 shadow-[inset_3px_0_0_0_rgba(200,168,90,0.95)]">
                       <td colSpan={9} className="px-6 py-3">
-                        <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
+                        <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
                         <div className="max-w-xl">
                           <SettleOrderExtraDetails o={o} twoColumns />
                         </div>

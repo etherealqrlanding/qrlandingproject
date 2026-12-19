@@ -4,6 +4,7 @@ import { sellerApi, SellerApiError } from '../../lib/sellerApi';
 import { useSupportWhatsapp } from '../../lib/useSupportWhatsapp';
 import IconBox from '../../components/ui/IconBox';
 import { ChevronDown, Coins, QrCode, Wallet, Banknote, type LucideIcon } from 'lucide-react';
+import { revealCard } from '../../lib/scrollToTarget';
 
 type FaqItem = { q_es: string; a_es: string };
 
@@ -166,13 +167,14 @@ export default function SellerHelp() {
             {faq.map((item, i) => (
               <div
                 key={i}
+                data-reveal={`help-${i}`}
                 className={`rounded-2xl border transition-colors ${
                   open === i ? 'border-gold/35 bg-ink-soft/50' : 'border-gold/15 bg-ink-soft/20'
                 }`}
               >
                 <button
                   type="button"
-                  onClick={() => setOpen(open === i ? null : i)}
+                  onClick={() => { if (open !== i) revealCard(`help-${i}`); setOpen(open === i ? null : i); }}
                   className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left"
                 >
                   <span className="text-sm text-cream font-medium leading-snug">{item.q_es}</span>

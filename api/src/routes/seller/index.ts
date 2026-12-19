@@ -45,6 +45,7 @@ import { logDateChange } from '../../repos/reschedule.js';
 import { announceAddonClosed } from '../../services/addonClosed.js';
 import { buildPortalAuthLink } from '../../services/authLinkLogic.js';
 import { sellerQrUrl } from '../../services/sellerQrLogic.js';
+import { attachBreakdowns } from '../../services/eventBreakdown.js';
 
 export const sellerRouter = Router();
 
@@ -778,6 +779,9 @@ const collectCashSchema = z.object({
   // marcó al cargar la reserva (o para corregirlo).
   seller_member_id: z.number().int().positive().optional(),
   seller_member_pin: z.string().regex(/^\d{4,6}$/).optional(),
+  // Reserva con una ampliación en efectivo todavía sin cobrar: se cobra todo junto, con un solo botón (19/12).
+  // Sin esto, el portal mostraba dos botones y el de la ampliación fallaba hasta cobrar la reserva original.
+  collect_addons: z.boolean().optional(),
 });
 
 // POST /api/seller/me/orders/:publicId/collect — vendedor confirma que recibió el dinero en efectivo
@@ -787,7 +791,7 @@ sellerRouter.post('/me/orders/:publicId/collect', async (req, res, next) => {
     if (!publicId) return res.status(400).json({ error: 'publicId requerido' });
     const parsedCurrency = collectCashSchema.safeParse(req.body ?? {});
     if (!parsedCurrency.success) return res.status(400).json({ error: 'Moneda inválida' });
-    const { currency, seller_member_id, seller_member_pin } = parsedCurrency.data;
+    const { currency, seller_member_id, seller_member_pin, collect_addons } = parsedCurrency.data;
 
     // Si el vendedor tiene equipo cargado, confirmar el cobro exige identificarse con PIN.
     const memberCheck = await requireMemberIfTeamExists(req.seller!.sellerId, { seller_member_id, seller_member_pin });
@@ -845,18 +849,44 @@ sellerRouter.post('/me/orders/:publicId/collect', async (req, res, next) => {
       seller_id: req.seller!.sellerId, currency, seller_member_id: memberCheck.memberId, seller_member_name: memberCheck.memberName,
     });
 
+    // Cobro conjunto: con la reserva ya cobrada, las ampliaciones en efectivo pendientes se cobran en el mismo
+    // paso (cada una con su propio evento en el histórico). Si alguna no se puede aplicar, la reserva igual queda
+    // cobrada y se avisa, así la ampliación se resuelve con su propio botón.
+    let addonsCollected = 0;
+    let addonWarning: string | null = null;
+    if (collect_addons) {
+      const { rows: pendingAddons } = await pool.query<{ public_id: string }>(
+        `SELECT public_id FROM order_addons WHERE order_id = $1 AND status = 'pending' AND payment_method = 'cash' ORDER BY id`,
+        [order.id],
+      );
+      for (const ad of pendingAddons) {
+        try {
+          const r = await applyAddonPayment(
+            ad.public_id, null,
+            memberCheck.memberId != null ? { id: memberCheck.memberId, name: memberCheck.memberName ?? '' } : null,
+          );
+          if (r.applied && !r.closedOrder) addonsCollected += 1;
+          else addonWarning = r.needsReview ?? 'No se pudo cobrar la ampliación.';
+        } catch (e) {
+          console.error('[collect] cobro conjunto de la ampliación falló', e);
+          addonWarning = 'No se pudo cobrar la ampliación.';
+        }
+      }
+    }
+
     // Aviso en vivo al panel de órdenes del admin — el vendedor confirmó el cobro,
     // no el admin, así que le sirve enterarse sin recargar.
     notifyAdminsNewOrderPaid(order.id).catch((e) =>
       console.error('[notif] notifyAdminsNewOrderPaid failed:', e),
     );
 
-    // Enviar emails a todas las partes (cliente + admin + vendedor)
+    // Enviar emails a todas las partes (cliente + admin + vendedor). Un solo juego de mails, después de sumar la
+    // ampliación: el comprobante ya muestra la reserva completa.
     sendCashCollectedNotifications(order.id).catch((e) =>
       console.error('[collect] email send failed:', e),
     );
 
-    res.json({ data: { ok: true } });
+    res.json({ data: { ok: true, addons_collected: addonsCollected, addon_warning: addonWarning } });
   } catch (err) { next(err); }
 });
 
@@ -1400,7 +1430,7 @@ sellerRouter.get('/me/orders/:publicId/events', async (req, res, next) => {
     const publicId = req.params.publicId;
     if (!/^[0-9a-f-]{8,40}$/i.test(publicId)) return res.status(400).json({ error: 'ID inválido' });
     const { rows } = await pool.query(
-      `SELECT pe.id, pe.event_type, pe.payload, pe.created_at
+      `SELECT pe.id, pe.event_type, pe.payload, pe.created_at, o.id AS order_id
          FROM payment_events pe
          JOIN orders o ON o.id = pe.order_id
          JOIN order_attributions a ON a.order_id = o.id
@@ -1410,7 +1440,9 @@ sellerRouter.get('/me/orders/:publicId/events', async (req, res, next) => {
         LIMIT 50`,
       [publicId, req.seller!.sellerId],
     );
-    res.json({ data: rows });
+    // Con el desglose de cada ampliación o reducción (qué se cobró por adulto, infante y traslado).
+    const data = rows.length > 0 ? await attachBreakdowns(rows[0].order_id, rows) : rows;
+    res.json({ data: data.map(({ order_id: _o, ...r }) => r) });
   } catch (err) { next(err); }
 });
 

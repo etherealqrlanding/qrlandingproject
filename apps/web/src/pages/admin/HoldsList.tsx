@@ -163,7 +163,7 @@ export default function HoldsList() {
                   </div>
                   {expanded && (
                     <Collapse className="border-t border-gold/10 px-4 py-3 bg-ink-soft/20">
-                      <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
+                      <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
                       <HoldExtraDetails h={h} />
                     </Collapse>
                   )}
@@ -219,7 +219,7 @@ export default function HoldsList() {
                       {expanded && (
                         <tr className="border-t border-gold/5 bg-ink-soft/20">
                           <td colSpan={9} className="px-6 py-2.5">
-                            <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
+                            <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
                             <Collapse className="max-w-xl">
                               <HoldExtraDetails h={h} twoColumns />
                             </Collapse>

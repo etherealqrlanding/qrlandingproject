@@ -26,6 +26,7 @@ export default function SellerCatalog() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [details, setDetails] = useState<Record<string, ProductDetail | 'loading' | 'error'>>({});
   const [booking, setBooking] = useState<{ product: ProductDetail; option: ProductOption; initialDate?: string; initialAdults?: number; initialChildren?: number } | null>(null);
   const [checkingAvailability, setCheckingAvailability] = useState<{ slug: string; name: string } | null>(null);
@@ -45,9 +46,11 @@ export default function SellerCatalog() {
   const handleToggle = async (slug: string) => {
     if (expanded === slug) {
       setExpanded(null);
+      setSelectedOption(null);
       return;
     }
     setExpanded(slug);
+    setSelectedOption(null);
     revealCard(slug);
     if (details[slug]) return;
     setDetails((prev) => ({ ...prev, [slug]: 'loading' }));
@@ -61,7 +64,7 @@ export default function SellerCatalog() {
 
   return (
     <div className="p-4 md:p-8 max-w-5xl">
-      <header className="mb-2 flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+      <header className="mb-2 flex flex-col gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Portal de Recomendadores</p>
           <h1 className="mt-1 font-display text-[1.65rem] md:text-4xl text-cream">Catálogo de Shows</h1>
@@ -235,6 +238,11 @@ export default function SellerCatalog() {
                                   productChildrenAgeLabel={detail.children_age_label}
                                   commissionPercent={commissionByOption[opt.id]}
                                   sellsCash={isPermanent}
+                                  houseName={detail.name}
+                                  houseImage={detail.logo_url ?? detail.hero_image}
+                                  houseImageIsLogo={!!detail.logo_url}
+                                  selected={selectedOption === opt.id}
+                                  onSelect={() => setSelectedOption(opt.id)}
                                   onBook={() => setBooking({ product: detail, option: opt })}
                                 />
                               ))}

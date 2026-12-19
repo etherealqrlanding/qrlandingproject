@@ -52,6 +52,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   se completan los datos personales y el medio de pago. En la home, la primera visita ve un cartel que señala el
   buscador de casas ("Empezá acá"). Las tarjetas muestran las fotos de la casa pasando, en lugar del logo.
 - **En el celular**, al tocar la fecha de la tarjeta el calendario se abre **centrado en una ventana** (con fondo oscuro, X para cerrar y el "atrás" del celular), no suelto dentro de la tarjeta. Al elegir un servicio (desde el selector de la home o tocando otra tarjeta), la página lleva la tarjeta justo debajo del menú y la mantiene ahí aunque la página termine de acomodarse (`lib/scrollToTarget.ts`).
+- **Reservar sin fecha** (desde "Tu elección" o la barra "Reservar" fija del celular): no se abre el calendario solo. La pantalla lleva hasta el aviso rojo "falta la fecha" de la tarjeta del servicio y recién ahí la persona toca el campo y abre el calendario. La barra fija del celular va pegada a la navegación inferior y es compacta.
 - **El calendario** muestra solo fechas vendibles: que la casa Y el servicio operen ese día de la
   semana, que no esté cerrada a mano, dentro del horizonte de venta (por defecto 3 meses) y, para hoy,
   antes del horario límite. "Quedan pocos" aparece por debajo del umbral del servicio; el número exacto
@@ -73,7 +74,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Sin conexión:** si la web no puede hablar con el servidor, dice que no pudo conectar y reintenta
   sola; el comprobante que abre la casa avisa que es la conexión (no que la reserva no exista), y la
   vuelta del pago no dice "confirmada" hasta comprobarlo.
-- **Tarjetas que se despliegan** (catálogo y reservas del recomendador, órdenes, archivo, liquidaciones y, en el panel, órdenes, cupos en espera, productos y archivo): al abrir una, la pantalla la lleva arriba de todo y la mantiene ahí, en el celular y en la computadora, para leerla desde el principio aunque la que estaba abierta se achique (`revealCard` en `lib/scrollToTarget.ts`).
+- **Tarjetas que se despliegan o se eligen** (catálogo y reservas del recomendador, incluidas las tarjetas de cada servicio —al tocarlas quedan con borde dorado—, liquidaciones, ayuda y preguntas frecuentes y, en el panel, cupos en espera, productos, servicios, menús, comisiones y la reserva que carga el admin). Al abrir una, la pantalla la lleva arriba de todo y la mantiene ahí, en el celular y en la computadora (`revealCard` en `lib/scrollToTarget.ts`). **Las listas de órdenes (órdenes, archivo y ventas de la ficha del recomendador) no se mueven al abrir una fila.**
 - **Confirmación de cada acción:** al guardar, eliminar, archivar, restaurar, cobrar, liquidar o modificar, aparece arriba un
   cartel verde que dice qué se hizo ("Orden archivada", "Cobro confirmado"), qué más pasó o cómo seguir ("queda en el
   Archivo y se puede restaurar", "el recomendador recibe un aviso") y, a veces, un botón para ir ahí ("Ver archivo"). Se va
@@ -133,6 +134,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Número de reserva:** cada reserva tiene un número corto (`#1042`) que se ve en pantallas, mails y voucher; para encontrar una
   reserva se busca por ese número en Órdenes (o se lo pide al asistente). Es solo una etiqueta para entenderse: el código largo
   sigue siendo la referencia técnica y el número no da acceso a nada.
+- **Tocar una orden abre su detalle; marcarla (para archivar, borrar o liquidar) es solo con su casilla.** Vale en la lista de Órdenes del panel (fila de la tabla y tarjeta del celular) y en las ventas de la ficha de cada recomendador. Al marcar, aparece abajo una barra dorada con "Deseleccionar todo" y "Archivar".
 - **Pantalla Órdenes:** lista con filtros por estado, medio, fecha y recomendador; el detalle muestra
   pasajeros, montos, recomendador y su comisión/liquidación, ampliaciones e **historial de eventos**
   (cada pago, aviso del gateway, modificación y cambio de estado, con fecha).
@@ -178,9 +180,10 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Shows que ya pasaron:** terminado el día del show, el recomendador ya no puede modificar,
   cancelar, reprogramar ni cambiar el hotel (sí confirmar un cobro). Cualquier corrección la hace el
   admin.
+- **Histórico de la orden — qué se cobró y qué se devolvió:** cada ampliación (a cobrar, cobrada en efectivo o por tarjeta) y cada reducción muestra un cuadro con el desglose por **adultos, menores, infantes y traslado** (cantidad × precio congelado de la reserva), el total en USD y en ARS, y la fecha y hora del movimiento; el título del evento dice si fue efectivo o tarjeta. El traslado es lo que sobra del monto una vez restadas las entradas (incluye el de los infantes, que no pagan entrada pero sí traslado). El primer paso de la orden muestra **qué incluía la compra original** (adultos, menores, infantes y traslado con su precio). Cada ampliación o reducción nueva guarda cómo estaba la reserva **antes y después**, así el cuadro dice cuántos pasajeros tenían traslado y a qué precio, y cierra con "Quedó en: …". Se arma al leer el histórico (`services/eventBreakdown.ts`): las ampliaciones y reducciones anteriores a este cambio muestran su desglose, pero sin la cantidad exacta de pasajeros con traslado; y en una reserva que ya se había modificado antes no se puede reconstruir con certeza la compra original, así que ahí no se muestra. Lo ven el recomendador y el admin.
 - **Reserva en efectivo sin cobrar:** al reducirla no hay devolución; solo baja el monto a cobrar, y
   el email al cliente lo dice así. También se puede **ampliar sin cobrar**: la ampliación queda aparte, se
-  cobra después de la reserva original (son dos cobros) y el admin los ve separados en el detalle.
+  cobra después de la reserva original (son dos cobros) y el admin los ve separados en el detalle. En el portal del recomendador, si la reserva y su ampliación están sin cobrar, hay **un solo botón** ("Confirmar cobro de todo (reserva + ampliación)") que muestra la suma y cobra las dos juntas; la ampliación conserva solo "Cancelar". Si la reserva ya estaba cobrada, queda únicamente el botón de la ampliación.
 - **Cambios sin plata:** se puede quitar un infante o dar de baja un traslado incluido; se guarda sin
   reintegro.
 - **Cambiar el hotel** de un traslado no cambia el importe. Si el hotel nuevo es de otra zona (otra
@@ -256,6 +259,10 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Comisión:** (online: el % se aplica solo al servicio, adultos y menores, **sin el traslado**; las ventas anteriores al 14/12 conservan el cálculo viejo sobre el total) base por perfil (Settings → "Comisión base por perfil", por defecto 10 %) + ajuste del
   servicio, salvo un ajuste especial para esa combinación, que reemplaza al del servicio. Se congela al
   crear la venta.
+- **Modificar y cancelar una reserva en efectivo** (portal del recomendador, al abrir una orden): son dos botones grandes tipo tarjeta, uno al lado del otro ("Modificar" en dorado y "Cancelar" en rojo), con un aviso debajo si la ventana de anticipación o el show ya pasado los bloquea.
+- **Portal del recomendador, barra lateral y campanita:** abajo de la barra lateral figura quién está logueado: el nombre completo del recomendador (se parte en renglones, no se corta) y debajo su alias; tocarlo lleva al Resumen, que hace de perfil. Con la barra contraída queda un círculo con su inicial. La campanita de notificaciones (computadora) es un botón circular flotante, sobrio, con el contador de avisos sin leer.
+- **Nombre de la cuenta del recomendador** (saludo del Resumen y barra lateral): si el nombre viene como "Hotel Carsson - Conserjería", se muestra el lugar grande ("Hola, Hotel Carsson") y el sector después del guion más chico y debajo ("Conserjería"). Antes el saludo cortaba todo menos la primera palabra ("Hola, Hotel").
+- **Tarjetas de servicio del recomendador** (Catálogo, Nueva reserva y la reserva que carga el admin): cada servicio muestra al lado del título el **logo de su casa** (si no tiene logo, una foto de la casa) y el nombre de la casa arriba del título, para asociar cada servicio con su casa.
 - **Portal del recomendador:** Catálogo (con su comisión por servicio), Nueva reserva, Órdenes (sus
   ventas: confirmar cobro, cancelar, modificar efectivo, ver su ganancia), Liquidaciones, Mi equipo,
   Notificaciones, Archivo, Configuración (ve el dólar, las ventanas y el horario límite) y Ayuda.
@@ -309,6 +316,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - Solo recomendadores **permanentes**. La reserva queda **Pendiente** hasta que el recomendador (o el
   admin en su nombre) **confirma el cobro**, indicando si cobró en ARS o USD. Si no lo confirma en
   24 h, caduca y libera el cupo.
+- **Qué recibe el cliente al tomar la reserva:** un email "Reserva registrada — falta el pago" (se manda aunque todavía no haya pagado) con los tres pasos —entregarle el pago al recomendador, que el recomendador la marque como pagada, y ahí le llega el ticket— y el plazo de 24 horas. La pantalla "¡Reserva tomada!" le dice a qué casilla se mandó ese email y repite los pasos (en español, inglés y portugués). El ticket (voucher) sale recién cuando se confirma el cobro. Al recomendador que carga la reserva desde su portal también se le avisa que el pasajero ya recibió el email y que debe marcarla como cobrada.
 - El recomendador también puede confirmar o cancelar desde el **link del email** que recibe.
 - Puede cancelar sus ventas en efectivo (dentro de la ventana de cancelación y si no las rindió).
 

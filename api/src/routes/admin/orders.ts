@@ -31,6 +31,7 @@ import { OPERATOR_MESSAGE } from '../../services/adminRoleLogic.js';
 import { planReschedule, moveOrderDate, lockDestinationDate, RescheduleError, type DatePlan } from '../../repos/reschedule.js';
 import { logDateChange } from '../../repos/reschedule.js';
 import { announceAddonClosed } from '../../services/addonClosed.js';
+import { attachBreakdowns } from '../../services/eventBreakdown.js';
 
 export const adminOrdersRouter = Router();
 
@@ -483,7 +484,7 @@ adminOrdersRouter.get('/:publicId/events', async (req, res, next) => {
     const publicId = req.params.publicId;
     if (!/^[0-9a-f-]{8,40}$/i.test(publicId)) return res.status(400).json({ error: 'Invalid id' });
     const { rows } = await pool.query(
-      `SELECT pe.id, pe.event_type, pe.payload, pe.created_at
+      `SELECT pe.id, pe.event_type, pe.payload, pe.created_at, o.id AS order_id
          FROM payment_events pe
          JOIN orders o ON o.id = pe.order_id
         WHERE o.public_id = $1
@@ -491,7 +492,9 @@ adminOrdersRouter.get('/:publicId/events', async (req, res, next) => {
         LIMIT 150`,
       [publicId],
     );
-    res.json({ data: rows });
+    // Con el desglose de cada ampliación o reducción (qué se cobró por adulto, infante y traslado).
+    const data = rows.length > 0 ? await attachBreakdowns(rows[0].order_id, rows) : rows;
+    res.json({ data: data.map(({ order_id: _o, ...r }) => r) });
   } catch (err) { next(err); }
 });
 
@@ -552,8 +555,9 @@ adminOrdersRouter.get('/:publicId', async (req, res, next) => {
       ),
     ]);
     const paidAddonsUsd = addons.rows.filter((a) => a.status === 'paid').reduce((sum, a) => sum + a.charge_usd, 0);
+    const eventsWithBreakdown = await attachBreakdowns(order.id, events.rows);
     res.json({ data: {
-      ...order, items: items.rows, events: events.rows,
+      ...order, items: items.rows, events: eventsWithBreakdown,
       addons_history: addons.rows,
       // Lo que vale la reserva sin sus ampliaciones cobradas (las pendientes todavía no suman al total).
       base_total_usd: Math.round((Number(order.total_usd) - paidAddonsUsd) * 100) / 100,

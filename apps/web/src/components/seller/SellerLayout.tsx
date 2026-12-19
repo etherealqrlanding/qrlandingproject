@@ -11,6 +11,7 @@ import Logo from '../Logo';
 import { Archive, Bell, ChevronLeft, CircleHelp, CirclePlus, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Settings, Ticket, Users, Wallet, type LucideIcon, Check } from 'lucide-react';
 import { NavIconBox } from '../nav/navStyles';
 import { useSideTip } from '../nav/SideTip';
+import { splitAccountName } from '../../lib/accountName';
 
 const WhatsAppIcon = (
   <svg viewBox="0 0 24 24" className="h-7 w-7 fill-current" aria-hidden="true">
@@ -293,11 +294,29 @@ export default function SellerLayout() {
           >
             {collapsed ? <ExternalLink className="h-4 w-4" strokeWidth={1.8} aria-hidden /> : <>Ver sitio <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden /></>}
           </button>
-          {me && !collapsed && (
-            <div className="px-3 mb-2 flex items-baseline justify-between gap-2">
-              <p className="text-sm text-cream truncate">{me.name}</p>
-              <p className="text-[10px] font-mono uppercase tracking-wider text-gold-soft shrink-0">{me.alias}</p>
-            </div>
+          {me && (
+            // Quién está logueado, siempre a la vista: el nombre completo (se parte en renglones en vez de cortarse) y
+            // abajo el alias. Tocarlo lleva al Resumen, que hace de perfil del recomendador.
+            <Link
+              to="/seller"
+              {...sideTip.bind(me.name)}
+              aria-label={`Tu cuenta: ${me.name}. Ver tu resumen`}
+              className={collapsed
+                ? 'mb-2 mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-gold/30 bg-gold/[0.08] font-display text-sm text-gold hover:bg-gold/15 transition'
+                : 'mb-2 block rounded-xl border border-gold/15 bg-cream/[0.03] px-3 py-2 hover:border-gold/35 hover:bg-gold/10 transition'}
+            >
+              {collapsed ? (
+                (me.name.trim().charAt(0) || '?').toUpperCase()
+              ) : (
+                <>
+                  <span className="block text-sm font-medium leading-snug text-cream break-words">{splitAccountName(me.name).main}</span>
+                  {splitAccountName(me.name).detail && (
+                    <span className="block text-xs leading-snug text-cream/65 break-words">{splitAccountName(me.name).detail}</span>
+                  )}
+                  <span className="mt-0.5 block truncate font-mono text-[11px] uppercase tracking-wider text-gold-soft">{me.alias}</span>
+                </>
+              )}
+            </Link>
           )}
           <button
             type="button"
@@ -356,11 +375,11 @@ export default function SellerLayout() {
           <Link
             to="/seller/notificaciones"
             aria-label="Notificaciones"
-            className="hidden md:flex fixed top-7 right-8 z-30 group p-2 rounded-full hover:bg-gold/10 transition"
+            className="hidden md:flex fixed top-5 right-8 z-30 group h-11 w-11 items-center justify-center rounded-full border border-gold/30 bg-ink-soft shadow-lg shadow-black/40 hover:border-gold/60 hover:bg-ink active:scale-95 transition"
           >
-            <Bell className="h-5 w-5 text-cream/60 group-hover:text-cream/90 transition" strokeWidth={1.6} aria-hidden />
+            <Bell className="h-5 w-5 text-cream/80 group-hover:text-gold transition" strokeWidth={1.7} aria-hidden />
             {unread > 0 && (
-              <span className="absolute top-1 right-1 min-w-[16px] h-4 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center px-0.5 leading-none">
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-red-500 ring-2 ring-ink text-white text-[10px] font-bold flex items-center justify-center px-1 leading-none">
                 {unread > 99 ? '99+' : unread}
               </span>
             )}

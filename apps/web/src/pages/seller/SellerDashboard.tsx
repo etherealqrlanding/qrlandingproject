@@ -7,6 +7,7 @@ import { sellerKindLabel } from '../../lib/sellerKinds';
 import StatCard from '../../components/seller/StatCard';
 import IconBox from '../../components/ui/IconBox';
 import { BadgeCheck, Check, CircleDollarSign, Copy, Download, HandCoins, Hourglass, ReceiptText, Sparkles, UserRound } from 'lucide-react';
+import { splitAccountName } from '../../lib/accountName';
 
 function fmt(ars: number) {
   return `ARS ${Math.round(ars).toLocaleString('es-AR')}`;
@@ -107,9 +108,14 @@ export default function SellerDashboard() {
   return (
     <div className="p-4 md:p-8 max-w-5xl">
       <header className="mb-4 md:mb-7">
-        <h1 className="font-display text-[1.65rem] md:text-4xl text-cream">
-          Hola, {me.name.split(' ')[0]}
+        {/* El nombre completo de la cuenta (antes solo la primera palabra: "Hola, Hotel"): el lugar grande y, si lo
+            tiene, el sector después del guion más chico, para que sepa de un vistazo con qué cuenta entró. */}
+        <h1 className="font-display text-[1.65rem] md:text-4xl text-cream leading-tight">
+          Hola, {splitAccountName(me.name).main}
         </h1>
+        {splitAccountName(me.name).detail && (
+          <p className="mt-0.5 font-display text-lg md:text-2xl text-gold-soft leading-tight">{splitAccountName(me.name).detail}</p>
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 text-gold-soft">
             Incentivo base (online) <b className="font-semibold text-gold">{baseCommissionRate}</b>

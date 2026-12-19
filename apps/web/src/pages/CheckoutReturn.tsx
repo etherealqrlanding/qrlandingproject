@@ -132,6 +132,28 @@ export default function CheckoutReturn({ variant }: Props) {
           {t(config.subtitleKey)}
         </p>
 
+        {variant === 'cash' && (
+          // Reserva con pago en efectivo: lo primero que se pregunta es "¿y ahora qué hago?". Se le dice que ya le
+          // mandamos un email (a qué casilla) y los pasos para que el recomendador confirme el pago y le llegue el ticket.
+          <div className="mt-8 rounded-lg border border-gold/30 bg-gold/5 p-5 text-left">
+            <p className="text-sm text-cream/85">
+              {order?.customer_email
+                ? t('return.cash_email_sent', { email: order.customer_email })
+                : t('return.cash_email_sent_generic')}
+            </p>
+            <p className="mt-4 text-xs uppercase tracking-widest text-gold-soft">{t('return.cash_steps_title')}</p>
+            <ol className="mt-2 space-y-2.5">
+              {(['cash_step1', 'cash_step2', 'cash_step3'] as const).map((k, i) => (
+                <li key={k} className="flex items-start gap-3 text-sm text-cream/80">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold">{i + 1}</span>
+                  <span>{t(`return.${k}`)}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 text-xs text-cream/55">{t('return.cash_deadline')}</p>
+          </div>
+        )}
+
         {orderId && (
           <div className="mt-8 rounded-lg border border-gold/15 bg-ink-soft p-6 text-left">
             <p className="text-xs uppercase tracking-widest text-gold-soft">{t('return.order_ref')}</p>

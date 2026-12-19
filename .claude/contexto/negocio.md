@@ -166,7 +166,11 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   pagada**: una reserva pendiente que se modifica recibe el aviso de que todavía no es una entrada.
 - **Ampliar una reserva en efectivo todavía sin cobrar** se puede (el recomendador suele cobrar todo junto), pero
   son **dos cobros separados**: la ampliación se cobra recién cuando la reserva original ya está cobrada
-  (`applyAddonPayment`). El detalle de la orden del admin separa "Reserva original" y cada ampliación con su
+  (`applyAddonPayment`). Para el recomendador, desde el 2026-12-19, hay **un solo botón** cuando la reserva y su ampliación están
+  sin cobrar: "Confirmar cobro de todo" (`collect_addons` en `POST /api/seller/me/orders/:id/collect`). Cobra primero la reserva y
+  enseguida la ampliación (cada una con su evento en el histórico), manda **un solo juego de mails** con la reserva ya completa y,
+  si la ampliación no se puede aplicar, la reserva igual queda cobrada y se avisa. Con la reserva ya cobrada queda solo el botón de
+  la ampliación. El detalle de la orden del admin separa "Reserva original" y cada ampliación con su
   estado. Una venta en efectivo se marca pagada con "Confirmar cobro", no con el selector de estado.
 - **Registro de mails:** cada mail ligado a una orden queda en su historial (`email_sent` / `email_failed`, con a
   quién iba —cliente, recomendador o admin—, el asunto y el motivo si falló; nunca la dirección). Lo ve el admin

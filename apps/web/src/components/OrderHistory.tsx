@@ -7,6 +7,86 @@ interface HistoryItem {
   tone: EventTone;
   detail: string | null;
   highlight: boolean;
+  breakdown: Breakdown | null;
+  breakdownTitle: string;
+}
+
+// Desglose que arma el servidor (api/src/services/eventBreakdownLogic.ts): qué se cobró o devolvió por cada cosa.
+interface BreakdownLine { key: 'adults' | 'children' | 'infants' | 'transfer'; qty: number | null; unit_usd: number | null; total_usd: number; note?: string }
+interface Breakdown {
+  kind: 'original' | 'charge' | 'refund'; lines: BreakdownLine[]; total_usd: number; total_ars: number | null;
+  after?: { adults: number; children: number; infants: number; transfer_qty: number };
+}
+
+function readBreakdown(payload: Record<string, unknown> | null | undefined): Breakdown | null {
+  const b = payload?.breakdown as Breakdown | undefined;
+  return b && Array.isArray(b.lines) ? b : null;
+}
+
+function fmtUsd(n: number): string {
+  return `USD ${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+}
+
+const PAX_WORDS: Record<'adults' | 'children' | 'infants', [string, string]> = {
+  adults: ['adulto', 'adultos'], children: ['menor', 'menores'], infants: ['infante', 'infantes'],
+};
+
+function lineLabel(l: BreakdownLine): string {
+  if (l.key === 'transfer') {
+    return l.qty ? `Traslado · ${l.qty} ${l.qty === 1 ? 'pasajero' : 'pasajeros'}` : 'Traslado';
+  }
+  const [one, many] = PAX_WORDS[l.key];
+  return `${l.qty} ${l.qty === 1 ? one : many}`;
+}
+
+function breakdownTitle(type: string, b: Breakdown): string {
+  if (b.kind === 'original') return 'Qué incluía la reserva original';
+  if (type === 'addon_cash_created') return 'A cobrar por esta ampliación';
+  if (b.kind === 'refund') return b.total_usd > 0 ? 'Qué se devolvió' : 'Qué se quitó (sin devolución)';
+  return 'Qué se cobró';
+}
+
+// "Quedó en: 3 adultos · 1 infante · traslado para 3" — cómo terminó la reserva después de este movimiento.
+function afterText(a: NonNullable<Breakdown['after']>): string {
+  const parts: string[] = [];
+  const add = (n: number, one: string, many: string) => { if (n > 0) parts.push(`${n} ${n === 1 ? one : many}`); };
+  add(a.adults, 'adulto', 'adultos'); add(a.children, 'menor', 'menores'); add(a.infants, 'infante', 'infantes');
+  parts.push(a.transfer_qty > 0 ? `traslado para ${a.transfer_qty}` : 'sin traslado');
+  return parts.join(' · ');
+}
+
+function BreakdownBlock({ title, b }: Readonly<{ title: string; b: Breakdown }>) {
+  return (
+    <div className="mt-2 rounded-lg border border-gold/15 bg-ink/40 px-3 py-2 md:max-w-md">
+      <p className="mb-1 text-[10px] md:text-[11px] uppercase tracking-wider text-gold-soft">{title}</p>
+      <ul className="space-y-1">
+        {b.lines.map((l) => (
+          <li key={l.key} className="flex items-baseline justify-between gap-3 text-xs md:text-[13px]">
+            <span className="min-w-0 text-cream/75 md:text-cream/85">
+              {lineLabel(l)}
+              {l.unit_usd != null && l.unit_usd > 0 && l.qty ? <span className="text-cream/45"> × {fmtUsd(l.unit_usd)}</span> : null}
+              {l.note && <span className="block text-[11px] text-cream/45">{l.note}</span>}
+            </span>
+            <span className={`shrink-0 font-mono ${l.total_usd > 0 ? 'text-cream' : 'text-emerald-400/90'}`}>
+              {l.total_usd > 0 ? fmtUsd(l.total_usd) : 'sin costo'}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-1.5 flex items-baseline justify-between gap-3 border-t border-gold/15 pt-1.5 text-xs md:text-[13px]">
+        <span className="font-semibold text-cream">{b.kind === 'original' ? 'Total de la reserva' : 'Total'}</span>
+        <span className="font-mono font-semibold text-gold">
+          {fmtUsd(b.total_usd)}
+          {b.total_ars != null && b.total_ars > 0 && <span className="ml-1.5 text-cream/60 font-normal"> · {fmtArs(b.total_ars)}</span>}
+        </span>
+      </div>
+      {b.after && (
+        <p className="mt-1.5 text-[11px] md:text-xs text-cream/60">
+          <span className="text-cream/45">Quedó en:</span> {afterText(b.after)}
+        </p>
+      )}
+    </div>
+  );
 }
 
 const TONE_DOT: Record<string, string> = {
@@ -212,6 +292,7 @@ function eventDetail(type: string, payload: Record<string, unknown> | null | und
 }
 
 export default function OrderHistory({ events }: Readonly<{ events: OrderEvent[] }>) {
+  const typeOfId = new Map(events.map((e) => [e.id, e.event_type]));
   const items = [...events]
     .reverse()
     .map((e): HistoryItem | null => {
@@ -223,9 +304,12 @@ export default function OrderHistory({ events }: Readonly<{ events: OrderEvent[]
         tone: d.tone,
         detail: eventDetail(e.event_type, e.payload),
         highlight: e.event_type === 'order_rescheduled' || ['email_failed', 'email_bounced', 'email_complained'].includes(e.event_type),
+        breakdown: readBreakdown(e.payload),
+        breakdownTitle: '',
       } : null;
     })
-    .filter((x): x is HistoryItem => x !== null);
+    .filter((x): x is HistoryItem => x !== null)
+    .map((it) => (it.breakdown ? { ...it, breakdownTitle: breakdownTitle(typeOfId.get(it.id) ?? '', it.breakdown) } : it));
 
   if (items.length === 0) {
     return <p className="text-sm text-cream/40">Sin eventos registrados todavía.</p>;
@@ -240,15 +324,16 @@ export default function OrderHistory({ events }: Readonly<{ events: OrderEvent[]
         >
           <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${TONE_DOT[it.tone] ?? TONE_DOT.neutral}`} />
           <div className="min-w-0 flex-1">
-            <p className={`text-sm ${it.highlight ? 'text-amber-300 font-medium' : 'text-cream/90'}`}>
+            <p className={`text-sm md:text-[15px] ${it.highlight ? 'text-amber-300 font-medium' : 'text-cream/90 md:text-cream'}`}>
               {it.label}
             </p>
             {it.detail && (
-              <p className={`text-xs mt-0.5 ${it.highlight ? 'text-amber-400/80' : 'text-cream/60'}`}>
+              <p className={`text-xs md:text-[13px] mt-0.5 ${it.highlight ? 'text-amber-400/80' : 'text-cream/60 md:text-cream/75'}`}>
                 {it.detail}
               </p>
             )}
-            <p className="text-xs text-cream/35 mt-0.5">{fmt(it.created_at)}</p>
+            {it.breakdown && <BreakdownBlock title={it.breakdownTitle} b={it.breakdown} />}
+            <p className="text-xs md:text-[13px] text-cream/35 md:text-cream/55 mt-0.5">{fmt(it.created_at)}</p>
           </div>
         </li>
       ))}

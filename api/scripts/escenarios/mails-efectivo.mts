@@ -166,6 +166,29 @@ try {
     det.data?.base_total_usd === 100 && det.data?.addons_history?.length === 1 && det.data.addons_history[0].status === 'paid' && det.data.addons_history[0].charge_usd === 100,
     JSON.stringify({ base: det.data?.base_total_usd, ad: det.data?.addons_history }));
 
+  // 1b) Cobro conjunto (19/12): reserva sin cobrar + ampliación pendiente → UN solo cobro para todo.
+  await dormir(1300); m = marca();
+  id = await nueva(T);
+  ms = await nuevos(m);
+  const cliCreada = de(ms, 'CLIENTE');
+  check('al tomar la reserva, el cliente recibe el mail con los 3 pasos (entregar el pago, que lo marquen pagado, ticket) y sin importes',
+    /Qué tenés que hacer ahora/.test(cliCreada) && /marca tu reserva como pagada/.test(cliCreada) && /reserva confirmada y tu ticket/.test(cliCreada) && /24 horas/.test(cliCreada) && sinMontos(cliCreada), cliCreada.slice(0, 80));
+  r = await api('POST', `/seller/me/orders/${id}/increase-cash`, { adults: 2, children: 0 }, V);
+  const addonJunto = r.data?.addon_public_id;
+  await dormir(1300); m = marca();
+  c = await api('POST', `/seller/me/orders/${id}/collect`, { currency: 'ARS', collect_addons: true }, V);
+  ms = await nuevos(m);
+  e = await estado(id);
+  const adJunto = (await pool.query(`SELECT status::text s FROM order_addons WHERE public_id=$1`, [addonJunto])).rows[0];
+  check('cobro conjunto: una sola acción cobra la reserva y la ampliación', c.status === 200 && c.data?.addons_collected === 1 && !c.data?.addon_warning && e.s === 'paid' && e.t === 200 && adJunto.s === 'paid', `${c.status} ${JSON.stringify(c.data)} ${JSON.stringify(e)} ${adJunto.s}`);
+  check('cobro conjunto: un solo juego de mails (uno por parte), el cliente sin importes', ms.length === 3 && sinMontos(de(ms, 'CLIENTE')), `${ms.length} mails`);
+  const evJunto = (await pool.query(`SELECT event_type FROM payment_events WHERE order_id=$1 AND event_type IN ('cash_collected_by_seller','addon_cash_collected') ORDER BY id`, [e.id])).rows.map((x: any) => x.event_type);
+  check('cobro conjunto: el histórico anota el cobro de la reserva y el de la ampliación, en ese orden', evJunto.join(',') === 'cash_collected_by_seller,addon_cash_collected', evJunto.join(','));
+  // Sin ampliación pendiente, collect_addons no hace nada de más.
+  id = await nueva(T);
+  c = await api('POST', `/seller/me/orders/${id}/collect`, { currency: 'ARS', collect_addons: true }, V);
+  check('cobro conjunto sin ampliación pendiente: cobra solo la reserva', c.status === 200 && c.data?.addons_collected === 0 && (await estado(id)).s === 'paid', `${c.status} ${JSON.stringify(c.data)}`);
+
   // 2) Reserva sin cobrar que se modifica: no recibe "entrada" ni importes.
   id = await nueva(T, 'cash', 2);
   await dormir(1300); m = marca();

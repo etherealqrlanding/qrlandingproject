@@ -136,7 +136,7 @@ export default function AttributionPicker({
     return (
       <div className="flex flex-col gap-1.5 py-1" onClick={(e) => e.stopPropagation()}>
         <span className="text-xs text-cream/50">¿Quién la vendió?</span>
-        <span className="text-[10px] text-cream/30">
+        <span className="text-[10px] md:text-[11px] text-cream/30 md:text-cream/55">
           Con tu PIN quedás anotado como quien la cerró — el administrador todavía tiene que confirmarlo.
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -220,7 +220,7 @@ export default function AttributionPicker({
     <div className="flex flex-col gap-1.5 py-1" onClick={(e) => e.stopPropagation()}>
       <span className="text-xs text-cream/50">Atendido por</span>
       {pinRequired && !canSkipPin && (
-        <span className="text-[10px] text-cream/30">
+        <span className="text-[10px] md:text-[11px] text-cream/30 md:text-cream/55">
           Reasignar requiere el PIN de administrador.
         </span>
       )}

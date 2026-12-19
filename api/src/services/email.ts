@@ -858,10 +858,15 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">Reserva registrada — falta el pago</h1>
-  <p>Hola ${escapeHtml(baseData.customer_name)}, registramos tu reserva para pago en efectivo. Todavía <strong>no está confirmada</strong>: para confirmarla, acercate a <strong style="color:#e0c787">${sellerLabel}</strong> y coordiná el pago del servicio con esa persona.</p>
-  <p>Tenés <strong>${CASH_ORDER_EXPIRY_HOURS} horas</strong> para pagar: si el pago no se confirma en ese plazo, la reserva caduca y se libera el lugar.</p>
+  <p>Hola ${escapeHtml(baseData.customer_name)}, registramos tu reserva para pago en efectivo. Todavía <strong>no está confirmada</strong>: se confirma cuando entregás el pago a quien te recomendó la experiencia.</p>
+  <div style="${baseStyles.card}">
+    <p style="${baseStyles.eyebrow}">Qué tenés que hacer ahora</p>
+    <p style="margin:6px 0"><strong style="color:#e0c787">1.</strong> Acercate a <strong style="color:#e0c787">${sellerLabel}</strong> y entregale el pago del servicio (el monto lo coordinás con esa persona).</p>
+    <p style="margin:6px 0"><strong style="color:#e0c787">2.</strong> Esa persona marca tu reserva como <strong>pagada</strong> desde su cuenta.</p>
+    <p style="margin:6px 0"><strong style="color:#e0c787">3.</strong> En ese momento te enviamos otro email con tu <strong>reserva confirmada y tu ticket</strong>: ese es el comprobante que presentás en la casa de tango, no este.</p>
+  </div>
+  <p>Tenés <strong>${CASH_ORDER_EXPIRY_HOURS} horas</strong> para pagar: si el pago no se confirma en ese plazo, la reserva caduca y se libera el lugar. Guardá este email para saber cómo seguir.</p>
   ${reservationCard(baseData, { showContact: true, showAmounts: false })}
-  <p>Ni bien se confirme el pago te vamos a enviar otro email con la reserva confirmada y tu comprobante — ese es el que tenés que presentar en la casa de tango, no este.</p>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
 </div></body></html>`;

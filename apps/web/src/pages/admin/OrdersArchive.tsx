@@ -13,7 +13,6 @@ import { useReturnHighlight } from '../../hooks/useReturnHighlight';
 import { paymentLabel } from '../../lib/paymentLabels';
 import { numeroReserva } from '../../lib/formato';
 import { toast } from '../../lib/toast';
-import { revealCard } from '../../lib/scrollToTarget';
 
 const LAST_VIEWED_KEY = 'lastViewedArchivedOrderId';
 
@@ -272,8 +271,8 @@ export default function OrdersArchive() {
 
       {/* Barra de acción con selección */}
       {selected.size > 0 && (
-        <div className="sticky top-4 z-20 mb-4 flex items-center gap-3 rounded-xl border border-gold/25 bg-ink-soft/95 backdrop-blur px-4 py-3 shadow-lg">
-          <span className="text-sm text-cream/70">{selected.size} seleccionada(s)</span>
+        <div className="sticky top-4 z-20 mb-4 flex items-center gap-3 rounded-xl border-2 border-gold/80 bg-gradient-to-b from-gold/15 to-gold/5 bg-ink-soft backdrop-blur px-4 py-3 shadow-[0_8px_28px_-6px_rgba(200,168,90,0.45)]">
+          <span className="text-sm text-cream"><span className="mr-1 inline-flex min-w-[1.5rem] items-center justify-center rounded-full bg-gold px-1.5 py-0.5 text-xs font-bold text-ink">{selected.size}</span> seleccionada(s)</span>
           <button type="button" onClick={handleRestore} disabled={busy}
             className="ml-auto rounded-lg border border-gold/30 px-4 py-1.5 text-sm text-gold hover:bg-gold/10 transition disabled:opacity-50">
             {busy ? 'Restaurando...' : 'Restaurar al panel'}
@@ -328,11 +327,11 @@ export default function OrdersArchive() {
                   <Fragment key={o.public_id}>
                   <tr
                     ref={isHighlighted(o.public_id) ? highlightedRef : undefined}
-                    data-reveal={o.public_id}
-                    onClick={() => { markVisited(o.public_id); setExpandedRow(expandedRow === o.public_id ? null : o.public_id); if (expandedRow !== o.public_id) revealCard(o.public_id); }}
+                    onClick={() => { markVisited(o.public_id); setExpandedRow(expandedRow === o.public_id ? null : o.public_id); }}
                     className={`border-b transition duration-500 cursor-pointer ${
                       isHighlighted(o.public_id)
                         ? 'bg-gold/10 shadow-[inset_0_0_0_1.5px_rgba(200,168,90,0.55)]'
+                        : expandedRow === o.public_id ? 'shadow-[inset_3px_0_0_0_rgba(200,168,90,0.95),inset_0_0_0_1px_rgba(200,168,90,0.4)] bg-gold/10 border-gold/5'
                         : `border-gold/5 hover:bg-gold/5 hover:shadow-[inset_0_0_0_1px_rgba(200,168,90,0.35)] ${i % 2 === 0 ? '' : 'bg-ink-soft/20'} ${selected.has(o.public_id) ? 'bg-gold/5' : ''}`
                     }`}>
                     <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
@@ -379,15 +378,15 @@ export default function OrdersArchive() {
                         >Ver →</Link>
                         <ExpandToggle
                           open={expandedRow === o.public_id}
-                          onClick={() => { setExpandedRow(expandedRow === o.public_id ? null : o.public_id); if (expandedRow !== o.public_id) revealCard(o.public_id); }}
+                          onClick={() => setExpandedRow(expandedRow === o.public_id ? null : o.public_id)}
                         />
                       </div>
                     </td>
                   </tr>
                   {expandedRow === o.public_id && (
-                    <tr className="border-b border-gold/5 bg-ink-soft/20">
+                    <tr className="border-b border-gold/5 bg-ink-soft/20 shadow-[inset_3px_0_0_0_rgba(200,168,90,0.95)]">
                       <td colSpan={9} className="px-6 py-3">
-                        <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
+                        <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
                         <div className="max-w-xl">
                           <ArchivedOrderExtraDetails o={o} />
                         </div>

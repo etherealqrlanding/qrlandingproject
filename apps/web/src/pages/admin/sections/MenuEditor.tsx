@@ -8,6 +8,7 @@ import { describeApiError, LIMITS, validateMenuDraft } from '../../../lib/formEr
 import { confirmDialog } from '../../../lib/dialogs';
 import { ChevronDown } from 'lucide-react';
 import { toast } from '../../../lib/toast';
+import { revealCard } from '../../../lib/scrollToTarget';
 
 interface Props {
   product: AdminProductDetail;
@@ -37,10 +38,10 @@ export default function MenuEditor({ product, onChange }: Props) {
         const own = product.menus.find((m) => m.option_id === opt.id);
         const expanded = expandedOptionId === opt.id;
         return (
-          <div key={opt.id} className="rounded-2xl border border-gold/15 overflow-hidden bg-ink-soft/30 shadow-md shadow-black/15">
+          <div key={opt.id} data-reveal={`menu-${opt.id}`} className={`rounded-2xl border overflow-hidden bg-ink-soft/30 shadow-md shadow-black/15 transition ${expanded ? 'border-gold/60 ring-1 ring-gold/30' : 'border-gold/15'}`}>
             <button
               type="button"
-              onClick={() => setExpandedOptionId(expanded ? null : opt.id)}
+              onClick={() => { if (!expanded) revealCard(`menu-${opt.id}`); setExpandedOptionId(expanded ? null : opt.id); }}
               className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gold/5"
             >
               <span className="text-sm font-medium text-cream">{opt.name_es}</span>

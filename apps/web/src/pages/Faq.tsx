@@ -5,6 +5,7 @@ import type { FaqContent } from '../types/api';
 import { LoadingBlock } from '../components/Spinner';
 import Reveal from '../components/Reveal';
 import Collapse from '../components/Collapse';
+import { revealCard } from '../lib/scrollToTarget';
 
 export default function Faq() {
   const { t, i18n } = useTranslation();
@@ -52,10 +53,10 @@ export default function Faq() {
           {items.map((it, i) => {
             const isOpen = open === i;
             return (
-              <div key={i}>
+              <div key={i} data-reveal={`faq-${i}`} className="scroll-below-header">
                 <button
                   type="button"
-                  onClick={() => setOpen(isOpen ? null : i)}
+                  onClick={() => { if (!isOpen) revealCard(`faq-${i}`); setOpen(isOpen ? null : i); }}
                   className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-gold/5"
                   aria-expanded={isOpen}
                 >

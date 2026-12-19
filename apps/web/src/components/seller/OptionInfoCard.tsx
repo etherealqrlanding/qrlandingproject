@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { ProductOption } from '../../types/api';
 import MenuBlock from '../MenuBlock';
+import FadeImg from '../FadeImg';
 import Collapse from '../Collapse';
 import { fmtArs, useExchangeRate } from '../../lib/useExchangeRate';
 import { ArrowRight, Bus, ChevronRight, Clock3, Drama, Sparkles, UtensilsCrossed } from 'lucide-react';
+import { revealCard } from '../../lib/scrollToTarget';
 
 const DAY = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -17,9 +19,17 @@ interface Props {
   // El % vale para las ventas online; en efectivo la ganancia es lo cobrado menos el neto.
   sellsCash?: boolean;
   onBook?: () => void;
+  // Tarjeta elegida (borde dorado) y aviso de que se tocó: el padre la marca y esta se lleva arriba de la pantalla.
+  selected?: boolean;
+  onSelect?: () => void;
+  // La casa a la que pertenece el servicio: su logo (o, si no tiene, una foto) y su nombre van al lado del título,
+  // para que el recomendador asocie cada servicio con su casa.
+  houseName?: string | null;
+  houseImage?: string | null;
+  houseImageIsLogo?: boolean;
 }
 
-export function OptionInfoCard({ option, productAvailableDays, productChildrenAgeLabel, commissionPercent, sellsCash, onBook }: Props) {
+export function OptionInfoCard({ option, productAvailableDays, productChildrenAgeLabel, commissionPercent, sellsCash, onBook, selected = false, onSelect, houseName, houseImage, houseImageIsLogo = false }: Props) {
   const hasTimes = option.pickup_window_es || option.dinner_time_es || option.show_time_es;
   const showChildPrice = option.price_child_usd != null;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -29,17 +39,36 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
   const childArs = rate != null && option.price_child_usd != null ? Math.round(Number(option.price_child_usd) * rate) : null;
 
   return (
-    <div className="rounded-2xl border border-gold/15 bg-ink/40 p-4 space-y-3 shadow-md shadow-black/15">
+    <div
+      data-reveal={`option-${option.id}`}
+      onClick={onSelect ? () => { onSelect(); revealCard(`option-${option.id}`); } : undefined}
+      className={`rounded-2xl border p-4 space-y-3 shadow-md shadow-black/15 transition ${
+        selected ? 'border-gold/70 bg-ink/60 ring-1 ring-gold/40' : 'border-gold/15 bg-ink/40'
+      } ${onSelect ? 'cursor-pointer' : ''}`}
+    >
       {/* Nombre + precio */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="min-w-0">
-          <p className="font-display text-lg md:text-xl text-cream leading-tight">{option.name_es}</p>
-          {option.name_en && option.name_en !== option.name_es && (
-            <p className="text-xs text-cream/35 italic mt-0.5">{option.name_en}</p>
+        <div className="flex min-w-0 items-start gap-3">
+          {houseImage && (
+            <span
+              className={`shrink-0 h-12 w-12 md:h-14 md:w-14 overflow-hidden rounded-xl border border-gold/30 ring-1 ring-inset ring-gold/10 ${houseImageIsLogo ? 'bg-ink p-1.5' : 'bg-ink'}`}
+              title={houseName ?? undefined}
+            >
+              <FadeImg src={houseImage} alt={houseName ?? ''} className={`h-full w-full ${houseImageIsLogo ? 'object-contain' : 'object-cover'}`} />
+            </span>
           )}
-          {option.description_es && (
-            <p className="text-xs text-cream/60 mt-1 leading-relaxed">{option.description_es}</p>
-          )}
+          <div className="min-w-0">
+            {houseName && houseImage && (
+              <p className="mb-0.5 truncate text-[10px] md:text-[11px] uppercase tracking-wider text-gold-soft">{houseName}</p>
+            )}
+            <p className="font-display text-lg md:text-xl text-cream leading-tight">{option.name_es}</p>
+            {option.name_en && option.name_en !== option.name_es && (
+              <p className="text-xs text-cream/35 italic mt-0.5">{option.name_en}</p>
+            )}
+            {option.description_es && (
+              <p className="text-xs text-cream/60 mt-1 leading-relaxed">{option.description_es}</p>
+            )}
+          </div>
         </div>
         <div className="sm:text-right shrink-0">
           <p className="text-gold font-display text-xl leading-none whitespace-nowrap">
@@ -154,7 +183,7 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
         <div>
           <button
             type="button"
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v); }}
             className="cursor-pointer flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-gold-soft hover:text-gold"
           >
             <ChevronRight className={`h-3.5 w-3.5 transition-transform ${menuOpen ? 'rotate-90' : ''}`} strokeWidth={2} aria-hidden />
@@ -172,7 +201,7 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
         <div className="pt-1 flex justify-end">
           <button
             type="button"
-            onClick={onBook}
+            onClick={(e) => { e.stopPropagation(); onBook(); }}
             className="btn-primary"
           >
             Reservar esta opción <ArrowRight className="h-4 w-4" strokeWidth={2.2} aria-hidden />

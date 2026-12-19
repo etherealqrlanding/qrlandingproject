@@ -9,6 +9,7 @@ import LimitedTextarea from '../../../components/admin/LimitedTextarea';
 import { describeApiError, LIMITS, validateOptionDraft } from '../../../lib/formErrors';
 import { confirmDialog } from '../../../lib/dialogs';
 import { toast } from '../../../lib/toast';
+import { revealCard } from '../../../lib/scrollToTarget';
 
 interface Props {
   product: AdminProductDetail;
@@ -189,7 +190,7 @@ export default function OptionsEditor({ product, onChange }: Props) {
           option={opt}
           product={product}
           expanded={expandedId === opt.id}
-          onToggle={() => setExpandedId(expandedId === opt.id ? null : opt.id)}
+          onToggle={() => { if (expandedId !== opt.id) revealCard(`tier-${opt.id}`); setExpandedId(expandedId === opt.id ? null : opt.id); }}
           onSave={(changes) => handleSaveExisting(opt, changes)}
           onDelete={() => handleDelete(opt)}
           onManageAvailability={() => setAvailabilityFor(opt)}
@@ -232,7 +233,7 @@ function OptionRow({ option, product, expanded, onToggle, onSave, onDelete, onMa
     v == null || v === '' ? null : Number(v).toLocaleString('es-AR');
 
   return (
-    <div className={`rounded-lg border overflow-hidden transition ${option.is_active ? 'border-gold/10 bg-ink-soft/40' : 'border-white/5 bg-ink-soft/20 opacity-70'}`}>
+    <div data-reveal={`tier-${option.id}`} className={`rounded-lg border overflow-hidden transition ${expanded ? 'border-gold/60 ring-1 ring-gold/30 bg-ink-soft/50' : option.is_active ? 'border-gold/10 bg-ink-soft/40' : 'border-white/5 bg-ink-soft/20 opacity-70'}`}>
       <button
         type="button"
         onClick={onToggle}

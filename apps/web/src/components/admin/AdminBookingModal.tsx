@@ -11,6 +11,7 @@ import BackClose from '../BackClose';
 import { X } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
 import ModalClose from '../ModalClose';
+import { revealCard } from '../../lib/scrollToTarget';
 
 interface Props {
   onClose: () => void;
@@ -51,6 +52,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [expandedSlug, setExpandedSlug] = useState<string | null>(null);
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [expandedDetail, setExpandedDetail] = useState<ProductDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -65,9 +67,12 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
     if (expandedSlug === slug) {
       setExpandedSlug(null);
       setExpandedDetail(null);
+      setSelectedOption(null);
       return;
     }
     setExpandedSlug(slug);
+    revealCard(slug);
+    setSelectedOption(null);
     setExpandedDetail(null);
     setLoadingDetail(true);
     try {
@@ -300,6 +305,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
                   return (
                     <div
                       key={product.id}
+                      data-reveal={product.slug}
                       className={`rounded-xl border overflow-hidden transition-colors ${
                         isExpanded ? 'border-gold/25 bg-ink-soft/60' : 'border-gold/10 bg-ink-soft/40'
                       }`}
@@ -340,6 +346,11 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
                                   option={opt}
                                   productAvailableDays={expandedDetail.available_days}
                                   productChildrenAgeLabel={expandedDetail.children_age_label}
+                                  houseName={expandedDetail.name}
+                                  houseImage={expandedDetail.logo_url ?? expandedDetail.hero_image}
+                                  houseImageIsLogo={!!expandedDetail.logo_url}
+                                  selected={selectedOption === opt.id}
+                                  onSelect={() => setSelectedOption(opt.id)}
                                   onBook={() => setBooking({ product: expandedDetail, option: opt })}
                                 />
                               ))

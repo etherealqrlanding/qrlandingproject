@@ -13,6 +13,48 @@ import SimpleSelect from '../../components/SimpleSelect';
 import Collapse from '../../components/Collapse';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 
+// Modificar y cancelar una reserva son lo que más usa el recomendador: dos botones grandes, uno al lado del otro,
+// con su ícono y una línea que explica qué hace cada uno (19/12). Reemplaza a los dos botones largos apilados.
+function OrderChangeActions({ modBlockedMsg, cancelBlockedMsg, modDisabled, cancelDisabled, canceling, onModify, onCancel }: Readonly<{
+  modBlockedMsg: string | null; cancelBlockedMsg: string | null;
+  modDisabled: boolean; cancelDisabled: boolean; canceling: boolean;
+  onModify: () => void; onCancel: () => void;
+}>) {
+  const tile = 'group flex min-h-[112px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-3 py-4 text-center transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100';
+  return (
+    <div className="mt-3 pt-3 border-t border-gold/10">
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onModify(); }}
+          disabled={modDisabled}
+          className={`${tile} border-gold/45 bg-gradient-to-b from-gold/15 to-gold/5 hover:border-gold/80 hover:from-gold/25 shadow-[0_6px_18px_-10px_rgba(200,168,90,0.7)]`}
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-gold/40 bg-gold/15 text-gold transition group-hover:bg-gold/25">
+            <Pencil className="h-5 w-5" strokeWidth={1.9} aria-hidden />
+          </span>
+          <span className="text-sm font-semibold text-cream">Modificar</span>
+          <span className="text-[11px] leading-tight text-cream/55">Pasajeros, traslado o fecha</span>
+        </button>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onCancel(); }}
+          disabled={cancelDisabled}
+          className={`${tile} border-red-500/35 bg-gradient-to-b from-red-500/12 to-red-500/[0.04] hover:border-red-400/70 hover:from-red-500/20`}
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-500/35 bg-red-500/10 text-red-300 transition group-hover:bg-red-500/20">
+            <XCircle className="h-5 w-5" strokeWidth={1.9} aria-hidden />
+          </span>
+          <span className="text-sm font-semibold text-cream">{canceling ? 'Cancelando…' : 'Cancelar'}</span>
+          <span className="text-[11px] leading-tight text-cream/55">Anula la reserva</span>
+        </button>
+      </div>
+      {modBlockedMsg && <p className="mt-2 text-[11px] text-amber-400">Modificar: {modBlockedMsg}</p>}
+      {cancelBlockedMsg && cancelBlockedMsg !== modBlockedMsg && <p className="mt-1 text-[11px] text-amber-400">Cancelar: {cancelBlockedMsg}</p>}
+    </div>
+  );
+}
+
 function isWindowBlocked(hours: number | null, serviceDate: string): boolean {
   if (!hours) return false;
   const [y, m, d] = serviceDate.split('-').map(Number);
@@ -38,12 +80,11 @@ import { paymentLabel } from '../../lib/paymentLabels';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 import BackClose from '../../components/BackClose';
 import { notifyError } from '../../lib/dialogs';
-import { ChevronRight, ClipboardList } from 'lucide-react';
+import { ChevronRight, ClipboardList, Pencil, XCircle } from 'lucide-react';
 import IconBox from '../../components/ui/IconBox';
 import { numeroReserva } from '../../lib/formato';
 import ModalClose from '../../components/ModalClose';
 import { toast } from '../../lib/toast';
-import { revealCard } from '../../lib/scrollToTarget';
 
 // Estado mostrado al vendedor según método de pago + sub-estado real de la orden:
 //  - Pendiente: reservó, todavía no se cobró.
@@ -425,6 +466,40 @@ export default function SellerOrders() {
     }
   };
 
+  // Reserva en efectivo SIN cobrar que además tiene una ampliación en efectivo pendiente: se cobra todo con un solo
+  // botón (la ampliación no se puede cobrar antes que la reserva original, así que dos botones confundían).
+  const jointCollect = (o: SellerOrder): { count: number; addonArs: number; totalArs: number } | null => {
+    if (o.payment_method !== 'cash' || o.status !== 'pending') return null;
+    const pend = (addonsByOrder[o.public_id] ?? []).filter((ad) => ad.payment_method === 'cash');
+    if (pend.length === 0) return null;
+    const addonArs = pend.reduce((t, ad) => t + Number(ad.charge_ars), 0);
+    return { count: pend.length, addonArs, totalArs: Number(o.total_ars) + addonArs };
+  };
+  const collectButton = (o: SellerOrder, desktop: boolean) => {
+    const joint = jointCollect(o);
+    const btn = desktop
+      ? 'w-full rounded-lg bg-gold px-4 py-3 text-sm font-semibold text-ink hover:bg-gold/90 transition-colors'
+      : 'btn-primary w-full';
+    return (
+      <>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); openCollectModal(o.public_id); }}
+          className={btn}
+        >
+          {joint ? '✓ Confirmar cobro de todo (reserva + ampliación)' : '✓ Confirmar cobro en efectivo'}
+        </button>
+        {joint ? (
+          <p className="mt-1.5 text-xs text-cream/55 text-center">
+            Todavía no cobraste la reserva original: se cobra todo junto, con este botón. {fmtArs(Number(o.total_ars))} + ampliación {fmtArs(joint.addonArs)} = <strong className="text-gold">{fmtArs(joint.totalArs)}</strong>
+          </p>
+        ) : desktop ? (
+          <p className="mt-1.5 text-xs text-cream/35 text-center">Confirmar envía el email al pasajero</p>
+        ) : null}
+      </>
+    );
+  };
+
   // Bloque reutilizable de ampliaciones pendientes (mobile + desktop).
   const renderAddons = (o: SellerOrder) => {
     const list = addonsByOrder[o.public_id];
@@ -444,7 +519,16 @@ export default function SellerOrders() {
                 🚐 Traslado a activar: {ad.transfer_hotel ?? 'sin hotel elegido'}{ad.transfer_room ? ` · Hab. ${ad.transfer_room}` : ''}
               </p>
             )}
-            {ad.payment_method === 'cash' ? (
+            {ad.payment_method === 'cash' && jointCollect(o) ? (
+              <div className="mt-2 space-y-2">
+                <p className="text-xs text-amber-300/90">Se cobra junto con la reserva: usá el botón «Confirmar cobro de todo» de arriba.</p>
+                <button type="button" onClick={(e) => { e.stopPropagation(); requestAddonAction(o.public_id, ad.public_id, 'cancel'); }}
+                  disabled={addonBusy === ad.public_id}
+                  className="w-full rounded-md border border-gold/20 px-3 py-2 text-sm text-cream/60 hover:border-gold/40 transition disabled:opacity-50">
+                  Cancelar ampliación
+                </button>
+              </div>
+            ) : ad.payment_method === 'cash' ? (
               <div className="mt-2 flex gap-2">
                 <button type="button" onClick={(e) => { e.stopPropagation(); requestAddonAction(o.public_id, ad.public_id, 'collect'); }}
                   disabled={addonBusy === ad.public_id}
@@ -506,11 +590,21 @@ export default function SellerOrders() {
       const member = unlocked
         ? { seller_member_id: unlocked.memberId, seller_member_pin: unlocked.pin }
         : (collectMemberId !== '' ? { seller_member_id: collectMemberId, seller_member_pin: collectMemberPin } : undefined);
-      await sellerApi.collectCash(publicId, collectCurrency, member);
-      toast('Cobro confirmado: la reserva quedó pagada', {
-        detail: 'El pasajero recibe su comprobante por email (es su entrada). Acordate de rendir el neto.',
-        action: { label: 'Ver liquidaciones', to: '/seller/liquidaciones' },
-      });
+      const joint = orders.find((x) => x.public_id === publicId);
+      const withAddons = joint ? jointCollect(joint) != null : false;
+      const res = await sellerApi.collectCash(publicId, collectCurrency, member, withAddons);
+      if (res.addon_warning) {
+        notifyError(`La reserva quedó cobrada, pero la ampliación no: ${res.addon_warning}`);
+      } else {
+        toast(withAddons ? 'Cobro confirmado: la reserva y la ampliación quedaron pagadas' : 'Cobro confirmado: la reserva quedó pagada', {
+          detail: withAddons
+            ? 'Los pasajeros nuevos ya figuran en la reserva. El pasajero recibe su comprobante por email (es su entrada). Acordate de rendir el neto.'
+            : 'El pasajero recibe su comprobante por email (es su entrada). Acordate de rendir el neto.',
+          action: { label: 'Ver liquidaciones', to: '/seller/liquidaciones' },
+        });
+      }
+      setEventsByOrder((prev) => { const next = { ...prev }; delete next[publicId]; return next; });
+      setAddonsByOrder((prev) => { const next = { ...prev }; delete next[publicId]; return next; });
       if (!unlocked && collectMemberId !== '') markUnlocked(publicId, collectMemberId, collectMemberPin);
       setConfirmPublicId(null);
       setCollectMemberId('');
@@ -664,7 +758,7 @@ export default function SellerOrders() {
               </div>
               <div className="flex justify-between">
                 <span className="text-cream/50">Sugerido</span>
-                <span className="text-cream/70 font-mono">{fmtArs(pendingOrder.total_ars)}</span>
+                <span className="text-cream/70 font-mono">{fmtArs(jointCollect(pendingOrder)?.totalArs ?? pendingOrder.total_ars)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-cream/50">Neto a rendir</span>
@@ -714,6 +808,11 @@ export default function SellerOrders() {
               />
             )}
             <p className="text-xs text-cream/40 mb-5">
+              {jointCollect(pendingOrder) && (
+                <span className="mb-2 block rounded-md border border-gold/25 bg-gold/5 px-3 py-2 text-cream/70">
+                  Vas a cobrar <strong className="text-gold">la reserva y su ampliación juntas</strong> ({fmtArs(Number(pendingOrder.total_ars))} + {fmtArs(jointCollect(pendingOrder)!.addonArs)}). Los pasajeros nuevos se suman a la reserva en el mismo paso.
+                </span>
+              )}
               El monto que le cobrás al pasajero lo definís vos. Al confirmar, la reserva pasa a <strong className="text-cream/60">Cobrada</strong> y se envía el email de confirmación al pasajero.
             </p>
             {collectError && (
@@ -941,11 +1040,10 @@ export default function SellerOrders() {
               return (
                 <div
                   key={o.order_id}
-                  data-reveal={o.order_id}
                   ref={isHighlighted ? highlightRowRef : null}
-                  onClick={() => { setExpanded(isOpen ? null : o.order_id); if (!isOpen) revealCard(o.order_id); }}
+                  onClick={() => setExpanded(isOpen ? null : o.order_id)}
                   className={`rounded-2xl border overflow-hidden cursor-pointer select-none transition shadow-md shadow-black/20
-                    ${isOpen ? 'border-gold/35 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/30 hover:border-gold/30'}
+                    ${isOpen ? 'border-gold/80 ring-1 ring-gold/50 bg-ink-soft/70' : 'border-gold/15 bg-ink-soft/30 hover:border-gold/30'}
                     ${isHighlighted ? 'ring-1 ring-gold/40' : ''}`}
                 >
                   <div className="px-4 py-3 flex items-start gap-3">
@@ -995,7 +1093,7 @@ export default function SellerOrders() {
 
                   {isOpen && (
                     <Collapse className="border-t border-gold/10 px-4 py-3 bg-ink-soft/20 space-y-1.5">
-                      <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
+                      <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
                       <OrderMemberGate
                         members={members}
                         unlocked={unlockedMembers[o.public_id] ?? null}
@@ -1079,13 +1177,7 @@ export default function SellerOrders() {
                       )}
                       {o.payment_method === 'cash' && o.status === 'pending' && (
                         <div className="mt-3 pt-3 border-t border-gold/10">
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); openCollectModal(o.public_id); }}
-                            className="btn-primary w-full"
-                          >
-                            ✓ Confirmar cobro en efectivo
-                          </button>
+                          {collectButton(o, false)}
                         </div>
                       )}
                       {o.payment_method !== 'cash' && (o.status === 'pending' || o.status === 'paid') && (
@@ -1101,35 +1193,17 @@ export default function SellerOrders() {
                       {o.payment_method === 'cash' && !o.net_settled_at && (o.status === 'pending' || o.status === 'paid') && (() => {
                         const passed = showPassed(o.service_date);
                         const modBlocked = passed || isWindowBlocked(modifyWindow, o.service_date);
-                        return (
-                          <div className="mt-3 pt-3 border-t border-gold/10 space-y-2">
-                            {modBlocked && <p className="text-[10px] text-amber-400">{passed ? SHOW_PASSED_MSG : windowBlockMsg(modifyWindow)}</p>}
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); setModifyOrder(o); }}
-                              disabled={modBlocked}
-                              className="btn-ghost w-full"
-                            >
-                              ✎ Modificar pasajeros
-                            </button>
-                          </div>
-                        );
-                      })()}
-                      {o.payment_method === 'cash' && !o.net_settled_at && (o.status === 'pending' || o.status === 'paid') && (() => {
-                        const passed = showPassed(o.service_date);
                         const cancelBlocked = passed || isWindowBlocked(cancelWindow, o.service_date);
                         return (
-                          <div className="mt-2">
-                            {cancelBlocked && <p className="text-[10px] text-amber-400 mb-1">{passed ? SHOW_PASSED_MSG : windowBlockMsg(cancelWindow)}</p>}
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); handleCancelOrder(o); }}
-                              disabled={cancelBlocked || cancelingOrder === o.public_id}
-                              className="btn-danger w-full"
-                            >
-                              {cancelingOrder === o.public_id ? 'Cancelando...' : '✕ Cancelar reserva'}
-                            </button>
-                          </div>
+                          <OrderChangeActions
+                            modDisabled={modBlocked}
+                            cancelDisabled={cancelBlocked || cancelingOrder === o.public_id}
+                            canceling={cancelingOrder === o.public_id}
+                            modBlockedMsg={modBlocked ? (passed ? SHOW_PASSED_MSG : windowBlockMsg(modifyWindow)) : null}
+                            cancelBlockedMsg={cancelBlocked ? (passed ? SHOW_PASSED_MSG : windowBlockMsg(cancelWindow)) : null}
+                            onModify={() => setModifyOrder(o)}
+                            onCancel={() => handleCancelOrder(o)}
+                          />
                         );
                       })()}
                       {canArchiveManually(o) && (
@@ -1147,7 +1221,7 @@ export default function SellerOrders() {
                       {renderAddons(o)}
                       {eventsByOrder[o.public_id] && (
                         <div className="mt-3 pt-3 border-t border-gold/10">
-                          <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Histórico</p>
+                          <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Histórico</p>
                           <OrderHistory events={eventsByOrder[o.public_id]} />
                         </div>
                       )}
@@ -1186,10 +1260,9 @@ export default function SellerOrders() {
                     <>
                       <tr
                         key={o.order_id}
-                        data-reveal={o.order_id}
                         ref={isHighlighted ? highlightRowRef : null}
-                        onClick={() => { setExpanded(isOpen ? null : o.order_id); if (!isOpen) revealCard(o.order_id); }}
-                        className={`border-b border-gold/5 cursor-pointer select-none transition ${isOpen ? 'bg-gold/5' : 'hover:bg-ink-soft/30'} ${isHighlighted ? 'ring-1 ring-inset ring-gold/40' : ''}`}
+                        onClick={() => setExpanded(isOpen ? null : o.order_id)}
+                        className={`border-b border-gold/5 cursor-pointer select-none transition ${isOpen ? 'shadow-[inset_3px_0_0_0_rgba(200,168,90,0.95),inset_0_0_0_1px_rgba(200,168,90,0.4)] bg-gold/10' : 'hover:bg-ink-soft/30'} ${isHighlighted ? 'ring-1 ring-inset ring-gold/40' : ''}`}
                       >
                         <td className="px-3 py-2 whitespace-nowrap">
                           <p className="text-cream/80 text-[11px]">{fmtDate(o.service_date || o.created_at)}</p>
@@ -1253,7 +1326,7 @@ export default function SellerOrders() {
                       </tr>
 
                       {isOpen && (
-                        <tr key={`${o.order_id}-detail`} className="border-b border-gold/10 bg-ink-soft/20">
+                        <tr key={`${o.order_id}-detail`} className="border-b border-gold/10 bg-ink-soft/20 shadow-[inset_3px_0_0_0_rgba(200,168,90,0.95)]">
                           <td colSpan={members.length > 0 ? 10 : 9} className="px-5 py-4">
                           <Collapse>
                             <OrderMemberGate
@@ -1268,14 +1341,14 @@ export default function SellerOrders() {
                             />
                             <div className="grid sm:grid-cols-3 gap-4">
                               <div className="space-y-1.5">
-                                <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Pasajero</p>
+                                <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Pasajero</p>
                                 <DetailRow label="Nombre">{o.customer_name}</DetailRow>
                                 <DetailRow label="Email">{o.customer_email}</DetailRow>
                                 {o.customer_phone && <DetailRow label="Teléfono">{o.customer_phone}</DetailRow>}
                                 {o.customer_nationality && <DetailRow label="Nacionalidad">{o.customer_nationality}</DetailRow>}
                               </div>
                               <div className="space-y-1.5">
-                                <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Reserva</p>
+                                <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Reserva</p>
                                 <DetailRow label="Show">{o.product_name}</DetailRow>
                                 <DetailRow label="Opción">{o.option_name}</DetailRow>
                                 <DetailRow label="Fecha">{fmtDate(o.service_date)}</DetailRow>
@@ -1299,7 +1372,7 @@ export default function SellerOrders() {
                                 <DetailRow label="Compra">{fmtDateTime(o.created_at)}</DetailRow>
                               </div>
                               <div className="space-y-1.5">
-                                <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Pago y liquidación</p>
+                                <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Pago y liquidación</p>
                                 <DetailRow label="Medio">{paymentLabel(o.payment_method)}</DetailRow>
                                 <AttributionPicker publicId={o.public_id} currentName={o.seller_member_name} members={members} paymentMethod={o.payment_method}
                         unlockedMember={unlockedMembers[o.public_id] ?? null}
@@ -1354,14 +1427,7 @@ export default function SellerOrders() {
                             )}
                             {o.payment_method === 'cash' && o.status === 'pending' && (
                               <div className="mt-4 pt-4 border-t border-gold/10">
-                                <button
-                                  type="button"
-                                  onClick={(e) => { e.stopPropagation(); openCollectModal(o.public_id); }}
-                                  className="w-full rounded-lg bg-gold px-4 py-3 text-sm font-semibold text-ink hover:bg-gold/90 transition-colors"
-                                >
-                                  ✓ Confirmar cobro en efectivo
-                                </button>
-                                <p className="mt-1.5 text-xs text-cream/35 text-center">Confirmar envía el email al pasajero</p>
+                                {collectButton(o, true)}
                               </div>
                             )}
                             {o.payment_method !== 'cash' && (o.status === 'pending' || o.status === 'paid') && (
@@ -1375,43 +1441,24 @@ export default function SellerOrders() {
                               </p>
                             )}
                             {o.payment_method === 'cash' && !o.net_settled_at && (o.status === 'pending' || o.status === 'paid') && (() => {
-                              const passed = showPassed(o.service_date);
+                        const passed = showPassed(o.service_date);
                         const modBlocked = passed || isWindowBlocked(modifyWindow, o.service_date);
-                              return (
-                                <div className="mt-4 pt-4 border-t border-gold/10">
-                                  {modBlocked && <p className="text-xs text-amber-400 mb-2">{passed ? SHOW_PASSED_MSG : windowBlockMsg(modifyWindow)}</p>}
-                                  <button
-                                    type="button"
-                                    onClick={(e) => { e.stopPropagation(); setModifyOrder(o); }}
-                                    disabled={modBlocked}
-                                    className="btn-ghost w-full"
-                                  >
-                                    ✎ Modificar pasajeros / traslado
-                                  </button>
-                                  <p className="mt-1.5 text-xs text-cream/35 text-center">
-                                    Sumás/bajás pax y cobrás o devolvés en el momento
-                                  </p>
-                                </div>
-                              );
-                            })()}
-                            {o.payment_method === 'cash' && !o.net_settled_at && (o.status === 'pending' || o.status === 'paid') && (() => {
-                              const passed = showPassed(o.service_date);
                         const cancelBlocked = passed || isWindowBlocked(cancelWindow, o.service_date);
-                              return (
-                                <div className="mt-3 pt-3 border-t border-gold/10">
-                                  {cancelBlocked && <p className="text-xs text-amber-400 mb-2">{passed ? SHOW_PASSED_MSG : windowBlockMsg(cancelWindow)}</p>}
-                                  <button
-                                    type="button"
-                                    onClick={(e) => { e.stopPropagation(); handleCancelOrder(o); }}
-                                    disabled={cancelBlocked || cancelingOrder === o.public_id}
-                                    className="w-full rounded-lg border border-red-500/30 px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                                  >
-                                    {cancelingOrder === o.public_id ? 'Cancelando...' : '✕ Cancelar reserva'}
-                                  </button>
-                                </div>
-                              );
-                            })()}
-                            {canArchiveManually(o) && (
+                        return (
+                          <div className="max-w-md">
+                            <OrderChangeActions
+                            modDisabled={modBlocked}
+                            cancelDisabled={cancelBlocked || cancelingOrder === o.public_id}
+                            canceling={cancelingOrder === o.public_id}
+                            modBlockedMsg={modBlocked ? (passed ? SHOW_PASSED_MSG : windowBlockMsg(modifyWindow)) : null}
+                            cancelBlockedMsg={cancelBlocked ? (passed ? SHOW_PASSED_MSG : windowBlockMsg(cancelWindow)) : null}
+                            onModify={() => setModifyOrder(o)}
+                            onCancel={() => handleCancelOrder(o)}
+                          />
+                          </div>
+                        );
+                      })()}
+                      {canArchiveManually(o) && (
                               <div className="mt-4 pt-4 border-t border-gold/10 max-w-md">
                                 <button
                                   type="button"
@@ -1426,7 +1473,7 @@ export default function SellerOrders() {
                             <div className="max-w-md">{renderAddons(o)}</div>
                             {eventsByOrder[o.public_id] && (
                               <div className="mt-4 pt-4 border-t border-gold/10 max-w-md">
-                                <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Histórico de la orden</p>
+                                <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Histórico de la orden</p>
                                 <OrderHistory events={eventsByOrder[o.public_id]} />
                               </div>
                             )}

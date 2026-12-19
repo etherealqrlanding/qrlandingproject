@@ -343,11 +343,13 @@ export default function ProductPage() {
           Sin ella, en mobile había que scrollear hasta el resumen para reservar. */}
       {selectedOption && !checkoutOpen && (
         <div
-          className="md:hidden fixed inset-x-0 z-40 border-t border-gold/20 bg-[#05070d] px-4 py-3 flex items-center justify-between gap-3"
-          style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom, 0px))' }}
+          // Pegada a la navegación inferior (61 px, con su borde, + el mismo margen de los iPhone que usa ella) y más fina: antes
+          // quedaba separada y pesaba demasiado sobre el contenido.
+          className="md:hidden fixed inset-x-0 z-40 border-t border-gold/15 bg-[#05070d] px-4 py-1.5 flex items-center justify-between gap-3"
+          style={{ bottom: 'calc(61px + env(safe-area-inset-bottom, 0px) * 0.6)' }}
         >
           <div className="min-w-0">
-            <p className="text-xs text-cream/50 truncate">{localized(selectedOption, 'name', lang)}</p>
+            <p className="text-[11px] leading-tight text-cream/45 truncate">{localized(selectedOption, 'name', lang)}</p>
             {(() => {
               const { totalUsd } = computeBookingTotals(
                 selectedOption, selectionPreview.adults, selectionPreview.children, selectionPreview.transferQty,
@@ -356,10 +358,10 @@ export default function ProductPage() {
                 zoneForHotel(selectionPreview.transferHotel ?? ''),
               );
               return (
-                <p className="font-display text-lg text-gold leading-tight">
+                <p className="font-display text-base text-gold leading-tight">
                   USD {totalUsd}
                   {exchangeRate != null && (
-                    <span className="ml-1.5 text-xs font-sans text-cream/40">
+                    <span className="ml-1.5 text-[11px] font-sans text-cream/35">
                       · ARS {Math.round(totalUsd * exchangeRate).toLocaleString('es-AR')}
                     </span>
                   )}
@@ -384,7 +386,7 @@ export default function ProductPage() {
               });
               setCheckoutOpen(true);
             }}
-            className="btn-primary shrink-0 px-5 py-2.5 text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+            className="btn-primary shrink-0 px-4 py-1.5 text-[13px] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {t('product.book_cta')}
           </button>
@@ -494,13 +496,15 @@ function OptionCard({
   const dateFieldRef = useRef<HTMLDivElement>(null);
   const [dateError, setDateError] = useState(false);
   const dateModal = useIsPhone();
-  // Sin fecha no se sigue: aviso, calendario abierto y la tarjeta a la vista.
+  // Sin fecha no se sigue: se lleva a la persona hasta el aviso rojo de "falta la fecha". NO se abre el calendario
+  // solo (18/12): quien tocó "Reservar" no entiende por qué le aparece un calendario; primero tiene que ver QUÉ falta,
+  // y recién ahí toca el campo de fecha y lo abre ella.
   const askForDate = () => {
     setDateError(false);
+    setDateOpen(false);
     requestAnimationFrame(() => {
       setDateError(true);
-      setDateOpen(true);
-      dateFieldRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      scrollToTarget(dateFieldRef.current);
     });
   };
   useEffect(() => {

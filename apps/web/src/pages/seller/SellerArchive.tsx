@@ -12,7 +12,6 @@ import IconBox from '../../components/ui/IconBox';
 import { Archive, Check, ChevronLeft, ChevronRight, Download, RotateCcw } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
 import { toast } from '../../lib/toast';
-import { revealCard } from '../../lib/scrollToTarget';
 
 const STATUS_TABS = [
   { value: '', label: 'Todas' },
@@ -209,9 +208,9 @@ export default function SellerArchive() {
             const isOpen = expanded === o.public_id;
             const canRestore = !!o.archived_at || !!o.net_settled_at;
             return (
-              <div key={o.public_id} data-reveal={o.public_id} className="rounded-2xl border border-gold/15 bg-ink-soft/40 overflow-hidden shadow-md shadow-black/15">
+              <div key={o.public_id} className={`rounded-2xl border overflow-hidden shadow-md shadow-black/15 transition ${isOpen ? 'border-gold/80 ring-1 ring-gold/50 bg-ink-soft/60' : 'border-gold/15 bg-ink-soft/40'}`}>
                 <div
-                  onClick={() => { setExpanded(isOpen ? null : o.public_id); if (!isOpen) revealCard(o.public_id); }}
+                  onClick={() => setExpanded(isOpen ? null : o.public_id)}
                   className="p-4 cursor-pointer select-none"
                 >
                   <div className="flex items-start justify-between gap-3 mb-2">
@@ -241,7 +240,7 @@ export default function SellerArchive() {
 
                 {isOpen && (
                   <Collapse className="border-t border-gold/10 px-4 py-3 bg-ink-soft/20 space-y-1.5">
-                    <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
+                    <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
                     <DetailRow label="Email">{o.customer_email}</DetailRow>
                     {o.customer_phone && <DetailRow label="Teléfono">{o.customer_phone}</DetailRow>}
                     {o.customer_nationality && <DetailRow label="Nacionalidad">{o.customer_nationality}</DetailRow>}

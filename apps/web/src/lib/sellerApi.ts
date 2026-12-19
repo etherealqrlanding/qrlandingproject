@@ -422,10 +422,11 @@ export const sellerApi = {
         body: JSON.stringify(input),
       }),
   },
-  collectCash: (publicId: string, currency: 'ARS' | 'USD', member?: { seller_member_id: number; seller_member_pin: string }) =>
-    request<{ ok: true }>(`/api/seller/me/orders/${encodeURIComponent(publicId)}/collect`, {
+  // collectAddons: con una ampliación en efectivo pendiente, el mismo cobro la incluye (un solo botón para todo).
+  collectCash: (publicId: string, currency: 'ARS' | 'USD', member?: { seller_member_id: number; seller_member_pin: string }, collectAddons = false) =>
+    request<{ ok: true; addons_collected: number; addon_warning: string | null }>(`/api/seller/me/orders/${encodeURIComponent(publicId)}/collect`, {
       method: 'POST',
-      body: JSON.stringify({ currency, ...member }),
+      body: JSON.stringify({ currency, ...member, ...(collectAddons ? { collect_addons: true } : {}) }),
     }),
   verifyMemberPin: (sellerMemberId: number, pin: string) =>
     request<{ ok: true; member_id: number }>('/api/seller/me/verify-member-pin', {

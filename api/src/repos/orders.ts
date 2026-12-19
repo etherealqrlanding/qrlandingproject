@@ -548,6 +548,18 @@ export async function applyOrderReduction(input: OrderReductionInput, externalCl
   try {
     if (ownsTransaction) await client.query('BEGIN');
 
+    // Cómo estaba la reserva ANTES de reducirla: se guarda en el evento para que el histórico explique cada
+    // movimiento (solo información; la concurrencia la sigue cuidando el UPDATE de abajo).
+    const { rows: beforeRows } = await client.query<{
+      adults: number; children: number; infants: number; transfer_qty: number; infant_transfer_usd: number; subtotal_usd: number;
+    }>(
+      `SELECT adults, children, infants, transfer_qty,
+              infant_transfer_usd::float AS infant_transfer_usd, subtotal_usd::float AS subtotal_usd
+         FROM order_items WHERE id = $1`,
+      [input.itemId],
+    );
+    const before = beforeRows[0] ?? null;
+
     // AND adults = $7 AND children = $8 es un chequeo de concurrencia optimista: si
     // otra modificación ya cambió la composición desde que esta request la leyó, el
     // UPDATE afecta 0 filas en vez de pisar silenciosamente el resultado del otro.
@@ -597,6 +609,12 @@ export async function applyOrderReduction(input: OrderReductionInput, externalCl
         new_transfer_qty: input.newTransferQty,
         new_infants: input.newInfants, new_infant_transfer_usd: input.newInfantTransferUsd,
         refund_usd: input.refundUsd, refund_ars: input.refundArs,
+        before,
+        after: {
+          adults: input.newAdults, children: input.newChildren, infants: input.newInfants,
+          transfer_qty: input.newTransferQty, infant_transfer_usd: input.newInfantTransferUsd,
+          subtotal_usd: input.newSubtotalUsd,
+        },
         actor: input.actor ?? null,
         seller_member_id: input.actorMemberId ?? null,
         seller_member_name: input.actorMemberName ?? null,
@@ -685,6 +703,12 @@ export interface FreeOrderChangeInput {
  */
 export async function applyFreeOrderChange(input: FreeOrderChangeInput, client?: PoolClient): Promise<void> {
   const db = client ?? pool;
+  // Cómo estaba antes (para el histórico de la orden; solo información).
+  const { rows: beforeRows } = await db.query<{ infant_transfer_usd: number; subtotal_usd: number }>(
+    `SELECT infant_transfer_usd::float AS infant_transfer_usd, subtotal_usd::float AS subtotal_usd FROM order_items WHERE id = $1`,
+    [input.itemId],
+  );
+  const prev = beforeRows[0] ?? null;
   // Mismo chequeo de concurrencia optimista que applyOrderReduction: si la orden ya
   // no está en el estado que se leyó, otra modificación se adelantó.
   const { rowCount } = await db.query(
@@ -710,6 +734,15 @@ export async function applyFreeOrderChange(input: FreeOrderChangeInput, client?:
       orig_infants: input.origInfants, new_infants: input.newInfants,
       orig_transfer_qty: input.origTransferQty, new_transfer_qty: input.newTransferQty,
       transfer_hotel: input.newTransferHotel, transfer_room: input.newTransferRoom,
+      // Sin cobro: el subtotal no cambia; solo cambian los infantes y/o el traslado incluido.
+      before: prev && {
+        adults: input.origAdults, children: input.origChildren, infants: input.origInfants,
+        transfer_qty: input.origTransferQty, infant_transfer_usd: prev.infant_transfer_usd, subtotal_usd: prev.subtotal_usd,
+      },
+      after: prev && {
+        adults: input.newAdults, children: input.newChildren, infants: input.newInfants,
+        transfer_qty: input.newTransferQty, infant_transfer_usd: input.newInfantTransferUsd, subtotal_usd: prev.subtotal_usd,
+      },
     })],
   );
 }

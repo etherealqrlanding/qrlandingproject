@@ -476,6 +476,16 @@ export async function applyAddonPayment(
         new_adults: newAdults, new_children: newChildren, new_infants: newInfants,
         transfer_added: calc.transferAdded, new_transfer_qty: calc.newTransferQty,
         charge_usd: addon.charge_usd, charge_ars: addon.charge_ars,
+        // Cómo estaba la reserva antes y cómo quedó: el histórico de la orden lo usa para explicar cada cobro
+        // (cuántos pasajeros tenían traslado, a qué precio). Solo información: no se usa para calcular nada.
+        before: {
+          adults: cur.adults, children: cur.children, infants: cur.infants, transfer_qty: cur.transfer_qty,
+          infant_transfer_usd: cur.infant_transfer_usd, subtotal_usd: cur.subtotal_usd,
+        },
+        after: {
+          adults: newAdults, children: newChildren, infants: newInfants, transfer_qty: calc.newTransferQty,
+          infant_transfer_usd: calc.newInfantTransferUsd, subtotal_usd: calc.newSubtotalUsd,
+        },
         ...(actorMember ? { seller_member_id: actorMember.id, seller_member_name: actorMember.name } : {}),
       })],
     );

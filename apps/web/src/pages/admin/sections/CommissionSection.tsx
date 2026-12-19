@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminOption, type AdminOptionKindAdjustment, type AdminProductDetail } from '../../../lib/adminApi';
 import { SELLER_KINDS } from '../../../lib/sellerKinds';
 import { toast } from '../../../lib/toast';
+import { revealCard } from '../../../lib/scrollToTarget';
 
 interface Props {
   product: AdminProductDetail;
@@ -71,7 +72,7 @@ export default function CommissionSection({ product, onChange }: Props) {
               baseByKind={baseByKind}
               overrides={overridesByOption[option.id] ?? []}
               expanded={expandedOptionId === option.id}
-              onToggle={() => setExpandedOptionId((cur) => (cur === option.id ? null : option.id))}
+              onToggle={() => { if (expandedOptionId !== option.id) revealCard(`comm-${option.id}`); setExpandedOptionId((cur) => (cur === option.id ? null : option.id)); }}
               onChanged={load}
             />
           ))}
@@ -161,7 +162,7 @@ function OptionCommissionBlock({
   };
 
   return (
-    <div className="rounded-lg border border-gold/15 bg-ink-soft/50 overflow-hidden">
+    <div data-reveal={`comm-${option.id}`} className={`rounded-lg border bg-ink-soft/50 overflow-hidden transition ${expanded ? 'border-gold/60 ring-1 ring-gold/30' : 'border-gold/15'}`}>
       <button
         type="button"
         onClick={onToggle}

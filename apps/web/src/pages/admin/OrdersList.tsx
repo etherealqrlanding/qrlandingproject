@@ -1,6 +1,6 @@
 import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { adminApi, type AdminOrderListItem, type AdminSeller, type AdminSellerMember } from '../../lib/adminApi';
 import type { OrderEvent } from '../../lib/orderEvents';
 import { NEW_ORDER_PAID_EVENT } from '../../components/admin/AdminLayout';
@@ -21,7 +21,6 @@ import { numeroReserva } from '../../lib/formato';
 import { toast } from '../../lib/toast';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import PurgeOrdersDialog from '../../components/admin/PurgeOrdersDialog';
-import { revealCard } from '../../lib/scrollToTarget';
 
 
 
@@ -220,11 +219,13 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
   o: AdminOrderListItem; selected: boolean; onToggle: () => void; highlighted?: boolean;
   expanded: boolean; onToggleExpand: () => void; events?: OrderEvent[];
 }>) {
+  const navigate = useNavigate();
   return (
     <div
       id={`order-row-mobile-${o.public_id}`}
-      data-reveal={o.public_id}
-      className={`rounded-2xl border transition overflow-hidden shadow-md shadow-black/20 ${highlighted ? 'ring-2 ring-inset ring-gold/60 border-gold/60' : selected ? 'border-gold/50 bg-gold/5' : 'border-gold/15 bg-ink-soft/40 hover:bg-ink-soft/60'}`}
+      // Tocar la tarjeta abre el detalle; los botones, enlaces, la casilla y el detalle desplegado conservan lo suyo.
+      onClick={(e) => { if (!(e.target as Element).closest('a,button,input,label,[data-no-nav]')) navigate(`/admin/orders/${o.public_id}`); }}
+      className={`rounded-2xl border transition overflow-hidden cursor-pointer shadow-md shadow-black/20 ${highlighted ? 'ring-2 ring-inset ring-gold/60 border-gold/60' : expanded ? 'border-gold/80 ring-1 ring-gold/50 bg-ink-soft/70' : selected ? 'border-gold/50 bg-gold/5' : 'border-gold/15 bg-ink-soft/40 hover:bg-ink-soft/60'}`}
     >
       {/* Mismo diseño que la tabla (07/12): pastilla de estado de altura fija + línea de medio y
           rendición, y "Nueva" como punto dorado junto al cliente. Ya no se parten etiquetas. */}
@@ -291,10 +292,12 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
       </div>
 
       {expanded && (
-        <Collapse className="border-t border-gold/10 px-4 py-3 bg-ink-soft/20">
-          <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
-          <OrderExtraDetails o={o} events={events} />
-        </Collapse>
+        <div data-no-nav>
+          <Collapse className="border-t border-gold/10 px-4 py-3 bg-ink-soft/20">
+            <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
+            <OrderExtraDetails o={o} events={events} />
+          </Collapse>
+        </div>
       )}
     </div>
   );
@@ -333,19 +336,20 @@ function SelectionBar({
   deleting: boolean;
 }>) {
   if (count === 0) return null;
+  // Resaltada a propósito: dorada y con un resplandor hacia arriba, para que se note que hay órdenes marcadas y qué se puede hacer con ellas.
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-between gap-3 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] bg-ink border-t border-gold/20 shadow-2xl md:px-8">
+    <div className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-between gap-3 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] bg-gradient-to-t from-gold/15 to-gold/5 bg-ink border-t-2 border-gold/80 shadow-[0_-10px_32px_-6px_rgba(200,168,90,0.45)] animate-sheet-up md:px-8">
       {!confirming ? (
         <>
           <p className="text-sm text-cream">
-            <span className="font-semibold text-gold">{count}</span> {count === 1 ? 'orden seleccionada' : 'órdenes seleccionadas'}
+            <span className="mr-1 inline-flex min-w-[1.5rem] items-center justify-center rounded-full bg-gold px-1.5 py-0.5 text-xs font-bold text-ink">{count}</span> {count === 1 ? 'orden seleccionada' : 'órdenes seleccionadas'}
           </p>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onClear} className="text-xs text-cream/50 hover:text-cream transition">
+            <button type="button" onClick={onClear} className="text-xs text-cream/70 underline underline-offset-2 hover:text-cream transition">
               Deseleccionar todo
             </button>
             <button type="button" onClick={onDelete}
-              className="px-4 py-1.5 rounded-md bg-ink-soft border border-gold/30 text-cream/70 text-xs font-medium hover:bg-gold/10 hover:text-cream transition">
+              className="px-4 py-1.5 rounded-md bg-gradient-to-b from-gold-soft to-gold text-ink text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 active:scale-[0.97] transition">
               Archivar
             </button>
             {onPurge && (
@@ -393,6 +397,7 @@ function filtersFromUrl(params: URLSearchParams): typeof EMPTY_FILTERS | null {
  * guardados de la pantalla Órdenes general.
  */
 export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: AdminSeller }> = {}) {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const fixedRef = fixedSeller?.code ?? null;
   const emptyFilters = fixedRef ? { ...EMPTY_FILTERS, ref: fixedRef } : EMPTY_FILTERS;
@@ -455,7 +460,6 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
   function toggleExpand(publicId: string) {
     const next = expandedRow === publicId ? null : publicId;
     setExpandedRow(next);
-    if (next) revealCard(next);
     if (next && !eventsByOrder[next]) {
       adminApi.orders.events(next)
         .then((evs) => setEventsByOrder((prev) => ({ ...prev, [next]: evs })))
@@ -625,13 +629,14 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
                 <Fragment key={o.id}>
                 <tr
                   id={`order-row-desktop-${o.public_id}`}
-                  data-reveal={o.public_id}
                   className={`border-t border-gold/5 transition cursor-pointer ${
                     o.public_id === highlight
                       ? 'bg-gold/10 border-y-2 border-y-gold/60'
+                      : expandedRow === o.public_id ? 'shadow-[inset_3px_0_0_0_rgba(200,168,90,0.95),inset_0_0_0_1px_rgba(200,168,90,0.4)] bg-gold/10'
                       : selected.has(o.public_id) ? 'bg-gold/5' : 'hover:bg-gold/5 hover:shadow-[inset_0_0_0_1px_rgba(200,168,90,0.35)]'
                   }`}
-                  onClick={() => toggleSelect(o.public_id)}
+                  // Tocar la fila abre el detalle de la orden; marcarla es solo con su casilla (19/12, pedido de Agus).
+                  onClick={() => navigate(`/admin/orders/${o.public_id}`)}
                 >
                   <td className="py-2.5 pl-3 pr-1 w-8" onClick={(e) => e.stopPropagation()}>
                     <Checkbox
@@ -689,9 +694,9 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
                   </td>
                 </tr>
                 {expandedRow === o.public_id && (
-                  <tr className="border-t border-gold/5 bg-ink-soft/20">
+                  <tr className="border-t border-gold/5 bg-ink-soft/20 shadow-[inset_3px_0_0_0_rgba(200,168,90,0.95)]">
                     <td colSpan={9} className="px-6 py-2.5">
-                      <p className="text-[10px] uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
+                      <p className="text-[10px] md:text-xs uppercase tracking-wider text-gold-soft mb-2">Detalle</p>
                       <Collapse className="max-w-xl">
                         <OrderExtraDetails o={o} events={eventsByOrder[o.public_id]} twoColumns />
                       </Collapse>
