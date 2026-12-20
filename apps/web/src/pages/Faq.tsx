@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { pickText } from '../lib/localizedContent';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import type { FaqContent } from '../types/api';
@@ -23,8 +24,8 @@ export default function Faq() {
   }, []);
 
   const items = (content?.items ?? []).map((it) => ({
-    q: lang === 'en' ? it.q_en : it.q_es,
-    a: lang === 'en' ? it.a_en : it.a_es,
+    q: pickText(lang, { es: it.q_es, en: it.q_en, pt: it.q_pt }),
+    a: pickText(lang, { es: it.a_es, en: it.a_en, pt: it.a_pt }),
   })).filter((it) => it.q.trim() || it.a.trim());
 
   return (

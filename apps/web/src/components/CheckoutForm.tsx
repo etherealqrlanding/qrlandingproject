@@ -13,12 +13,13 @@ import Checkbox from './Checkbox';
 import NumberStepper from './NumberStepper';
 import PaxRows from './booking/PaxRows';
 import SimpleSelect from './SimpleSelect';
-import { computeBookingTotals, transferPriceRange, transferUnitPrice, round2 } from '../lib/pricing';
-import { zoneForHotel } from '../lib/hotels';
+import { computeBookingTotals, transferPriceRange, transferUnitPrice, transferZoneNote, round2 } from '../lib/pricing';
+import { zoneForHotel, useHotels } from '../lib/hotels';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
 import { payKey, cardTextKey } from '../lib/paymentCopy';
 import BackClose from './BackClose';
 import { X } from 'lucide-react';
+import { usd, formatAmount } from '../lib/formato';
 
 interface Props {
   product: ProductDetail;
@@ -197,6 +198,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
 
   // Zona de traslado según el hotel elegido — antes de elegirlo (o si la casa no
   // distingue por zona) se usa la zona base como estimado.
+  useHotels(); // vuelve a dibujar cuando llega la lista de hoteles (zona = tarifa)
   const transferZone = zoneForHotel(transferHotel);
   const zoneRange = transferPriceRange(option);
 
@@ -477,16 +479,16 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
               <div className="space-y-1 mb-3 pb-3 border-b border-gold/15">
                 <div className="flex items-baseline justify-between text-sm">
                   <span className="text-cream/60">{t('checkout.tickets')}</span>
-                  <span className="text-cream/80">USD {ticketsUsd}</span>
+                  <span className="text-cream/80">{usd(ticketsUsd)}</span>
                 </div>
                 <div className="flex items-baseline justify-between text-sm">
                   <span className="text-cream/60">
                     {t('checkout.transfer')} ({transferQty + (infantTransferUsd > 0 ? form.infants : 0)} pax{zoneRange.hasZonePricing && transferHotel ? ` · ${transferZone === 'palermo' ? 'Palermo' : 'Centro'}` : ''})
                   </span>
-                  <span className="text-cream/80">+ USD {round2(transferUsd + infantTransferUsd)}</span>
+                  <span className="text-cream/80">+ {usd(round2(transferUsd + infantTransferUsd))}</span>
                 </div>
                 {zoneRange.hasZonePricing && !transferHotel && (
-                  <p className="text-[11px] text-cream/40 italic pt-1">{t('product.transfer_zone_note', { centro: option.transfer_price_usd, palermo: option.transfer_price_usd_palermo })}</p>
+                  <p className="text-[11px] text-cream/40 italic pt-1">{t(transferZoneNote(option).key, transferZoneNote(option).params)}</p>
                 )}
               </div>
             )}
@@ -497,10 +499,10 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
                   : t('checkout.total')}
               </span>
               <div className="text-right">
-                <p className="font-display text-3xl text-gold">USD {totalUsd}</p>
+                <p className="font-display text-3xl text-gold">{usd(totalUsd)}</p>
                 {totalArs != null && (
                   <p className="text-xs text-cream/50 mt-1">
-                    ≈ ARS {Math.round(totalArs).toLocaleString(i18n.language.startsWith('en') ? 'en-US' : 'es-AR')}
+                    ≈ ARS {formatAmount(Math.round(totalArs))}
                   </p>
                 )}
               </div>
@@ -528,6 +530,7 @@ export default function CheckoutForm({ product, option, onClose, initialPaymentM
               onWantedChange={(v) => { setTransferWanted(v); if (!v) { setTransferHotel(''); setTransferRoom(''); } }}
               pricePerPax={transferUnitPrice(option, transferZone)}
               hasZonePricing={zoneRange.hasZonePricing}
+              zonePrices={{ centro: option.transfer_price_usd, palermo: option.transfer_price_usd_palermo }}
               zone={transferZone}
             />
           )}

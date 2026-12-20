@@ -6,6 +6,7 @@ import type { ProductSummary } from '../types/api';
 import { localized, localizedArray } from '../lib/i18nFields';
 import { useExchangeRate } from '../lib/useExchangeRate';
 import FadeImg from './FadeImg';
+import { ars, usd } from '../lib/formato';
 
 const MAX_OPTION_TAGS = 2;
 // Mobile es texto plano (sin el padding/borde de los pills de desktop), así que entran
@@ -123,10 +124,10 @@ const ProductCard = forwardRef<HTMLAnchorElement, Props>(function ProductCard(
                 {t('product.from')}
               </span>
               <div className="flex items-baseline gap-1">
-                <span className="text-base sm:text-lg font-bold text-gold">USD {product.starting_price_usd}</span>
+                <span className="text-base sm:text-lg font-bold text-gold">{usd(product.starting_price_usd)}</span>
                 {startingArs != null && (
                   <span className="text-[11px] sm:text-xs text-cream/50 font-medium">
-                    · ARS {startingArs.toLocaleString('es-AR')}
+                    · {ars(startingArs)}
                   </span>
                 )}
               </div>

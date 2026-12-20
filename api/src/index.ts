@@ -12,6 +12,7 @@ import { actionRouter } from './routes/action.js';
 import { startExpiryJob } from './services/expireOrders.js';
 import { startHoldSweepJob } from './services/expireHolds.js';
 import { startAutoArchiveJob } from './services/autoArchiveOrders.js';
+import { startHotelsRefreshJob } from './services/hotels.js';
 import { startExchangeRateSyncJob } from './services/exchangeRateSync.js';
 import { AvailabilityError } from './repos/availability.js';
 import { PendingAddonError } from './repos/addons.js';
@@ -112,4 +113,6 @@ app.listen(config.PORT, () => {
   startAutoArchiveJob();
   // Sync automático del tipo de cambio USD→ARS desde dolarapi.com (solo si el modo es "auto").
   startExchangeRateSyncJob();
+  // Lista de hoteles de retiro (editable desde el admin) en la memoria del servidor.
+  startHotelsRefreshJob();
 });

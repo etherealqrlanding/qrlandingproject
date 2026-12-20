@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { formatAmount, usd, ars, brl } from './moneyFormat.js';
 import { ORDER_LINK_EXPIRY_HOURS, CASH_ORDER_EXPIRY_HOURS } from './paymentWindows.js';
 import nodemailer from 'nodemailer';
 import fs from 'node:fs';
@@ -326,15 +327,10 @@ function emailRow(label: string, value: string, accent = false): string {
 
 // ── Moneda: los emails muestran TODO en pesos (el negocio opera en ARS) ──
 // Los montos internos están en USD; se convierten al tipo de cambio congelado de la orden.
-function fmtArs(n: number): string {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
-}
-function fmtUsd(n: number): string {
-  return `USD ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-function fmtBrl(n: number): string {
-  return `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+// Formato único (coma decimal, punto de miles): ver moneyFormat.ts.
+const fmtArs = (n: number): string => ars(n);
+const fmtUsd = (n: number): string => usd(n);
+const fmtBrl = (n: number): string => brl(n);
 function arsOf(usd: number | null | undefined, rate: number): string {
   return fmtArs((usd ?? 0) * rate);
 }
@@ -549,7 +545,7 @@ function htmlForRefund(data: OrderEmailData & { reason?: string | null; isPartia
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">Te reintegramos una parte de tu reserva</h1>
   <p>Hola ${escapeHtml(data.customer_name)}, ajustamos tu reserva${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}. <strong>Tu reserva sigue vigente.</strong></p>
-  <p><strong style="color:#c8a85a">Te reintegramos ARS ${data.total_ars.toLocaleString('es-AR')}</strong> al mismo medio de pago con el que abonaste. El reintegro tarda entre 2 y 5 días hábiles en aparecer.</p>
+  <p><strong style="color:#c8a85a">Te reintegramos ARS ${formatAmount(data.total_ars)}</strong> al mismo medio de pago con el que abonaste. El reintegro tarda entre 2 y 5 días hábiles en aparecer.</p>
   ${reservationCard(data, { showAmounts: false })}
   <p>Cualquier duda, escribinos por WhatsApp con tu número de reserva.</p>
   ${supportBlock()}
@@ -562,7 +558,7 @@ function htmlForRefund(data: OrderEmailData & { reason?: string | null; isPartia
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">Tu reserva fue cancelada</h1>
   <p>Hola ${escapeHtml(data.customer_name)}, lamentamos comunicarte que no pudimos confirmar tu reserva${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}.</p>
-  <p><strong style="color:#c8a85a">Te reintegramos ARS ${data.total_ars.toLocaleString('es-AR')}</strong> al mismo medio de pago con el que abonaste. El reintegro tarda entre 2 y 5 días hábiles en aparecer.</p>
+  <p><strong style="color:#c8a85a">Te reintegramos ARS ${formatAmount(data.total_ars)}</strong> al mismo medio de pago con el que abonaste. El reintegro tarda entre 2 y 5 días hábiles en aparecer.</p>
   ${reservationCard(data, { showAmounts: false })}
   <p>Si querés reservar otra fecha u otra casa, escribinos por WhatsApp o respondé este email y te ayudamos a coordinar.</p>
   ${supportBlock()}
@@ -1259,7 +1255,7 @@ export async function sendOrderRefundedNotifications(
     : isPartial
       ? Math.round((refundedUsd * data.total_ars) / data.total_usd)
       : data.total_ars;
-  const arsStr = refundedArs.toLocaleString('es-AR');
+  const arsStr = formatAmount(refundedArs);
 
   const orderData: OrderEmailData & { reason?: string | null; isPartial?: boolean } = {
     ...toOrderData(data),
@@ -1345,7 +1341,7 @@ export async function sendOrderModifiedNotifications(
 
   const orderData = toOrderData(data);
   const isCash = orderData.payment_method === 'cash';
-  const arsStr = refundedArs.toLocaleString('es-AR');
+  const arsStr = formatAmount(refundedArs);
   const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
   // Sin cobrar, o un cambio que no mueve el importe: no se habla de devolución.
   const nothingToReturn = refundedArs <= 0;
@@ -1464,7 +1460,7 @@ export async function sendCashAddonPendingNotifications(
 
   const orderData = toOrderData(data);
   const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
-  const arsStr = chargeArs.toLocaleString('es-AR');
+  const arsStr = formatAmount(chargeArs);
   const origTransferQty = orderData.transfer_qty ?? 0;
   const breakdownBlock = modificationBreakdown({
     origAdults: orderData.adults, newAdults: orderData.adults + extraAdults,
@@ -1619,7 +1615,7 @@ export async function sendOrderIncreasedNotifications(
 
   const orderData = toOrderData(data);
   const isCash = orderData.payment_method === 'cash';
-  const arsStr = chargedArs.toLocaleString('es-AR');
+  const arsStr = formatAmount(chargedArs);
   const breakdownBlock = breakdown ? modificationBreakdown({
     origAdults: orderData.adults - breakdown.extraAdults, newAdults: orderData.adults,
     origChildren: orderData.children - breakdown.extraChildren, newChildren: orderData.children,
@@ -2016,7 +2012,7 @@ export async function sendSellerCommissionPaid(input: {
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Recomendador</span><strong>${escapeHtml(sellerName)}</strong></div>
     <div style="${baseStyles.row}"><span>Ventas liquidadas</span><strong>${ordersCount}</strong></div>
-    <div style="${baseStyles.row}"><span>Total pagado</span><strong style="color:#c8a85a">${fmtArs(totalCommissionArs)} (USD ${totalCommissionUsd.toFixed(2)})</strong></div>
+    <div style="${baseStyles.row}"><span>Total pagado</span><strong style="color:#c8a85a">${fmtArs(totalCommissionArs)} (${fmtUsd(totalCommissionUsd)})</strong></div>
     <div style="${baseStyles.row}"><span>Recomendador ID</span><span style="font-family:monospace">${sellerId}</span></div>
   </div>
   <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>

@@ -82,7 +82,7 @@ import BackClose from '../../components/BackClose';
 import { notifyError } from '../../lib/dialogs';
 import { ChevronRight, ClipboardList, Pencil, XCircle } from 'lucide-react';
 import IconBox from '../../components/ui/IconBox';
-import { numeroReserva } from '../../lib/formato';
+import { numeroReserva, ars, usd } from '../../lib/formato';
 import ModalClose from '../../components/ModalClose';
 import { toast } from '../../lib/toast';
 
@@ -169,12 +169,12 @@ function topExtraBadge(o: SellerOrder, includePayment: boolean): ExtraBadgeKey |
 }
 
 // El portal muestra la plata en pesos (el negocio opera en ARS).
-function fmtArs(ars: number) {
-  return `ARS ${Math.round(ars).toLocaleString('es-AR')}`;
+function fmtArs(n: number) {
+  return `${ars(n)}`;
 }
 
-function fmtUsd(usd: number) {
-  return `USD ${usd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function fmtUsd(n: number) {
+  return `${usd(n)}`;
 }
 
 // Comisión efectiva en ARS: usa el valor guardado si existe; si no (órdenes sin precio neto

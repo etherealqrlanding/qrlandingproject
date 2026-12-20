@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import type { ProductSummary } from '../types/api';
 import { dropdownOption, dropdownPanel } from './nav/navStyles';
 import FadeImg from './FadeImg';
+import { formatAmount } from '../lib/formato';
 
 // Se baja una sola vez por visita: cambiar de casa no vuelve a pedir la lista.
 let cache: ProductSummary[] | null = null;
@@ -63,7 +64,7 @@ export default function HouseSwitcher({ currentSlug, className = '' }: { current
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium leading-snug">{h.name}</span>
                       {h.starting_price_usd != null && (
-                        <span className="block text-[11px] text-gold/90">{t('hero.quick_select.from_price', { price: h.starting_price_usd })}</span>
+                        <span className="block text-[11px] text-gold/90">{t('hero.quick_select.from_price', { price: formatAmount(h.starting_price_usd) })}</span>
                       )}
                     </span>
                     {selected && <Check aria-hidden className="h-4 w-4 shrink-0 text-gold" strokeWidth={2} />}

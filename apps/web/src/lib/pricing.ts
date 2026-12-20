@@ -1,5 +1,6 @@
 import type { ProductOption } from '../types/api';
 import type { TransferZone } from './hotels';
+import { formatAmount } from './formato';
 
 export interface BookingTotals {
   ticketsUsd: number;
@@ -27,6 +28,17 @@ export function transferPriceRange(option: ProductOption): { min: number; max: n
   const palermo = option.transfer_price_usd_palermo;
   if (palermo == null || palermo === base) return { min: base, max: base, hasZonePricing: false };
   return { min: Math.min(base, palermo), max: Math.max(base, palermo), hasZonePricing: true };
+}
+
+// Aviso "el precio depende de la zona del hotel". Si una zona vale 0 no se escribe "USD 0": se dice que está incluida
+// y la otra zona aparece con su precio (claves de i18n en `product`).
+export function transferZoneNote(option: ProductOption): { key: string; params: { centro: string; palermo: string; price: string } } {
+  const centro = option.transfer_price_usd;
+  const palermo = option.transfer_price_usd_palermo;
+  const params = { centro: formatAmount(centro), palermo: palermo == null ? '' : formatAmount(palermo), price: '' };
+  if (palermo != null && centro === 0 && palermo > 0) return { key: 'product.transfer_zone_note_free_centro', params: { ...params, price: formatAmount(palermo) } };
+  if (palermo != null && palermo === 0 && centro > 0) return { key: 'product.transfer_zone_note_free_palermo', params: { ...params, price: formatAmount(centro) } };
+  return { key: 'product.transfer_zone_note', params };
 }
 
 /**

@@ -17,8 +17,8 @@ import HouseSwitcher from '../components/HouseSwitcher';
 import Collapse from '../components/Collapse';
 import { useExchangeRate } from '../lib/useExchangeRate';
 import NumberStepper from '../components/NumberStepper';
-import { computeBookingTotals, round2, transferPriceRange, transferUnitPrice } from '../lib/pricing';
-import { zoneForHotel } from '../lib/hotels';
+import { computeBookingTotals, round2, transferPriceRange, transferUnitPrice, transferZoneNote } from '../lib/pricing';
+import { zoneForHotel, useHotels } from '../lib/hotels';
 import TransferSection from '../components/TransferSection';
 import { Bus, CalendarDays, MapPin, Sparkles } from 'lucide-react';
 import { buildHouseScheduleLines } from '../lib/schedule';
@@ -31,6 +31,7 @@ import ModalClose from '../components/ModalClose';
 import { useOnlinePayments } from '../lib/usePaymentMethods';
 import { payKey, howToBookStep3, cardTextKey } from '../lib/paymentCopy';
 import FadeImg from '../components/FadeImg';
+import { ars, usd, formatAmount } from '../lib/formato';
 
 // Convierte un link normal de YouTube (watch?v=, youtu.be/, shorts/) a su URL de embed.
 // Devuelve null si no se pudo reconocer el formato (el video simplemente no se muestra).
@@ -45,7 +46,9 @@ function youtubeEmbedUrl(url: string): string | null {
       else if (u.pathname.startsWith('/embed/')) id = u.pathname.split('/')[2];
       else if (u.pathname.startsWith('/shorts/')) id = u.pathname.split('/')[2];
     }
-    return id ? `https://www.youtube.com/embed/${id}` : null;
+    // rel=0: las sugerencias del final y de la pausa salen del MISMO canal del video (YouTube ya no deja apagarlas del todo);
+    // así el pasajero no ve videos de otro canal justo cuando está por comprar. playsinline: en el iPhone se ve dentro de la ficha.
+    return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}?rel=0&playsinline=1` : null;
   } catch {
     return null;
   }
@@ -85,6 +88,7 @@ const CreditCardIcon = (
 );
 
 export default function ProductPage() {
+  useHotels();
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const requestedOptionId = searchParams.get('option');
@@ -359,10 +363,10 @@ export default function ProductPage() {
               );
               return (
                 <p className="font-display text-base text-gold leading-tight">
-                  USD {totalUsd}
+                  {usd(totalUsd)}
                   {exchangeRate != null && (
                     <span className="ml-1.5 text-[11px] font-sans text-cream/35">
-                      · ARS {Math.round(totalUsd * exchangeRate).toLocaleString('es-AR')}
+                      · {ars(totalUsd * exchangeRate)}
                     </span>
                   )}
                 </p>
@@ -466,6 +470,7 @@ function OptionCard({
   // sabía qué pasaba después. Pasan ya cargados al formulario final.
   const [transferHotel, setTransferHotel] = useState('');
   const [transferRoom, setTransferRoom] = useState('');
+  useHotels();
   const transferZone = zoneForHotel(transferHotel);
   const totalPax = adults + children;
   // El traslado, cuando se suma, es siempre todo o nada: todos los pax de la
@@ -659,9 +664,9 @@ function OptionCard({
         <div className="w-full sm:w-auto sm:ml-auto shrink-0 flex sm:flex-col gap-2 sm:gap-1.5 sm:text-right">
           <div className="flex-1 sm:flex-none rounded-lg border border-gold/25 bg-gold/5 px-3 py-1.5">
             <p className="text-[10px] uppercase tracking-wider text-cream/50">{t('product.price_adult')}</p>
-            <p className="font-display text-xl text-gold leading-tight whitespace-nowrap">USD {option.price_adult_usd}</p>
+            <p className="font-display text-xl text-gold leading-tight whitespace-nowrap">{usd(option.price_adult_usd)}</p>
             {exchangeRate != null && (
-              <p className="text-[11px] text-cream/50 whitespace-nowrap">ARS {Math.round(option.price_adult_usd * exchangeRate).toLocaleString('es-AR')}</p>
+              <p className="text-[11px] text-cream/50 whitespace-nowrap">{ars(option.price_adult_usd * exchangeRate)}</p>
             )}
           </div>
           {showChildPrice && (
@@ -669,9 +674,9 @@ function OptionCard({
               <p className="text-[10px] uppercase tracking-wider text-cream/50">
                 {t('product.price_child')}{productChildrenAgeLabel ? ` · ${productChildrenAgeLabel}` : ''}
               </p>
-              <p className="font-display text-lg text-gold-soft leading-tight whitespace-nowrap">USD {option.price_child_usd}</p>
+              <p className="font-display text-lg text-gold-soft leading-tight whitespace-nowrap">{usd(option.price_child_usd)}</p>
               {exchangeRate != null && (
-                <p className="text-[11px] text-cream/50 whitespace-nowrap">ARS {Math.round((option.price_child_usd ?? 0) * exchangeRate).toLocaleString('es-AR')}</p>
+                <p className="text-[11px] text-cream/50 whitespace-nowrap">{ars((option.price_child_usd ?? 0) * exchangeRate)}</p>
               )}
             </div>
           )}
@@ -875,6 +880,7 @@ function OptionCard({
               onWantedChange={(v) => { setTransferWanted(v); if (!v) { setTransferHotel(''); setTransferRoom(''); } }}
               pricePerPax={transferUnitPrice(option, transferZone)}
               hasZonePricing={zoneRange.hasZonePricing}
+              zonePrices={{ centro: option.transfer_price_usd, palermo: option.transfer_price_usd_palermo }}
               zone={transferZone}
             />
           </div>
@@ -884,25 +890,25 @@ function OptionCard({
             y traslado), no solo el número final. */}
         <div className="mt-2.5 pt-2 border-t border-gold/10 space-y-1">
           <div className="flex items-center justify-between text-xs text-cream/60">
-            <span>{t('checkout.adults')} ({adults} × USD {option.price_adult_usd})</span>
-            <span className="text-cream/80">USD {adultsUsd}</span>
+            <span>{t('checkout.adults')} ({adults} × {usd(option.price_adult_usd)})</span>
+            <span className="text-cream/80">{usd(adultsUsd)}</span>
           </div>
           {showChildPrice && children > 0 && (
             <div className="flex items-center justify-between text-xs text-cream/60">
-              <span>{t('product.children')} ({children} × USD {option.price_child_usd})</span>
-              <span className="text-cream/80">USD {childrenUsd}</span>
+              <span>{t('product.children')} ({children} × {usd(option.price_child_usd)})</span>
+              <span className="text-cream/80">{usd(childrenUsd)}</span>
             </div>
           )}
           {transferUsd > 0 && (
             <div className="flex items-center justify-between text-xs text-cream/60">
               <span>
-                {t('checkout.transfer')} ({transferQty + (infantTransferUsd > 0 ? infants : 0)} × USD {zoneRange.hasZonePricing && !transferHotel ? `${t('product.transfer_from')} ${zoneRange.min}` : transferUnitPrice(option, transferZone)})
+                {t('checkout.transfer')} ({transferQty + (infantTransferUsd > 0 ? infants : 0)} × USD {zoneRange.hasZonePricing && !transferHotel ? `${t('product.transfer_from')} ${formatAmount(zoneRange.min)}` : formatAmount(transferUnitPrice(option, transferZone))})
               </span>
-              <span className="text-cream/80">+ USD {round2(transferUsd + infantTransferUsd)}</span>
+              <span className="text-cream/80">+ {usd(round2(transferUsd + infantTransferUsd))}</span>
             </div>
           )}
           {transferUsd > 0 && zoneRange.hasZonePricing && !transferHotel && (
-            <p className="text-[10px] text-cream/40 italic">{t('product.transfer_zone_note', { centro: option.transfer_price_usd, palermo: option.transfer_price_usd_palermo })}</p>
+            <p className="text-[10px] text-cream/40 italic">{t(transferZoneNote(option).key, transferZoneNote(option).params)}</p>
           )}
           {option.transfer_mode === 'included' && transferWanted && (
             <div className="flex items-center justify-between text-xs text-cream/60">
@@ -922,9 +928,9 @@ function OptionCard({
               : t('checkout.total')}
           </p>
           <div className="text-right shrink-0">
-            <p className="text-3xl font-display text-gold leading-tight">USD {totalUsd}</p>
+            <p className="text-3xl font-display text-gold leading-tight">{usd(totalUsd)}</p>
             {totalArs != null && (
-              <p className="text-xs text-cream/40">ARS {totalArs.toLocaleString('es-AR')}</p>
+              <p className="text-xs text-cream/40">{ars(totalArs)}</p>
             )}
           </div>
         </div>
@@ -1161,6 +1167,7 @@ function BookingSummary({
 
   // Mismo cálculo que la card de opciones — lo que se ve acá es exactamente lo que
   // se va a cobrar si se confirma con estos botones.
+  useHotels();
   const zone = zoneForHotel(preview.transferHotel ?? '');
   const { totalUsd, transferUsd, infantTransferUsd } = computeBookingTotals(option, preview.adults, preview.children, preview.transferQty, showChildPrice, preview.infants, zone);
   const totalArs = exchangeRate != null ? Math.round(totalUsd * exchangeRate) : null;
@@ -1221,17 +1228,17 @@ function BookingSummary({
         <div className={row}>
           <span className="text-cream/70">
             {t('checkout.adults')}
-            <span className="block text-[11px] text-cream/40">{preview.adults} × USD {option.price_adult_usd}</span>
+            <span className="block text-[11px] text-cream/40">{preview.adults} × {usd(option.price_adult_usd)}</span>
           </span>
-          <span className="text-cream/90 font-medium whitespace-nowrap">USD {adultsUsd}</span>
+          <span className="text-cream/90 font-medium whitespace-nowrap">{usd(adultsUsd)}</span>
         </div>
         {showChildPrice && (
           <div className={row}>
             <span className="text-cream/70">
               {t('product.children')}{product.children_age_label ? ` (${product.children_age_label})` : ''}
-              <span className="block text-[11px] text-cream/40">{preview.children} × USD {option.price_child_usd}</span>
+              <span className="block text-[11px] text-cream/40">{preview.children} × {usd(option.price_child_usd)}</span>
             </span>
-            <span className="text-cream/90 font-medium whitespace-nowrap">USD {childrenUsd}</span>
+            <span className="text-cream/90 font-medium whitespace-nowrap">{usd(childrenUsd)}</span>
           </div>
         )}
         {preview.infants > 0 && (
@@ -1249,7 +1256,7 @@ function BookingSummary({
               🚐 {t('checkout.transfer')}
               {preview.transferQty > 0 && option.transfer_mode === 'optional' && (
                 <span className="block text-[11px] text-cream/40">
-                  {transferPax} × USD {zoneRange.hasZonePricing && !preview.transferHotel ? `${t('product.transfer_from')} ${zoneRange.min}` : transferUnit}
+                  {transferPax} × USD {zoneRange.hasZonePricing && !preview.transferHotel ? `${t('product.transfer_from')} ${formatAmount(zoneRange.min)}` : formatAmount(transferUnit)}
                 </span>
               )}
               {preview.transferHotel && <span className="block text-[11px] text-cream/50 truncate">{preview.transferHotel}</span>}
@@ -1259,7 +1266,7 @@ function BookingSummary({
                 ? <span className="text-cream/40">{t('transfer_ui.no')}</span>
                 : option.transfer_mode === 'included'
                   ? <span className="text-emerald-400">{t('product.transfer_included_free')}</span>
-                  : <span className="text-cream/90">USD {round2(transferUsd + infantTransferUsd)}</span>}
+                  : <span className="text-cream/90">{usd(round2(transferUsd + infantTransferUsd))}</span>}
             </span>
           </div>
         )}
@@ -1275,8 +1282,8 @@ function BookingSummary({
           {transferUsd > 0 && zoneRange.hasZonePricing && !preview.transferHotel && <span className="block text-[10px] text-cream/40">({t('product.transfer_from')})</span>}
         </span>
         <div className="text-right">
-          <p className="text-3xl font-display text-gold leading-tight">USD {totalUsd}</p>
-          {totalArs != null && <p className="text-xs text-cream/40">ARS {totalArs.toLocaleString('es-AR')}</p>}
+          <p className="text-3xl font-display text-gold leading-tight">{usd(totalUsd)}</p>
+          {totalArs != null && <p className="text-xs text-cream/40">{ars(totalArs)}</p>}
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import { ars } from './formato';
 // Nombres de los medios de pago en el panel y el portal (lógica pura, testeada en paymentLabels.test.ts).
 // Una sola tabla: cuando cada pantalla tenía la suya, algunas mostraban "pix" en crudo.
 
@@ -18,7 +19,6 @@ export function paymentLabel(method: string): string {
 export function settlementConfirmText(input: {
   onlineCount: number; onlineArs: number; cashCount: number; cashArs: number;
 }): string {
-  const ars = (n: number) => `ARS ${Math.round(n).toLocaleString('es-AR')}`;
   const lines = [
     `Liquidar ${input.onlineCount + input.cashCount} venta(s) por un total de ${ars(input.onlineArs + input.cashArs)}?`,
   ];

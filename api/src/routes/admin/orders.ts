@@ -32,6 +32,7 @@ import { planReschedule, moveOrderDate, lockDestinationDate, RescheduleError, ty
 import { logDateChange } from '../../repos/reschedule.js';
 import { announceAddonClosed } from '../../services/addonClosed.js';
 import { attachBreakdowns } from '../../services/eventBreakdown.js';
+import { ars, usd } from '../../services/moneyFormat.js';
 
 export const adminOrdersRouter = Router();
 
@@ -715,7 +716,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     //    - Refund parcial → orden sigue 'paid', pero el total y la comisión del
     //      vendedor bajan proporcionalmente (antes quedaban intactos, ver auditoría).
     const newStatus = isPartial ? 'paid' : 'refunded';
-    const noteLine = `[${new Date().toISOString()}] ${isPartial ? `Refund parcial USD ${amountUsdToRefund}` : 'Refund total procesado'}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
+    const noteLine = `[${new Date().toISOString()}] ${isPartial ? `Refund parcial ${usd(amountUsdToRefund)}` : 'Refund total procesado'}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
 
     const newTotalUsd = isPartial ? round2(order.total_usd - (amountUsdToRefund ?? 0)) : null;
     const newTotalArs = isPartial ? round2(order.total_ars - (amountArs ?? 0)) : null;
@@ -784,7 +785,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     await client.query('COMMIT');
 
     tellSeller(order.id, isPartial
-      ? `hicimos un reintegro parcial de USD ${amountUsdToRefund} al pasajero. Tu comisión se ajustó al nuevo total.`
+      ? `hicimos un reintegro parcial de ${usd(amountUsdToRefund)} al pasajero. Tu comisión se ajustó al nuevo total.`
       : 'reintegramos la reserva completa al pasajero. La venta queda anulada.');
 
     // 4) Notificar (fire-and-forget) — incluye cliente + admin + vendedor si hubo atribución
@@ -991,7 +992,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     // 5) Persistir la reducción en la MISMA transacción (mismo client, mismo lock) —
     //    applyOrderReduction ya no abre/cierra su propia transacción cuando se le pasa un client.
     const newTransferQty = calc.newTransferQty;
-    const noteLine = `[${new Date().toISOString()}] Modificación: ${row.adults}→${parsed.data.adults} ad, ${row.children}→${parsed.data.children} men${newTransferQty !== row.transfer_qty ? `, traslado ${row.transfer_qty}→${newTransferQty}` : ''}. Reintegro USD ${calc.refundUsd}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
+    const noteLine = `[${new Date().toISOString()}] Modificación: ${row.adults}→${parsed.data.adults} ad, ${row.children}→${parsed.data.children} men${newTransferQty !== row.transfer_qty ? `, traslado ${row.transfer_qty}→${newTransferQty}` : ''}. Reintegro ${usd(calc.refundUsd)}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
     await applyOrderReduction({
       orderId: row.order_id,
       itemId: row.item_id,
@@ -1026,7 +1027,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       tellSeller(row.order_id, `cambiamos la fecha del ${plan.prevDate} al ${plan.newDate}.`);
     }
     tellSeller(row.order_id, calc.refundUsd > 0
-      ? `la redujimos a ${parsed.data.adults + parsed.data.children} pax y le reintegramos USD ${calc.refundUsd} al pasajero por tarjeta. Tu comisión se ajustó al nuevo total.`
+      ? `la redujimos a ${parsed.data.adults + parsed.data.children} pax y le reintegramos ${usd(calc.refundUsd)} al pasajero por tarjeta. Tu comisión se ajustó al nuevo total.`
       : 'actualizamos la reserva sin cambios en el importe.');
 
     // 6) Notificar (fire-and-forget). Sin "notificar al cliente" el admin y el recomendador igual reciben su mail.
@@ -1069,7 +1070,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
     }
     if (refundAlreadyIssued) {
       console.error(
-        `[CRITICAL] Refund de ARS ${refundArsIssued} procesado en MP para la orden ${publicId} pero la modificación no se pudo guardar. Requiere reconciliación manual.`, err,
+        `[CRITICAL] Refund de ${ars(refundArsIssued)} procesado en MP para la orden ${publicId} pero la modificación no se pudo guardar. Requiere reconciliación manual.`, err,
       );
       return res.status(500).json({
         error: 'El reintegro se procesó en Mercado Pago pero no se pudo guardar la modificación. Contactá a soporte técnico con el número de esta orden para reconciliar manualmente.',
@@ -1234,7 +1235,7 @@ adminOrdersRouter.post('/:publicId/reduce-cash', async (req, res, next) => {
       status: row.status, totalUsd: row.total_usd, paidAddonsUsd: await paidAddonsUsd(row.order_id),
       reductionUsd: calc.refundUsd, reductionArs: calc.refundArs,
     });
-    const noteLine = `[${new Date().toISOString()}] Reducción efectivo: ${row.adults}→${parsed.data.adults} ad, ${row.children}→${parsed.data.children} men${newTransferQty !== row.transfer_qty ? `, traslado ${row.transfer_qty}→${newTransferQty}` : ''}. ${back.usd > 0 ? `Devolución en efectivo USD ${back.usd}` : 'Sin devolución'}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
+    const noteLine = `[${new Date().toISOString()}] Reducción efectivo: ${row.adults}→${parsed.data.adults} ad, ${row.children}→${parsed.data.children} men${newTransferQty !== row.transfer_qty ? `, traslado ${row.transfer_qty}→${newTransferQty}` : ''}. ${back.usd > 0 ? `Devolución en efectivo ${usd(back.usd)}` : 'Sin devolución'}${parsed.data.reason ? ` — ${parsed.data.reason}` : ''}`;
     // Fecha y pasajeros en la misma transacción: si algo no se puede, no cambia nada.
     const dateClient = await pool.connect();
     let plan: DatePlan | null = null;
@@ -1432,7 +1433,7 @@ adminOrdersRouter.post('/addons/:addonPublicId/collect', async (req, res, next) 
         origTransferQty: r.origTransferQty ?? 0, newTransferQty: r.newTransferQty ?? 0,
       } : null).catch((e) =>
         console.error('[email] cash addon collect notification failed', e));
-      tellSeller(r.orderId, `marcamos como cobrada en efectivo la ampliación de USD ${r.chargeUsd ?? 0}.`);
+      tellSeller(r.orderId, `marcamos como cobrada en efectivo la ampliación de ${usd(r.chargeUsd ?? 0)}.`);
     }
     res.json({ data: { ok: true, charge_usd: r.chargeUsd, charge_ars: r.chargeArs } });
   } catch (err) { next(err); }

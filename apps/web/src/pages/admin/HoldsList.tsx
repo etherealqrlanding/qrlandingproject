@@ -4,7 +4,7 @@ import { adminApi, type AdminHoldRow } from '../../lib/adminApi';
 import DetailRow from '../../components/DetailRow';
 import ExpandToggle from '../../components/ExpandToggle';
 import Collapse from '../../components/Collapse';
-import { fechaCorta } from '../../lib/formato';
+import { fechaCorta, ars, usd, brl } from '../../lib/formato';
 import IconBox from '../../components/ui/IconBox';
 import { Hourglass } from 'lucide-react';
 import { revealCard } from '../../lib/scrollToTarget';
@@ -67,7 +67,7 @@ function HoldExtraDetails({ h, twoColumns }: Readonly<{ h: AdminHoldRow; twoColu
         <DetailRow label="Nautt order"><span className="font-mono">{h.nautt_order_uuid}</span></DetailRow>
       )}
       {h.payment_method === 'pix' && h.pix_fiat_amount_brl != null && (
-        <DetailRow label="Monto BRL">R$ {h.pix_fiat_amount_brl.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</DetailRow>
+        <DetailRow label="Monto BRL">{brl(h.pix_fiat_amount_brl)}</DetailRow>
       )}
       <DetailRow label="Creado">{fmtShortDateTime(h.created_at)}</DetailRow>
       <DetailRow label="Referencia"><span className="font-mono">{h.id.slice(0, 12).toUpperCase()}</span></DetailRow>
@@ -153,7 +153,7 @@ export default function HoldsList() {
                       <span>·</span>
                       <span>{h.pax} pax</span>
                       <span>·</span>
-                      <span>USD {h.total_usd}</span>
+                      <span>{usd(h.total_usd)}</span>
                     </div>
                     <p className="mt-1 text-xs text-cream/40 truncate">{h.customer_name} · {h.customer_email}</p>
                     <div className="mt-2 flex items-center justify-between">
@@ -206,7 +206,7 @@ export default function HoldsList() {
                         <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs">{h.pax}</td>
                         <td className="py-2.5 px-3"><PaymentMethodBadge method={h.payment_method} /></td>
                         <td className="py-2.5 px-3 text-right text-cream/80 tabular-nums text-xs">
-                          USD {h.total_usd} · ARS {Math.round(h.total_ars).toLocaleString('es-AR')}
+                          {usd(h.total_usd)} · {ars(h.total_ars)}
                         </td>
                         <td className="py-2.5 px-3 text-cream/50 text-xs font-mono">{h.ref_code ?? '—'}</td>
                         <td className="py-2.5 px-3 text-right font-mono text-gold tabular-nums text-sm">

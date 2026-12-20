@@ -100,6 +100,8 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 
 ## Moneda y tipo de cambio
 
+- **Cómo se escriben los montos** (desde el 2026-12-20): coma decimal y punto de miles en todos lados y en todos los idiomas, USD con dos decimales si no es entero ("USD 51,50"), ARS al peso ("ARS 85.233"). Antes convivían "USD 51.5" y "ARS 85.233" en la misma pantalla. Usar siempre `formatAmount`/`usd`/`ars` (web: `lib/formato.ts`; API: `services/moneyFormat.ts`).
+
 - Los precios del catálogo están en **USD**. El cobro con tarjeta es en **ARS** y PIX cobra en
   **BRL** vía Nautt.
 - El dólar oficial (venta) se toma de dolarapi.com cada 30 min si el modo es `auto`. El admin puede
@@ -247,6 +249,7 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   - Palermo tiene su propio precio (`transfer_price_usd_palermo`); el resto de las zonas usa el
     precio general.
   - El **neto** del traslado también varía por zona (migr. 066 y 067).
+  - **Los hoteles de retiro los edita el admin** (desde el 2026-12-20, tabla `hotels`, migr. 086; pantalla **Hoteles** del panel): nombre, dirección y zona (San Telmo, Puerto Madero, Palermo, Retiro, Recoleta, Centro). Ya no es una lista fija en el código. La **tarifa** sigue saliendo de la zona: Palermo tiene la suya y el resto usa la general. **Desactivar** un hotel deja de ofrecerlo pero las reservas que lo tienen conservan su zona; **eliminar** solo se puede si ninguna reserva, ampliación o cupo en espera lo guardó. Cambiar el nombre o la dirección de un hotel hace que las reservas viejas, que guardan el texto anterior, dejen de reconocer su zona. El servidor lee la lista de la base (en memoria, se recarga al cambiar y cada minuto); `hotelsList.ts` es solo la semilla para tests. Solo `super_admin` y `admin` editan; el Operador consulta. Carga inicial: listado de Sergio (243 hoteles; el viejo se conserva desactivado solo donde alguna reserva lo usa).
   - Con traslado (también el incluido) el **hotel de retiro es obligatorio**, en todas las vías de
     venta y al activarlo en una ampliación. Si no lo necesita, se indica "sin traslado".
   - La **zona la decide el hotel**, no el navegador (`transferZoneLogic.ts`; la lista de hoteles del

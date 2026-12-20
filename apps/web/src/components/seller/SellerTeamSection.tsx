@@ -4,9 +4,10 @@ import { useSellerAuth } from '../../hooks/useSellerAuth';
 import Collapse from '../Collapse';
 import { Check, TriangleAlert, X } from 'lucide-react';
 import { toast } from '../../lib/toast';
+import { ars } from '../../lib/formato';
 
 function fmtArs(n: number) {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  return `${ars(n)}`;
 }
 
 // Mismo criterio que el backend: sacando todo lo que no sea dígito, tiene que quedar

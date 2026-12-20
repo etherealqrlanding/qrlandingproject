@@ -1,6 +1,7 @@
 // Cálculo puro de una REDUCCIÓN de reserva (menos pasajeros y/o quitar traslado).
 // Trabaja solo con los precios CONGELADOS en la orden — no depende del precio actual
 // de la opción, que pudo haber cambiado desde la compra.
+import { usd } from './moneyFormat.js';
 
 import { serviceUsd, commissionAfterServiceChange } from './commissionBaseLogic.js';
 
@@ -135,10 +136,10 @@ export function computeOrderReduction(
   // la orden quedaba con total = nuevo subtotal y el descuento desaparecía.
   const totalUsd = snap.totalUsd ?? snap.subtotalUsd;
   if (refundUsd > round2(totalUsd)) {
-    return fail(`El reintegro de esta modificación (USD ${refundUsd}) supera lo que queda cobrado en la reserva (USD ${round2(totalUsd)}) por un reintegro anterior. Revisalo a mano.`);
+    return fail(`El reintegro de esta modificación (${usd(refundUsd)}) supera lo que queda cobrado en la reserva (${usd(round2(totalUsd))}) por un reintegro anterior. Revisalo a mano.`);
   }
   if (snap.maxRefundUsd != null && refundUsd > round2(snap.maxRefundUsd)) {
-    return fail(`Esta reserva tiene ampliaciones cobradas con otro pago. El reintegro sale del pago original, al que le quedan USD ${round2(snap.maxRefundUsd)}, y esta modificación necesita USD ${refundUsd}. Usá el reintegro total o resolvelo a mano.`);
+    return fail(`Esta reserva tiene ampliaciones cobradas con otro pago. El reintegro sale del pago original, al que le quedan ${usd(round2(snap.maxRefundUsd))}, y esta modificación necesita ${usd(refundUsd)}. Usá el reintegro total o resolvelo a mano.`);
   }
   const newTotalUsd = round2(totalUsd - refundUsd);
 

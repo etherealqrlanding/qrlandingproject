@@ -68,6 +68,15 @@ function ErrorMsg({ msg }: { msg: string | null }) {
   );
 }
 
+// Aviso de que NADA se traduce solo: cada idioma se escribe acá (antes el panel decía lo contrario y el inglés quedaba viejo).
+function TranslationNote() {
+  return (
+    <p className="rounded-xl border border-amber-300/30 bg-amber-300/5 px-3 py-2 text-sm text-cream/80">
+      <strong className="text-amber-200">El sitio no traduce solo.</strong> Cuando cambies el texto en español, actualizá también el inglés y el portugués acá abajo. Si un idioma queda vacío, la página se muestra en español.
+    </p>
+  );
+}
+
 // ─── Nosotros ────────────────────────────────────────────
 function AboutEditor() {
   const [form, setForm] = useState<Omit<AboutContent, 'updated_at'> | null>(null);
@@ -77,7 +86,7 @@ function AboutEditor() {
 
   useEffect(() => {
     adminApi.settings.getAbout()
-      .then((d) => setForm({ title_es: d.title_es, title_en: d.title_en, body_es: d.body_es, body_en: d.body_en }))
+      .then((d) => setForm({ title_es: d.title_es, title_en: d.title_en ?? '', title_pt: d.title_pt ?? '', body_es: d.body_es, body_en: d.body_en ?? '', body_pt: d.body_pt ?? '' }))
       .catch((err) => setError((err as AdminApiError).message));
   }, []);
 
@@ -101,12 +110,24 @@ function AboutEditor() {
 
   return (
     <form onSubmit={save} className="space-y-5 max-w-4xl">
-      <Field label="Título" hint="El sitio traduce automáticamente al resto de los idiomas">
+      <Field label="Título">
         <input className="input" value={form.title_es} onChange={(e) => setForm({ ...form, title_es: e.target.value })} />
       </Field>
       <Field label="Texto — separá párrafos con una línea en blanco">
         <textarea className="input min-h-[200px]" value={form.body_es} onChange={(e) => setForm({ ...form, body_es: e.target.value })} />
       </Field>
+      <TranslationNote />
+      {(['en', 'pt'] as const).map((l) => (
+        <div key={l} className="space-y-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-4">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-gold-soft">{l === 'en' ? 'English' : 'Português'}</p>
+          <Field label="Título">
+            <input className="input" value={form[`title_${l}`]} onChange={(e) => setForm({ ...form, [`title_${l}`]: e.target.value })} />
+          </Field>
+          <Field label="Texto">
+            <textarea className="input min-h-[200px]" value={form[`body_${l}`]} onChange={(e) => setForm({ ...form, [`body_${l}`]: e.target.value })} />
+          </Field>
+        </div>
+      ))}
 
       <ErrorMsg msg={error} />
       <div className="flex items-center gap-3">
@@ -128,7 +149,7 @@ function TermsEditor() {
 
   useEffect(() => {
     adminApi.settings.getTerms()
-      .then((d) => setForm({ title_es: d.title_es, title_en: d.title_en, body_es: d.body_es, body_en: d.body_en }))
+      .then((d) => setForm({ title_es: d.title_es, title_en: d.title_en ?? '', title_pt: d.title_pt ?? '', body_es: d.body_es, body_en: d.body_en ?? '', body_pt: d.body_pt ?? '' }))
       .catch((err) => setError((err as AdminApiError).message));
   }, []);
 
@@ -155,12 +176,24 @@ function TermsEditor() {
       <p className="text-sm text-cream/50">
         Se muestra en <strong className="text-cream/70">/terminos-y-condiciones</strong>. Separá párrafos con una línea en blanco; los títulos de sección (ej. "1. OBJETO") van en su propia línea, sin línea en blanco antes del texto que le sigue.
       </p>
-      <Field label="Título" hint="El sitio traduce automáticamente al resto de los idiomas">
+      <Field label="Título">
         <input className="input" value={form.title_es} onChange={(e) => setForm({ ...form, title_es: e.target.value })} />
       </Field>
       <Field label="Texto — separá párrafos con una línea en blanco">
         <textarea className="input min-h-[500px] font-mono text-sm" value={form.body_es} onChange={(e) => setForm({ ...form, body_es: e.target.value })} />
       </Field>
+      <TranslationNote />
+      {(['en', 'pt'] as const).map((l) => (
+        <div key={l} className="space-y-3 rounded-2xl border border-gold/15 bg-ink-soft/30 p-4">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-gold-soft">{l === 'en' ? 'English' : 'Português'}</p>
+          <Field label="Título">
+            <input className="input" value={form[`title_${l}`]} onChange={(e) => setForm({ ...form, [`title_${l}`]: e.target.value })} />
+          </Field>
+          <Field label="Texto">
+            <textarea className="input min-h-[500px] font-mono text-sm" value={form[`body_${l}`]} onChange={(e) => setForm({ ...form, [`body_${l}`]: e.target.value })} />
+          </Field>
+        </div>
+      ))}
 
       <ErrorMsg msg={error} />
       <div className="flex items-center gap-3">
@@ -174,7 +207,7 @@ function TermsEditor() {
 }
 
 // ─── Preguntas Frecuentes ────────────────────────────────
-const EMPTY_ITEM: FaqItem = { q_es: '', q_en: '', a_es: '', a_en: '' };
+const EMPTY_ITEM: FaqItem = { q_es: '', q_en: '', q_pt: '', a_es: '', a_en: '', a_pt: '' };
 
 function FaqEditor() {
   const [items, setItems] = useState<FaqItem[] | null>(null);
@@ -208,7 +241,7 @@ function FaqEditor() {
     setSaving(true); setError(null); setSaved(null);
     try {
       // Descartamos preguntas totalmente vacías.
-      const clean = items.filter((it) => it.q_es.trim() || it.q_en.trim() || it.a_es.trim() || it.a_en.trim());
+      const clean = items.filter((it) => it.q_es.trim() || it.q_en.trim() || it.q_pt.trim() || it.a_es.trim() || it.a_en.trim() || it.a_pt.trim());
       const result = await adminApi.settings.updateFaq(clean);
       setItems(result.items);
       setSaved('✓ Guardado.');
@@ -225,6 +258,7 @@ function FaqEditor() {
 
   return (
     <div className="space-y-4">
+      <TranslationNote />
       {items.length === 0 && (
         <p className="text-sm text-cream/50">Todavía no hay preguntas. Agregá la primera.</p>
       )}
@@ -248,6 +282,17 @@ function FaqEditor() {
             <Field label="Respuesta">
               <textarea className="input min-h-[90px]" value={it.a_es} onChange={(e) => update(i, { a_es: e.target.value })} />
             </Field>
+            {(['en', 'pt'] as const).map((l) => (
+              <div key={l} className="space-y-3 rounded-xl border border-gold/10 bg-ink/30 p-3">
+                <p className="text-[11px] font-medium uppercase tracking-widest text-gold-soft/80">{l === 'en' ? 'English' : 'Português'}{!(it[`q_${l}`].trim() && it[`a_${l}`].trim()) && <span className="ml-2 normal-case tracking-normal text-amber-300">incompleto: se muestra en español</span>}</p>
+                <Field label="Pregunta">
+                  <input className="input" value={it[`q_${l}`]} onChange={(e) => update(i, { [`q_${l}`]: e.target.value })} />
+                </Field>
+                <Field label="Respuesta">
+                  <textarea className="input min-h-[90px]" value={it[`a_${l}`]} onChange={(e) => update(i, { [`a_${l}`]: e.target.value })} />
+                </Field>
+              </div>
+            ))}
           </div>
         </div>
       ))}

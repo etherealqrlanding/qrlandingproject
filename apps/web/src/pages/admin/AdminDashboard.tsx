@@ -4,6 +4,7 @@ import { useAdminAuth } from '../../hooks/useAdminAuth';
 import StatCard from '../../components/seller/StatCard';
 import IconBox from '../../components/ui/IconBox';
 import { BadgeCheck, CreditCard, HandCoins, Hourglass, Lightbulb, PencilLine, Plus, ClipboardList, Settings, Store, UserRoundCheck, type LucideIcon } from 'lucide-react';
+import { ars } from '../../lib/formato';
 
 const MODULES: { Icon: LucideIcon; label: string; href: string; body: string }[] = [
   {
@@ -72,7 +73,7 @@ const TIPS = [
 ];
 
 function fmtArs(n: number) {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  return `${ars(n)}`;
 }
 
 export default function AdminDashboard() {

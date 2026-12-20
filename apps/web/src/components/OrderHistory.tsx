@@ -1,4 +1,5 @@
 import { eventDisplay, type EventTone, type OrderEvent } from '../lib/orderEvents';
+import { ars, usd } from '../lib/formato';
 
 interface HistoryItem {
   id: number;
@@ -24,7 +25,7 @@ function readBreakdown(payload: Record<string, unknown> | null | undefined): Bre
 }
 
 function fmtUsd(n: number): string {
-  return `USD ${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+  return `${usd(Number(n))}`;
 }
 
 const PAX_WORDS: Record<'adults' | 'children' | 'infants', [string, string]> = {
@@ -108,7 +109,7 @@ function fmtShortDate(iso: string): string {
 }
 
 function fmtArs(n: unknown): string {
-  return `ARS ${Math.round(Number(n)).toLocaleString('es-AR')}`;
+  return `${ars(Number(n))}`;
 }
 
 function paxLabel(adults: unknown, children: unknown, infants: unknown = 0): string {
@@ -198,7 +199,7 @@ function detailRefund(payload: Record<string, unknown>, partial: boolean): strin
   if (payload.amount_ars != null) {
     parts.push(`${prefix}${fmtArs(payload.amount_ars)}`);
   } else if (payload.amount_usd != null) {
-    parts.push(`${prefix}USD ${Number(payload.amount_usd).toFixed(2)}`);
+    parts.push(`${prefix}${usd(Number(payload.amount_usd))}`);
   }
   const rawReason = strVal(payload.reason);
   if (rawReason) parts.push(`"${rawReason}"`);

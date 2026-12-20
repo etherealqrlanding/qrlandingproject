@@ -7,7 +7,7 @@ import DetailRow from '../../../components/DetailRow';
 import ExpandToggle from '../../../components/ExpandToggle';
 import { paymentLabel, settlementConfirmText } from '../../../lib/paymentLabels';
 import { cashNetArs } from '../../../lib/cashNet';
-import { fechaCorta } from '../../../lib/formato';
+import { fechaCorta, ars } from '../../../lib/formato';
 import { confirmDialog, notifyError } from '../../../lib/dialogs';
 import { numeroReserva } from '../../../lib/formato';
 import { toast } from '../../../lib/toast';
@@ -151,10 +151,10 @@ export default function SellerOrdersSection({ seller }: Props) {
     <div className="space-y-6">
       {summary && (
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card label="Incentivo total (online)" value={`ARS ${Math.round(summary.totalCommission).toLocaleString('es-AR')}`} sub="ventas pagadas con tarjeta o PIX" />
-          <Card label="Ya pagado (online)" value={`ARS ${Math.round(summary.paid).toLocaleString('es-AR')}`} sub="incentivo ya liquidado al recomendador" />
-          <Card label="A pagar (online)" value={`ARS ${Math.round(summary.pending).toLocaleString('es-AR')}`} sub="incentivo pendiente de liquidar" highlight />
-          <Card label="A cobrar neto (efectivo)" value={`ARS ${Math.round(summary.netToCollect).toLocaleString('es-AR')}`} sub="lo que el recomendador todavía nos tiene que rendir" />
+          <Card label="Incentivo total (online)" value={`${ars(summary.totalCommission)}`} sub="ventas pagadas con tarjeta o PIX" />
+          <Card label="Ya pagado (online)" value={`${ars(summary.paid)}`} sub="incentivo ya liquidado al recomendador" />
+          <Card label="A pagar (online)" value={`${ars(summary.pending)}`} sub="incentivo pendiente de liquidar" highlight />
+          <Card label="A cobrar neto (efectivo)" value={`${ars(summary.netToCollect)}`} sub="lo que el recomendador todavía nos tiene que rendir" />
         </div>
       )}
 
@@ -174,12 +174,12 @@ export default function SellerOrdersSection({ seller }: Props) {
           <div className="flex flex-wrap items-center gap-3">
             <div className="text-sm text-cream/70">
               <span className="text-gold font-mono font-semibold">
-                ARS {Math.round(selectedTotal.mpArs + selectedTotal.cashArs).toLocaleString('es-AR')}
+                {ars(selectedTotal.mpArs + selectedTotal.cashArs)}
               </span>
               {' '}total a liquidar
               {selectedTotal.mpCount > 0 && selectedTotal.cashCount > 0 && (
                 <span className="block text-[11px] text-cream/40">
-                  Online: ARS {Math.round(selectedTotal.mpArs).toLocaleString('es-AR')} · Efectivo: ARS {Math.round(selectedTotal.cashArs).toLocaleString('es-AR')}
+                  Online: {ars(selectedTotal.mpArs)} · Efectivo: {ars(selectedTotal.cashArs)}
                 </span>
               )}
             </div>
@@ -271,10 +271,10 @@ export default function SellerOrdersSection({ seller }: Props) {
                       <div className="flex items-end justify-between gap-2 mt-2 pt-2 border-t border-gold/10">
                         <div>
                           {o.payment_method !== 'cash' && (
-                            <p className="text-[10px] text-cream/40">Venta ARS {Math.round(o.total_ars).toLocaleString('es-AR')}</p>
+                            <p className="text-[10px] text-cream/40">Venta {ars(o.total_ars)}</p>
                           )}
                           <p className="text-gold font-mono text-sm font-semibold">
-                            ARS {amount.toLocaleString('es-AR')}
+                            {ars(amount)}
                             <span className="ml-1 text-[10px] font-normal text-cream/40">
                               {o.payment_method === 'cash' ? 'neto a cobrar' : 'incentivo'}
                             </span>
@@ -368,16 +368,16 @@ export default function SellerOrdersSection({ seller }: Props) {
                     <td className="py-3 px-4 text-right text-cream/80 tabular-nums">
                       {o.payment_method === 'cash'
                         ? <span className="text-cream/30">—</span>
-                        : `ARS ${Math.round(o.total_ars).toLocaleString('es-AR')}`}
+                        : `${ars(o.total_ars)}`}
                     </td>
                     <td className="py-3 px-4 text-right text-gold tabular-nums">
                       {o.payment_method === 'cash' ? (
                         <>
-                          ARS {cashNetArs(o).toLocaleString('es-AR')}
+                          {ars(cashNetArs(o))}
                           <span className="block text-[10px] text-cream/40">neto a cobrar</span>
                         </>
                       ) : (
-                        `ARS ${Math.round(o.commission_amount_ars).toLocaleString('es-AR')}`
+                        `${ars(o.commission_amount_ars)}`
                       )}
                     </td>
                     <td className="py-3 px-4 text-center">

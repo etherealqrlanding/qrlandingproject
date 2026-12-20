@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import type { OrderStatus } from '../lib/api';
-import { montoUsd } from '../lib/formato';
+import { usd } from '../lib/formato';
 import {
   shouldPollReturn, shouldOfferMpRefresh, isConfirmingPayment, RETURN_POLL_INTERVAL_MS, type ReturnVariant, returnTitleVariant } from '../lib/checkoutReturnLogic';
 
@@ -14,7 +14,7 @@ interface Props {
 }
 
 export default function CheckoutReturn({ variant }: Props) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [params] = useSearchParams();
   const orderId = params.get('order');
   const [order, setOrder] = useState<OrderStatus | null>(null);
@@ -163,7 +163,7 @@ export default function CheckoutReturn({ variant }: Props) {
               <div className="mt-4 pt-4 border-t border-gold/10 grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <p className="text-cream/50">{t('return.amount')}</p>
-                  <p className="text-cream">USD {montoUsd(order.total_usd, i18n.language)}</p>
+                  <p className="text-cream">{usd(order.total_usd)}</p>
                 </div>
                 <div>
                   <p className="text-cream/50">{t('return.status')}</p>

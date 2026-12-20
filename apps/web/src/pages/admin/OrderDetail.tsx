@@ -21,7 +21,7 @@ import OrderHistory from '../../components/OrderHistory';
 import Checkbox from '../../components/Checkbox';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 import BackClose from '../../components/BackClose';
-import { fechaCorta, montoUsd } from '../../lib/formato';
+import { fechaCorta, ars, usd, formatAmount, pct } from '../../lib/formato';
 import { confirmDialog, notify, notifyError } from '../../lib/dialogs';
 import { CircleCheck, Undo2, Check } from 'lucide-react';
 import BackLink from '../../components/ui/BackLink';
@@ -159,7 +159,7 @@ export default function OrderDetail() {
   const handleCollectCash = async (currency: 'ARS' | 'USD') => {
     if (!order || !publicId) return;
     const currencyLabel = currency === 'USD' ? 'dólares' : 'pesos';
-    if (!await confirmDialog(`¿Confirmar que se cobró en efectivo (en ${currencyLabel}) la orden de ${order.customer_name}?\n\nSugerido: ARS ${order.total_ars.toLocaleString('es-AR')} (el monto lo define el recomendador)\n\nQuedará registrado como cobrado por el admin.`, { title: 'Confirmar cobro en efectivo', confirmLabel: 'Sí, se cobró', danger: false })) return;
+    if (!await confirmDialog(`¿Confirmar que se cobró en efectivo (en ${currencyLabel}) la orden de ${order.customer_name}?\n\nSugerido: ${ars(order.total_ars)} (el monto lo define el recomendador)\n\nQuedará registrado como cobrado por el admin.`, { title: 'Confirmar cobro en efectivo', confirmLabel: 'Sí, se cobró', danger: false })) return;
     try {
       setCollectingCash(true);
       await adminApi.orders.collectCash(publicId, currency);
@@ -315,7 +315,7 @@ export default function OrderDetail() {
         return;
       }
       if (n > order.total_usd) {
-        notify(`El monto no puede superar el total de la orden (USD ${order.total_usd}).`);
+        notify(`El monto no puede superar el total de la orden (${usd(order.total_usd)}).`);
         return;
       }
       if (n === order.total_usd) {
@@ -333,8 +333,8 @@ export default function OrderDetail() {
         amount_usd,
       });
       const msg = result.is_partial
-        ? `✓ Reintegro PARCIAL procesado en ${gatewayName}.\nMonto: USD ${result.amount_usd}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden sigue como "Pagada".\nEl cliente verá el crédito en 2-5 días hábiles.`
-        : `✓ Reintegro TOTAL procesado en ${gatewayName}.\nMonto: USD ${result.amount_usd}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden pasó a "Reintegrada".\nEl cliente verá el crédito en 2-5 días hábiles.`;
+        ? `✓ Reintegro PARCIAL procesado en ${gatewayName}.\nMonto: ${usd(result.amount_usd)}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden sigue como "Pagada".\nEl cliente verá el crédito en 2-5 días hábiles.`
+        : `✓ Reintegro TOTAL procesado en ${gatewayName}.\nMonto: ${usd(result.amount_usd)}\n${result.refund_id ? `Refund ID: ${result.refund_id}\n` : ''}La orden pasó a "Reintegrada".\nEl cliente verá el crédito en 2-5 días hábiles.`;
       notify(msg + (refundNotify ? '\n\nSe enviaron emails de notificación.' : ''));
       setRefundOpen(false);
       setRefundMode('total');
@@ -421,7 +421,7 @@ export default function OrderDetail() {
               <p className="mt-1 font-display text-xl text-cream">Reintegrar el dinero al cliente</p>
               <p className="mt-1 text-sm text-cream/70">
                 Devolvé el monto al medio de pago original de forma segura (total o parcial).
-                Total pagado: <strong className="text-cream">USD {montoUsd(order.total_usd, 'es')}</strong>.
+                Total pagado: <strong className="text-cream">{usd(order.total_usd)}</strong>.
               </p>
               {blocked && <p className="mt-2 text-xs text-amber-400">{windowBlockMsg(cancelWindow)}</p>}
             </div>
@@ -456,7 +456,7 @@ export default function OrderDetail() {
             <p className="mt-1 font-display text-xl text-cream">Confirmar cobro en nombre del recomendador</p>
             <p className="mt-1 text-sm text-cream/70">
               El recomendador no pudo operar el portal. Confirmá que el dinero fue recibido en efectivo.
-              Sugerido: <strong className="text-cream">ARS {order.total_ars.toLocaleString('es-AR')}</strong> <span className="text-cream/50">(el monto lo define el recomendador)</span>.
+              Sugerido: <strong className="text-cream">{ars(order.total_ars)}</strong> <span className="text-cream/50">(el monto lo define el recomendador)</span>.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 shrink-0">
@@ -502,16 +502,16 @@ export default function OrderDetail() {
               <Row label="Producto">{item.product_name_snapshot}</Row>
               <Row label="Tier">{item.option_name_snapshot}</Row>
               <Row label="Fecha del servicio">{fechaCorta(item.service_date)}</Row>
-              <Row label="Adultos">{item.adults} × USD {item.unit_price_adult_usd}</Row>
+              <Row label="Adultos">{item.adults} × {usd(item.unit_price_adult_usd)}</Row>
               {item.children > 0 && (
-                <Row label="Menores">{item.children} × USD {item.unit_price_child_usd ?? 0}</Row>
+                <Row label="Menores">{item.children} × {usd(item.unit_price_child_usd ?? 0)}</Row>
               )}
               {item.infants > 0 && (
                 <Row label="Infantes">
-                  {item.infants}{Number(item.infant_transfer_usd) > 0 ? ` (traslado USD ${item.infant_transfer_usd})` : ' (sin cargo)'}
+                  {item.infants}{Number(item.infant_transfer_usd) > 0 ? ` (traslado ${usd(item.infant_transfer_usd)})` : ' (sin cargo)'}
                 </Row>
               )}
-              <Row label="Subtotal" highlight full>USD {item.subtotal_usd}</Row>
+              <Row label="Subtotal" highlight full>{usd(item.subtotal_usd)}</Row>
               {item.transfer_qty > 0 && (
                 <>
                   <Row label="Traslado">
@@ -544,12 +544,12 @@ export default function OrderDetail() {
             <p className="text-xs uppercase tracking-widest text-gold-soft">Estado</p>
             <StatusBadge status={order.status} large />
             <div className="mt-4 space-y-2">
-              <Row label={order.payment_method === 'cash' ? 'Sugerido USD' : 'Total USD'} highlight>USD {montoUsd(order.total_usd, 'es')}</Row>
-              <Row label={order.payment_method === 'cash' ? 'Sugerido ARS' : 'Total ARS'}>ARS {order.total_ars.toLocaleString('es-AR')}</Row>
+              <Row label={order.payment_method === 'cash' ? 'Sugerido USD' : 'Total USD'} highlight>{usd(order.total_usd)}</Row>
+              <Row label={order.payment_method === 'cash' ? 'Sugerido ARS' : 'Total ARS'}>{ars(order.total_ars)}</Row>
               {order.payment_method === 'cash' && (
                 <p className="text-[11px] text-cream/40 leading-snug">Referencia — el recomendador le cobra al pasajero el monto que define; no lo registramos.</p>
               )}
-              <Row label="Tipo de cambio">{Number(order.exchange_rate_used).toFixed(2)}</Row>
+              <Row label="Tipo de cambio">{formatAmount(order.exchange_rate_used)}</Row>
               {order.paid_at && <Row label="Pagada">{new Date(order.paid_at).toLocaleString()}</Row>}
             </div>
           </div>
@@ -706,7 +706,7 @@ export default function OrderDetail() {
                   {/* Mercado Pago: nosotros cobramos y le liquidamos su comisión */}
                   <div className="mt-3 space-y-1.5">
                     <Row label="Venta total">{fmtArs(order.total_ars)}</Row>
-                    <Row label="Incentivo">{Number(order.commission_percent_snapshot ?? 0).toFixed(1)}%</Row>
+                    <Row label="Incentivo">{pct(order.commission_percent_snapshot ?? 0)}</Row>
                     <Row label="Le liquidamos" highlight>{fmtArs(order.commission_amount_ars ?? 0)}</Row>
                   </div>
                   <p className="mt-3 rounded-xl bg-ink/40 px-3 py-2 text-xs text-cream/70">
@@ -749,7 +749,7 @@ export default function OrderDetail() {
               <PaymentLinkShare
                 link={order.mp_init_point}
                 phone={order.customer_phone}
-                waMessage={`Hola ${order.customer_name}, te dejo el link para pagar tu reserva. Total USD ${order.total_usd}. Pagá acá: ${order.mp_init_point}`}
+                waMessage={`Hola ${order.customer_name}, te dejo el link para pagar tu reserva. Total ${usd(order.total_usd)}. Pagá acá: ${order.mp_init_point}`}
               />
             </div>
           )}
@@ -841,7 +841,7 @@ export default function OrderDetail() {
         title="Borrar orden definitivamente"
         message={
           <>
-            <p>Vas a borrar la orden <strong className="text-cream">#{order.order_number}</strong> de <strong className="text-cream">{order.customer_name}</strong> (USD {montoUsd(order.total_usd, 'es')}).</p>
+            <p>Vas a borrar la orden <strong className="text-cream">#{order.order_number}</strong> de <strong className="text-cream">{order.customer_name}</strong> ({usd(order.total_usd)}).</p>
             <p>No se puede deshacer ni restaurar. Si solo querés sacarla de la vista, archivala.</p>
           </>
         }
@@ -857,7 +857,7 @@ export default function OrderDetail() {
         title="Archivar orden"
         message={
           <>
-            <p>La orden <strong className="text-cream font-mono break-all">{order.public_id}</strong> de <strong className="text-cream">{order.customer_name}</strong> (USD {montoUsd(order.total_usd, 'es')}) pasará al archivo.</p>
+            <p>La orden <strong className="text-cream font-mono break-all">{order.public_id}</strong> de <strong className="text-cream">{order.customer_name}</strong> ({usd(order.total_usd)}) pasará al archivo.</p>
             <p>Podés restaurarla en cualquier momento desde el archivo de órdenes.</p>
           </>
         }
@@ -905,7 +905,7 @@ export default function OrderDetail() {
               <p className="text-xs uppercase tracking-[0.3em] text-bordeaux-light">Reintegro vía {gatewayName}</p>
               <h2 className="mt-2 font-display text-2xl text-cream">Reintegrar reserva</h2>
               <p className="mt-2 text-sm text-cream/60">
-                Total de la orden: <strong className="text-cream">USD {montoUsd(order.total_usd, 'es')}</strong> · <span className="text-cream/40">ARS {order.total_ars.toLocaleString('es-AR')}</span>
+                Total de la orden: <strong className="text-cream">{usd(order.total_usd)}</strong> · <span className="text-cream/40">{ars(order.total_ars)}</span>
               </p>
             </header>
 
@@ -922,7 +922,7 @@ export default function OrderDetail() {
                         : 'border-gold/15 bg-ink/40 text-cream/60 hover:border-gold/30'
                     }`}
                   >
-                    Total (USD {montoUsd(order.total_usd, 'es')})
+                    Total ({usd(order.total_usd)})
                   </button>
                   <button type="button"
                     onClick={() => { setRefundOpen(false); setModifyOpen(true); }}
@@ -949,20 +949,20 @@ export default function OrderDetail() {
               {refundMode === 'partial' && (
                 <label className="block">
                   <span className="block text-[13px] sm:text-sm font-medium text-cream/80 mb-1">
-                    Monto manual en USD (entre 0 y {order.total_usd})
+                    Monto manual en USD (entre 0 y {formatAmount(order.total_usd)})
                   </span>
                   <input
                     type="number" step={0.01} min={0.01} max={order.total_usd}
                     value={refundAmount}
                     onChange={(e) => setRefundAmount(e.target.value)}
-                    placeholder={`Ej: ${(order.total_usd / 2).toFixed(2)}`}
+                    placeholder={`Ej: ${formatAmount(order.total_usd / 2)}`}
                     className="input no-spinner"
                     autoFocus
                   />
                   {refundAmount && Number(refundAmount) > 0 && Number(refundAmount) <= order.total_usd && (
                     <p className="mt-1 text-xs text-cream/50">
-                      Se reintegrarán USD {Number(refundAmount).toFixed(2)} ·
-                      ~ ARS {(Number(refundAmount) * (order.total_ars / order.total_usd)).toLocaleString('es-AR', { maximumFractionDigits: 0 })}.
+                      Se reintegrarán {usd(refundAmount)} ·
+                      ~ {ars(Number(refundAmount) * (order.total_ars / order.total_usd))}.
                       La orden seguirá como "Pagada". Este monto no descuenta pasajeros del sistema.
                     </p>
                   )}
@@ -1009,7 +1009,7 @@ export default function OrderDetail() {
                 {refundProcessing
                   ? 'Procesando...'
                   : refundMode === 'partial'
-                    ? `Reintegrar USD ${refundAmount || '?'}`
+                    ? `Reintegrar ${usd(refundAmount || '?')}`
                     : 'Confirmar reintegro total'}
               </button>
             </div>
@@ -1022,11 +1022,11 @@ export default function OrderDetail() {
 
 // Comisiones y deducciones se muestran en pesos (el negocio opera en ARS).
 function fmtArs(n: number): string {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  return `${ars(n)}`;
 }
 
 function fmtUsd(n: number): string {
-  return `USD ${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${usd(n)}`;
 }
 
 // Si el vendedor ya cobró en dólares, el neto se muestra directo en USD (sin

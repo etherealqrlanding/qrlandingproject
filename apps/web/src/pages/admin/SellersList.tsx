@@ -12,6 +12,7 @@ import IconInput from '../../components/form/IconInput';
 import { ChevronRight, Plus, Search, Users } from 'lucide-react';
 import ActiveBadge from '../../components/ui/ActiveBadge';
 import PresenceDot from '../../components/admin/PresenceDot';
+import { ars, pct } from '../../lib/formato';
 
 const LAST_VIEWED_KEY = 'lastViewedSellerId';
 
@@ -57,7 +58,7 @@ function SellerCard({
             </>
           )}
           <span>·</span>
-          <span>Base {baseCommission.toFixed(1)}%</span>
+          <span>Base {pct(baseCommission)}</span>
           {s.orders_paid != null && (
             <>
               <span>·</span>
@@ -69,12 +70,12 @@ function SellerCard({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-[10px] text-cream/50 flex-wrap">
             {(s.revenue_paid_ars ?? 0) > 0 && (
-              <span>Rev. <span className="text-cream/70">ARS {(s.revenue_paid_ars ?? 0).toLocaleString('es-AR')}</span></span>
+              <span>Rev. <span className="text-cream/70">{ars(s.revenue_paid_ars ?? 0)}</span></span>
             )}
             <span>
               Pendiente:{' '}
               <span className={pending > 0 ? 'text-gold font-mono' : 'text-cream/30'}>
-                {pending > 0 ? `ARS ${pending.toLocaleString('es-AR')}` : '—'}
+                {pending > 0 ? `${ars(pending)}` : '—'}
               </span>
             </span>
           </div>
@@ -197,7 +198,7 @@ export default function SellersList() {
                     <PresenceDot online={s.online} lastSeenAt={s.last_seen_at} className="text-[11px] mt-0.5" />
                   </td>
                   <td className="py-2.5 px-3 font-mono text-xs text-gold-soft whitespace-nowrap">{s.alias}</td>
-                  <td className="py-2.5 px-3 text-right text-cream/80 tabular-nums text-xs whitespace-nowrap">{baseCommissionFor(s.kind).toFixed(1)}%</td>
+                  <td className="py-2.5 px-3 text-right text-cream/80 tabular-nums text-xs whitespace-nowrap">{pct(baseCommissionFor(s.kind))}</td>
                   <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs">{s.orders_paid ?? 0}</td>
                   <td className="py-2.5 px-3 text-left text-xs whitespace-nowrap">
                     {s.kind
@@ -206,7 +207,7 @@ export default function SellersList() {
                   </td>
                   <td className="py-2.5 px-3 text-right text-gold tabular-nums text-xs whitespace-nowrap">
                     {(s.commission_pending_payment_ars ?? 0) > 0
-                      ? `ARS ${(s.commission_pending_payment_ars ?? 0).toLocaleString('es-AR')}`
+                      ? ars(s.commission_pending_payment_ars ?? 0)
                       : <span className="text-cream/40">—</span>}
                   </td>
                   <td className="py-2.5 px-3 text-center">

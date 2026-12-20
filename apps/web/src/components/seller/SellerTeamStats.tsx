@@ -4,9 +4,10 @@ import { useSellerAuth } from '../../hooks/useSellerAuth';
 import SimpleSelect from '../SimpleSelect';
 import StatCard from './StatCard';
 import TeamStatsGate from './TeamStatsGate';
+import { ars } from '../../lib/formato';
 
 function fmt(n: number) {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  return `${ars(n)}`;
 }
 
 type Period = 'all' | 'today' | 'week' | 'month';

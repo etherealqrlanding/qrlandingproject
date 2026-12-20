@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { type TransferZone } from '../lib/hotels';
 import Collapse from './Collapse';
 import HotelPicker from './HotelPicker';
+import { usd, formatAmount } from '../lib/formato';
 
 interface Props {
   // Cantidad total de pasajeros (adultos + menores + infantes) — se usa para el
@@ -30,12 +31,31 @@ interface Props {
   // le tocó al hotel ya elegido -- para avisar explícitamente que se aplicó la
   // tarifa de Palermo y evitar sorpresas/errores de cobro.
   hasZonePricing?: boolean;
+  // Precios por zona (centro = todo menos Palermo). Si una zona vale 0 se dice "incluido" en vez de "USD 0".
+  zonePrices?: { centro: number; palermo: number | null };
   zone?: TransferZone;
+}
+
+// Texto de la ruta y el precio del traslado opcional. Cuando una zona vale 0 se dice "incluido" (nunca "USD 0") y la zona
+// con cargo aparece aparte con su precio: así nadie lee "USD 0" y después se sorprende con el cargo de Palermo.
+export function optionalTransferText(
+  t: (k: string, o?: Record<string, unknown>) => string,
+  pricePerPax: number | undefined,
+  zonePrices: { centro: number; palermo: number | null } | undefined,
+  hotel: string,
+): string {
+  const palermo = zonePrices?.palermo ?? null;
+  if (zonePrices && palermo != null && !hotel) {
+    if (zonePrices.centro === 0 && palermo > 0) return t('transfer_ui.zone_free_centro', { price: formatAmount(palermo) });
+    if (palermo === 0 && zonePrices.centro > 0) return t('transfer_ui.zone_free_palermo', { price: formatAmount(zonePrices.centro) });
+  }
+  if (pricePerPax === 0) return t('transfer_ui.free_route');
+  return `${t('transfer_ui.route')}${pricePerPax != null ? ` — ${usd(pricePerPax)}/pax` : ''}.`;
 }
 
 export default function TransferSection({
   totalPax, hotel, room, onHotelChange, onRoomChange, pickupWindow, lang = 'es',
-  included = false, wanted = false, onWantedChange, pricePerPax, hasZonePricing = false, zone,
+  included = false, wanted = false, onWantedChange, pricePerPax, hasZonePricing = false, zonePrices, zone,
 }: Props) {
   const { i18n } = useTranslation();
   const t = i18n.getFixedT(lang);
@@ -55,7 +75,7 @@ export default function TransferSection({
           <p className="text-xs text-cream/50 mt-0.5">
             {included
               ? t('transfer_ui.included_note')
-              : `${t('transfer_ui.route')}${pricePerPax != null ? ` — USD ${pricePerPax}/pax` : ''}. ${t('transfer_ui.priced', { count: totalPax })}`}
+              : `${optionalTransferText(t, pricePerPax, zonePrices, hotel)} ${t('transfer_ui.priced', { count: totalPax })}`}
           </p>
           <p className={`mt-1 text-[11px] ${wanted ? 'text-emerald-400' : 'text-cream/40'}`}>
             {t(wanted ? (included ? 'transfer_ui.using_included' : 'transfer_ui.added') : 'transfer_ui.none')}
@@ -104,7 +124,7 @@ export default function TransferSection({
             <div className="rounded-md border border-gold/40 bg-gold/10 px-3 py-2 flex items-start gap-2">
               <span aria-hidden className="shrink-0">📍</span>
               <p className="text-xs text-cream/80">
-                {t('transfer_ui.palermo_before')} <strong className="text-gold">Palermo</strong> — {t('transfer_ui.palermo_after', { price: pricePerPax != null ? ` (USD ${pricePerPax}/pax)` : '' })}
+                {t('transfer_ui.palermo_before')} <strong className="text-gold">Palermo</strong> — {t('transfer_ui.palermo_after', { price: pricePerPax != null ? ` (${usd(pricePerPax)}/pax)` : '' })}
               </p>
             </div>
           )}

@@ -13,6 +13,7 @@ import { ChevronLeft, ExternalLink, LogOut } from 'lucide-react';
 import { NavIconBox } from '../nav/navStyles';
 import { useSideTip } from '../nav/SideTip';
 import { notify } from '../../lib/dialogs';
+import { ars } from '../../lib/formato';
 
 const SSE_RECONNECT_MS = 5_000;
 
@@ -131,7 +132,7 @@ export default function AdminLayout() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fmtArs = (n: number) => `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  const fmtArs = (n: number) => `${ars(n)}`;
   const navItems = me?.admin.role === 'super_admin' ? [...ADMIN_NAV, ADMIN_SUPER_NAV] : ADMIN_NAV;
 
   return (

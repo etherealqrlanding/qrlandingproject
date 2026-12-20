@@ -9,9 +9,10 @@ import AvailabilityCalendar from '../AvailabilityCalendar';
 import NumberStepper from '../NumberStepper';
 import PaxRows from './PaxRows';
 import SimpleSelect from '../SimpleSelect';
-import { computeBookingTotals, transferPriceRange, transferUnitPrice, round2 } from '../../lib/pricing';
-import { zoneForHotel } from '../../lib/hotels';
+import { computeBookingTotals, transferPriceRange, transferUnitPrice, transferZoneNote, round2 } from '../../lib/pricing';
+import { zoneForHotel, useHotels } from '../../lib/hotels';
 import { useOnlinePayments } from '../../lib/usePaymentMethods';
+import { usd, formatAmount } from '../../lib/formato';
 
 // Núcleo del formulario de reserva manual: datos del pasajero, disponibilidad en vivo,
 // cálculo de precios, traslado y método de pago. Lo comparten el portal de vendedores
@@ -160,6 +161,7 @@ export default function BookingForm({
 
   // Zona de traslado según el hotel elegido — antes de elegirlo (o si la casa no
   // distingue por zona) se usa la zona base como estimado.
+  useHotels();
   const transferZone = zoneForHotel(transferHotel);
   const zoneRange = transferPriceRange(option);
 
@@ -374,24 +376,29 @@ export default function BookingForm({
             <div className="space-y-1 mb-3 pb-3 border-b border-gold/15">
               <div className="flex items-baseline justify-between text-sm">
                 <span className="text-cream/60">Entradas</span>
-                <span className="text-cream/80">USD {ticketsUsd}</span>
+                <span className="text-cream/80">{usd(ticketsUsd)}</span>
               </div>
               <div className="flex items-baseline justify-between text-sm">
                 <span className="text-cream/60">
                   Traslado ({form.adults + form.children + (infantTransferUsd > 0 ? form.infants : 0)} pax{zoneRange.hasZonePricing && transferHotel ? ` · ${transferZone === 'palermo' ? 'Palermo' : 'Centro'}` : ''})
                 </span>
-                <span className="text-cream/80">+USD {round2(transferUsd + infantTransferUsd)}</span>
+                <span className="text-cream/80">+{usd(round2(transferUsd + infantTransferUsd))}</span>
               </div>
               {zoneRange.hasZonePricing && !transferHotel && (
                 <p className="text-[11px] text-cream/40 italic pt-1">
-                  El precio del traslado depende de la zona del hotel: USD {option.transfer_price_usd}/pax en zona céntrica (Recoleta, Puerto Madero, San Telmo, Constitución) o USD {option.transfer_price_usd_palermo}/pax en Palermo — se confirma al elegir el hotel.
+                  {(() => {
+                    const n = transferZoneNote(option);
+                    if (n.key.endsWith('free_centro')) return `El traslado está incluido desde Centro, Recoleta, Retiro, San Telmo y Puerto Madero. Desde Palermo: ${usd(n.params.price)}/pax — se confirma al elegir el hotel.`;
+                    if (n.key.endsWith('free_palermo')) return `El traslado está incluido desde Palermo. Desde el resto de las zonas: ${usd(n.params.price)}/pax — se confirma al elegir el hotel.`;
+                    return `El precio del traslado depende de la zona del hotel: ${usd(option.transfer_price_usd)}/pax en zona céntrica (Recoleta, Puerto Madero, San Telmo, Constitución) o ${usd(option.transfer_price_usd_palermo)}/pax en Palermo — se confirma al elegir el hotel.`;
+                  })()}
                 </p>
               )}
             </div>
           )}
           <div className="flex items-baseline justify-between">
             <span className="text-sm text-cream/70">{paymentMethod === 'cash' ? 'Precio sugerido' : 'Total'}</span>
-            <span className="font-display text-3xl text-gold">USD {totalUsd}</span>
+            <span className="font-display text-3xl text-gold">{usd(totalUsd)}</span>
           </div>
           {paymentMethod === 'pix' && (
             <p className="mt-1 text-xs text-cream/50 text-right">El cobro se procesa en reales (BRL) por PIX.</p>
@@ -411,7 +418,7 @@ export default function BookingForm({
                     value={chargedAmount}
                     onChange={(e) => setChargedAmount(e.target.value)}
                     className="input no-spinner"
-                    placeholder={`Sugerido: ${totalUsd}`}
+                    placeholder={`Sugerido: ${formatAmount(totalUsd)}`}
                   />
                 </label>
                 <p className="mt-1.5 text-xs text-cream/40">
@@ -441,6 +448,7 @@ export default function BookingForm({
             onWantedChange={(v) => { setTransferWanted(v); if (!v) { setTransferHotel(''); setTransferRoom(''); } }}
             pricePerPax={transferUnitPrice(option, transferZone)}
             hasZonePricing={zoneRange.hasZonePricing}
+            zonePrices={{ centro: option.transfer_price_usd, palermo: option.transfer_price_usd_palermo }}
             zone={transferZone}
           />
           </div>

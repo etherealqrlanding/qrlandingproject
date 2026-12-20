@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminSeller, type AdminSellerMember } from '../../../lib/adminApi';
 import { useAdminAuth } from '../../../hooks/useAdminAuth';
 import { toast } from '../../../lib/toast';
+import { ars } from '../../../lib/formato';
 
 interface Props {
   seller: AdminSeller;
@@ -13,7 +14,7 @@ interface Props {
 }
 
 function fmtArs(n: number) {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  return `${ars(n)}`;
 }
 
 function waUrl(phone: string, name: string) {

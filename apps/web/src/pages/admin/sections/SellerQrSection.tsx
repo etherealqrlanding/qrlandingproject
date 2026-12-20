@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import SimpleSelect from '../../../components/SimpleSelect';
 import { adminApi, type AdminSeller } from '../../../lib/adminApi';
 import { supabase } from '../../../lib/supabase';
+import { pct } from '../../../lib/formato';
 
 interface Props { seller: AdminSeller; }
 
@@ -93,7 +94,7 @@ export default function SellerQrSection({ seller }: Props) {
           </button>
         </div>
         <p className="mt-2 text-xs text-cream/50">
-          Cualquier cliente que entre por este link se atribuye a <span className="text-cream">{seller.name}</span> y le suma {baseCommission.toFixed(1)}% de incentivo.
+          Cualquier cliente que entre por este link se atribuye a <span className="text-cream">{seller.name}</span> y le suma {pct(baseCommission)} de incentivo.
         </p>
       </section>
 

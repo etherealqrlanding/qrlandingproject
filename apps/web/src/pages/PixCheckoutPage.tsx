@@ -5,7 +5,7 @@ import QRCode from 'qrcode';
 import { api } from '../lib/api';
 import type { OrderStatus } from '../lib/api';
 import Spinner, { BrandSpinner } from '../components/Spinner';
-import { montoUsd } from '../lib/formato';
+import { usd, brl as brlFmt } from '../lib/formato';
 import { numeroReserva } from '../lib/formato';
 
 // Página de pago con PIX (reales). Muestra el QR + "copia e cola" que devolvió Nautt y
@@ -16,7 +16,7 @@ const POLL_MS = 4000;
 type OrderState = OrderStatus & { pix_qrcode?: string | null; pix_expires_at?: string | null; pix_fiat_amount_brl?: number | null };
 
 export default function PixCheckoutPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [params] = useSearchParams();
   const orderId = params.get('order');
 
@@ -173,8 +173,8 @@ export default function PixCheckoutPage() {
           <div className="flex items-baseline justify-between border-b border-gold/10 pb-4">
             <span className="text-sm text-cream/60">{t('pix.amount_to_pay')}</span>
             <div className="text-right">
-              {brl != null && <p className="font-display text-3xl text-gold">R$ {brl.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>}
-              <p className="text-xs text-cream/50">USD {montoUsd(order.total_usd, i18n.language)}</p>
+              {brl != null && <p className="font-display text-3xl text-gold">{brlFmt(brl)}</p>}
+              <p className="text-xs text-cream/50">{usd(order.total_usd)}</p>
             </div>
           </div>
 

@@ -19,6 +19,7 @@ import { useExchangeRate, fmtArs } from '../lib/useExchangeRate';
 import { getStoredRef } from '../lib/referral';
 import { buildShareUrl } from '../lib/shareLinks';
 import type { ProductDetail, ProductSummary } from '../types/api';
+import { formatAmount } from '../lib/formato';
 
 function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
@@ -176,7 +177,7 @@ export default function Home() {
                     value: p.slug,
                     label: p.name,
                     price: p.starting_price_usd != null
-                      ? t('hero.quick_select.from_price', { price: p.starting_price_usd })
+                      ? t('hero.quick_select.from_price', { price: formatAmount(p.starting_price_usd) })
                       : undefined,
                     meta,
                     thumbnail: p.hero_image,
@@ -206,7 +207,7 @@ export default function Home() {
                   if (opt.has_dinner) tags.push({ icon: DinnerIcon, label: t('hero.quick_select.tag_dinner') });
                   if (opt.transfer_mode === 'included') tags.push({ icon: TransferIcon, label: t('hero.quick_select.tag_transfer_included') });
                   else if (opt.transfer_mode === 'optional') tags.push({ icon: TransferIcon, label: t('hero.quick_select.tag_transfer') });
-                  const usdPrice = t('hero.quick_select.price_badge', { price: opt.price_adult_usd });
+                  const usdPrice = t('hero.quick_select.price_badge', { price: formatAmount(opt.price_adult_usd) });
                   const price = exchangeRate != null
                     ? `${usdPrice} · ${fmtArs(opt.price_adult_usd * exchangeRate)}`
                     : usdPrice;

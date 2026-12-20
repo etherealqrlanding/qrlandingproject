@@ -5,11 +5,26 @@ import { HOTELS } from './hotelsList.js';
 export type TransferZone = 'centro' | 'palermo';
 
 const normalizar = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
-const ZONAS = new Map(HOTELS.map(([label, zona]) => [normalizar(label), zona]));
 
-/** Zona del hotel si está en la lista; null si no está (o no se eligió). */
+export interface HotelEntry { label: string; zone: TransferZone; active: boolean }
+
+// Los hoteles los edita el admin (tabla `hotels`): el servicio hotels.ts carga la lista acá al arrancar y cada
+// vez que cambia. Hasta entonces (y en los tests) rige la semilla de hotelsList.ts. Un hotel DESACTIVADO ya no se
+// ofrece para reservas nuevas, pero sigue resolviendo su zona: las reservas que lo tienen no cambian de tarifa.
+let registro = new Map<string, HotelEntry>();
+export function setHotelRegistry(entries: ReadonlyArray<HotelEntry>): void {
+  registro = new Map(entries.map((e) => [normalizar(e.label), e]));
+}
+setHotelRegistry(HOTELS.map(([label, zone]) => ({ label, zone, active: true })));
+
+/** Zona del hotel si está en la lista (activo o no); null si no está (o no se eligió). */
 export function zoneOfHotel(hotel: string | null | undefined): TransferZone | null {
-  return hotel ? ZONAS.get(normalizar(hotel)) ?? null : null;
+  return hotel ? registro.get(normalizar(hotel))?.zone ?? null : null;
+}
+
+/** ¿Se puede elegir para una reserva nueva? Está en la lista y no fue desactivado. */
+export function isSelectableHotel(hotel: string | null | undefined): boolean {
+  return !!hotel && registro.get(normalizar(hotel))?.active === true;
 }
 
 export const UNLISTED_HOTEL_MESSAGE = 'Elegí un hotel de la lista de puntos de retiro.';

@@ -105,8 +105,10 @@ export interface ProductDetail extends ProductSummary {
 export interface AboutContent {
   title_es: string;
   title_en: string;
+  title_pt: string;
   body_es: string;
   body_en: string;
+  body_pt: string;
   updated_at: string | null;
 }
 
@@ -115,8 +117,10 @@ export type TermsContent = AboutContent;
 export interface FaqItem {
   q_es: string;
   q_en: string;
+  q_pt: string;
   a_es: string;
   a_en: string;
+  a_pt: string;
 }
 
 export interface FaqContent {

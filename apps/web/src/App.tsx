@@ -31,6 +31,7 @@ import BottomNavPublic from './components/BottomNavPublic';
 import AdminLogin from './pages/admin/AdminLogin';
 import AdminLayout from './components/admin/AdminLayout';
 import ProtectedRoute from './components/admin/ProtectedRoute';
+import HotelsList from './pages/admin/HotelsList';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import ProductsList from './pages/admin/ProductsList';
 import ProductForm from './pages/admin/ProductForm';
@@ -122,6 +123,7 @@ export default function App() {
             <Route path="sellers/:id" element={<SellerForm />} />
             <Route path="admins" element={<AdminsList />} />
             <Route path="holds" element={<HoldsList />} />
+            <Route path="hotels" element={<HotelsList />} />
             <Route path="orders" element={<OrdersList />} />
             <Route path="archivo" element={<OrdersArchive />} />
             <Route path="orders/archivo" element={<Navigate to="/admin/archivo" replace />} />

@@ -1,17 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { HOTELS } from '../src/services/hotelsList.js';
-import { zoneOfHotel, zoneChangeDifference } from '../src/services/transferZoneLogic.js';
+import { zoneOfHotel, zoneChangeDifference, isSelectableHotel, setHotelRegistry } from '../src/services/transferZoneLogic.js';
 
 const PALERMO = HOTELS.find(([, z]) => z === 'palermo')![0];
 const CENTRO = HOTELS.find(([, z]) => z === 'centro')![0];
 
-test('la lista de hoteles del servidor coincide con la de la web', () => {
-  const web = readFileSync(new URL('../../apps/web/src/lib/hotels.ts', import.meta.url), 'utf8');
-  const nombres = [...web.matchAll(/name:\s*(['"])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2].replace(/\\(.)/g, '$1'));
-  assert.equal(HOTELS.length, nombres.length, 'cantidad de hoteles distinta');
-  for (const n of nombres) assert.ok(HOTELS.some(([l]) => l.startsWith(`${n} – `)), `falta en el servidor: ${n}`);
+test('un hotel desactivado ya no se ofrece, pero conserva su zona', () => {
+  setHotelRegistry([
+    { label: 'Viejo – Calle 1', zone: 'palermo', active: false },
+    { label: 'Nuevo – Calle 2', zone: 'centro', active: true },
+  ]);
+  try {
+    assert.equal(zoneOfHotel('Viejo – Calle 1'), 'palermo');
+    assert.equal(isSelectableHotel('Viejo – Calle 1'), false);
+    assert.equal(isSelectableHotel(' nuevo –  calle 2 '), true);
+    assert.equal(isSelectableHotel('Otro – Calle 3'), false);
+    assert.equal(isSelectableHotel(''), false);
+  } finally {
+    setHotelRegistry(HOTELS.map(([label, zone]) => ({ label, zone, active: true })));
+  }
 });
 
 test('la zona sale del hotel', () => {

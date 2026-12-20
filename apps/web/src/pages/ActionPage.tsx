@@ -4,6 +4,7 @@ import { BrandSpinner } from '../components/Spinner';
 import { TriangleAlert } from 'lucide-react';
 import IconBox from '../components/ui/IconBox';
 import Logo from '../components/Logo';
+import { ars } from '../lib/formato';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000';
 
@@ -24,7 +25,7 @@ interface ActionPreview {
 }
 
 function fmtArs(n: number) {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  return `${ars(n)}`;
 }
 
 const ERROR_LABELS: Record<string, string> = {

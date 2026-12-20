@@ -25,7 +25,8 @@ src/services/         lógica de negocio, integraciones y jobs
     webhookSignature     firmas MP y Nautt    operatingDayLogic / bookingWindowLogic  fechas vendibles
     emailRetry / emailContactsLogic           paymentMethodsLogic  interruptores de medios de pago
     orderChangeLogic     show ya pasado, hotel obligatorio, devolución en efectivo al reducir
-    transferZoneLogic    zona según el hotel (hotelsList.ts = copia de la lista de la web)
+    transferZoneLogic    zona según el hotel (registro en memoria que carga services/hotels.ts desde la tabla `hotels`; hotelsList.ts es solo la semilla)
+    hotelsLogic          validación de hoteles y zonas (admin → Hoteles, GET /api/hotels público)
   commission.ts       lee la base y aplica commissionRule    mercadopago.ts / nautt.ts / payway.ts
   email.ts            Resend o SMTP + modo test     voucherPdf.ts  PDF con pdfkit
   expire*/autoArchive*/exchangeRateSync  jobs con setInterval dentro del mismo proceso

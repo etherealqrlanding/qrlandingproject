@@ -1,4 +1,4 @@
-import { zoneOfHotel, UNLISTED_HOTEL_MESSAGE } from '../services/transferZoneLogic.js';
+import { isSelectableHotel, UNLISTED_HOTEL_MESSAGE } from '../services/transferZoneLogic.js';
 import { todayInBuenosAires } from '../services/bookingWindowLogic.js';
 import { missingTransferHotel, TRANSFER_HOTEL_MESSAGE } from '../services/orderChangeLogic.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
@@ -55,6 +55,7 @@ import { checkSingleDateAvailability, AvailabilityError } from '../repos/availab
 import { findAddonByPublicId, applyAddonPayment, cancelPendingAddonsForOrder, isAddonReversedOutsidePanel } from '../repos/addons.js';
 import { checkoutLimiter, webhookLimiter } from '../middleware/rateLimit.js';
 import { generateVoucherPdf } from '../services/voucherPdf.js';
+import { ars } from '../services/moneyFormat.js';
 
 // TTL inicial de los checkout_holds (cupo congelado del checkout público, antes de
 // confirmarse el pago). PIX se ajusta después a la expiración real del QR de Nautt
@@ -213,7 +214,7 @@ async function prepareCheckoutHold(
   const { priceAdult, priceChild, subtotalUsd } = totals;
   const transferQty = totals.transferQty;
   if (missingTransferHotel(transferQty, input.transfer_hotel)) return { ok: false, status: 400, body: { error: TRANSFER_HOTEL_MESSAGE } };
-  if (transferQty > 0 && !zoneOfHotel(input.transfer_hotel)) return { ok: false, status: 400, body: { error: UNLISTED_HOTEL_MESSAGE } };
+  if (transferQty > 0 && !isSelectableHotel(input.transfer_hotel)) return { ok: false, status: 400, body: { error: UNLISTED_HOTEL_MESSAGE } };
   const infants = totals.infants;
   const infantTransferUsd = totals.infantTransferUsd;
   const netTotalUsd = totals.netTotalUsd;
@@ -884,7 +885,7 @@ checkoutRouter.post('/cash', checkoutLimiter, async (req, res, next) => {
     const { priceAdult, priceChild, subtotalUsd } = totals;
     const transferQtyCash = totals.transferQty;
     if (missingTransferHotel(transferQtyCash, input.transfer_hotel)) return res.status(400).json({ error: TRANSFER_HOTEL_MESSAGE });
-    if (transferQtyCash > 0 && !zoneOfHotel(input.transfer_hotel)) return res.status(400).json({ error: UNLISTED_HOTEL_MESSAGE });
+    if (transferQtyCash > 0 && !isSelectableHotel(input.transfer_hotel)) return res.status(400).json({ error: UNLISTED_HOTEL_MESSAGE });
     const infantsCash = totals.infants;
     const infantTransferUsdCash = totals.infantTransferUsd;
     const netTotalUsdCash = totals.netTotalUsd;
@@ -1191,7 +1192,7 @@ export async function syncPaywayLink(publicId: string): Promise<CardSync> {
   if (amountMismatch && order?.paymentId !== paymentId) {
     alertCriticalPaymentOnce({
       gateway: 'Payway', reference: publicId, paymentId,
-      reason: `Payway informa un pago APROBADO que no coincide con la reserva (monto, moneda o comercio). No se confirmó sola: revisalo en el portal de Payway. Total esperado: ARS ${totalArs}.`,
+      reason: `Payway informa un pago APROBADO que no coincide con la reserva (monto, moneda o comercio). No se confirmó sola: revisalo en el portal de Payway. Total esperado: ${ars(totalArs)}.`,
     });
     return { found: false, inProgress: true };
   }

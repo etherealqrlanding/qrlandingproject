@@ -10,7 +10,7 @@ import { paymentLabel } from '../../lib/paymentLabels';
 import Tabs from '../../components/ui/Tabs';
 import IconBox from '../../components/ui/IconBox';
 import { Archive, Check, ChevronLeft, ChevronRight, Download, RotateCcw } from 'lucide-react';
-import { numeroReserva } from '../../lib/formato';
+import { numeroReserva, ars } from '../../lib/formato';
 import { toast } from '../../lib/toast';
 
 const STATUS_TABS = [
@@ -42,7 +42,7 @@ function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
 function fmtArs(n: number) {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  return `${ars(n)}`;
 }
 
 const PAGE_SIZE = 20;

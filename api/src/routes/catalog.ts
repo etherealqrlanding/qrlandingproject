@@ -7,8 +7,19 @@ import { toPublicView } from '../services/paymentMethodsLogic.js';
 import { getAbout, getFaq, getTerms } from '../services/content.js';
 import { refLimiter } from '../middleware/rateLimit.js';
 import { resolveSellerRef } from '../repos/sellers.js';
+import { listHotels } from '../repos/hotels.js';
 
 export const catalogRouter = Router();
+
+// Hoteles de retiro para el selector de la web. Incluye los desactivados (con active:false) para que la web
+// siga sabiendo la zona de un hotel viejo ya guardado en una reserva; el selector solo ofrece los activos.
+catalogRouter.get('/hotels', async (_req, res, next) => {
+  try {
+    const rows = await listHotels();
+    res.set('Cache-Control', 'public, max-age=30');
+    res.json({ data: rows.map(({ name, address, zone, active }) => ({ name, address, zone, active })) });
+  } catch (err) { next(err); }
+});
 
 catalogRouter.get('/categories', async (_req, res, next) => {
   try {

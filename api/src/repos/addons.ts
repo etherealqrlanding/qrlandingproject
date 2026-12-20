@@ -6,6 +6,7 @@ import { recomputeCashCommission, netUnitsFromRow } from '../services/orderCommi
 import { updateAttributionCommission } from './orders.js';
 import { commissionAfterServiceChange, serviceUsd } from '../services/commissionBaseLogic.js';
 import { planReschedule, moveOrderDate } from './reschedule.js';
+import { usd } from '../services/moneyFormat.js';
 
 // Objeto con .query — sirve tanto para el pool como para un client dentro de una transacción.
 type Queryable = Pick<PoolClient, 'query'>;
@@ -256,7 +257,7 @@ export async function applyAddonPayment(
         );
         return {
           applied: false, orderId: addon.order_id, chargeUsd: addon.charge_usd, chargeArs: addon.charge_ars,
-          needsReview: `Se cobró una ampliación (USD ${addon.charge_usd}) que ya estaba "${addon.status}": el pasajero extra NO se sumó a la reserva. Devolvé el pago o sumalo a mano si hay cupo.`,
+          needsReview: `Se cobró una ampliación (${usd(addon.charge_usd)}) que ya estaba "${addon.status}": el pasajero extra NO se sumó a la reserva. Devolvé el pago o sumalo a mano si hay cupo.`,
         };
       }
       return { applied: false };
@@ -328,7 +329,7 @@ export async function applyAddonPayment(
       );
       return {
         applied: true, closedOrder: true, orderId: addon.order_id, chargeUsd: addon.charge_usd, chargeArs: addon.charge_ars,
-        needsReview: `Se cobró una ampliación (USD ${addon.charge_usd}) de una reserva que ya estaba "${cur.status}". Hay que devolver ese pago.`,
+        needsReview: `Se cobró una ampliación (${usd(addon.charge_usd)}) de una reserva que ya estaba "${cur.status}". Hay que devolver ese pago.`,
       };
     }
 
@@ -378,7 +379,7 @@ export async function applyAddonPayment(
     const mismatch = !calc.ok
       ? (calc.error ?? 'La ampliación ya no se puede aplicar.')
       : Math.abs(calc.chargeUsd - addon.charge_usd) > 0.01
-        ? `El cargo de la ampliación (USD ${addon.charge_usd}) ya no coincide con la reserva actual (USD ${calc.chargeUsd}).`
+        ? `El cargo de la ampliación (${usd(addon.charge_usd)}) ya no coincide con la reserva actual (${usd(calc.chargeUsd)}).`
         : null;
     if (mismatch) {
       if (addon.payment_method === 'cash') {

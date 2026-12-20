@@ -11,7 +11,7 @@ import SellerFilterSelect from '../../components/admin/SellerFilterSelect';
 import DateRangePicker from '../../components/DateRangePicker';
 import { useReturnHighlight } from '../../hooks/useReturnHighlight';
 import { paymentLabel } from '../../lib/paymentLabels';
-import { numeroReserva } from '../../lib/formato';
+import { numeroReserva, ars, usd } from '../../lib/formato';
 import { toast } from '../../lib/toast';
 
 const LAST_VIEWED_KEY = 'lastViewedArchivedOrderId';
@@ -45,7 +45,7 @@ function fmtDateTime(iso: string) {
   return new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 function fmtArs(n: number) {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  return `${ars(n)}`;
 }
 
 const CANCELLED_BY_LABEL: Record<string, string> = { admin: 'Admin', seller: 'Recomendador', system: 'Sistema' };
@@ -356,7 +356,7 @@ export default function OrdersArchive() {
                     <td className="px-3 py-2.5 text-cream/60 text-[11px]">
                       {o.seller_name ?? <span className="text-cream/30">—</span>}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono text-cream/60 text-xs">${o.total_usd.toFixed(2)}</td>
+                    <td className="px-3 py-2.5 text-right font-mono text-cream/60 text-xs">{usd(o.total_usd)}</td>
                     <td className="px-3 py-2.5 text-right font-mono text-cream/80">{fmtArs(o.total_ars)}</td>
                     <td className="px-3 py-2.5">
                       <span className={`text-[10px] px-2 py-0.5 rounded-full border ${STATUS_COLOR[o.status] ?? 'text-cream/50 border-cream/20'}`}>

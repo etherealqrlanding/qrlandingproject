@@ -1,4 +1,5 @@
 // Lógica pura de reintegros (sin DB ni config) para poder testearla.
+import { usd } from './moneyFormat.js';
 
 /** Clave de idempotencia del reintegro TOTAL de una ampliación (addon) pagada con su propio pago de MP. */
 export function addonRefundIdempotencyKey(addonId: number): string {
@@ -29,7 +30,7 @@ export function planRefund(input: {
   const addonsUsd = round2(input.paidMpAddons.reduce((s, a) => s + a.chargeUsd, 0));
   if (input.amountUsd == null || input.amountUsd >= input.totalUsd) {
     if (input.amountUsd != null && input.amountUsd > input.totalUsd) {
-      return { kind: 'error', message: `El monto a reintegrar (USD ${input.amountUsd}) supera el total de la orden (USD ${input.totalUsd}).` };
+      return { kind: 'error', message: `El monto a reintegrar (${usd(input.amountUsd)}) supera el total de la orden (${usd(input.totalUsd)}).` };
     }
     return { kind: 'full', addonIds: input.paidMpAddons.map((a) => a.id) };
   }
@@ -37,7 +38,7 @@ export function planRefund(input: {
   if (input.paidMpAddons.length > 0 && input.amountUsd > maxPartial) {
     return {
       kind: 'error',
-      message: `Esta reserva tiene ampliaciones cobradas con otro pago (USD ${addonsUsd}). El reintegro parcial manual sale del pago original y puede ser de hasta USD ${maxPartial}. Para devolver también las ampliaciones, usá el reintegro total.`,
+      message: `Esta reserva tiene ampliaciones cobradas con otro pago (${usd(addonsUsd)}). El reintegro parcial manual sale del pago original y puede ser de hasta ${usd(maxPartial)}. Para devolver también las ampliaciones, usá el reintegro total.`,
     };
   }
   return { kind: 'partial', amountUsd: input.amountUsd };

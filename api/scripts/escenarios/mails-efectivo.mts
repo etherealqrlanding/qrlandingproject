@@ -288,10 +288,10 @@ try {
   r = await api('POST', `/admin/sellers/${sellerId}/net-settlements/mark-settled`, { order_ids: [oid] });
   ms = await nuevos(m);
   const rendido = de(ms, 'VENDEDOR');
-  check('la rendición se informa en dólares y en pesos (mail al recomendador)', r.status === 200 && /USD 60\.00/.test(rendido) && /ARS 63\.000/.test(rendido), rendido.slice(0, 160));
-  check('la rendición se informa en las dos monedas también al admin', /USD 60\.00/.test(de(ms, 'ADMIN')) && /ARS 63\.000/.test(de(ms, 'ADMIN')));
+  check('la rendición se informa en dólares y en pesos (mail al recomendador)', r.status === 200 && /USD 60(?!\d)(?!,)/.test(rendido) && /ARS 63\.000/.test(rendido), rendido.slice(0, 160));
+  check('la rendición se informa en las dos monedas también al admin', /USD 60(?!\d)(?!,)/.test(de(ms, 'ADMIN')) && /ARS 63\.000/.test(de(ms, 'ADMIN')));
   const aviso = (await pool.query(`SELECT body FROM seller_notifications WHERE seller_id=$1 AND type='net_settled' ORDER BY id DESC LIMIT 1`, [sellerId])).rows[0];
-  check('el aviso del portal también trae las dos monedas', /USD 60\.00/.test(aviso?.body ?? '') && /ARS 63\.000/.test(aviso?.body ?? ''), aviso?.body);
+  check('el aviso del portal también trae las dos monedas', /USD 60(?!\d)(?!,)/.test(aviso?.body ?? '') && /ARS 63\.000/.test(aviso?.body ?? ''), aviso?.body);
 
   // 8) Mail de reintegro parcial por tarjeta.
   for (const [devuelto, queda, ars] of [[30, 70, '31.500'], [60, 40, '63.000']] as const) {

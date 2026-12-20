@@ -6,7 +6,7 @@ test('fecha y montos en un solo formato', () => {
   assert.equal(fechaCorta('2026-12-13'), '13/12/2026');
   assert.equal(fechaCorta(null), '');
   assert.equal(montoUsd(12470, 'es'), '12.470');
-  assert.equal(montoUsd('12470.5', 'en'), '12,470.5');
+  assert.equal(montoUsd('12470.5', 'en'), '12.470,50'); // el idioma ya no cambia el formato
 });
 
 test('el número de reserva se muestra como #1042 y, si falta, cae a un pedazo del código largo', async () => {

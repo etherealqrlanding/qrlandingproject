@@ -8,12 +8,13 @@ import Pagination from '../../components/ui/Pagination';
 import IconBox from '../../components/ui/IconBox';
 import { ChevronRight, Hourglass, Wallet } from 'lucide-react';
 import { revealCard } from '../../lib/scrollToTarget';
+import { ars } from '../../lib/formato';
 
 const PAGE_SIZE = 10;
 const SKELETON_KEYS = ['sk-a', 'sk-b', 'sk-c', 'sk-d'];
 
-function fmt(ars: number) {
-  return `ARS ${Math.round(ars).toLocaleString('es-AR')}`;
+function fmt(n: number) {
+  return `${ars(n)}`;
 }
 function fmtDate(iso: string) {
   return new Date(iso + 'T00:00:00').toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric' });

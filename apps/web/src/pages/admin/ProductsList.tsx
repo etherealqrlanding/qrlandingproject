@@ -13,15 +13,16 @@ import { CalendarDays, ChevronDown, ChevronRight, Plus, Search, Store } from 'lu
 import { toast } from '../../lib/toast';
 import FadeImg from '../../components/FadeImg';
 import { revealCard } from '../../lib/scrollToTarget';
+import { ars as arsFmt, usd as usdFmt } from '../../lib/formato';
 
 const LAST_VIEWED_KEY = 'lastViewedProductId';
 
 const SKELETON_KEYS = ['sk-a', 'sk-b', 'sk-c'];
 
 const usd = (n: number | null | undefined) =>
-  n == null ? null : `USD ${Math.round(n).toLocaleString('es-AR')}`;
+  n == null ? null : usdFmt(n);
 const ars = (n: number | null | undefined) =>
-  n == null ? null : `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  n == null ? null : arsFmt(n);
 
 /** Neto adulto llevado a USD (convierte desde ARS con la tasa si el tier carga el neto en pesos). */
 function netAdultUsd(o: AdminProductOptionPreview, rate: number | null): number | null {
@@ -170,7 +171,7 @@ function ProductCard({ p, toggling, onToggle, expanded, onToggleExpand, rate, hi
             <p className="text-xs text-cream/40 truncate mt-0.5">{p.venue_name}</p>
           </div>
           <p className="text-gold-soft font-mono text-xs whitespace-nowrap shrink-0 mt-0.5">
-            {p.starting_price_usd != null ? `USD ${p.starting_price_usd}` : '—'}
+            {p.starting_price_usd != null ? `${usd(p.starting_price_usd)}` : '—'}
           </p>
         </div>
       </div>
@@ -368,7 +369,7 @@ export default function ProductsList() {
                     </td>
                     <td className="py-2.5 px-3 text-center text-cream/70 text-xs">{p.images_count}</td>
                     <td className="py-2.5 px-3 text-right text-cream/70 tabular-nums text-xs">
-                      {p.starting_price_usd != null ? `USD ${p.starting_price_usd}` : '—'}
+                      {p.starting_price_usd != null ? `${usd(p.starting_price_usd)}` : '—'}
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <ToggleButton p={p} toggling={toggling.has(p.id)} onToggle={() => handleToggleVisibility(p)} />

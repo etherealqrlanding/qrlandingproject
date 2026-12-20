@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { pickText } from '../lib/localizedContent';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import type { TermsContent } from '../types/api';
@@ -19,8 +20,8 @@ export default function Terms() {
     return () => { cancelled = true; };
   }, []);
 
-  const title = lang === 'en' ? content?.title_en : content?.title_es;
-  const body = lang === 'en' ? content?.body_en : content?.body_es;
+  const title = content ? pickText(lang, { es: content.title_es, en: content.title_en, pt: content.title_pt }) : undefined;
+  const body = content ? pickText(lang, { es: content.body_es, en: content.body_en, pt: content.body_pt }) : undefined;
   const paragraphs = (body ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 
   return (

@@ -63,6 +63,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   costo. Traslado: todo o nada para el grupo; Palermo puede tener su propio precio. Si se lleva
   traslado (también el incluido en el precio) **hay que elegir el hotel** para poder reservar; quien
   no lo necesita lo indica. Vale igual en la web, el portal y la carga del admin.
+- **Hoteles de retiro (admin → Hoteles):** el admin agrega, edita, desactiva y elimina hoteles (nombre, dirección y zona) con buscador y filtros por zona y estado; el cambio llega a la web y al portal en menos de 1 minuto. Palermo tiene tarifa de traslado propia, el resto de las zonas usa la general. Un hotel desactivado ya no se ofrece, pero las reservas que lo tienen no cambian; uno que alguna reserva guardó no se puede eliminar (se desactiva). El Operador solo mira.
 - **Listado de hoteles:** la página de la casa solo explica el traslado (no tiene el listado, para que nadie lo mire antes de
   elegir servicio). El listado vive en el selector de hotel de cada tarjeta/reserva, con botones por barrio (Todos, San Telmo,
   Puerto Madero, Palermo, Retiro, Recoleta, Centro) que filtran la lista, además del buscador. **En el celular** el selector se abre a pantalla completa (como el de casas): buscador arriba, barrios en una sola fila que se desliza y la lista compacta ocupando todo el alto, que se acomoda al teclado del navegador.
@@ -81,6 +82,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   solo a los pocos segundos; con el mouse encima se queda.
 - **Errores siempre a la vista:** si algo no se pudo hacer (falta un dato, no se puede borrar, no hay cupo), la pantalla
   se desplaza sola hasta el mensaje que explica por qué, en la web, el portal y el panel.
+- **Formato de montos (todo el sitio, mails, avisos del portal y asistente):** coma para los decimales y punto para los miles, en todos los idiomas. Dólares con dos decimales cuando el monto no es entero ("USD 51,50", "USD 1.250"), pesos al peso entero ("ARS 85.233"), reales "R$ 123,45" y porcentajes con coma ("12,5%"). Una sola función (`formatAmount` en `apps/web/src/lib/formato.ts`, con copia en `api/src/services/moneyFormat.ts`; un test exige que coincidan): nunca formatear un monto con `toFixed` ni `toLocaleString` a mano.
 - **Idioma:** el sitio se abre siempre en **español**, sin importar el idioma del navegador. El cliente
   lo cambia con el selector ES/EN/PT y esa elección se recuerda en sus próximas visitas. Un link con
   `?lng=en` o `?lng=pt` abre directo en ese idioma.
@@ -388,7 +390,7 @@ sumar, PIX pagado de un QR viejo.
 - **Comisión base por perfil**, **Ventanas horarias** (modificar/cancelar), **Archivo automático**,
   **Emails**, **WhatsApp de contacto**, **Modo mantenimiento** (la web pública muestra un aviso y no
   vende).
-- **Contenido:** textos de la landing y preguntas frecuentes.
+- **Contenido:** textos de la landing (Nosotros, Términos) y preguntas frecuentes, en **español, inglés y portugués**. **Nada se traduce solo**: cada idioma se escribe a mano en Contenido, y al cambiar el español hay que actualizar también el inglés y el portugués (el panel lo recuerda). Si un idioma queda vacío, la página se muestra en español. El 20/12/2026 se cargó el portugués de Nosotros y de las 14 preguntas y se corrigió el inglés de Nosotros (migración 087); también el portugués de los Términos.
 - **Casas y servicios** (Productos): fotos, descripción, menú, días de operación de la casa y de cada
   servicio, precios de adulto/menor/infante, traslado y su precio (y el de Palermo), netos, capacidad y
   ajuste de comisión del servicio. ⚠️ Muchos precios de menor son provisorios (50 % del adulto).

@@ -16,6 +16,7 @@ import { buildHouseScheduleSummary } from '../../lib/schedule';
 import IconBox from '../../components/ui/IconBox';
 import { CalendarSearch, ChevronDown, Clock3, Info, MapPin, Store } from 'lucide-react';
 import FadeImg from '../../components/FadeImg';
+import { usd } from '../../lib/formato';
 
 export default function SellerCatalog() {
   const { me } = useSellerAuth();
@@ -139,7 +140,7 @@ export default function SellerCatalog() {
                     </div>
                     <div className="hidden sm:flex items-center gap-3 shrink-0">
                       {product.starting_price_usd != null && (
-                        <span className="text-gold text-sm font-display">desde USD {product.starting_price_usd}</span>
+                        <span className="text-gold text-sm font-display">desde {usd(product.starting_price_usd)}</span>
                       )}
                       <ChevronDown aria-hidden className={`h-4 w-4 text-gold/60 transition-transform ${isOpen ? 'rotate-180' : ''}`} strokeWidth={2} />
                     </div>

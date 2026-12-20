@@ -315,8 +315,10 @@ adminSettingsRouter.put('/seller-kind-commission', async (req, res, next) => {
 const aboutSchema = z.object({
   title_es: z.string().max(200),
   title_en: z.string().max(200),
+  title_pt: z.string().max(200).default(''),
   body_es: z.string().max(20000),
   body_en: z.string().max(20000),
+  body_pt: z.string().max(20000).default(''),
 });
 
 adminSettingsRouter.get('/content/about', async (_req, res, next) => {
@@ -337,8 +339,10 @@ adminSettingsRouter.put('/content/about', async (req, res, next) => {
 const termsSchema = z.object({
   title_es: z.string().max(200),
   title_en: z.string().max(200),
+  title_pt: z.string().max(200).default(''),
   body_es: z.string().max(40000),
   body_en: z.string().max(40000),
+  body_pt: z.string().max(40000).default(''),
 });
 
 adminSettingsRouter.get('/content/terms', async (_req, res, next) => {
@@ -360,8 +364,10 @@ const faqSchema = z.object({
   items: z.array(z.object({
     q_es: z.string().max(500),
     q_en: z.string().max(500),
+    q_pt: z.string().max(500).default(''),
     a_es: z.string().max(5000),
     a_en: z.string().max(5000),
+    a_pt: z.string().max(5000).default(''),
   })).max(100),
 });
 

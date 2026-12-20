@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { HOTELS_BY_NEIGHBORHOOD, ALL_HOTELS } from '../lib/hotels';
+import { useHotels } from '../lib/hotels';
 import { useIsPhone } from '../lib/useIsPhone';
 import BackClose from './BackClose';
 import { Search, X } from 'lucide-react';
@@ -20,6 +20,7 @@ interface Props {
 // Extraído de TransferSection para poder reusarlo también al EDITAR el hotel de un
 // traslado que ya está activo (no solo al activarlo por primera vez).
 export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, lang = 'es', hideListedNote = false }: Props) {
+  const { byNeighborhood: HOTELS_BY_NEIGHBORHOOD, all: ALL_HOTELS, loaded: hotelsLoaded } = useHotels();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   // Barrio elegido en los botones del selector (null = todos): atajo para llegar rápido al hotel.
@@ -87,7 +88,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
         return name.includes(q) || addr.includes(q) || n.label.toLowerCase().includes(q);
       }),
     })).filter((n) => n.hotels.length > 0);
-  }, [query, zone]);
+  }, [query, zone, HOTELS_BY_NEIGHBORHOOD]);
 
   const allFiltered = useMemo(
     () => ALL_HOTELS.filter((h) => {
@@ -99,7 +100,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
         h.neighborhood.toLowerCase().includes(q)
       );
     }),
-    [query],
+    [query, ALL_HOTELS],
   );
 
   const selectHotel = (name: string, address: string) => {
@@ -202,7 +203,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">
                   {filtered.length === 0 ? (
-                    <p className="px-4 py-10 text-center text-sm text-cream/50">{t('transfer_ui.not_found')}</p>
+                    <p className="px-4 py-10 text-center text-sm text-cream/50">{hotelsLoaded ? t('transfer_ui.not_found') : 'Cargando hoteles…'}</p>
                   ) : (
                     filtered.map((n) => (
                       <div key={n.label}>
@@ -273,7 +274,7 @@ export default function HotelPicker({ hotel, room, onHotelChange, onRoomChange, 
               {filtered.length === 0 ? (
                 <div className="px-4 py-8 text-center">
                   <p className="text-sm text-cream/50">
-                    {t('transfer_ui.not_found')}
+                    {hotelsLoaded ? t('transfer_ui.not_found') : 'Cargando hoteles…'}
                   </p>
                 </div>
               ) : (

@@ -285,6 +285,9 @@ export interface UploadSignedResponse {
   public_url: string;
 }
 
+export interface AdminHotel { id: number; name: string; address: string; zone: string; active: boolean }
+export type AdminHotelInput = { name: string; address: string; zone: string; active?: boolean };
+
 export interface AdminHoldRow {
   id: string;
   payment_method: 'mercadopago' | 'pix';
@@ -612,8 +615,10 @@ export interface AdminSetting {
 export interface AboutContent {
   title_es: string;
   title_en: string;
+  title_pt: string;
   body_es: string;
   body_en: string;
+  body_pt: string;
   updated_at: string | null;
 }
 
@@ -622,8 +627,10 @@ export type TermsContent = AboutContent;
 export interface FaqItem {
   q_es: string;
   q_en: string;
+  q_pt: string;
   a_es: string;
   a_en: string;
+  a_pt: string;
 }
 
 export interface FaqContent {
@@ -805,6 +812,13 @@ export const adminApi = {
         method: 'POST',
         body: JSON.stringify({ filename, content_type: contentType }),
       }),
+  },
+  hotels: {
+    list: () => request<AdminHotel[]>('/api/admin/hotels'),
+    create: (input: AdminHotelInput) => request<AdminHotel>('/api/admin/hotels', { method: 'POST', body: JSON.stringify(input) }),
+    update: (id: number, input: AdminHotelInput) => request<AdminHotel>(`/api/admin/hotels/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    setActive: (id: number, active: boolean) => request<AdminHotel>(`/api/admin/hotels/${id}/active`, { method: 'POST', body: JSON.stringify({ active }) }),
+    remove: (id: number) => request<void>(`/api/admin/hotels/${id}`, { method: 'DELETE' }),
   },
   holds: {
     list: (filters?: { payment_method?: 'mercadopago' | 'pix'; search?: string; include_expired?: boolean }) => {

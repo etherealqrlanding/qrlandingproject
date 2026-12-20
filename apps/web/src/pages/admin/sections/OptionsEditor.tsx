@@ -10,6 +10,7 @@ import { describeApiError, LIMITS, validateOptionDraft } from '../../../lib/form
 import { confirmDialog } from '../../../lib/dialogs';
 import { toast } from '../../../lib/toast';
 import { revealCard } from '../../../lib/scrollToTarget';
+import { usd, formatAmount } from '../../../lib/formato';
 
 interface Props {
   product: AdminProductDetail;
@@ -230,7 +231,7 @@ function OptionRow({ option, product, expanded, onToggle, onSave, onDelete, onMa
   const netAdult = netCur === 'USD' ? option.net_price_adult_usd : option.net_price_adult_ars;
   const netChild = netCur === 'USD' ? option.net_price_child_usd : option.net_price_child_ars;
   const fmt = (v: number | string | null | undefined) =>
-    v == null || v === '' ? null : Number(v).toLocaleString('es-AR');
+    v == null || v === '' ? null : formatAmount(Number(v));
 
   return (
     <div data-reveal={`tier-${option.id}`} className={`rounded-lg border overflow-hidden transition ${expanded ? 'border-gold/60 ring-1 ring-gold/30 bg-ink-soft/50' : option.is_active ? 'border-gold/10 bg-ink-soft/40' : 'border-white/5 bg-ink-soft/20 opacity-70'}`}>
@@ -253,7 +254,7 @@ function OptionRow({ option, product, expanded, onToggle, onSave, onDelete, onMa
         {/* Fila 2: precio + cupo + visibilidad */}
         <div className="flex items-center gap-3 mt-2.5 flex-wrap pl-7">
           <span className="text-gold text-sm">
-            Venta USD {option.price_adult_usd}
+            Venta {usd(option.price_adult_usd)}
             {fmt(option.price_child_usd) && (
               <span className="text-gold/60">
                 {' · menor '}{fmt(option.price_child_usd)}

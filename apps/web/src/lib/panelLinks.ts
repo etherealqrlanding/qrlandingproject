@@ -20,7 +20,7 @@ const PANTALLAS: Pantalla[] = [
     params: { estado: /^(pending|paid|failed|cancelled|expired|refunded)$/, recomendador: /^[A-Za-z0-9_-]{2,40}$/, desde: FECHA, hasta: FECHA },
   },
   { ruta: new RegExp(`^/admin/(orders/${UUID}|archivo)$`) },
-  { ruta: /^\/admin\/(holds|admins)$/ },
+  { ruta: /^\/admin\/(holds|hotels|admins)$/ },
   { ruta: new RegExp(`^/admin/products(/new)?$`) },
   { ruta: new RegExp(`^/admin/products/${ID}$`), params: { tab: /^(general|options|menu|availability|images|commission)$/ } },
   { ruta: /^\/admin\/products\/bulk-capacity$/, params: { fecha: FECHA }, secciones: ['cupo-por-fecha', 'horario-limite', 'horizonte-de-venta'] },

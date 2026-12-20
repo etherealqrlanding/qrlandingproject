@@ -8,6 +8,7 @@ import IconBox from '../../components/ui/IconBox';
 import { Archive, CircleDollarSign, Clock3, Mail, MessageCircle, Percent, TriangleAlert } from 'lucide-react';
 import { toast } from '../../lib/toast';
 import PushToggle from '../../components/PushToggle';
+import { ars, usd } from '../../lib/formato';
 
 // Preview en vivo del tipo de cambio con markup mientras el admin edita el %, sin
 // esperar a guardar -- solo para mostrar, el cálculo real lo hace el backend al guardar.
@@ -623,11 +624,11 @@ export default function SettingsPage() {
         <div className="mt-3 space-y-2 text-sm">
           <div className="flex justify-between text-green-400/80">
             <span>Efectivo → el recomendador nos liquida el neto</span>
-            <span>nos rinde USD 120 · gana USD {(150 - 120).toFixed(2)}</span>
+            <span>nos rinde USD 120 · gana {usd(150 - 120)}</span>
           </div>
           <div className="flex justify-between text-gold">
             <span>Tarjeta o PIX → le liquidamos su incentivo (% × venta)</span>
-            <span>USD {(150 * 0.15).toFixed(2)}</span>
+            <span>{usd(150 * 0.15)}</span>
           </div>
         </div>
         <p className="mt-3 text-xs text-cream/40">
@@ -694,9 +695,9 @@ export default function SettingsPage() {
               </button>
               {rawRate != null && (
                 <div className="text-xs text-cream/50">
-                  Dolarapi.com: <span className="text-cream/80">ARS {rawRate.toLocaleString('es-AR')}</span>
+                  Dolarapi.com: <span className="text-cream/80">{ars(rawRate)}</span>
                   {' → '}
-                  con markup: <span className="text-gold">ARS {rateNumForMarkup(rawRate, rateMarkup).toLocaleString('es-AR')}</span>
+                  con markup: <span className="text-gold">{ars(rateNumForMarkup(rawRate, rateMarkup))}</span>
                 </div>
               )}
             </div>
@@ -743,7 +744,7 @@ export default function SettingsPage() {
           <p className="text-xs uppercase tracking-widest text-gold-soft">Ejemplo de conversión</p>
           <p className="mt-2 text-sm text-cream/70">
             Una venta de <span className="text-cream">USD 140</span> se cobraría como{' '}
-            <span className="text-gold">ARS {(140 * rateNum).toLocaleString('es-AR')}</span> con tarjeta.
+            <span className="text-gold">{ars(140 * rateNum)}</span> con tarjeta.
           </p>
         </section>
       )}

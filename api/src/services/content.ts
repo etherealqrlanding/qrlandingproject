@@ -1,7 +1,8 @@
 import { pool } from '../db.js';
 
 // Contenido editable de las páginas "Nosotros" y "Preguntas Frecuentes".
-// Se guarda en la tabla settings (key/value jsonb), bilingüe (es/en).
+// Se guarda en la tabla settings (key/value jsonb), en tres idiomas (es/en/pt). Nada se traduce solo: cada idioma se
+// escribe en el panel. Lo que falta en un idioma se muestra en español (ver las páginas de la web).
 
 const ABOUT_KEY = 'about_page';
 const FAQ_KEY = 'faq_page';
@@ -10,16 +11,20 @@ const TERMS_KEY = 'terms_page';
 export interface AboutContent {
   title_es: string;
   title_en: string;
+  title_pt: string;
   body_es: string;   // texto libre; párrafos separados por línea en blanco
   body_en: string;
+  body_pt: string;
   updated_at: string | null;
 }
 
 export interface FaqItem {
   q_es: string;
   q_en: string;
+  q_pt?: string; // opcional: los seeds viejos no lo traen
   a_es: string;
   a_en: string;
+  a_pt?: string;
 }
 
 export interface FaqContent {
@@ -28,7 +33,7 @@ export interface FaqContent {
 }
 
 const EMPTY_ABOUT: AboutContent = {
-  title_es: '', title_en: '', body_es: '', body_en: '', updated_at: null,
+  title_es: '', title_en: '', title_pt: '', body_es: '', body_en: '', body_pt: '', updated_at: null,
 };
 
 const EMPTY_FAQ: FaqContent = { items: [], updated_at: null };
@@ -77,7 +82,7 @@ export async function setTerms(input: Omit<TermsContent, 'updated_at'>): Promise
 
 export async function getFaq(): Promise<FaqContent> {
   const value = await readSetting<FaqContent>(FAQ_KEY);
-  return value ? { items: value.items ?? [], updated_at: value.updated_at ?? null } : EMPTY_FAQ;
+  return value ? { items: (value.items ?? []).map((it) => ({ ...it, q_pt: it.q_pt ?? '', a_pt: it.a_pt ?? '' })), updated_at: value.updated_at ?? null } : EMPTY_FAQ;
 }
 
 export async function setFaq(items: FaqItem[]): Promise<FaqContent> {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { adminApi, AdminApiError, type AdminSeller, type AdminSellerMember, type AdminSellerPeriodStats } from '../../../lib/adminApi';
 import SimpleSelect from '../../../components/SimpleSelect';
 import StatCard from '../../../components/seller/StatCard';
+import { ars, pct } from '../../../lib/formato';
 
 interface Props {
   seller: AdminSeller;
@@ -10,7 +11,7 @@ interface Props {
 }
 
 function fmt(n: number) {
-  return `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+  return `${ars(n)}`;
 }
 
 type Period = 'all' | 'today' | 'week' | 'month';
@@ -95,7 +96,7 @@ export default function SellerTeamStatsSection({ seller, selection, onSelectionC
   }
 
   const baseCommission = kindBaseCommissions?.[seller.kind ?? 'sin_especificar'] ?? 10;
-  const commissionRate = `${baseCommission.toFixed(1)}%`;
+  const commissionRate = pct(baseCommission);
   const selectedMember = typeof selection === 'number' ? members.find((m) => m.id === selection) ?? null : null;
 
   return (

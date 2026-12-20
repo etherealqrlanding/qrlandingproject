@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from './api';
+import { formatAmount } from './formato';
 
 let _cached: number | null = null;
 
@@ -17,5 +18,5 @@ export function useExchangeRate(): number | null {
 }
 
 export function fmtArs(amount: number): string {
-  return `$ ${Math.round(amount).toLocaleString('es-AR')}`;
+  return `$ ${formatAmount(Math.round(amount))}`;
 }

@@ -6,6 +6,7 @@ import FormErrorBanner from '../../../components/admin/FormErrorBanner';
 import LimitedTextarea from '../../../components/admin/LimitedTextarea';
 import { describeApiError, LIMITS, validateMaxLength } from '../../../lib/formErrors';
 import { toast } from '../../../lib/toast';
+import { usd } from '../../../lib/formato';
 
 interface Props {
   product: AdminProductDetail | null;
@@ -292,7 +293,7 @@ export default function GeneralSection({ product, categories, isNew, onCreated, 
         <div className="grid sm:grid-cols-3 gap-4">
           <Field label="Precio mínimo (USD)" hint="Se calcula solo con el tier activo más barato -- se actualiza al editar los tiers.">
             <div className="input flex items-center text-cream/70">
-              {form.starting_price_usd != null ? `USD ${form.starting_price_usd}` : 'Sin tiers activos'}
+              {form.starting_price_usd != null ? `${usd(form.starting_price_usd)}` : 'Sin tiers activos'}
             </div>
           </Field>
           <Field label="Orden de display" hint="Menor número aparece primero en el listado público">

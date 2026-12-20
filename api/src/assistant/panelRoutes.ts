@@ -54,6 +54,7 @@ export const PANEL_ROUTES: PanelRoute[] = [
   { ruta: '/admin/settings#archivo-automatico', nombre: 'Settings: archivo automático', para: 'a los cuántos días se archivan las órdenes cerradas' },
   { ruta: '/admin/settings#modo-mantenimiento', nombre: 'Settings: modo mantenimiento', para: 'frenar las ventas públicas' },
 
+  { ruta: '/admin/hotels', nombre: 'Hoteles', para: 'puntos de retiro del traslado: agregar, editar, desactivar o eliminar hoteles' },
   { ruta: '/admin/admins', nombre: 'Admins', para: 'usuarios del panel (solo super_admin)' },
 ];
 

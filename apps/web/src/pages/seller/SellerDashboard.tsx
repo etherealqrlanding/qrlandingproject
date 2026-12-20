@@ -8,9 +8,10 @@ import StatCard from '../../components/seller/StatCard';
 import IconBox from '../../components/ui/IconBox';
 import { BadgeCheck, Check, CircleDollarSign, Copy, Download, HandCoins, Hourglass, ReceiptText, Sparkles, UserRound } from 'lucide-react';
 import { splitAccountName } from '../../lib/accountName';
+import { ars, pct } from '../../lib/formato';
 
-function fmt(ars: number) {
-  return `ARS ${Math.round(ars).toLocaleString('es-AR')}`;
+function fmt(n: number) {
+  return `${ars(n)}`;
 }
 
 function QrImage({ url, error, code }: { url: string | null; error: boolean; code: string }) {
@@ -85,7 +86,7 @@ export default function SellerDashboard() {
 
   // Comisión BASE de tu perfil -- la efectiva de una venta puntual puede variar según
   // el servicio (ver el catálogo, que muestra el % vigente antes de reservar).
-  const baseCommissionRate = `${Number(me.base_commission_percent).toFixed(1)}%`;
+  const baseCommissionRate = pct(me.base_commission_percent);
   const pending = me.commission_pending_ars;
   const earned = me.commission_earned_ars;
   const paid = me.commission_paid_ars;

@@ -4,11 +4,11 @@ import Checkbox from '../Checkbox';
 import NumberStepper from '../NumberStepper';
 import TransferSection from '../TransferSection';
 import HotelPicker from '../HotelPicker';
-import { zoneForHotel } from '../../lib/hotels';
+import { zoneForHotel, useHotels } from '../../lib/hotels';
 import type { SellerMember } from '../../lib/sellerApi';
 import MemberPinGate, { isMemberPinMissing } from '../seller/MemberPinGate';
 import BackClose from '../BackClose';
-import { fechaCorta } from '../../lib/formato';
+import { fechaCorta, ars, usd } from '../../lib/formato';
 import ModalClose from '../ModalClose';
 import { toast } from '../../lib/toast';
 
@@ -99,7 +99,7 @@ interface Props {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-const fmtArs = (n: number) => `ARS ${Math.round(n).toLocaleString('es-AR')}`;
+const fmtArs = (n: number) => `${ars(n)}`;
 
 export default function ModifyReservationModal({ order, item, handlers, onClose, onDone, members, unlockedMember, onMemberValidated, unlockedAdminPin, onAdminValidated, pinRequired = true, isAdmin = false }: Props) {
   const origAdults = item.adults;
@@ -201,6 +201,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
 
   // Zona resuelta del hotel elegido para activar el traslado -- decide si corresponde
   // el precio de Palermo o el de zona céntrica.
+  useHotels();
   const freshTransferZone = zoneForHotel(transferHotel || null);
   const freshTransferPriceUsd = freshTransferZone === 'palermo' && item.transfer_price_usd_palermo != null
     ? item.transfer_price_usd_palermo
@@ -495,7 +496,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
           <p className="text-xs uppercase tracking-[0.3em] text-gold-soft">Modificar reserva</p>
           <h2 className="mt-2 font-display text-2xl text-cream">{item.option_name_snapshot}</h2>
           <p className="mt-1 text-sm text-cream/50">
-            Actual: {origAdults} ad{origChildren > 0 ? ` · ${origChildren} men` : ''}{origInfants > 0 ? ` · ${origInfants} inf` : ''}{origTransferQty > 0 ? ` · traslado ${origTransferQty}/${origAdults + origChildren}${transferMode === 'optional' ? ` (USD ${round2(transferPerPaxFrozen)}/pax)` : ''}` : ''} — {fmtArs(order.total_ars)}
+            Actual: {origAdults} ad{origChildren > 0 ? ` · ${origChildren} men` : ''}{origInfants > 0 ? ` · ${origInfants} inf` : ''}{origTransferQty > 0 ? ` · traslado ${origTransferQty}/${origAdults + origChildren}${transferMode === 'optional' ? ` (${usd(round2(transferPerPaxFrozen))}/pax)` : ''}` : ''} — {fmtArs(order.total_ars)}
           </p>
         </header>
 
@@ -577,7 +578,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
               permite y no lo tenía, se puede activar ahora para todo el grupo. */}
           {isIncreasing && transferAlreadyActive && transferMode === 'optional' && (
             <p className="text-xs text-gold-soft">
-              🚐 El traslado ya activo se extiende automáticamente a los {newPax} pasajeros del grupo — se cobra la parte de los nuevos a <strong>USD {round2(transferPerPaxFrozen)}/pax</strong> ({fmtArs(Math.round(transferPerPaxFrozen * arsRate))}/pax).
+              🚐 El traslado ya activo se extiende automáticamente a los {newPax} pasajeros del grupo — se cobra la parte de los nuevos a <strong>{usd(round2(transferPerPaxFrozen))}/pax</strong> ({fmtArs(Math.round(transferPerPaxFrozen * arsRate))}/pax).
             </p>
           )}
           {isIncreasing && transferAlreadyActive && transferMode === 'included' && (
@@ -615,7 +616,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
                   <HotelPicker hotel={editHotel} room={editRoom} onHotelChange={setEditHotel} onRoomChange={setEditRoom} />
                   {zoneDifference !== 0 && (
                     <p className="text-xs text-amber-400">
-                      Ese hotel es de otra zona: el traslado saldría USD {Math.abs(zoneDifference)} {zoneDifference > 0 ? 'más' : 'menos'}.{' '}
+                      Ese hotel es de otra zona: el traslado saldría {usd(Math.abs(zoneDifference))} {zoneDifference > 0 ? 'más' : 'menos'}.{' '}
                       {isAdmin
                         ? 'El importe no se ajusta solo: para cobrar o devolver la diferencia, quitá el traslado y volvé a sumarlo.'
                         : 'Pedile al administrador que haga el cambio.'}
@@ -656,6 +657,7 @@ export default function ModifyReservationModal({ order, item, handlers, onClose,
               onWantedChange={setAddTransfer}
               pricePerPax={freshTransferPriceUsd}
               hasZonePricing={item.transfer_price_usd_palermo != null}
+              zonePrices={{ centro: item.transfer_price_usd, palermo: item.transfer_price_usd_palermo }}
               zone={freshTransferZone}
             />
           )}

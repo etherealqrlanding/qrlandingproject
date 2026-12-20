@@ -15,7 +15,7 @@ import Collapse from '../../components/Collapse';
 import { paymentLabel } from '../../lib/paymentLabels';
 import { cashNetArs, cashNetUsd } from '../../lib/cashNet';
 import BackClose from '../../components/BackClose';
-import { fechaCorta } from '../../lib/formato';
+import { fechaCorta, ars, usd } from '../../lib/formato';
 import { Archive, Banknote, CheckCheck, Clock, CreditCard, Plus, QrCode, SlidersHorizontal, X } from 'lucide-react';
 import { numeroReserva } from '../../lib/formato';
 import { toast } from '../../lib/toast';
@@ -75,11 +75,11 @@ function fmtServiceDate(iso: string) {
 // en cualquier otro caso). Mismo criterio que ya usa el detalle de la orden y el portal
 // del vendedor.
 function orderTotalDisplay(o: AdminOrderListItem): string {
-  if (o.payment_method !== 'cash') return `ARS ${Math.round(o.total_ars).toLocaleString('es-AR')}`;
+  if (o.payment_method !== 'cash') return `${ars(o.total_ars)}`;
   if (o.cash_collected_currency === 'USD') {
-    return `USD ${cashNetUsd(o).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `${usd(cashNetUsd(o))}`;
   }
-  return `ARS ${cashNetArs(o).toLocaleString('es-AR')}`;
+  return `${ars(cashNetArs(o))}`;
 }
 
 // Detalle inline de la orden — solo lectura. Las acciones (reintegrar, modificar,
@@ -283,7 +283,7 @@ function OrderCard({ o, selected, onToggle, highlighted, expanded, onToggleExpan
           </div>
           <div className="flex items-center gap-3 shrink-0">
             {o.payment_method !== 'cash' && o.commission_amount_ars != null && (
-              <span className="text-[10px] text-gold font-mono">Com. ARS {Math.round(o.commission_amount_ars).toLocaleString('es-AR')}</span>
+              <span className="text-[10px] text-gold font-mono">Com. {ars(o.commission_amount_ars)}</span>
             )}
             <Link to={`/admin/orders/${o.public_id}`} className="tap text-xs text-gold-soft hover:text-gold transition">Ver →</Link>
             <ExpandToggle open={expanded} onClick={onToggleExpand} />
@@ -680,7 +680,7 @@ export default function OrdersList({ fixedSeller }: Readonly<{ fixedSeller?: Adm
                   </td>
                   <td className="py-2.5 px-3 text-right text-gold tabular-nums text-[12px] whitespace-nowrap">
                     {o.payment_method !== 'cash' && o.commission_amount_ars != null
-                      ? `ARS ${Math.round(o.commission_amount_ars).toLocaleString('es-AR')}`
+                      ? `${ars(o.commission_amount_ars)}`
                       : <span className="text-cream/30">—</span>}
                   </td>
                   <td className="py-2.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>

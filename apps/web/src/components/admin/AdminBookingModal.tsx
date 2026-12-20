@@ -9,7 +9,7 @@ import { OptionInfoCard } from '../seller/OptionInfoCard';
 import Spinner from '../Spinner';
 import BackClose from '../BackClose';
 import { X } from 'lucide-react';
-import { numeroReserva } from '../../lib/formato';
+import { numeroReserva, usd, pct } from '../../lib/formato';
 import ModalClose from '../ModalClose';
 import { revealCard } from '../../lib/scrollToTarget';
 
@@ -234,7 +234,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
                         <span className="text-xs font-mono text-gold-soft shrink-0">{s.alias}</span>
                       </div>
                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-cream/50">
-                        <span>{baseCommissionFor(s.kind).toFixed(1)}% incentivo</span>
+                        <span>{pct(baseCommissionFor(s.kind))} incentivo</span>
                         {s.is_permanent && <span className="text-emerald-400/80">Efectivo habilitado</span>}
                         {!s.card_enabled && <span className="text-bordeaux-light">Tarjeta deshabilitada</span>}
                       </div>
@@ -324,7 +324,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
                           {product.starting_price_usd != null && (
-                            <span className="text-gold text-sm font-display">desde USD {product.starting_price_usd}</span>
+                            <span className="text-gold text-sm font-display">desde {usd(product.starting_price_usd)}</span>
                           )}
                           <span className={`text-cream/40 text-sm transition-transform inline-block ${isExpanded ? 'rotate-180' : ''}`}>▾</span>
                         </div>
@@ -446,7 +446,7 @@ export default function AdminBookingModal({ onClose, onCreated }: Props) {
                         ? 'PIX en reales (link al pasajero)'
                         : 'Tarjeta (link al pasajero)'}
                   />
-                  <SummaryRow label="Total" value={`USD ${pending.totals.totalUsd}`} strong />
+                  <SummaryRow label="Total" value={`${usd(pending.totals.totalUsd)}`} strong />
                 </dl>
 
                 {confirmError && (
