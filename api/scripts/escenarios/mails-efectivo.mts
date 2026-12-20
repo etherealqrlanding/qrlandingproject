@@ -316,6 +316,49 @@ try {
   check('los mails muestran el número de reserva corto y no el código largo (UUID)', todos.includes(`#${numeroOrden}`) && !/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(todos), `#${numeroOrden}`);
   check('el mail de venta al admin muestra el alias del recomendador y no su código viejo', new RegExp(`Alias\\s*${aliasVend.replace('.', '\\.')}`).test(mailAdmin) && !mailAdmin.includes(CODIGO), `${aliasVend} | ${(mailAdmin.match(/Alias.{0,40}/) ?? ['sin fila Alias'])[0]}`);
 
+  // 10) Nombres en TODOS los mails de una reserva: el recomendador y el admin ven el nombre del CLIENTE; el admin, además, el
+  // del RECOMENDADOR. Antes faltaba, por ejemplo, en "Tenés una reserva para cobrar" y en el mail de reintegro del admin.
+  {
+    const idn = await nueva(T);
+    const on = await estado(idn);
+    await api('POST', `/seller/me/orders/${idn}/collect`, { currency: 'ARS' }, V);
+    await pool.query(`UPDATE orders SET cash_collected_at = COALESCE(cash_collected_at, NOW()) WHERE id=$1`, [on.id]);
+    const NOMBRE_CLIENTE = 'Cliente Comisiones';
+    const NOMBRE_RECO = 'Auditoría comisiones';
+    const envios: Array<[string, () => Promise<unknown>]> = [
+      ['reserva en efectivo', () => mail.sendCashOrderNotifications(on.id)],
+      ['cobro en efectivo', () => mail.sendCashCollectedNotifications(on.id)],
+      ['pago online', () => mail.sendOrderPaidNotifications(on.id)],
+      ['modificación', () => mail.sendOrderModifiedNotifications(on.id, 0, 0, 'motivo')],
+      ['ampliación cobrada', () => mail.sendOrderIncreasedNotifications(on.id, 10, 10500, 'motivo')],
+      ['ampliación en efectivo', () => mail.sendCashAddonPendingNotifications(on.id, 1, 0, 0, 105000, 0)],
+      ['ampliación anulada', () => mail.sendAddonClosedNotifications(on.id, { extras: '1 adulto', chargeArs: 105000, expired: false, toCustomer: true })],
+      ['sin costo', () => mail.sendFreeOrderUpdateNotifications(on.id, true)],
+      ['reprogramación', () => mail.sendOrderRescheduledNotifications(on.id, fecha(10), fecha(11), 'motivo', 'admin')],
+      ['cancelación del recomendador', () => mail.sendSellerCancelledNotifications(on.id, 'motivo')],
+      ['cancelación del admin', () => mail.sendAdminCancelledNotifications(on.id, 'motivo')],
+      ['reintegro', () => mail.sendOrderRefundedNotifications(on.id, null, 30, 'motivo', { isPartial: true, refundedArs: 31500 })],
+      ['caducada', () => mail.sendCashOrderExpiredNotifications(on.id)],
+    ];
+    for (const [nombre, enviar] of envios) {
+      m = marca();
+      await enviar();
+      ms = await nuevos(m);
+      const delRec = ms.filter((x) => x.aud === 'VENDEDOR');
+      const delAdmin = ms.filter((x) => x.aud === 'ADMIN');
+      check(`${nombre}: el mail del admin trae el cliente y el recomendador`, delAdmin.length > 0 && delAdmin.every((x) => x.t.includes(NOMBRE_CLIENTE) && x.t.includes(NOMBRE_RECO)), `${delAdmin.length} mail(s)`);
+      if (delRec.length) check(`${nombre}: el mail del recomendador trae el nombre del cliente`, delRec.every((x) => x.t.includes(NOMBRE_CLIENTE)), `${delRec.length} mail(s)`);
+    }
+    // Alertas al admin: dicen quién es el cliente y el recomendador de la reserva.
+    const ref = (await pool.query(`SELECT public_id FROM orders WHERE id=$1`, [on.id])).rows[0].public_id as string;
+    m = marca();
+    await mail.sendCriticalPaymentAlert({ gateway: 'mercadopago', reference: ref, paymentId: '123', reason: 'prueba' });
+    await mail.sendEmailDeliveryAlert({ kind: 'bounced', audience: 'CLIENTE', subject: 'Asunto', reason: 'rebote', orderPublicId: ref });
+    ms = await nuevos(m);
+    const al = ms.filter((x) => x.aud === 'ADMIN');
+    check('las alertas del admin (pago a reconciliar y mail que no llegó) nombran al cliente y al recomendador', al.length === 2 && al.every((x) => x.t.includes(NOMBRE_CLIENTE) && x.t.includes(NOMBRE_RECO)), `${al.length} alerta(s)`);
+  }
+
 } catch (e) {
   fallas++;
   decir('✗ se cortó:', (e as Error).stack);

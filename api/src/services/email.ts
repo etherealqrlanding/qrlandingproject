@@ -166,6 +166,19 @@ async function deliver(to: string | string[] | null, subject: string, html: stri
 
 // Fila "N° de reserva" (#1042): lo primero que se lee de la orden. La "Referencia" larga (UUID) queda debajo, como
 // referencia técnica para cruzar con la pasarela.
+// Quién es el cliente y quién lo recomendó: el recomendador y el admin necesitan el NOMBRE del cliente en todos los mails de
+// una reserva (no solo el número), y el admin además el del recomendador. Un test (emailPartes.test.ts) exige que estén.
+function clienteRows(d: { customer_name: string; customer_phone?: string | null }): string {
+  return `<div style="${baseStyles.row}"><span>Cliente</span><strong>${escapeHtml(d.customer_name)}</strong></div>`
+    + (d.customer_phone ? `<div style="${baseStyles.row}"><span>Teléfono</span><span>${escapeHtml(d.customer_phone)}</span></div>` : '');
+}
+function recomendadorRows(data: { seller_name?: unknown; seller_alias?: unknown; seller_code?: unknown }): string {
+  if (!data.seller_name) return '';
+  const alias = (data.seller_alias ?? data.seller_code ?? '') as string;
+  return `<div style="${baseStyles.row}"><span>Recomendador</span><strong>${escapeHtml(String(data.seller_name))}</strong></div>`
+    + (alias ? `<div style="${baseStyles.row}"><span>Alias</span><span style="font-family:monospace">${escapeHtml(alias)}</span></div>` : '');
+}
+
 function numeroRow(d: { order_number?: number | null }): string {
   return d.order_number != null
     ? `<div style="${baseStyles.row}"><span>N° de reserva</span><span style="font-weight:700">#${d.order_number}</span></div>`
@@ -536,6 +549,32 @@ function htmlForSellerRefund(data: OrderEmailData & {
 </div></body></html>`;
 }
 
+// Reintegro, versión del ADMIN: antes recibía el mismo texto que el cliente ("Hola Fulano, ajustamos tu reserva"). Lleva el
+// nombre y el mail del cliente, el recomendador y cuánto se devolvió.
+function htmlForRefundAdmin(
+  d: OrderEmailData & { reason?: string | null; isPartial?: boolean },
+  raw: Record<string, unknown>,
+  arsStr: string,
+): string {
+  return `
+<!doctype html>
+<html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
+  <p style="${baseStyles.eyebrow}">Tango QR · Admin</p>
+  <h1 style="${baseStyles.title}">${d.isPartial ? 'Reintegro parcial procesado' : 'Reserva cancelada y reintegrada'}</h1>
+  <div style="${baseStyles.card}">
+    ${numeroRow(d)}${clienteRows(d)}
+    <div style="${baseStyles.row}"><span>Email</span><span>${escapeHtml(d.customer_email)}</span></div>
+    ${recomendadorRows(raw)}
+    <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(d.option_name)} — ${escapeHtml(d.product_name)}</strong></div>
+    <div style="${baseStyles.row}"><span>Fecha</span><strong>${d.service_date}</strong></div>
+    <div style="${baseStyles.row}"><span>Reintegrado</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
+    ${d.reason ? `<div style="${baseStyles.row}"><span>Motivo</span><span>${escapeHtml(d.reason)}</span></div>` : ''}
+    ${referenciaRow(d)}
+  </div>
+  <p style="${baseStyles.footer}">Notificación automática · Tango QR admin</p>
+</div></body></html>`;
+}
+
 function htmlForRefund(data: OrderEmailData & { reason?: string | null; isPartial?: boolean }): string {
   // Reintegro PARCIAL: la reserva sigue vigente. Antes el mail decía "tu reserva fue cancelada".
   if (data.isPartial) {
@@ -724,6 +763,32 @@ export async function sendPaymentLinkEmail(orderId: number, initPoint: string): 
 // Por qué: cuando un pago aprobado llega tarde (la reserva ya caducó, o el hold ya se purgó y no hay
 // orden), el cliente PAGÓ pero no tiene reserva confirmada. Antes solo quedaba un console.error
 // [CRITICAL] en los logs de Render (que se borran a los 30 días) y nadie se enteraba.
+// Datos de las partes de una reserva por su referencia (código largo), para las alertas al admin: "pago a reconciliar" y "mail
+// que no llegó" decían solo el código. Si la referencia es de un cupo en espera (todavía sin orden) se toma el cliente de ese
+// cupo. Nunca falla: si no se encuentra, la alerta sale igual, sin esas filas.
+async function partiesOf(reference: string | null | undefined): Promise<string> {
+  if (!reference || !/^[0-9a-f-]{8,40}$/i.test(reference)) return '';
+  try {
+    const { rows } = await pool.query(
+      `SELECT o.order_number, o.customer_name, s.name AS seller_name, s.alias AS seller_alias, s.code AS seller_code
+         FROM orders o
+         LEFT JOIN order_attributions a ON a.order_id = o.id
+         LEFT JOIN sellers s ON s.id = a.seller_id
+        WHERE o.public_id::text = $1 LIMIT 1`, [reference]);
+    let r = rows[0];
+    if (!r) {
+      const h = await pool.query(
+        `SELECT payload->'customer'->>'name' AS customer_name, payload->>'ref_code' AS ref_code FROM checkout_holds WHERE id::text = $1 LIMIT 1`, [reference]);
+      if (h.rows[0]?.customer_name) r = { customer_name: h.rows[0].customer_name, seller_code: h.rows[0].ref_code };
+    }
+    if (!r) return '';
+    const rec = r.seller_name ? `${r.seller_name}${r.seller_alias ?? r.seller_code ? ` (${r.seller_alias ?? r.seller_code})` : ''}` : (r.seller_code ?? null);
+    return (r.order_number != null ? `<tr><td><b>N° de reserva</b></td><td>#${r.order_number}</td></tr>` : '')
+      + (r.customer_name ? `<tr><td><b>Cliente</b></td><td>${escapeHtml(String(r.customer_name))}</td></tr>` : '')
+      + (rec ? `<tr><td><b>Recomendador</b></td><td>${escapeHtml(String(rec))}</td></tr>` : '');
+  } catch { return ''; }
+}
+
 export async function sendCriticalPaymentAlert(input: {
   gateway: string;
   reference: string;
@@ -735,12 +800,14 @@ export async function sendCriticalPaymentAlert(input: {
     console.warn('[email] Sin ADMIN_NOTIFICATION_EMAIL: no se pudo avisar el pago a reconciliar', input.reference);
     return;
   }
+  const partes = await partiesOf(input.reference);
   const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;font-size:14px;color:#111">
   <h2 style="color:#b91c1c">⚠️ Un pago requiere revisión manual</h2>
   <p>${escapeHtml(input.reason)}</p>
   <table cellpadding="6" style="border-collapse:collapse">
     <tr><td><b>Medio</b></td><td>${escapeHtml(input.gateway)}</td></tr>
     <tr><td><b>Referencia (orden/hold)</b></td><td>${escapeHtml(input.reference)}</td></tr>
+    ${partes}
     <tr><td><b>ID de pago</b></td><td>${escapeHtml(input.paymentId ?? '—')}</td></tr>
   </table>
   <p><b>Qué hacer:</b> buscá la referencia en el admin y en el panel del medio de pago, y resolvé según
@@ -767,12 +834,14 @@ export async function sendEmailDeliveryAlert(input: {
   }
   const titulo = { bounced: 'Un mail rebotó', complained: 'Un cliente marcó un mail como spam', failed: 'Un mail no se pudo entregar' }[input.kind];
   const para = { CLIENTE: 'el cliente', VENDEDOR: 'el recomendador', ADMIN: 'el admin' }[String(input.audience)] ?? 'una persona (mail sin reserva asociada: p. ej. invitación o recuperación de contraseña)';
+  const partes = await partiesOf(input.orderPublicId);
   const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;font-size:14px;color:#111">
   <h2 style="color:#b91c1c">⚠️ ${titulo}</h2>
   <p>Un mail dirigido a <b>${escapeHtml(para)}</b> no llegó a destino.</p>
   <table cellpadding="6" style="border-collapse:collapse">
     <tr><td><b>Asunto</b></td><td>${escapeHtml(input.subject ?? '—')}</td></tr>
     <tr><td><b>Reserva</b></td><td>${escapeHtml(input.orderPublicId ?? '—')}</td></tr>
+    ${partes}
     <tr><td><b>Motivo</b></td><td>${escapeHtml(input.reason ?? '—')}</td></tr>
   </table>
   <p><b>Qué hacer:</b> ${input.orderPublicId ? 'abrí la reserva en el admin (su historial muestra el mail que falló), verificá que el email cargado esté bien y avisale por WhatsApp.' : 'verificá en Resend (Emails) a quién iba y que la dirección esté bien escrita.'}
@@ -940,7 +1009,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   <h1 style="${baseStyles.title}">Tenés una reserva para cobrar</h1>
   <p>Hola ${escapeHtml(data.seller_name)}, registramos una reserva a tu nombre. Coordiná el cobro con el cliente.</p>
   <div style="${baseStyles.card}">
-    ${numeroRow(baseData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(baseData.option_name)}</strong></div>
+    ${numeroRow(baseData)}${clienteRows(baseData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(baseData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Casa</span><strong>${escapeHtml(baseData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${baseData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Pasajeros</span><strong>${paxText(baseData.adults, baseData.children, baseData.infants ?? 0)}</strong></div>
@@ -953,7 +1022,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `Reserva para cobrar — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, sellerHtml, 'VENDEDOR', orderId);
+    await send(data.seller_email, `Reserva para cobrar — ${baseData.customer_name} · ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -1042,7 +1111,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   <h1 style="${baseStyles.title}">¡Cobro registrado!</h1>
   <p>${sellerIntro}</p>
   <div style="${baseStyles.card}">
-    ${numeroRow(baseData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(baseData.option_name)}</strong></div>
+    ${numeroRow(baseData)}${clienteRows(baseData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(baseData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Casa</span><strong>${escapeHtml(baseData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha del servicio</span><strong>${baseData.service_date}</strong></div>
     <div style="${baseStyles.row}"><span>Pasajeros</span><strong>${paxText(baseData.adults, baseData.children, baseData.infants ?? 0)}</strong></div>
@@ -1053,7 +1122,7 @@ export async function sendCashCollectedNotifications(orderId: number, actor: 'se
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `¡Cobro confirmado! — ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, sellerHtml, 'VENDEDOR', orderId);
+    await send(data.seller_email, `¡Cobro confirmado! — ${baseData.customer_name} · ${baseData.option_name} (${fmtArs(baseData.total_ars)})`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -1284,7 +1353,7 @@ export async function sendOrderRefundedNotifications(
       isPartial
         ? `[Reintegro parcial] ${orderData.customer_name} — ARS ${arsStr}`
         : `[Reintegro procesado] ${orderData.customer_name} — ARS ${arsStr}`,
-      htmlForRefund(orderData),
+      htmlForRefundAdmin(orderData, data, arsStr),
       'ADMIN', orderId,
     );
   }
@@ -1294,8 +1363,8 @@ export async function sendOrderRefundedNotifications(
     await send(
       data.seller_email,
       isPartial
-        ? `Reintegro parcial — ${orderData.product_name}`
-        : `Una venta tuya fue cancelada — ${orderData.product_name}`,
+        ? `Reintegro parcial — ${orderData.customer_name} · ${orderData.product_name}`
+        : `Una venta tuya fue cancelada — ${orderData.customer_name} · ${orderData.product_name}`,
       htmlForSellerRefund({
         ...orderData,
         seller_name: data.seller_name,
@@ -1388,6 +1457,7 @@ export async function sendOrderModifiedNotifications(
   <h1 style="${baseStyles.title}">Reserva modificada</h1>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Cliente</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
+    ${recomendadorRows(data)}
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${orderData.adults} ad · ${orderData.children} men${orderData.infants != null && orderData.infants > 0 ? ` · ${orderData.infants} inf` : ''}${orderData.transfer_qty != null && orderData.transfer_qty > 0 ? ` · traslado ${orderData.transfer_qty}/${orderData.adults + orderData.children}` : ''}</strong></div>
     ${dateChange ? `<div style="${baseStyles.row}"><span>Fecha reprogramada</span><strong>${dateChange.prevDate} → ${dateChange.newDate}</strong></div>` : ''}
@@ -1422,7 +1492,7 @@ export async function sendOrderModifiedNotifications(
   ${sellerAction}
   ${dateChangeLine}
   <div style="${baseStyles.card}">
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
+    ${numeroRow(orderData)}${clienteRows(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
     ${isCash
       ? `<div style="${baseStyles.row}"><span>Neto a rendir ahora</span><strong style="color:#c8a85a">${cashNetDisplay(data, orderData)}</strong></div>`
@@ -1432,7 +1502,7 @@ export async function sendOrderModifiedNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `Venta modificada — ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
+    await send(data.seller_email, `Venta modificada — ${orderData.customer_name} · ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -1503,6 +1573,7 @@ export async function sendCashAddonPendingNotifications(
   <h1 style="${baseStyles.title}">Ampliación en efectivo registrada</h1>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Cliente</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
+    ${recomendadorRows(data)}
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Se agrega</span><strong>${changeSummary || '—'}</strong></div>
     <div style="${baseStyles.row}"><span>A cobrar</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
@@ -1584,6 +1655,7 @@ export async function sendFreeOrderUpdateNotifications(orderId: number, transfer
   <h1 style="${baseStyles.title}">${title} (sin costo)</h1>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Cliente</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
+    ${recomendadorRows(data)}
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Composición actual</span><strong>${orderData.adults} ad · ${orderData.children} men${orderData.infants != null && orderData.infants > 0 ? ` · ${orderData.infants} inf` : ''}</strong></div>
     ${orderData.transfer_hotel ? `<div style="${baseStyles.row}"><span>Hotel</span><strong>${escapeHtml(orderData.transfer_hotel)}</strong></div>` : ''}
@@ -1650,6 +1722,7 @@ export async function sendOrderIncreasedNotifications(
   <h1 style="${baseStyles.title}">Reserva ampliada</h1>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Cliente</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
+    ${recomendadorRows(data)}
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
     <div style="${baseStyles.row}"><span>Cobro adicional</span><strong style="color:#c8a85a">ARS ${arsStr}</strong></div>
@@ -1670,7 +1743,7 @@ export async function sendOrderIncreasedNotifications(
   <h1 style="${baseStyles.title}">Una venta tuya se amplió</h1>
   <p>Hola ${escapeHtml(data.seller_name)}, una reserva ${isCash ? 'en efectivo a tu nombre' : 'atribuida a tu alias'} sumó pasajeros.${isCash ? ' Quedó registrada la ampliación cobrada.' : ' Tu incentivo por recomendación se ajustó al nuevo total.'}</p>
   <div style="${baseStyles.card}">
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
+    ${numeroRow(orderData)}${clienteRows(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Nueva composición</span><strong>${paxText(orderData.adults, orderData.children, orderData.infants ?? 0)}</strong></div>
     ${isCash
       ? `<div style="${baseStyles.row}"><span>Neto a rendir ahora</span><strong style="color:#c8a85a">${cashNetDisplay(data, orderData)}</strong></div>`
@@ -1680,7 +1753,7 @@ export async function sendOrderIncreasedNotifications(
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `Venta ampliada — ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
+    await send(data.seller_email, `Venta ampliada — ${orderData.customer_name} · ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -1733,6 +1806,7 @@ export async function sendOrderRescheduledNotifications(
   <h1 style="${baseStyles.title}">Reserva reprogramada</h1>
   <div style="${baseStyles.card}">
     <div style="${baseStyles.row}"><span>Cliente</span><strong>${escapeHtml(orderData.customer_name)}</strong></div>
+    ${recomendadorRows(data)}
     <div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)} — ${escapeHtml(orderData.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha anterior</span><strong>${prevDate}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha nueva</span><strong style="color:#c8a85a">${newDate}</strong></div>
@@ -1753,14 +1827,14 @@ export async function sendOrderRescheduledNotifications(
   <h1 style="${baseStyles.title}">Una venta tuya se reprogramó</h1>
   <p>Hola ${escapeHtml(data.seller_name)}, una reserva atribuida a tu alias cambió de fecha${reason ? ` — ${escapeHtml(reason)}` : ''}.</p>
   <div style="${baseStyles.card}">
-    ${numeroRow(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
+    ${numeroRow(orderData)}${clienteRows(orderData)}<div style="${baseStyles.row}"><span>Servicio</span><strong>${escapeHtml(orderData.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha anterior</span><strong>${prevDate}</strong></div>
     <div style="${baseStyles.row}"><span>Fecha nueva</span><strong style="color:#c8a85a">${newDate}</strong></div>
   </div>
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Programa de incentivos por recomendación</p>
 </div></body></html>`;
-    await send(data.seller_email, `Venta reprogramada — ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
+    await send(data.seller_email, `Venta reprogramada — ${orderData.customer_name} · ${orderData.option_name}`, sellerHtml, 'VENDEDOR', orderId);
   }
 }
 
@@ -2105,7 +2179,7 @@ export async function sendAddonClosedNotifications(
   }
   if (adminEmail()) {
     await send(adminEmail(), `[Ampliación anulada] ${orderData.customer_name}`,
-      `<p>La ampliación pendiente (${input.extras}, ${fmtArs(input.chargeArs)}) de la reserva ${orderData.order_number != null ? '#' + orderData.order_number : orderData.public_id} de ${escapeHtml(orderData.customer_name)} ${why}.</p>`, 'ADMIN', orderId);
+      `<p>La ampliación pendiente (${input.extras}, ${fmtArs(input.chargeArs)}) de la reserva ${orderData.order_number != null ? '#' + orderData.order_number : orderData.public_id} de ${escapeHtml(orderData.customer_name)}${data.seller_name ? ` (recomendador: ${escapeHtml(String(data.seller_name))})` : ''} ${why}.</p>`, 'ADMIN', orderId);
   }
 }
 

@@ -349,6 +349,8 @@ motivo): así se sabe si el cliente recibió su comprobante. Además, Resend avi
 o fue **marcado como spam** (rojo): un rebote o una queja le llega al admin con un mail `[URGENTE] Mail que no llegó`, que
 indica qué hacer (revisar el email cargado y avisarle por WhatsApp). Pasa también con invitaciones y recuperación de contraseña.
 
+**Quién aparece en cada mail (desde el 20/12/2026):** todo mail de una reserva que le llega al **recomendador** trae el **nombre del cliente** (y su teléfono cuando se lo tiene), y todo mail al **admin** trae el **cliente** y el **recomendador** (nombre y alias); también las alertas "pago a reconciliar" y "mail que no llegó" cuando la referencia es de una reserva. El mail de reintegro del admin ya no es el del cliente. El escenario `mails-efectivo` lo comprueba para todos los tipos de mail.
+
 En efectivo los mails al cliente **no muestran importes** (el recomendador cobra lo que define). Solo una
 reserva **pagada** lleva "este email es tu entrada" y el voucher. Destildar "notificar al cliente" no deja sin
 mail al admin ni al recomendador.
