@@ -31,6 +31,14 @@ código. Las fuentes están citadas para poder verificarlas.
   **El código (`sellers.code`) sigue valiendo siempre** (QR impresos, cookies de 30 días) y es el que usa por dentro todo el
   circuito de ventas: la web traduce el alias al código una sola vez (`GET /api/ref/:token`, solo devuelve el código y solo de un
   recomendador activo). Panel, portal, QR y listados muestran el alias. Lógica y lista de palabras: `sellerAliasLogic.ts`.
+- **Qué ve el pasajero al escanear el QR** (migr. 088, `sellers.welcome_mode` + `sellers.public_name`, `sellerWelcomeLogic.ts`): se separa lo
+  interno de lo público. `name` (Nombre / Razón social) queda **solo para uso interno** y el **Perfil** (`kind`) solo define comisión y
+  liquidación: ya no definen lo que lee el pasajero. La **presentación** se elige en el alta: **Neutro** (por defecto; "¡Bienvenido! Reservá tu
+  show…", sin ninguna etiqueta de "Recomendado por…"), **Hotel** ("esta experiencia fue recomendada por [nombre visible]"; el nombre visible es
+  obligatorio, máx. 40) y **Conserje** ("tu conserje te recomienda…"; no nombra al hotel aunque haya un nombre cargado). El nombre se muestra una
+  sola vez y etiquetas internas como "Habitaciones" o "Recepción" no salen nunca. `GET /api/checkout/seller-info` ya no devuelve el nombre interno.
+  Los pasos de "¿Qué podés hacer?" siguen el Perfil (el paso de pago lo arman los medios realmente habilitados). Todos los recomendadores
+  existentes quedaron en Neutro salvo REC-3I7L (Hotel Carsson - Habitaciones): Hotel, "Hotel Carsson". El código del QR no cambia.
 - La landing guarda el `ref` (siempre el código) en la cookie `et_ref` por 30 días (`useRefCapture`). En el checkout
   se persiste en `order_attributions`.
 - **Reclamo de atribución** (migr. 053): un sub-vendedor puede reclamar una venta online sin

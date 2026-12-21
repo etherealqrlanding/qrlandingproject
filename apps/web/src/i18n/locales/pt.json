@@ -379,30 +379,12 @@
     "badge": "Recomendador Verificado",
     "steps_title": "O que você pode fazer?",
     "cta": "Explorar experiências →",
-    "kind": {
-      "recepcion": "Recepção",
-      "choferes": "Motoristas",
-      "guias": "Guias",
-      "agencias": "Agências",
-      "freelance": "Freelance",
-      "comercios": "Comércios"
-    },
-    "trust_badge": {
-      "recepcion": "Recomendado pelo seu Hotel",
-      "choferes": "Recomendado no seu Traslado",
-      "guias": "Guia Oficial Verificado",
-      "agencias": "Recomendado pela sua Agência",
-      "freelance": "Promotor Verificado",
-      "comercios": "Comércio Parceiro"
-    },
+    "badge_hotel": "Recomendado pelo seu Hotel",
+    "badge_conserje": "Recomendado pelo seu concierge",
     "message": {
-      "default": "Você escaneou o QR de {{name}}, um recomendador registrado e autorizado pela Tango QR. Todas as suas operações são monitoradas e protegidas pela nossa equipe.",
-      "recepcion": "Olá! Esta experiência foi recomendada por {{name}}. Reserve seu lugar diretamente com o respaldo e a garantia oficial da Tango QR.",
-      "choferes": "Olá! Esta experiência foi recomendada por {{name}} durante a sua viagem.",
-      "guias": "Olá! Esta experiência foi selecionada e recomendada pelo seu guia {{name}}.",
-      "agencias": "Olá! Esta experiência foi recomendada por {{name}}. Reserve seu lugar diretamente com preços oficiais e a garantia da Tango QR.",
-      "freelance": "Olá! Esta experiência foi recomendada por {{name}}. Reserve seu lugar diretamente com preços oficiais e a garantia da Tango QR.",
-      "comercios": "Olá! Você encontrou esta recomendação em {{name}}. Reserve seu lugar diretamente com preços oficiais e a garantia da Tango QR."
+      "neutro": "Bem-vindo! Reserve seu show de tango em Buenos Aires diretamente, com o respaldo da Tango QR.",
+      "hotel": "Olá! Esta experiência foi recomendada por {{name}}. Reserve seu lugar diretamente, com o respaldo da Tango QR.",
+      "conserje": "Olá! Seu concierge recomenda esta experiência. Reserve seu lugar diretamente, com o respaldo da Tango QR."
     },
     "steps": {
       "default": {

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { WELCOME_MODES, cleanPublicName, welcomeInputError } from '../../services/sellerWelcomeLogic.js';
 import { isSellerOnline } from '../../services/sseNotifier.js';
 import QRCode from 'qrcode';
 import {
@@ -44,6 +45,9 @@ const sellerSchema = z.object({
   // Botón flotante de WhatsApp en su portal, para contactarnos rápido -- lo habilita
   // el admin solo para recomendadores más estables/de confianza.
   whatsapp_button_enabled: z.boolean().optional(),
+  // Qué ve el pasajero al escanear su QR (migr. 088): independiente del Perfil (que es de comisión).
+  welcome_mode: z.enum(WELCOME_MODES).optional(),
+  public_name: z.string().max(60).transform(cleanPublicName).nullable().optional(),
 });
 
 adminSellersRouter.get('/', async (_req, res, next) => {
@@ -112,6 +116,8 @@ adminSellersRouter.post('/', async (req, res, next) => {
         return res.status(409).json({ error: `Ese email ya está registrado para ${owner.label}. Usá un email exclusivo para este recomendador.` });
       }
     }
+    const welcomeErr = welcomeInputError(parsed.data.welcome_mode ?? 'neutro', parsed.data.public_name ?? null);
+    if (welcomeErr) return res.status(400).json({ error: welcomeErr });
     const id = await createSeller(parsed.data);
     const seller = await getSeller(id);
     res.status(201).json({ data: seller });
@@ -161,6 +167,15 @@ adminSellersRouter.patch('/:id', async (req, res, next) => {
       if (!willBePermanent && !willBeCardEnabled) {
         return res.status(400).json({ error: 'Tiene que quedar al menos un medio de pago habilitado (Tarjeta o Pago manual).' });
       }
+    }
+    // Presentación al pasajero: se valida el estado RESULTANTE (lo que cambia + lo que ya tenía).
+    if (parsed.data.welcome_mode !== undefined || parsed.data.public_name !== undefined) {
+      const current = await getSeller(id);
+      if (!current) return res.status(404).json({ error: 'Not found' });
+      const mode = parsed.data.welcome_mode ?? current.welcome_mode;
+      const pname = parsed.data.public_name !== undefined ? parsed.data.public_name : current.public_name;
+      const welcomeErr = welcomeInputError(mode, pname ?? null);
+      if (welcomeErr) return res.status(400).json({ error: welcomeErr });
     }
     const ok = await updateSeller(id, parsed.data);
     if (!ok) return res.status(404).json({ error: 'Not found' });

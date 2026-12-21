@@ -379,30 +379,12 @@
     "badge": "Recomendador Verificado",
     "steps_title": "¿Qué podés hacer?",
     "cta": "Explorar experiencias →",
-    "kind": {
-      "recepcion": "Recepción",
-      "choferes": "Choferes",
-      "guias": "Guías",
-      "agencias": "Agencias",
-      "freelance": "Freelance",
-      "comercios": "Comercios"
-    },
-    "trust_badge": {
-      "recepcion": "Recomendado por tu Hotel",
-      "choferes": "Recomendado en tu Traslado",
-      "guias": "Guía Oficial Verificado",
-      "agencias": "Recomendado por tu Agencia",
-      "freelance": "Promotor Verificado",
-      "comercios": "Comercio Adherido"
-    },
+    "badge_hotel": "Recomendado por tu Hotel",
+    "badge_conserje": "Recomendado por tu conserje",
     "message": {
-      "default": "Escaneaste el QR de {{name}}, un recomendador registrado y autorizado por Tango QR. Todas tus operaciones están monitoreadas y protegidas por nuestro equipo.",
-      "recepcion": "¡Hola! Esta experiencia fue recomendada por {{name}}. Reservá tu lugar de forma directa con el respaldo y la garantía oficial de Tango QR.",
-      "choferes": "¡Hola! Esta experiencia fue recomendada por {{name}} durante tu viaje.",
-      "guias": "¡Hola! Esta experiencia fue seleccionada y recomendada por tu guía {{name}}.",
-      "agencias": "¡Hola! Esta experiencia fue recomendada por {{name}}. Reservá tu lugar de forma directa con los precios oficiales y la garantía de Tango QR.",
-      "freelance": "¡Hola! Esta experiencia fue recomendada por {{name}}. Reservá tu lugar de forma directa con los precios oficiales y la garantía de Tango QR.",
-      "comercios": "¡Hola! Encontraste esta recomendación en {{name}}. Reservá tu lugar de forma directa con los precios oficiales y la garantía de Tango QR."
+      "neutro": "¡Bienvenido! Reservá tu show de tango en Buenos Aires de forma directa con el respaldo de Tango QR.",
+      "hotel": "¡Hola! Esta experiencia fue recomendada por {{name}}. Reservá tu lugar de forma directa con el respaldo de Tango QR.",
+      "conserje": "¡Hola! Tu conserje te recomienda esta experiencia. Reservá tu lugar de forma directa con el respaldo de Tango QR."
     },
     "steps": {
       "default": {

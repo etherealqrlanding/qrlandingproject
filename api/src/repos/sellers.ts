@@ -16,6 +16,8 @@ export interface SellerInput {
   notes?: string | null;
   is_active?: boolean;
   is_house?: boolean;
+  welcome_mode?: 'neutro' | 'hotel' | 'conserje';
+  public_name?: string | null;
 }
 
 export interface SellerWithStats {
@@ -36,6 +38,8 @@ export interface SellerWithStats {
   landing_customization_enabled: boolean; // puede personalizar su landing (logo/lema/teléfono)
   team_enabled: boolean;                 // "Mi equipo" (sub-vendedores) habilitado por el admin
   team_pin_required: boolean;            // si el equipo opera con PIN (true) o en modo abierto sin PIN (false)
+  welcome_mode: 'neutro' | 'hotel' | 'conserje'; // qué ve el pasajero al escanear el QR (migr. 088)
+  public_name: string | null;            // único nombre visible al pasajero
   whatsapp_button_enabled: boolean;      // botón flotante de WhatsApp en su portal -- solo para recomendadores estables
   created_at: string;
   last_seen_at: string | null;           // última vez que usó el portal (migr. 080); NULL = nunca o sin datos
@@ -61,7 +65,7 @@ export async function listSellersWithStats(): Promise<SellerWithStats[]> {
        s.commission_percent::text AS commission_percent,
        s.notes, s.is_active, s.is_permanent, s.card_enabled, s.is_house, (s.admin_pin_hash IS NOT NULL) AS has_admin_pin,
        s.landing_customization_enabled, s.team_enabled, s.team_pin_required,
-       s.whatsapp_button_enabled, s.created_at, s.last_seen_at,
+       s.whatsapp_button_enabled, s.welcome_mode, s.public_name, s.created_at, s.last_seen_at,
        COALESCE(stats.orders_total, 0)::int AS orders_total,
        COALESCE(stats.orders_paid, 0)::int AS orders_paid,
        COALESCE(stats.revenue_paid_usd, 0)::float AS revenue_paid_usd,
@@ -122,14 +126,15 @@ export async function getSeller(id: number) {
 
 export async function createSeller(input: SellerInput): Promise<number> {
   const { rows } = await pool.query<{ id: number }>(
-    `INSERT INTO sellers (code, alias, name, contact_email, contact_phone, kind, commission_percent, notes, is_active, is_house)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+    `INSERT INTO sellers (code, alias, name, contact_email, contact_phone, kind, commission_percent, notes, is_active, is_house, welcome_mode, public_name)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
      RETURNING id`,
     [
       input.code, input.alias ?? null, input.name,
       input.contact_email ?? null, input.contact_phone ?? null,
       input.kind ?? null, input.commission_percent ?? 10,
       input.notes ?? null, input.is_active ?? true, input.is_house ?? false,
+      input.welcome_mode ?? 'neutro', input.public_name ?? null,
     ],
   );
   return rows[0].id;

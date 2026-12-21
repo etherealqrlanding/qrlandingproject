@@ -1,4 +1,5 @@
 import { isSelectableHotel, UNLISTED_HOTEL_MESSAGE } from '../services/transferZoneLogic.js';
+import { publicWelcome } from '../services/sellerWelcomeLogic.js';
 import { todayInBuenosAires } from '../services/bookingWindowLogic.js';
 import { missingTransferHotel, TRANSFER_HOTEL_MESSAGE } from '../services/orderChangeLogic.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
@@ -771,10 +772,10 @@ checkoutRouter.get('/seller-info', async (req, res, next) => {
     }
     res.set('Cache-Control', 'no-store');
     const { rows } = await pool.query<{
-      name: string; kind: string | null; is_permanent: boolean; card_enabled: boolean; is_active: boolean;
+      welcome_mode: string; public_name: string | null; is_permanent: boolean; card_enabled: boolean; is_active: boolean;
       landing_customization_enabled: boolean; logo_url: string | null; tagline: string | null; public_phone: string | null;
     }>(
-      `SELECT name, kind, is_permanent, card_enabled, is_active,
+      `SELECT welcome_mode, public_name, is_permanent, card_enabled, is_active,
               landing_customization_enabled, logo_url, tagline, public_phone
          FROM sellers WHERE code = $1 LIMIT 1`,
       [code],
@@ -784,8 +785,8 @@ checkoutRouter.get('/seller-info', async (req, res, next) => {
     const s = rows[0];
     res.json({
       data: {
-        name: s.name,
-        kind: s.kind,
+        // Solo lo que el pasajero puede ver (migr. 088): nunca el nombre interno ni el Perfil.
+        ...publicWelcome(s.welcome_mode, s.public_name),
         is_permanent: s.is_permanent,
         card_enabled: s.card_enabled,
         // Solo viaja al público si el admin habilitó la personalización para este vendedor.

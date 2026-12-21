@@ -258,6 +258,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   - **Tarjeta habilitada:** puede generar ventas con link de tarjeta o PIX desde su portal;
   - **Mi equipo:** puede tener personas que firman con PIN; con o sin PIN obligatorio ("modo abierto");
   - personalización de su landing y botón de WhatsApp.
+- **Qué ve el pasajero al escanear el QR:** en la pestaña Datos hay una sección con **Presentación al pasajero** (Neutro, Hotel o Conserje) y **Nombre que ve el pasajero** (hasta 40 caracteres; obligatorio solo en Hotel), con una **vista previa** del cartel en español. Neutro no afirma quién recomienda ni muestra "Recomendado por…"; Hotel nombra al hotel una sola vez; Conserje dice que lo recomienda el conserje sin nombrar al hotel. El Perfil ya no cambia ese texto (solo comisión), y el Nombre / Razón social es interno: nunca se muestra al pasajero. Los recomendadores anteriores quedaron en Neutro, salvo Hotel Carsson (REC-3I7L) que está en Hotel. Textos en español, inglés y portugués.
 - **Comisión:** (online: el % se aplica solo al servicio, adultos y menores, **sin el traslado**; las ventas anteriores al 14/12 conservan el cálculo viejo sobre el total) base por perfil (Settings → "Comisión base por perfil", por defecto 10 %) + ajuste del
   servicio, salvo un ajuste especial para esa combinación, que reemplaza al del servicio. Se congela al
   crear la venta.

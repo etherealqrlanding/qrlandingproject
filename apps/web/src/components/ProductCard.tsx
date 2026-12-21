@@ -6,6 +6,7 @@ import type { ProductSummary } from '../types/api';
 import { localized, localizedArray } from '../lib/i18nFields';
 import { useExchangeRate } from '../lib/useExchangeRate';
 import FadeImg from './FadeImg';
+import { FileteCorners } from './Filete';
 import { ars, usd } from '../lib/formato';
 
 const MAX_OPTION_TAGS = 2;
@@ -45,7 +46,7 @@ const ProductCard = forwardRef<HTMLAnchorElement, Props>(function ProductCard(
       ref={ref}
       to={`/shows/${product.slug}`}
       onClick={onNavigate}
-      className={`group block rounded-2xl overflow-hidden border bg-ink-soft shadow-lg shadow-black/20 transition duration-500 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/30 active:translate-y-0 active:scale-[0.99] sm:relative sm:aspect-[4/5] ${
+      className={`group block rounded-2xl overflow-hidden border bg-ink-soft shadow-lg shadow-black/20 transition duration-500 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/30 active:translate-y-0 active:scale-[0.99] relative sm:aspect-[4/5] ${
         highlighted
           ? 'border-gold ring-2 ring-gold ring-offset-2 ring-offset-ink shadow-[0_0_28px_rgba(200,168,90,0.35)]'
           : 'border-gold/15 hover:border-gold/45'
@@ -80,6 +81,9 @@ const ProductCard = forwardRef<HTMLAnchorElement, Props>(function ProductCard(
           </span>
         )}
       </div>
+
+      {/* Fileteado en las esquinas; queda por debajo de las etiquetas (z-10). */}
+      <FileteCorners className="h-7 w-7" />
 
       {/* Info: debajo de la foto en mobile, superpuesta abajo desde sm+ */}
       <div className="p-3 sm:absolute sm:inset-x-0 sm:bottom-0 sm:p-5">

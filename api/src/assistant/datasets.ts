@@ -42,7 +42,7 @@ export const DATASETS: Record<string, Dataset> = {
       activo: ['s.is_active', 'si_no'], de_la_casa: ['s.is_house', 'si_no'],
       puede_cobrar_efectivo: ['s.is_permanent', 'si_no'], tarjeta_habilitada: ['s.card_enabled', 'si_no'],
       equipo_habilitado: ['s.team_enabled', 'si_no'], pin_equipo_obligatorio: ['s.team_pin_required', 'si_no'],
-      personaliza_landing: ['s.landing_customization_enabled', 'si_no'], boton_whatsapp: ['s.whatsapp_button_enabled', 'si_no'],
+      personaliza_landing: ['s.landing_customization_enabled', 'si_no'], presentacion_pasajero: ['s.welcome_mode', 'texto'], nombre_visible_pasajero: ['s.public_name', 'texto'], boton_whatsapp: ['s.whatsapp_button_enabled', 'si_no'],
       email: ['s.contact_email', 'texto'], telefono: ['s.contact_phone', 'texto'], telefono_publico: ['s.public_phone', 'texto'],
       email_admin_equipo: ['s.admin_pin_email', 'texto'], notas: ['s.notes', 'texto'], creado: ['s.created_at', 'momento'], ultima_conexion: ['s.last_seen_at', 'momento'],
       ventas_pagadas: ['COALESCE(st.ventas_pagadas, 0)', 'numero'],

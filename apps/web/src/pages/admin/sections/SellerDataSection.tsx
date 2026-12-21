@@ -7,6 +7,8 @@ import Checkbox from '../../../components/Checkbox';
 import { confirmDialog } from '../../../lib/dialogs';
 import { asAlias } from '../../../lib/referral';
 import { toast } from '../../../lib/toast';
+import { WELCOME_MODES, PUBLIC_NAME_MAX, type WelcomeMode } from '../../../lib/sellerWelcome';
+import SellerWelcomeCard from '../../../components/SellerWelcomeCard';
 
 interface Props {
   seller: AdminSeller | null;
@@ -26,6 +28,8 @@ const empty = {
   team_enabled: false,
   team_pin_required: true,
   whatsapp_button_enabled: false,
+  welcome_mode: 'neutro' as WelcomeMode,
+  public_name: '',
 };
 
 export default function SellerDataSection({ seller, isNew, onCreated, onUpdated, onDelete, onPermanentDelete }: Readonly<Props>) {
@@ -95,6 +99,10 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
       );
       if (!ok) return;
     }
+    if ((form.welcome_mode ?? 'neutro') === 'hotel' && !(form.public_name ?? '').trim()) {
+      setError('Para presentar como Hotel hace falta el nombre que ve el pasajero (por ejemplo "Hotel Carsson").');
+      return;
+    }
     setSaving(true);
     try {
       // commission_percent ya no se edita acá -- se omite explícitamente para no
@@ -108,6 +116,8 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
         contact_phone: form.contact_phone || null,
         kind: form.kind || null,
         notes: form.notes || null,
+        welcome_mode: form.welcome_mode ?? 'neutro',
+        public_name: (form.public_name ?? '').trim() || null,
       };
       if (isNew) {
         const created = await adminApi.sellers.create(payload);
@@ -143,7 +153,7 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
           <input type="text" required maxLength={160}
             value={form.name} onChange={(e) => update('name', e.target.value)} className="input" />
         </Field>
-        <Field label="Perfil" hint="Define el mensaje de bienvenida que ve el cliente al escanear el QR.">
+        <Field label="Perfil" hint="Solo define la comisión base y los permisos sugeridos. Ya no cambia lo que ve el pasajero.">
           <SimpleSelect
             value={form.kind ?? ''}
             onChange={(kind) => {
@@ -250,6 +260,52 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
           className="input"
         />
       </Field>
+      </section>
+
+      <section className="rounded-2xl border border-gold/15 bg-ink-soft/30 p-5 md:p-6 space-y-4 xl:col-span-2">
+      <p className="text-xs uppercase tracking-[0.2em] text-gold-soft">Qué ve el pasajero al escanear el QR</p>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+        <div className="space-y-4">
+          <Field label="Presentación al pasajero" hint={WELCOME_MODES.find((m) => m.value === (form.welcome_mode ?? 'neutro'))?.hint}>
+            <SimpleSelect
+              value={form.welcome_mode ?? 'neutro'}
+              onChange={(v) => update('welcome_mode', v as WelcomeMode)}
+              options={WELCOME_MODES.map((m) => ({ value: m.value, label: m.label }))}
+            />
+          </Field>
+          <Field
+            label="Nombre que ve el pasajero"
+            required={(form.welcome_mode ?? 'neutro') === 'hotel'}
+            hint={(form.welcome_mode ?? 'neutro') === 'hotel'
+              ? 'Es el único nombre que se muestra, una sola vez. Ej: "Hotel Carsson". "Nombre / Razón social" queda solo para uso interno.'
+              : 'Solo se usa al presentar como Hotel. En Neutro y Conserje no se muestra.'}
+          >
+            <input
+              type="text" maxLength={PUBLIC_NAME_MAX}
+              value={form.public_name ?? ''}
+              onChange={(e) => update('public_name', e.target.value)}
+              disabled={(form.welcome_mode ?? 'neutro') !== 'hotel'}
+              placeholder="Hotel Carsson"
+              className="input disabled:opacity-50"
+            />
+            <p className="mt-1 text-[11px] text-cream/40">{(form.public_name ?? '').length}/{PUBLIC_NAME_MAX}</p>
+          </Field>
+          <p className="text-xs text-cream/50">El Perfil, el nombre interno y etiquetas como "Habitaciones" o "Recepción" nunca se muestran al pasajero. El código del QR no cambia.</p>
+        </div>
+        <div>
+          <p className="text-[10px] uppercase tracking-[0.2em] text-cream/40 mb-2">Vista previa (español)</p>
+          <div className="rounded-2xl border border-gold/20 bg-[#0d0a0a] overflow-hidden max-w-sm">
+            <SellerWelcomeCard
+              welcomeMode={form.welcome_mode}
+              publicName={form.public_name}
+              kind={form.kind}
+              isPermanent={form.is_permanent ?? false}
+              cardOn={form.card_enabled ?? true}
+              pixOn={form.card_enabled ?? true}
+            />
+          </div>
+        </div>
+      </div>
       </section>
 
       <section className="rounded-2xl border border-gold/15 bg-ink-soft/30 p-5 md:p-6">

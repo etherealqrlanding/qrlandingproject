@@ -103,7 +103,11 @@ export interface PixCheckoutResponse {
 }
 
 export interface SellerPublicInfo {
-  name: string;
+  /** Presentación al pasajero (migr. 088). El nombre interno del recomendador ya no viaja al público. */
+  welcome_mode: 'neutro' | 'hotel' | 'conserje';
+  /** Único nombre visible; solo viene en 'hotel'. */
+  public_name: string | null;
+  /** Solo elige los pasos del cartel; no se muestra. */
   kind: string | null;
   is_permanent: boolean;
   card_enabled: boolean;

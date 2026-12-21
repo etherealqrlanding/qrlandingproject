@@ -379,30 +379,12 @@
     "badge": "Verified Recommender",
     "steps_title": "What can you do?",
     "cta": "Explore experiences →",
-    "kind": {
-      "recepcion": "Reception",
-      "choferes": "Drivers",
-      "guias": "Tour Guides",
-      "agencias": "Agencies",
-      "freelance": "Freelance",
-      "comercios": "Shops"
-    },
-    "trust_badge": {
-      "recepcion": "Recommended by Your Hotel",
-      "choferes": "Recommended During Your Ride",
-      "guias": "Official Verified Guide",
-      "agencias": "Recommended by Your Agency",
-      "freelance": "Verified Promoter",
-      "comercios": "Affiliated Business"
-    },
+    "badge_hotel": "Recommended by Your Hotel",
+    "badge_conserje": "Recommended by your concierge",
     "message": {
-      "default": "You scanned {{name}}'s QR code. They are a registered recommender authorized by Tango QR. All your transactions are monitored and protected by our team.",
-      "recepcion": "Hi! This experience was recommended by {{name}}. Book your spot directly with the official backing and guarantee of Tango QR.",
-      "choferes": "Hi! This experience was recommended by {{name}} during your ride.",
-      "guias": "Hi! This experience was selected and recommended by your guide {{name}}.",
-      "agencias": "Hi! This experience was recommended by {{name}}. Book your spot directly at official prices with the guarantee of Tango QR.",
-      "freelance": "Hi! This experience was recommended by {{name}}. Book your spot directly at official prices with the guarantee of Tango QR.",
-      "comercios": "Hi! You found this recommendation at {{name}}. Book your spot directly at official prices with the guarantee of Tango QR."
+      "neutro": "Welcome! Book your tango show in Buenos Aires directly, with the backing of Tango QR.",
+      "hotel": "Hi! This experience was recommended by {{name}}. Book your spot directly, with the backing of Tango QR.",
+      "conserje": "Hi! Your concierge recommends this experience. Book your spot directly, with the backing of Tango QR."
     },
     "steps": {
       "default": {

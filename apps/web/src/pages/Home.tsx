@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Landmark, Sparkles } from 'lucide-react';
 import RefBadge from '../components/RefBadge';
+import { FileteCorners } from '../components/Filete';
 import Logo from '../components/Logo';
 import ProductCard from '../components/ProductCard';
 import HeroSlideshow from '../components/HeroSlideshow';
@@ -147,7 +148,8 @@ export default function Home() {
             {t('hero.title')}
           </h1>
 
-          <div className="w-full max-w-3xl md:max-w-4xl rounded-2xl border border-gold/40 bg-ink-soft p-3.5 sm:p-5 md:p-[clamp(1.5rem,4vh,2.75rem)] shadow-2xl shadow-gold/10 ring-1 ring-inset ring-gold/10">
+          <div className="relative w-full max-w-3xl md:max-w-4xl rounded-2xl border border-gold/40 bg-ink-soft p-3.5 sm:p-5 md:p-[clamp(1.5rem,4vh,2.75rem)] shadow-2xl shadow-gold/10 ring-1 ring-inset ring-gold/10">
+            <FileteCorners />
             <p className="font-display text-xl md:text-[clamp(1.5rem,3.6vh,2.1rem)] text-gold leading-tight">
               {t('hero.quick_select.label')}
             </p>
@@ -240,7 +242,8 @@ export default function Home() {
           </div>
 
           {/* Cómo funciona: guía para el cliente que recién llega por el QR del vendedor */}
-          <Reveal className="mt-6 sm:mt-8 w-full text-left rounded-2xl border border-gold/15 bg-ink-soft p-4 sm:p-6 md:p-8">
+          <Reveal className="relative mt-6 sm:mt-8 w-full text-left rounded-2xl border border-gold/15 bg-ink-soft p-4 sm:p-6 md:p-8">
+            <FileteCorners className="h-8 w-8 sm:h-11 sm:w-11" />
             <p className="font-display text-xl sm:text-2xl text-cream">{t('hero.how_title')}</p>
             <p className="mt-1 text-sm text-cream/60 max-w-2xl">{t('hero.how_subtitle')}</p>
 

@@ -363,6 +363,10 @@ export interface AdminSeller {
   team_pin_required?: boolean;
   // Botón flotante de WhatsApp en su portal -- solo para recomendadores estables/de confianza.
   whatsapp_button_enabled?: boolean;
+  /** Qué ve el pasajero al escanear su QR (migr. 088): neutro (por defecto), hotel o conserje. */
+  welcome_mode?: 'neutro' | 'hotel' | 'conserje';
+  /** Único nombre que ve el pasajero (máx. 40); obligatorio en 'hotel'. `name` queda solo para uso interno. */
+  public_name?: string | null;
   created_at: string;
   /** Última vez que usó el portal (migr. 080). null = sin conexiones registradas. */
   last_seen_at?: string | null;

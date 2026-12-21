@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clock3, ShieldCheck, Star, Zap, type LucideIcon } from 'lucide-react';
 import Logo from './Logo';
+import { FileteCorners } from './Filete';
 
 interface Benefit {
   title: string;
@@ -66,6 +67,7 @@ export default function PlatformShowcase({ showCard = true, showPix = false }: P
                 key={benefit.title}
                 className="relative overflow-hidden flex gap-3.5 sm:block rounded-2xl border border-gold/15 bg-ink-soft p-4 md:p-6 transition duration-300 hover:border-gold/35 md:hover:-translate-y-1 hover:shadow-xl hover:shadow-black/20"
               >
+                <FileteCorners className="h-8 w-8 md:h-9 md:w-9" />
                 {/* El borde se ilumina mientras pasa el destello (misma demora, mismo ciclo) */}
                 <span
                   aria-hidden
