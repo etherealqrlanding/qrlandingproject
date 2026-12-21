@@ -423,22 +423,26 @@ export default function SellerDataSection({ seller, isNew, onCreated, onUpdated,
       </section>
       </div>
 
-      <div className="flex items-center justify-between pt-4 border-t border-gold/10">
-        <div className="flex items-center gap-4">
+      {/* Celular: primero Guardar (ancho completo) y debajo, separadas, las acciones de baja en dos botones iguales.
+          Escritorio: las bajas a la izquierda y Guardar a la derecha. */}
+      <div className="flex flex-col gap-5 pt-4 border-t border-gold/10 sm:flex-row sm:items-center sm:justify-between">
+        <div className="order-2 grid grid-cols-2 gap-3 sm:order-1 sm:flex sm:items-center">
           {onDelete && (
-            <button type="button" onClick={onDelete} className="text-sm text-bordeaux-light hover:text-bordeaux-light/80">
-              Desactivar recomendador
+            <button type="button" onClick={onDelete} className="btn-ghost">
+              Desactivar
+              <span className="hidden sm:inline">recomendador</span>
             </button>
           )}
           {onPermanentDelete && (
-            <button type="button" onClick={onPermanentDelete} className="text-sm text-red-500 hover:text-red-400">
-              Eliminar recomendador
+            <button type="button" onClick={onPermanentDelete} className="btn-danger">
+              Eliminar
+              <span className="hidden sm:inline">recomendador</span>
             </button>
           )}
         </div>
-        <div className="flex items-center gap-3">
-          {dirty && !isNew && <span className="text-xs text-gold-soft">Cambios sin guardar</span>}
-          <button type="submit" disabled={saving || emailMismatch} className="btn-primary disabled:opacity-50">
+        <div className="order-1 flex flex-col gap-2 sm:order-2 sm:flex-row sm:items-center sm:gap-3">
+          {dirty && !isNew && <span className="text-xs text-gold-soft text-center sm:text-left">Cambios sin guardar</span>}
+          <button type="submit" disabled={saving || emailMismatch} className="btn-primary w-full sm:w-auto disabled:opacity-50">
             {saving ? 'Guardando...' : isNew ? 'Crear recomendador' : 'Guardar cambios'}
           </button>
         </div>
