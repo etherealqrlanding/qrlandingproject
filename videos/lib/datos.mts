@@ -30,3 +30,13 @@ export async function ventaOnlineEjemplo(publicId: string, liquidada: boolean) {
   await pool.query(`UPDATE orders SET payment_method = 'mercadopago', card_provider = 'mercadopago', status = 'paid' WHERE id = $1`, [o.id]);
   await pool.query(`UPDATE order_attributions SET paid_to_seller_at = ${liquidada ? "now() - interval '3 days'" : 'NULL'}, net_settled_at = NULL WHERE order_id = $1`, [o.id]);
 }
+
+/** Cancela una reserva pendiente y la manda al Archivo (por la API del portal). Solo base local. */
+export async function archivadaEjemplo(publicId: string, n: number) {
+  const s = sesion();
+  const cab = { 'content-type': 'application/json', authorization: `Bearer ${s.access_token}`, 'x-forwarded-for': `10.7.1.${n}` };
+  const c = await fetch(`http://localhost:${PUERTO}/api/seller/me/orders/${publicId}/cancel`, { method: 'POST', headers: cab, body: JSON.stringify({ reason: 'El pasajero cambió de planes' }) });
+  if (!c.ok) throw new Error(`cancelar ${c.status} ${await c.text()}`);
+  const a = await fetch(`http://localhost:${PUERTO}/api/seller/me/orders/${publicId}/archive`, { method: 'POST', headers: cab });
+  if (!a.ok) throw new Error(`archivar ${a.status} ${await a.text()}`);
+}
