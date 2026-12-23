@@ -29,8 +29,11 @@ UPDATE orders o SET order_number = base.n + pend.pos
   FROM pend, base
  WHERE o.id = pend.id;
 
--- La secuencia sigue a partir del mayor número usado (con la tabla vacía, el primero será el 1000).
-SELECT setval('order_number_seq', GREATEST((SELECT COALESCE(MAX(order_number), 999) FROM orders), 999), true);
+-- La secuencia sigue a partir del mayor número usado. Con la tabla vacía (base nueva) el primero será el 1000: setval(999)
+-- estaba fuera del rango de la secuencia (MINVALUE 1000) y rompía la migración, así que ahí se deja en 1000 sin consumirlo.
+SELECT setval('order_number_seq',
+              GREATEST((SELECT COALESCE(MAX(order_number), 1000) FROM orders), 1000),
+              (SELECT MAX(order_number) IS NOT NULL FROM orders));
 
 ALTER TABLE orders ALTER COLUMN order_number SET DEFAULT nextval('order_number_seq');
 ALTER TABLE orders ALTER COLUMN order_number SET NOT NULL;
