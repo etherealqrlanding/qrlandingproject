@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import MoreSheet from '../MoreSheet';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
-import { Archive, Bell, CircleHelp, CirclePlus, ClipboardList, Ellipsis, LayoutDashboard, Settings, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Archive, Bell, CircleHelp, CirclePlus, ClipboardList, Ellipsis, LayoutDashboard, PlayCircle, Settings, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { NavIconBox, tabClass, tabLabelClass, tileClass, tileLabelClass } from '../nav/navStyles';
 
 interface Props {
@@ -16,13 +16,14 @@ const PINNED: { to: string; label: string; icon: LucideIcon; end?: boolean; noti
   { to: '/seller/ventas', label: 'Órdenes', icon: ClipboardList },
 ];
 
-// Regla: el panel "Más" muestra 6 opciones (3 arriba y 3 abajo). Con "Mi equipo" habilitado son 6; las Alertas viven acá
+// Regla: el panel "Más" muestra 6 opciones (3 arriba y 3 abajo). Con "Guía" son 6 sin "Mi equipo" y 7 con él (una fila más, el panel se desliza); las Alertas viven acá
 // (la barra fija quedó con 4 pestañas + "Más") y el contador de sin leer se ve sobre el botón "Más" y sobre su baldosa.
 const MORE_BASE: { to: string; label: string; icon: LucideIcon; notif?: boolean }[] = [
   { to: '/seller/notificaciones', label: 'Alertas', icon: Bell, notif: true },
   { to: '/seller/configuracion', label: 'Configuración', icon: Settings },
   { to: '/seller/liquidaciones', label: 'Liquidaciones', icon: Wallet },
   { to: '/seller/archivo', label: 'Archivo', icon: Archive },
+  { to: '/seller/guia', label: 'Guía', icon: PlayCircle },
   { to: '/seller/ayuda', label: 'Ayuda', icon: CircleHelp },
 ];
 

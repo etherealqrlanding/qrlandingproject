@@ -1,0 +1,17 @@
+// Texto de la voz del video 3 («x» = explicación de la tarjeta).
+export const FRASES: Record<string, string> = {
+  '0': '¡Hola, qué bueno tenerte por acá! Te muestro cómo seguir tus ventas y tus liquidaciones.',
+  '1': 'En Órdenes ves todas las ventas hechas con tu alias.',
+  '1x': 'Cada venta tiene un estado. Pendiente: todavía no la cobraste. Cobrada: ya cobraste, pero falta rendir el neto. Rendida: ya está todo saldado. Y Pagada es una venta online que ya se cobró.',
+  '2': 'Podés filtrar por estado, o por fechas.',
+  '3': 'Mirá la columna Liquidado.',
+  '3x': 'La tilde verde indica que esa venta ya está saldada. Y Pendiente significa que todavía falta: rendir el neto, si fue en efectivo, o recibir tu incentivo, si fue online.',
+  '4': 'Tocá una venta para ver el detalle.',
+  '4x': 'Ahí está el pasajero, la reserva, y el neto a rendir. En efectivo, tu ganancia es lo que cobrás, menos ese neto.',
+  '5': 'En Liquidaciones ves los pagos de incentivos que ya te acreditamos.',
+  '5x': 'En las ventas online, nosotros cobramos y te liquidamos tu comisión. Cada liquidación te llega por mail, y como aviso en el portal.',
+  '6': 'Así seguís tus ventas y tus cobros, siempre al día.',
+};
+export const AJUSTES: Record<string, { stability?: number; style?: number; seed?: number }> = {
+  '0': { stability: 0.38, style: 0.5, seed: 2 },
+};

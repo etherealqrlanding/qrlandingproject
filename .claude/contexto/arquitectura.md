@@ -41,6 +41,11 @@ scripts/escenarios/   escenarios de integración contra la base LOCAL (pagos, mo
                       servidor y modificaciones den lo mismo): crean y borran sus datos
 ```
 
+`videos/` (fuera de los workspaces: Render no lo instala): taller de **videos tutoriales** del portal. Graba la app real
+(base local, todo imitado, sin internet ni cobros), pone voz de ElevenLabs, subtítulos y tarjetas de información, y deja
+mp4 en `videos/salida/` (no se versiona). Guía de estilo y comandos: `videos/ESTILO.md`. Los videos que ve el recomendador
+viven en `apps/web/public/guia/` (sección **Guía**, `lib/guideVideos.ts`, filtrados por las funciones de cada cuenta).
+
 Raíz: `scripts/solidez.mjs` + `scripts/solidez/` (índice de solidez 0–100, registros de riesgos y
 áreas críticas, historial por commit). Ver `/solidez`.
 

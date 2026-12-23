@@ -45,7 +45,7 @@ const TIPS = [
   {
     num: '03',
     title: 'Confirmá el cobro apenas recibas el dinero',
-    body: 'En ventas en efectivo, confirmar el cobro activa el email al pasajero y cierra el ciclo. Si no confirmás, la reserva queda como pendiente indefinidamente.',
+    body: 'En ventas en efectivo, confirmar el cobro activa el email al pasajero y cierra el ciclo. Si no la confirmás en 12 horas, la reserva caduca y se libera el lugar.',
   },
   {
     num: '04',

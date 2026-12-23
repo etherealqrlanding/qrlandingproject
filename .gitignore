@@ -21,3 +21,6 @@ api/tmp-test-emails/
 *variables*.env
 # Datos del inicio de sesión local simulado (npm run dev:auth)
 .dev/
+
+# Videos tutoriales: los mp4 y los cuadros intermedios no se versionan
+videos/salida/

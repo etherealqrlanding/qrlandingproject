@@ -1,0 +1,9 @@
+{
+  "name": "tangoqr-videos",
+  "private": true,
+  "description": "Videos tutoriales (grabación automática de la app + montaje). Fuera de los workspaces a propósito: Render no lo instala.",
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright-core": "~1.52.0"
+  }
+}

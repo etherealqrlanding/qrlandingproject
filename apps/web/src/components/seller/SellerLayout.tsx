@@ -8,7 +8,7 @@ import { buildAliasUrl } from '../../lib/shareLinks';
 import { useSupportWhatsapp } from '../../lib/useSupportWhatsapp';
 import BottomNavSeller from './BottomNavSeller';
 import Logo from '../Logo';
-import { Archive, Bell, ChevronLeft, CircleHelp, CirclePlus, ClipboardList, ExternalLink, LayoutDashboard, LogOut, Settings, Ticket, Users, Wallet, type LucideIcon, Check } from 'lucide-react';
+import { Archive, Bell, ChevronLeft, CircleHelp, CirclePlus, ClipboardList, ExternalLink, LayoutDashboard, LogOut, PlayCircle, Settings, Ticket, Users, Wallet, type LucideIcon, Check } from 'lucide-react';
 import { NavIconBox } from '../nav/navStyles';
 import { useSideTip } from '../nav/SideTip';
 import { splitAccountName } from '../../lib/accountName';
@@ -30,6 +30,7 @@ const NAV: NavItem[] = [
   { to: '/seller/liquidaciones', label: 'Liquidaciones', Icon: Wallet },
   { to: '/seller/notificaciones', label: 'Notificaciones', Icon: Bell },
   { to: '/seller/archivo', label: 'Archivo', Icon: Archive },
+  { to: '/seller/guia', label: 'Guía', Icon: PlayCircle },
   { to: '/seller/ayuda', label: 'Ayuda', Icon: CircleHelp },
 ];
 

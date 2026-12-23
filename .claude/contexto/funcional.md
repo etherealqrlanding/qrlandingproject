@@ -268,7 +268,8 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Tarjetas de servicio del recomendador** (Catálogo, Nueva reserva y la reserva que carga el admin): cada servicio muestra al lado del título el **logo de su casa** (si no tiene logo, una foto de la casa) y el nombre de la casa arriba del título, para asociar cada servicio con su casa.
 - **Portal del recomendador:** Catálogo (con su comisión por servicio), Nueva reserva, Órdenes (sus
   ventas: confirmar cobro, cancelar, modificar efectivo, ver su ganancia), Liquidaciones, Mi equipo,
-  Notificaciones, Archivo, Configuración (ve el dólar, las ventanas y el horario límite) y Ayuda.
+  Notificaciones, Archivo, Configuración (ve el dólar, las ventanas y el horario límite), **Guía** y Ayuda.
+- **Guía (videos):** sección del portal con videos cortos (voz, subtítulos y tarjetas de información) que explican cómo usarlo: compartir el QR y el alias, cargar una reserva en efectivo, cargar una reserva con tarjeta o PIX, sumar al equipo y usar el PIN, seguir órdenes y liquidaciones. **Cada cuenta ve solo los videos de las funciones que tiene**: el de efectivo solo las cuentas permanentes (`is_permanent`), el de tarjeta/PIX solo las que tienen tarjeta habilitada (`card_enabled`), el de Mi equipo solo las que tienen el equipo habilitado (`team_enabled`); los generales, todas. Se prende o apaga solo al cambiar esas funciones. Los archivos están en `apps/web/public/guia/` y el catálogo en `lib/guideVideos.ts` (con test). Los videos se producen con `videos/` (guía de estilo en `videos/ESTILO.md`). Si cambia una pantalla que un video muestra, hay que volver a grabarlo.
 - **Ficha del recomendador**, por pestañas: Datos, Código QR, **Órdenes** (todas sus órdenes con los mismos filtros y acciones
   que la pantalla Órdenes: estado, fechas y, si tiene equipo, la persona que la cargó), Ventas e incentivos (liquidar y rendir)
   y Equipo. La pantalla Órdenes general sigue filtrando por recomendador igual que siempre.
@@ -282,7 +283,8 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   estado, cobro) le llega un aviso en su portal, aunque el admin no notifique al cliente.
 
 **Dónde mirar:** `api/src/routes/admin/sellers.ts`, `api/src/routes/seller/index.ts`,
-`api/src/services/commission.ts`, `commissionRule.ts`, `api/src/repos/sellerMembers.ts`.
+`api/src/services/commission.ts`, `commissionRule.ts`, `api/src/repos/sellerMembers.ts`,
+`apps/web/src/pages/seller/SellerGuide.tsx` y `lib/guideVideos.ts` (Guía).
 
 ---
 

@@ -56,6 +56,7 @@ import SellerBooking from './pages/seller/SellerBooking';
 import SellerNotifications from './pages/seller/SellerNotifications';
 import SellerCatalog from './pages/seller/SellerCatalog';
 import SellerHelp from './pages/seller/SellerHelp';
+import SellerGuide from './pages/seller/SellerGuide';
 import SellerSettings from './pages/seller/SellerSettings';
 import SellerArchive from './pages/seller/SellerArchive';
 import SellerTeam from './pages/seller/SellerTeam';
@@ -154,6 +155,7 @@ export default function App() {
             <Route path="notificaciones" element={<SellerNotifications />} />
             <Route path="archivo" element={<SellerArchive />} />
             <Route path="configuracion" element={<SellerSettings />} />
+            <Route path="guia" element={<SellerGuide />} />
             <Route path="ayuda" element={<SellerHelp />} />
           </Route>
         </Routes>
