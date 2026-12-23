@@ -1,6 +1,7 @@
 // Texto de la voz del video 3 («x» = explicación de la tarjeta).
+import { SALUDOS } from '../lib/saludos.mts';
 export const FRASES: Record<string, string> = {
-  '0': '¡Hola, qué bueno tenerte por acá! Te muestro cómo seguir tus ventas y tus liquidaciones.',
+  '0': `${SALUDOS.ordenes} Te muestro cómo seguir tus ventas y tus liquidaciones.`,
   '1': 'En Órdenes ves todas las ventas hechas con tu alias.',
   '1x': 'Cada venta tiene un estado. Pendiente: todavía no la cobraste. Cobrada: ya cobraste, pero falta rendir el neto. Rendida: ya está todo saldado. Y Pagada es una venta online que ya se cobró.',
   '2': 'Podés filtrar por estado, o por fechas.',

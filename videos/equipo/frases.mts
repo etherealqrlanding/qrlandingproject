@@ -1,6 +1,7 @@
 // Texto de la voz del video 5 («x» = explicación de la tarjeta). Solo para cuentas con «Mi equipo» habilitado.
+import { SALUDOS } from '../lib/saludos.mts';
 export const FRASES: Record<string, string> = {
-  '0': '¡Hola, qué bueno tenerte por acá! Te muestro cómo sumar a tu equipo y usar el PIN en las ventas.',
+  '0': `${SALUDOS.equipo} Te muestro cómo sumar a tu equipo y usar el PIN en las ventas.`,
   '1': 'En Mi Equipo cargás a la gente que vende bajo tu mismo código, por ejemplo, conserjes.',
   '1x': 'Las personas de tu equipo no tienen usuario: firman cada venta con su PIN. Es solo para tu control: no cambia tu comisión, y cobrás vos. Y si alguien reclama una venta online sin recomendador, la aprobás con tu PIN de administrador.',
   '2': 'Arriba ves al administrador de la cuenta.',

@@ -107,7 +107,7 @@ try {
   // 6 — Cierre
   await d.texto(null); await dormir(300);
   await d.cartel({ logo: true, kicker: 'Así de simple', titulo: 'Todo bajo control', texto: 'Tus ventas y tus cobros, en un solo lugar' });
-  voz.decir('6'); await voz.fin(); await dormir(900);
+  voz.decir('6'); await voz.fin(); await dormir(2500);
 
   await grab.detener();
   const pista = join(SALIDA, '_voz-ordenes', 'pista.wav');

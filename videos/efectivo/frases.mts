@@ -1,6 +1,7 @@
 // Texto que dice la voz en el video 1, una frase por paso (la «x» es la explicación de la tarjeta).
+import { SALUDOS } from '../lib/saludos.mts';
 export const FRASES: Record<string, string> = {
-  '0': '¡Hola, qué bueno tenerte por acá! Te muestro cómo cargar una reserva en efectivo y confirmar el cobro.',
+  '0': `${SALUDOS.efectivo} Te muestro cómo cargar una reserva en efectivo y confirmar el cobro.`,
   '1': 'Para empezar, entrá a Nueva Reserva, en el menú de la izquierda.',
   '2': 'Elegí la casa a la que va tu pasajero.',
   '3': 'Después, el servicio. Tocá Reservar esta opción.',

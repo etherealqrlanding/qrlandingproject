@@ -105,7 +105,7 @@ try {
   // 7 — Cierre
   await d.texto(null); await dormir(300);
   await d.cartel({ logo: true, kicker: 'Así de simple', titulo: 'Cobrá online', texto: 'El pasajero paga y vos seguís todo desde Órdenes' });
-  voz.decir('7'); await voz.fin(); await dormir(900);
+  voz.decir('7'); await voz.fin(); await dormir(2500);
 
   await grab.detener();
   const pista = join(SALIDA, '_voz-tarjeta', 'pista.wav');

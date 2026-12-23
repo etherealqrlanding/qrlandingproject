@@ -160,7 +160,7 @@ try {
   await voz.fin(); await d.quitar(); await dormir(300);
   await d.texto(null); await dormir(500);
   await d.cartel({ logo: true, kicker: 'Así de simple', titulo: 'Cargá, cobrá y confirmá', texto: 'Cualquier duda, escribinos desde la sección Ayuda' });
-  voz.decir('14'); await voz.fin(); await dormir(900);
+  voz.decir('14'); await voz.fin(); await dormir(2500);
 
   await grab.detener();
   const pista = join(SALIDA, '_voz-efectivo', 'pista.wav');

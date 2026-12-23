@@ -24,12 +24,16 @@ export class Grabadora {
   }
   /** Segundo (reloj de pared) del primer cuadro: sirve para alinear el audio. */
   get primerCuadro() { return this.cuadros[0]?.t ?? 0; }
-  async detener() { await this.cdp.send('Page.stopScreencast').catch(() => {}); await dormir(400); }
+  private fin = 0;
+  async detener() { this.fin = Date.now() / 1000; await this.cdp.send('Page.stopScreencast').catch(() => {}); await dormir(400); }
+
+  /** El último cuadro dura hasta que se pidió detener: una pantalla quieta no emite cuadros nuevos y, si no, el cierre se comería la cola. */
+  private duracionUltimo(t: number) { return Math.max(0.5, this.fin - t); }
 
   /** Arma el MP4 a 30 cuadros por segundo respetando cuánto duró cada imagen. */
   montar(salida: string, audio?: string) {
     const c = this.cuadros; if (c.length < 2) throw new Error('no se grabó nada');
-    const lista = c.map((f, i) => `file '${f.archivo}'\nduration ${Math.max(0.001, (i < c.length - 1 ? c[i + 1].t - f.t : 0.5)).toFixed(4)}`).join('\n') + `\nfile '${c[c.length - 1].archivo}'\n`;
+    const lista = c.map((f, i) => `file '${f.archivo.replace(/\\/g, '/')}'\nduration ${Math.max(0.001, (i < c.length - 1 ? c[i + 1].t - f.t : this.duracionUltimo(f.t))).toFixed(4)}`).join('\n') + `\nfile '${c[c.length - 1].archivo.replace(/\\/g, '/')}'\n`;
     const txt = join(this.dir, 'lista.txt'); writeFileSync(txt, lista);
     // BOCETO=1: baja calidad y resolución para revisar ritmo, textos y voz en segundos. Sin esa variable, calidad final.
     const calidad = process.env.BOCETO
@@ -37,7 +41,7 @@ export class Grabadora {
       : ['-vf', `fps=30,scale=${this.ancho}:${this.alto}:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-preset', 'slow', '-crf', '17'];
     const args = ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', txt, ...(audio ? ['-i', audio] : []),
       ...calidad, '-movflags', '+faststart',
-      ...(audio ? ['-c:a', 'aac', '-b:a', '192k', '-shortest'] : []), salida];
+      ...(audio ? ['-c:a', 'aac', '-b:a', '192k'] : []), salida];
     execFileSync(ffmpeg, args, { stdio: 'inherit' });
     return { cuadros: c.length, segundos: c[c.length - 1].t - c[0].t };
   }

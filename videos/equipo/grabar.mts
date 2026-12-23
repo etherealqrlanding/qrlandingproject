@@ -109,7 +109,7 @@ try {
   // 7 — Cierre
   await d.texto(null); await dormir(300);
   await d.cartel({ logo: true, kicker: 'Así de simple', titulo: 'Tu equipo, bajo control', texto: 'Cada venta firmada con su PIN' });
-  voz.decir('7'); await voz.fin(); await dormir(900);
+  voz.decir('7'); await voz.fin(); await dormir(2500);
 
   await grab.detener();
   const pista = join(SALIDA, '_voz-equipo', 'pista.wav');

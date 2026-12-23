@@ -1,6 +1,7 @@
 // Texto que dice la voz en el video 2 («x» = explicación de la tarjeta). El spoken «Tango QR punto net» va en letras.
+import { SALUDOS } from '../lib/saludos.mts';
 export const FRASES: Record<string, string> = {
-  '0': '¡Hola, qué bueno tenerte por acá! Te muestro cómo compartir tu QR y tu alias, para que cada reserva quede a tu nombre.',
+  '0': `${SALUDOS.qr} Te muestro cómo compartir tu QR y tu alias, para que cada reserva quede a tu nombre.`,
   '1': 'Empecemos por tu alias. Lo ves arriba, en tu Resumen.',
   '1x': 'Es tu nombre corto: dos palabras con un punto. Se lo decís al cliente, o lo escribe después de Tango QR punto net. Si algún día cambia, el anterior sigue funcionando.',
   '2': 'Más abajo, en tu perfil de recomendador, está tu link de referido. Tocá Compartir.',

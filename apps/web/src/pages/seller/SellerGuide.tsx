@@ -28,17 +28,17 @@ function VideoCard({ video, onOpen }: Readonly<{ video: GuideVideo; onOpen: () =
       <div className="relative aspect-video bg-ink">
         <img src={video.poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-90 transition duration-500 group-hover:scale-[1.03]" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
-        <span className="absolute bottom-2 left-2 flex h-10 w-10 items-center justify-center rounded-full border border-gold/60 bg-ink/75 text-gold shadow-lg backdrop-blur-sm transition group-hover:scale-110 group-hover:bg-gold group-hover:text-ink">
+        <span className="absolute bottom-1.5 left-1.5 flex h-8 w-8 items-center justify-center rounded-full sm:bottom-2 sm:left-2 sm:h-10 sm:w-10 border border-gold/60 bg-ink/75 text-gold shadow-lg backdrop-blur-sm transition group-hover:scale-110 group-hover:bg-gold group-hover:text-ink">
           <Play className="h-4 w-4 translate-x-px" fill="currentColor" strokeWidth={0} aria-hidden />
         </span>
-        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-ink/80 px-1.5 py-0.5 text-[11px] font-medium text-cream/90">
+        <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-md bg-ink/80 px-1.5 py-0.5 text-[10px] sm:bottom-2 sm:right-2 sm:text-[11px] font-medium text-cream/90">
           <Clock className="h-3 w-3" strokeWidth={2} aria-hidden /> {video.duration}
         </span>
       </div>
-      <div className="p-4">
+      <div className="p-2.5 sm:p-4">
         <AudienceTag video={video} />
-        <h2 className="mt-2 font-display text-xl leading-tight text-cream">{video.title}</h2>
-        <p className="mt-1 text-sm text-cream/60">{video.summary}</p>
+        <h2 className="mt-1.5 font-display text-base leading-tight text-cream sm:mt-2 sm:text-xl">{video.title}</h2>
+        <p className="mt-1 line-clamp-3 text-xs text-cream/60 sm:line-clamp-none sm:text-sm">{video.summary}</p>
       </div>
     </button>
   );
@@ -54,7 +54,7 @@ function VideoModal({ video, onClose }: Readonly<{ video: GuideVideo; onClose: (
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/90 backdrop-blur-sm animate-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={video.title}>
       <BackClose onClose={onClose} />
-      <div className="flex min-h-full items-start justify-center p-3 md:items-center md:p-8">
+      <div className="flex min-h-full items-center justify-center p-3 md:p-8">
         <div className="relative w-full max-w-4xl overflow-hidden rounded-2xl border border-gold/25 bg-ink-soft shadow-2xl shadow-black/60" onClick={(e) => e.stopPropagation()}>
           <ModalClose onClose={onClose} />
           <video
@@ -107,7 +107,7 @@ export default function SellerGuide() {
         />
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         {videos.map((v) => <VideoCard key={v.id} video={v} onOpen={() => setOpen(v)} />)}
       </div>
 

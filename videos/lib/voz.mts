@@ -1,6 +1,6 @@
 // Narración: genera la voz de cada frase (voz del sistema, sin servicios externos), mide cuánto dura
 // y arma la pista de audio con cada frase en el segundo exacto en que empieza su paso.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -10,6 +10,14 @@ import { resolve } from 'node:path';
 // Independiente del entorno de grabación (que bloquea internet): las voces se piden en un paso aparte.
 const ffmpeg: string = createRequire(resolve(import.meta.dirname, '..', 'package.json'))('ffmpeg-static');
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Duración en segundos de un audio, medida con ffmpeg (funciona igual en Mac y Windows; `afinfo` es solo de Mac). */
+function duracion(archivo: string) {
+  const salida = spawnSync(ffmpeg, ['-i', archivo], { encoding: 'utf8' }).stderr;
+  const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(salida);
+  if (!m) throw new Error('no se pudo medir la duración de ' + archivo);
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
 
 export type Ajuste = { stability?: number; style?: number; seed?: number };
 /** Ajustes de voz por defecto de Malena (ver videos/ESTILO.md). `ajuste` permite darle más expresión a una frase puntual. */
@@ -55,12 +63,12 @@ export class Voz {
         }
         execFileSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', mp3, '-ar', '44100', '-ac', '1', wav]);
       } else {
+        if (process.platform !== 'darwin') throw new Error('Sin clave de ElevenLabs (~/.tangoqr-elevenlabs.env) y la voz del sistema solo existe en Mac.');
         const aiff = join(this.dir, `${id}.aiff`);
         execFileSync('say', ['-v', this.voz, '-r', String(this.ritmo), '-o', aiff, texto]);
         execFileSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', aiff, '-ar', '44100', '-ac', '1', wav]);
       }
-      const info = execFileSync('afinfo', [wav]).toString();
-      this.dur.set(id, Number(/estimated duration: ([\d.]+)/.exec(info)![1]));
+      this.dur.set(id, duracion(wav));
     }
   }
   marcarInicio(t0: number) { this.t0 = t0; }

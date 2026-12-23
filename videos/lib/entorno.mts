@@ -40,8 +40,8 @@ const dist = join(tmpdir(), 'tangoqr-web-video');
 if (!process.env.SIN_BUILD || !existsSync(dist)) {
   decir('Compilando la web…');
   execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error'], {
-    cwd: join(RAIZ, 'apps', 'web'), stdio: 'pipe',
-    env: { PATH: process.env.PATH!, HOME: homedir(), VITE_API_URL: SITIO, VITE_SUPABASE_URL: LOGIN, VITE_SUPABASE_ANON_KEY: 'clave-publica-del-banco' },
+    cwd: join(RAIZ, 'apps', 'web'), stdio: 'pipe', shell: process.platform === 'win32', // en Windows npx es un .cmd
+    env: { ...process.env, HOME: homedir(), VITE_API_URL: SITIO, VITE_SUPABASE_URL: LOGIN, VITE_SUPABASE_ANON_KEY: 'clave-publica-del-banco' },
   });
 }
 

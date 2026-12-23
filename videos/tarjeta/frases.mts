@@ -1,6 +1,7 @@
 // Texto de la voz del video 4 («x» = explicación de la tarjeta). Solo para cuentas con tarjeta/PIX habilitados.
+import { SALUDOS } from '../lib/saludos.mts';
 export const FRASES: Record<string, string> = {
-  '0': '¡Hola, qué bueno tenerte por acá! Te muestro cómo cargar una reserva con tarjeta o PIX, para que el pasajero pague online.',
+  '0': `${SALUDOS.tarjeta} Te muestro cómo cargar una reserva con tarjeta o PIX, para que el pasajero pague online.`,
   '1': 'Empezá como siempre: en Nueva Reserva, elegí la casa y el servicio.',
   '2': 'Completá los datos del pasajero, la fecha y cuántos son.',
   '3': 'Ahora, la forma de pago. Elegí Tarjeta, o PIX.',

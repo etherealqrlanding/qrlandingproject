@@ -93,7 +93,7 @@ try {
   // 6 — Cierre
   await d.texto(null); await dormir(300);
   await d.cartel({ logo: true, kicker: 'Así de simple', titulo: 'Compartí y vendé', texto: 'Tu QR y tu alias, siempre a tu nombre' });
-  voz.decir('6'); await voz.fin(); await dormir(900);
+  voz.decir('6'); await voz.fin(); await dormir(2500);
 
   await grab.detener();
   const pista = join(SALIDA, '_voz-qr', 'pista.wav');

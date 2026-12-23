@@ -20,6 +20,9 @@ identidad para que todos se vean y suenen igual.
 - **Sincronía:** la voz manda. Cada paso espera a que termine su frase (+0,25 s); las acciones van en paralelo mientras habla.
 - Las frases generadas se **guardan por texto y ajustes** (`salida/_voz-*/cache-*.mp3`): no se vuelve a gastar plan si no cambian.
 
+- **Saludo:** cada video abre con un saludo distinto (`lib/saludos.mts`), para que la guía no suene repetida. Al sumar un video, elegile uno que no se use.
+- **Cierre:** después de la última frase quedan **2,5 s** de cola (`dormir(2500)` antes de `grab.detener()`) y el último cuadro dura hasta que se detiene la grabación. Sin eso el final se recortaba.
+
 ## Ritmo
 - Duración objetivo: **1:30 a 1:55** por video. Si pasa, se acortan las tarjetas menos importantes, no la voz.
 - Una tarjeta por tema que el recomendador pueda equivocar (obligatorios, plazos, qué pasa si…). Nada de decoración.
