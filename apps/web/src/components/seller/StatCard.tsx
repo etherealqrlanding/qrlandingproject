@@ -3,8 +3,10 @@ import type { LucideIcon } from 'lucide-react';
 
 // Tarjeta de métrica, compartida por el resumen del recomendador, el dashboard del admin y las estadísticas de
 // equipo. Con `href` es un enlace; con `icon` lleva el ícono en un botón con borde arriba a la derecha.
-export default function StatCard({ label, value, sub, icon: Icon, href }: Readonly<{
+export default function StatCard({ label, value, sub, icon: Icon, href, alwaysSub = false }: Readonly<{
   label: string; value: string; sub?: string; icon?: LucideIcon; href?: string;
+  /** El subtítulo se oculta en el celular salvo que se pida (Resumen y Mi cuenta del recomendador). */
+  alwaysSub?: boolean;
 }>) {
   const body = (
     <>
@@ -17,7 +19,7 @@ export default function StatCard({ label, value, sub, icon: Icon, href }: Readon
         )}
       </div>
       <p className="mt-1.5 md:mt-2 font-display text-2xl md:text-3xl text-gold leading-tight break-words">{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-cream/45 hidden sm:block">{sub}</p>}
+      {sub && <p className={`mt-0.5 text-xs text-cream/45 ${alwaysSub ? '' : 'hidden sm:block'}`}>{sub}</p>}
     </>
   );
   const cls = 'block rounded-2xl border border-gold/15 bg-gradient-to-b from-ink-soft/70 to-ink-soft/30 p-3.5 md:p-5 transition duration-200';

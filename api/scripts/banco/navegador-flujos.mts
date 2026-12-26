@@ -32,6 +32,9 @@ const { config } = await import('../../src/config.ts');
 if (!/localhost|127\.0\.0\.1/.test(config.DATABASE_URL)) throw new Error('solo local');
 if (!config.MP_ACCESS_TOKEN.startsWith('TEST-') || config.PAYWAY_MODE !== 'off') throw new Error('credenciales reales: no corre');
 
+// El asistente IA queda apagado aunque la compu tenga su clave: este banco no habla con ningún servicio.
+Object.assign(config, { ANTHROPIC_API_KEY: undefined });
+
 const decir = console.log.bind(console);
 const registro: string[] = [];
 for (const k of ['log', 'info', 'warn', 'error'] as const) console[k] = (...a: unknown[]) => { registro.push(a.map(String).join(' ')); };
@@ -41,8 +44,8 @@ mkdirSync(CAPTURAS, { recursive: true });
 const dist = join(tmpdir(), 'tangoqr-web-flujos');
 decir('Compilando la web…');
 execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error'], {
-  cwd: join(RAIZ, 'apps', 'web'), stdio: 'pipe',
-  env: { PATH: process.env.PATH!, HOME: homedir(), VITE_API_URL: SITIO, VITE_SUPABASE_URL: LOGIN, VITE_SUPABASE_ANON_KEY: 'clave-publica-del-banco' },
+  cwd: join(RAIZ, 'apps', 'web'), stdio: 'pipe', shell: process.platform === 'win32', // en Windows npx es un .cmd
+  env: { ...(process.platform === 'win32' ? process.env : {}), PATH: process.env.PATH!, HOME: homedir(), VITE_API_URL: SITIO, VITE_SUPABASE_URL: LOGIN, VITE_SUPABASE_ANON_KEY: 'clave-publica-del-banco' },
 });
 
 const express = (await import('express')).default as any;
@@ -53,14 +56,16 @@ const dirEmails = join(process.cwd(), 'tmp-test-emails');
 const emailsPrevios = new Set(existsSync(dirEmails) ? readdirSync(dirEmails) : []);
 await import('../../src/index.ts');
 const settings = await import('../../src/services/settings.ts');
-const { HOTELS } = await import('../../src/services/hotelsList.ts');
 const { chromium } = createRequire(join(RAIZ, 'e2e', 'package.json'))('playwright-core');
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 await dormir(1200);
 
-const PALERMO = HOTELS.find(([, z]) => z === 'palermo')![0].split(' – ')[0];
-const CENTRO_LABEL = HOTELS.find(([, z]) => z === 'centro')![0];
-const CENTRO = CENTRO_LABEL.split(' – ')[0];
+// Los hoteles salen de la base, como en la app (los edita el admin): la lista del código es solo la semilla.
+const hotelDe = async (zona: string) => (await pool.query(`SELECT name, address FROM hotels WHERE active AND zone = $1 ORDER BY name LIMIT 1`, [zona])).rows[0];
+const PALERMO: string = (await hotelDe('Palermo')).name;
+const hotelCentro = await hotelDe('Centro');
+const CENTRO_LABEL = `${hotelCentro.name} – ${hotelCentro.address}`;
+const CENTRO: string = hotelCentro.name;
 
 // ─── Datos de prueba ─────────────────────────────────────
 const CODIGO = 'FLUJOSNAV';
@@ -193,7 +198,8 @@ const ordenPorCliente = async (nombre: string) => (await pool.query(
 async function elegirFecha(page: any) {
   const card = page.locator('[id^=product-option-][aria-pressed=true]').first();
   await card.locator('[data-date-trigger]').click();
-  await card.locator('[data-date-popover] button:not([disabled])').filter({ hasText: /^\d+$/ }).first().click();
+  // En el celular el calendario se abre centrado, fuera de la tarjeta: se busca en toda la página.
+  await page.locator('[data-date-popover] button:not([disabled])').filter({ hasText: /^\d+$/ }).first().click();
   await page.waitForTimeout(300);
 }
 async function abrirCompra(page: any, slug: string) {
@@ -216,6 +222,15 @@ async function completarDatos(page: any, form: any, nombre: string) {
   await form.locator('label:has(#checkout-terms)').click();
 }
 async function elegirHotel(page: any, ambito: any, nombre: string, ayuda = 'Nombre del hotel o barrio...') {
+  // En el celular es un botón que abre la lista a pantalla completa, fuera del formulario.
+  const abrirLista = ambito.getByRole('button', { name: ayuda });
+  if (await abrirLista.count()) {
+    await abrirLista.first().click();
+    const hoja = page.getByRole('dialog').filter({ has: page.getByPlaceholder(ayuda) });
+    await hoja.getByPlaceholder(ayuda).fill(nombre);
+    await hoja.locator('button', { hasText: nombre }).last().click();
+    return;
+  }
   const buscador = ambito.getByPlaceholder(ayuda);
   await buscador.click();
   await buscador.fill(nombre);
@@ -322,8 +337,8 @@ try {
     await page.waitForLoadState('networkidle');
     await page.locator('tr', { hasText: 'Cliente Ayer' }).first().click();
     await page.waitForTimeout(800);
-    const modificar = page.getByRole('button', { name: /Modificar pasajeros/ }).filter({ visible: true }).first();
-    const cancelar = page.getByRole('button', { name: /Cancelar reserva/ }).filter({ visible: true }).first();
+    const modificar = page.getByRole('button', { name: /Modificar\s*Pasajeros/i }).filter({ visible: true }).first();
+    const cancelar = page.getByRole('button', { name: /Cancelar\s*Anula la reserva/ }).filter({ visible: true }).first();
     check('en un show pasado, "Modificar" y "Cancelar" están deshabilitados', await modificar.isDisabled() && await cancelar.isDisabled());
     check('y explica que lo corrige el administrador', /El show ya pasó/.test(await texto(page)));
     await captura(page, 'portal-show-pasado');
@@ -331,7 +346,7 @@ try {
 
     await page.locator('tr', { hasText: 'Cliente Sin Cobrar' }).first().click();
     await page.waitForTimeout(800);
-    const abrir = () => page.getByRole('button', { name: /Modificar pasajeros/ }).filter({ visible: true }).first().click();
+    const abrir = () => page.getByRole('button', { name: /Modificar\s*Pasajeros/i }).filter({ visible: true }).first().click();
     await abrir();
     const modal = page.locator('div.fixed').filter({ hasText: 'Infantes' }).last();
     await menos(modal, 'Infantes').click();
@@ -498,11 +513,11 @@ try {
   await escenario('Recomendador: porcentaje del catálogo y neto de sus ventas', async (page) => {
     await entrar(page, 'seller');
     await page.waitForLoadState('networkidle');
-    check('el resumen aclara que el incentivo base es online', /Incentivo base \(online\)/i.test(await texto(page)));
+    check('el resumen separa los incentivos online de la ganancia estimada en efectivo', /Incentivos por recomendación/i.test(await texto(page)) && /Ganancia estimada en reservas asistidas/i.test(await texto(page)));
     await page.goto(`${SITIO}/seller/nueva-reserva`);
     await page.getByRole('button', { name: /Casa de prueba opcional/ }).first().click();
     await page.getByText(/Tu incentivo online/).first().waitFor();
-    check('el catálogo dice "online" y explica el efectivo', /Tu incentivo online: 10\.0%/.test(await texto(page)) && /En efectivo: lo que cobres menos el neto a rendir/.test(await texto(page)));
+    check('el catálogo dice "online" y explica el efectivo', /Tu incentivo online: 10([.,]0)?% del servicio, sin el traslado/.test(await texto(page)) && /En efectivo: lo que cobres menos el neto a rendir/.test(await texto(page)));
     await captura(page, 'portal-incentivo');
     await page.goto(`${SITIO}/seller/ventas`);
     await page.waitForLoadState('networkidle');
@@ -674,7 +689,7 @@ try {
     const pantallas: Array<['admin' | 'seller', string]> = [
       ['admin', '/admin/orders'], ['admin', '/admin/orders/archivo'], ['admin', '/admin/holds'], ['admin', '/admin/sellers'],
       ['admin', '/admin/products'], ['admin', '/admin/admins'], ['admin', `/admin/sellers/${sellerId}?tab=orders`], ['admin', `/admin/sellers/${sellerId}?tab=ordenes`],
-      ['seller', '/seller/ventas'], ['seller', '/seller/liquidaciones'],
+      ['seller', '/seller/ventas'], ['seller', '/seller'], ['seller', '/seller/mi-cuenta'],
       // Formularios en dos columnas (07/12): que nada se pise al repartirlos en escritorio.
       ['admin', '/admin/settings'], ['admin', '/admin/content'], ['admin', `/admin/sellers/${sellerId}`],
       ['admin', `/admin/products/${(await pool.query(`SELECT id FROM products WHERE slug = 'flujos-opcional'`)).rows[0].id}`],
@@ -881,8 +896,8 @@ try {
     await cartel.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
     check('dice "Orden archivada" y que se puede restaurar', await cartel.getByText(/se puede restaurar/).count() === 1);
     await cartel.getByRole('button', { name: /Ver archivo/ }).click().catch(() => {});
-    await page.waitForURL(/\/admin\/orders\/archivo/, { timeout: 5000 }).catch(() => {});
-    check('"Ver archivo" lleva al Archivo', page.url().includes('/admin/orders/archivo'), page.url());
+    await page.waitForURL(/\/admin\/archivo/, { timeout: 5000 }).catch(() => {});
+    check('"Ver archivo" lleva al Archivo', page.url().includes('/admin/archivo'), page.url());
     await pool.query('UPDATE orders SET archived_at = NULL WHERE public_id = $1', [rows[0].public_id]);
   });
 
@@ -919,8 +934,8 @@ try {
       await entrar(page, 'admin');
       await page.goto(`${SITIO}/admin/sellers/${sellerId}`);
       await page.waitForLoadState('networkidle');
-      await page.getByRole('button', { name: 'Eliminar recomendador' }).scrollIntoViewIfNeeded();
-      await page.getByRole('button', { name: 'Eliminar recomendador' }).click();
+      await page.getByRole('button', { name: /^Eliminar(\s*recomendador)?$/ }).scrollIntoViewIfNeeded();
+      await page.getByRole('button', { name: /^Eliminar(\s*recomendador)?$/ }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
       await page.waitForTimeout(1500);
       const aviso = await page.evaluate(`(() => { const a = [...document.querySelectorAll('[role="alert"]')].find((x) => x.getBoundingClientRect().height > 0); if (!a) return 'no apareció'; const r = a.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight ? a.textContent : 'fuera de la vista (top ' + Math.round(r.top) + ')'; })()`);
@@ -974,7 +989,7 @@ try {
     await page.getByRole('button', { name: 'Pagar con Tarjeta' }).first().click();
     await page.waitForTimeout(300);
     check('desde "Tu elección" tampoco se sigue sin fecha', await page.locator('#checkout-terms').count() === 0);
-    await card.locator('[data-date-popover] button:not([disabled])').filter({ hasText: /^\d+$/ }).first().click();
+    await elegirFecha(page); // el calendario no se abre solo: el aviso lleva hasta la fecha y la persona lo toca
     await page.waitForTimeout(300);
     check('al elegir la fecha, el aviso se va', !/Seleccioná primero la fecha del servicio/.test(await card.innerText()));
     const resumen = await page.locator('aside').innerText();

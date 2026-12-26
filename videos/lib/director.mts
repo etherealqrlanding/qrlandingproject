@@ -15,7 +15,18 @@ export function director(page: any) {
   async function mostrar(loc: any) {
     await loc.waitFor({ state: 'visible' });
     const fuera = await loc.evaluate((e: HTMLElement) => { const r = e.getBoundingClientRect(); return r.top < 90 || r.bottom > innerHeight - 170; });
-    if (fuera) { await loc.evaluate((e: HTMLElement) => e.scrollIntoView({ behavior: 'smooth', block: 'center' })); await dormir(900); }
+    if (fuera) { 
+      // Solo se mueve el contenedor que se desplaza (en el portal, <main>). scrollIntoView también corría la página
+      // entera: el menú salía cortado y quedaba un hueco negro abajo.
+      await loc.evaluate((e: HTMLElement) => {
+        let caja = e.parentElement;
+        while (caja && !(/auto|scroll/.test(getComputedStyle(caja).overflowY) && caja.scrollHeight > caja.clientHeight + 1)) caja = caja.parentElement;
+        if (!caja || caja === document.body || caja === document.documentElement) { e.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+        const r = e.getBoundingClientRect(), c = caja.getBoundingClientRect();
+        caja.scrollBy({ top: r.top + r.height / 2 - (c.top + c.height / 2), behavior: 'smooth' });
+      });
+      await dormir(900);
+    }
   }
   async function centro(loc: any) {
     const b = await loc.boundingBox();

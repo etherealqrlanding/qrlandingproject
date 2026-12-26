@@ -331,7 +331,7 @@ export async function createCashAddonCreatedByAdminNotification(input: {
     seller_id: input.sellerId,
     type: 'cash_addon_created_by_admin',
     title: '💵 Ampliación pendiente de cobro',
-    body: `Sumamos ${extra} a la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). Coordiná el cobro de ${fmtArs(input.chargeArs)} y marcala como cobrada desde "Mis ventas".`,
+    body: `Sumamos ${extra} a la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). Coordiná el cobro de ${fmtArs(input.chargeArs)} y marcala como cobrada desde "Órdenes".`,
     metadata: {
       order_id: input.orderId, order_public_id: input.orderPublicId,
       charge_ars: input.chargeArs, extra_adults: input.extraAdults, extra_children: input.extraChildren,
@@ -359,7 +359,7 @@ export async function createOrderCreatedByAdminNotification(input: {
     type: 'order_created_by_admin',
     title: isCash ? '💵 El equipo te cargó una reserva' : '✎ El equipo te cargó una reserva',
     body: isCash
-      ? `Ingresamos una reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}) a tu nombre, por ${fmtArs(input.totalArs)}. Coordiná el cobro con el pasajero y marcala como Cobrada desde "Mis ventas".`
+      ? `Ingresamos una reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}) a tu nombre, por ${fmtArs(input.totalArs)}. Coordiná el cobro con el pasajero y marcala como Cobrada desde "Órdenes".`
       : `Ingresamos una reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}) a tu nombre, por ${fmtArs(input.totalArs)}. Le enviamos el link de pago al pasajero — el incentivo por recomendación te queda acreditado cuando pague.`,
     metadata: {
       order_id: input.orderId, order_public_id: input.orderPublicId,

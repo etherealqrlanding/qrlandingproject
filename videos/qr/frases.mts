@@ -9,6 +9,7 @@ export const FRASES: Record<string, string> = {
   '3': 'Y si querés mostrar todas las casas, tenés el link del catálogo completo.',
   '4': 'Este es tu QR. Descargalo para imprimirlo, o mostralo en pantalla.',
   '4x': 'Tu QR no cambia nunca: un flyer impreso hoy te sirve siempre. Y con Copiar link, tenés tu link a mano.',
+  '4b': 'Y arriba, en Escaneos de tu QR, ves cuántas veces lo escanearon: hoy, en los últimos días, o en las fechas que elijas.',
   '5': 'Cuando tu pasajero escanea el QR o abre tu link, ve una bienvenida, y desde ahí puede reservar.',
   '5x': 'La reserva queda registrada a tu nombre, y la ves después en tus Órdenes.',
   '6': 'Así de simple: compartí tu QR o tu alias, y cada reserva que entre queda a tu nombre.',

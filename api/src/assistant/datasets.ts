@@ -159,6 +159,13 @@ export const DATASETS: Record<string, Dataset> = {
     porDefecto: ['recomendador', 'titulo', 'creado', 'leido'],
     orden: { columna: 'creado', descendente: true },
   },
+  escaneos_qr: {
+    descripcion: 'Escaneos del QR de cada recomendador, un total por día (aproximado; se cuentan desde diciembre de 2026). Un día sin fila es cero.',
+    from: 'seller_qr_scans q JOIN sellers s ON s.id = q.seller_id',
+    columnas: { recomendador_codigo: ['s.code', 'texto'], recomendador: ['s.name', 'texto'], dia: ['q.day', 'fecha'], escaneos: ['q.scans', 'numero'] },
+    porDefecto: ['recomendador', 'dia', 'escaneos'],
+    orden: { columna: 'dia', descendente: true },
+  },
   casas: {
     descripcion: 'Casas de tango (productos). dias: 1 = lunes … 7 = domingo.',
     from: 'products p LEFT JOIN categories c ON c.id = p.category_id',

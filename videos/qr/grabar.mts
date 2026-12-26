@@ -5,6 +5,7 @@ import { crearRecomendador, abrirNavegador, entrarComoRecomendador, SITIO, cerra
 import { prepararDirector, director } from '../lib/director.mts';
 import { Grabadora } from '../lib/grabadora.mts';
 import { Voz } from '../lib/voz.mts';
+import { escaneosEjemplo } from '../lib/datos.mts';
 import { FRASES, AJUSTES } from './frases.mts';
 
 const SALIDA = join(RAIZ, 'videos', 'salida');
@@ -24,6 +25,7 @@ async function explicar(id: string, locs: any, tarjeta: { titulo: string; items:
 }
 
 try {
+  await escaneosEjemplo(page);
   await entrarComoRecomendador(page);
   await page.goto(`${SITIO}/seller`);
   await page.getByText('Tu perfil de recomendador').waitFor();
@@ -45,6 +47,9 @@ try {
     titulo: 'Tu alias',
     items: ['Dos palabras con un <b>punto</b>', 'El cliente entra a <b>tangoqr.net/tu.alias</b>', 'Si cambia, el <b>anterior sigue funcionando</b>'],
   }, 'abajo');
+
+  // El perfil está al final de la página: con margen abajo, el subtítulo no tapa el link del catálogo ni los botones del QR.
+  await page.addStyleTag({ content: 'main { padding-bottom: 300px !important; }' });
 
   // 2 — Link de referido
   await d.texto('Tu <b>link de referido</b>: tocá Compartir', 2); voz.decir('2');
@@ -76,6 +81,16 @@ try {
     titulo: 'Tu QR',
     items: ['<b>Descargar QR:</b> imagen lista para imprimir', 'No cambia nunca: un impreso <b>sirve siempre</b>', 'También podés <b>mostrarlo en pantalla</b>'],
   }, 'izq');
+
+  // 4b — Escaneos
+  await d.texto('<b>Escaneos de tu QR</b>: cuántas veces lo usaron', 4); voz.decir('4b');
+  const escaneos = page.getByRole('region', { name: 'Escaneos de tu QR' });
+  await d.resaltar(escaneos); await dormir(1300);
+  await d.tocar(escaneos.getByRole('button', { name: '30 días' })); await dormir(900);
+  await d.quitar();
+  await d.tocar(escaneos.getByRole('button', { name: 'Elegir días' })); await dormir(1300);
+  await page.keyboard.press('Escape');
+  await voz.fin();
 
   // 5 — Lo que ve el pasajero
   await d.texto('Así lo ve tu <b>pasajero</b>', 5); voz.decir('5');

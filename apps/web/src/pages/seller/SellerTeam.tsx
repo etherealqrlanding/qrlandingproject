@@ -18,7 +18,7 @@ export default function SellerTeam() {
           lines={[
             "Sub-recomendadores que venden bajo tu mismo código (ej. conserjes de un hotel) — alta, PIN, y quién cerró cada venta.",
             "Las personas de tu equipo no tienen usuario: firman cada venta con su PIN",
-            "Es trazabilidad interna: no cambia tu comisión ni la liquidación, cobrás vos",
+            "Es trazabilidad interna: no cambia tu incentivo ni la liquidación, cobrás vos",
             "Si alguien reclama una venta online que entró sin recomendador, la aprobás con tu PIN de administrador",
           ]}
         />

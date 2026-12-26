@@ -31,6 +31,19 @@ export async function ventaOnlineEjemplo(publicId: string, liquidada: boolean) {
   await pool.query(`UPDATE order_attributions SET paid_to_seller_at = ${liquidada ? "now() - interval '3 days'" : 'NULL'}, net_settled_at = NULL WHERE order_id = $1`, [o.id]);
 }
 
+/** Pasa una venta de ejemplo al mes anterior, para que el Resumen tenga con qué comparar. Solo base local. */
+export async function ventaMesAnterior(publicId: string) {
+  await pool.query(`UPDATE orders SET paid_at = paid_at - interval '1 month' WHERE public_id = $1`, [publicId]);
+  await pool.query(`UPDATE order_attributions SET net_settled_at = net_settled_at - interval '1 month' WHERE order_id = (SELECT id FROM orders WHERE public_id = $1)`, [publicId]);
+}
+
+/** Escaneos de ejemplo para la tarjeta «Escaneos de tu QR» (90 días inventados). No toca la base: solo lo ve este navegador. */
+export async function escaneosEjemplo(page: any) {
+  const porDia = [3, 5, 4, 7, 9, 12, 8, 4, 6, 5, 8, 11, 14, 9];
+  const days = Array.from({ length: 90 }, (_, i) => ({ day: diaBA(i - 89), scans: porDia[i % 14] + Math.floor(i / 30) }));
+  await page.route('**/api/seller/me/qr-scans', (r: any) => r.fulfill({ json: { data: { since: days[0].day, days } } }));
+}
+
 /** Cancela una reserva pendiente y la manda al Archivo (por la API del portal). Solo base local. */
 export async function archivadaEjemplo(publicId: string, n: number) {
   const s = sesion();

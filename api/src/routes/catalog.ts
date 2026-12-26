@@ -5,8 +5,9 @@ import { pool } from '../db.js';
 import { getSameDayCutoff, getExchangeRate, getSupportWhatsapp, getBookingHorizonMonths, getActiveSwitches } from '../services/settings.js';
 import { toPublicView } from '../services/paymentMethodsLogic.js';
 import { getAbout, getFaq, getTerms } from '../services/content.js';
-import { refLimiter } from '../middleware/rateLimit.js';
+import { refLimiter, scanLimiter } from '../middleware/rateLimit.js';
 import { resolveSellerRef } from '../repos/sellers.js';
+import { addQrScan } from '../repos/sellerQrScans.js';
 import { listHotels } from '../repos/hotels.js';
 
 export const catalogRouter = Router();
@@ -331,5 +332,14 @@ catalogRouter.get('/ref/:token', refLimiter, async (req, res, next) => {
     const code = await resolveSellerRef(token);
     if (!code) return res.status(404).json({ error: 'No encontramos ese enlace.' });
     res.json({ data: { code } });
+  } catch (err) { next(err); }
+});
+
+// POST /api/ref/:code/scan — la web avisa que alguien llegó escaneando el QR. Público y sin datos del turista. Responde
+// 204 siempre (también con un código que no existe): no sirve para averiguar códigos.
+catalogRouter.post('/ref/:code/scan', scanLimiter, async (req, res, next) => {
+  try {
+    await addQrScan(String(req.params.code).slice(0, 60));
+    res.status(204).end();
   } catch (err) { next(err); }
 });

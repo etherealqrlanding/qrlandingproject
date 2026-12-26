@@ -101,7 +101,15 @@ async function api(metodo: string, ruta: string, cuerpo?: unknown, quien: Quien 
   return { status: r.status, json, data: json.data };
 }
 let dia = 15;
-const nuevaFecha = () => new Date(Date.now() + (dia++) * 86_400_000).toISOString().slice(0, 10);
+// Saltea los días que ya tienen reservas en la base local (por ejemplo, de cuentas de demostración): el banco cuenta
+// lugares exactos y una reserva ajena en la misma fecha lo haría fallar sin que haya un error.
+const ocupadas = new Set((await pool.query(
+  `SELECT to_char(d, 'YYYY-MM-DD') AS f FROM generate_series(CURRENT_DATE, CURRENT_DATE + 200, '1 day') d WHERE option_booked_pax($1, d::date) > 0`, [opcion.id])).rows.map((r) => r.f));
+const nuevaFecha = () => {
+  let f: string;
+  do f = new Date(Date.now() + (dia++) * 86_400_000).toISOString().slice(0, 10); while (ocupadas.has(f));
+  return f;
+};
 const cliente = { name: 'Cliente del Banco', email: 'cliente-banco@ejemplo.com', nationality: 'Brasil', phone: '5491100000000' };
 const reserva = (fecha: string, extra: object = {}) => ({
   option_id: opcion.id, service_date: fecha, adults: 2, children: 0, customer: cliente,

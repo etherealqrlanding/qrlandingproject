@@ -228,6 +228,10 @@ export const api = {
     // Traduce el alias del recomendador (foco.toro) o su código viejo al código que usa todo el circuito de ventas.
     resolveRef: (token: string) =>
       request<{ code: string }>(`/api/ref/${encodeURIComponent(token)}`, { cache: 'no-store' }),
+    // Suma un escaneo del QR. keepalive: se manda igual si cierran la página enseguida. Si falla no se avisa: es solo un contador.
+    countQrScan: (code: string) => {
+      fetch(`${API_URL}/api/ref/${encodeURIComponent(code)}/scan`, { method: 'POST', keepalive: true }).catch(() => {});
+    },
     sellerInfo: (code: string) =>
       request<SellerPublicInfo>(`/api/checkout/seller-info?code=${encodeURIComponent(code)}`, { cache: 'no-store' }),
     verify: (publicId: string) =>

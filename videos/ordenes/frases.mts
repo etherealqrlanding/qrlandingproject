@@ -9,8 +9,9 @@ export const FRASES: Record<string, string> = {
   '3x': 'La tilde verde indica que esa venta ya está saldada. Y Pendiente significa que todavía falta: rendir el neto, si fue en efectivo, o recibir tu incentivo, si fue online.',
   '4': 'Tocá una venta para ver el detalle.',
   '4x': 'Ahí está el pasajero, la reserva, y el neto a rendir. En efectivo, tu ganancia es lo que cobrás, menos ese neto.',
-  '5': 'En Liquidaciones ves los pagos de incentivos que ya te acreditamos.',
-  '5x': 'En las ventas online, nosotros cobramos y te liquidamos tu comisión. Cada liquidación te llega por mail, y como aviso en el portal.',
+  '5': 'En Mi cuenta ves lo que tenés a cobrar, lo que ya cobraste, y el historial de liquidaciones.',
+  '5b': 'Tocá un movimiento para ver qué reservas incluye. Y con Ver la orden, vas directo a esa venta.',
+  '5x': 'En las ventas online, nosotros cobramos y te liquidamos tu incentivo. Cada liquidación te llega por mail, y como aviso en el portal.',
   '6': 'Así seguís tus ventas y tus cobros, siempre al día.',
 };
 export const AJUSTES: Record<string, { stability?: number; style?: number; seed?: number }> = {

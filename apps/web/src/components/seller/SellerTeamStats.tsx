@@ -172,7 +172,6 @@ export default function SellerTeamStats() {
           {stats && (
             <section className={`grid grid-cols-2 sm:grid-cols-3 gap-3 transition-opacity ${loadingStats ? 'opacity-50' : ''}`}>
               <StatCard label="Ventas" value={String(stats.orders_paid)} sub="órdenes cobradas" />
-              <StatCard label="Facturación" value={fmt(stats.revenue_paid_ars)} sub="ventas con tarjeta o PIX" />
               <StatCard
                 label="Incentivo ganado"
                 value={fmt(stats.commission_earned_ars)}

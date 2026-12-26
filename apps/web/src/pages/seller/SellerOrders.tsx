@@ -1,6 +1,6 @@
 import RotatingSubtitle from '../../components/ui/RotatingSubtitle';
 import { hoyBuenosAires } from '../../lib/fechas';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { sellerApi, SellerApiError, SELLER_NOTIFICATION_EVENT, type SellerOrder, type SellerPendingAddon, type SellerMember } from '../../lib/sellerApi';
 import DetailRow from '../../components/DetailRow';
@@ -82,6 +82,7 @@ import BackClose from '../../components/BackClose';
 import { notifyError } from '../../lib/dialogs';
 import { ChevronRight, ClipboardList, Pencil, XCircle } from 'lucide-react';
 import IconBox from '../../components/ui/IconBox';
+import { revealCard } from '../../lib/scrollToTarget';
 import { numeroReserva, ars, usd } from '../../lib/formato';
 import ModalClose from '../../components/ModalClose';
 import { toast } from '../../lib/toast';
@@ -556,17 +557,14 @@ export default function SellerOrders() {
       </div>
     );
   };
-  const highlightRowRef = useRef<HTMLTableRowElement | null>(null);
-
   // Auto-expand y scroll a la orden destacada una vez que carguen los datos
   useEffect(() => {
     if (!highlight || loading || orders.length === 0) return;
     const target = orders.find((o) => o.public_id === highlight);
     if (target) {
       setExpanded(target.order_id);
-      setTimeout(() => {
-        highlightRowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 100);
+      // Hay dos versiones de cada fila (celular y computadora) y una está oculta: revealCard usa la que se ve.
+      revealCard(target.public_id);
     }
   }, [highlight, loading, orders]);
 
@@ -600,7 +598,7 @@ export default function SellerOrders() {
           detail: withAddons
             ? 'Los pasajeros nuevos ya figuran en la reserva. El pasajero recibe su comprobante por email (es su entrada). Acordate de rendir el neto.'
             : 'El pasajero recibe su comprobante por email (es su entrada). Acordate de rendir el neto.',
-          action: { label: 'Ver liquidaciones', to: '/seller/liquidaciones' },
+          action: { label: 'Ver Mi cuenta', to: '/seller/mi-cuenta' },
         });
       }
       setEventsByOrder((prev) => { const next = { ...prev }; delete next[publicId]; return next; });
@@ -1040,7 +1038,7 @@ export default function SellerOrders() {
               return (
                 <div
                   key={o.order_id}
-                  ref={isHighlighted ? highlightRowRef : null}
+                  data-reveal={o.public_id}
                   onClick={() => setExpanded(isOpen ? null : o.order_id)}
                   className={`rounded-2xl border overflow-hidden cursor-pointer select-none transition shadow-md shadow-black/20
                     ${isOpen ? 'border-gold/80 ring-1 ring-gold/50 bg-ink-soft/70' : 'border-gold/15 bg-ink-soft/30 hover:border-gold/30'}
@@ -1260,7 +1258,7 @@ export default function SellerOrders() {
                     <>
                       <tr
                         key={o.order_id}
-                        ref={isHighlighted ? highlightRowRef : null}
+                        data-reveal={o.public_id}
                         onClick={() => setExpanded(isOpen ? null : o.order_id)}
                         className={`border-b border-gold/5 cursor-pointer select-none transition ${isOpen ? 'shadow-[inset_3px_0_0_0_rgba(200,168,90,0.95),inset_0_0_0_1px_rgba(200,168,90,0.4)] bg-gold/10' : 'hover:bg-ink-soft/30'} ${isHighlighted ? 'ring-1 ring-inset ring-gold/40' : ''}`}
                       >

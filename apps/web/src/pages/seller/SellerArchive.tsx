@@ -48,7 +48,9 @@ function fmtArs(n: number) {
 const PAGE_SIZE = 20;
 
 export default function SellerArchive() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Llega desde "Mi cuenta": muestra solo esa orden, ya abierta.
+  const order = searchParams.get('order') ?? '';
   const [data, setData] = useState<ArchivePage<SellerArchivedOrder> | null>(null);
   // Precarga el filtro de estado si se llega con ?status=... (ej. desde la notificación
   // de rendición, que apunta acá con status=settled para mostrar directo "Rendidas").
@@ -83,6 +85,7 @@ export default function SellerArchive() {
       page, limit: PAGE_SIZE,
       ...(status ? { status } : {}),
       ...(memberId ? { member_id: Number(memberId) } : {}),
+      ...(order ? { order } : {}),
       ...(from ? { from } : {}),
       ...(to ? { to } : {}),
     })
@@ -98,13 +101,14 @@ export default function SellerArchive() {
       page, limit: PAGE_SIZE,
       ...(status ? { status } : {}),
       ...(memberId ? { member_id: Number(memberId) } : {}),
+      ...(order ? { order } : {}),
       ...(from ? { from } : {}),
       ...(to ? { to } : {}),
     })
-      .then((res) => { if (!cancelled) { setData(res); setLoading(false); } })
+      .then((res) => { if (!cancelled) { setData(res); setLoading(false); if (order) setExpanded(order); } })
       .catch((e) => { if (!cancelled) { setError((e as Error).message); setLoading(false); } });
     return () => { cancelled = true; };
-  }, [page, status, memberId, from, to]);
+  }, [page, status, memberId, from, to, order]);
 
   function handleStatus(v: string) { setStatus(v); setPage(1); setExpanded(null); }
   function handleMember(v: string) { setMemberId(v); setPage(1); setExpanded(null); }
@@ -166,8 +170,15 @@ export default function SellerArchive() {
         </button>
       </header>
 
-      {/* Tabs de estado + filtro de sub-vendedor (si tiene equipo) + rango de fechas */}
-      <div className="flex flex-wrap items-center gap-2 mb-5">
+      {order && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/25 bg-gold/5 px-4 py-2.5 text-sm text-cream/80">
+          <span>Estás viendo una sola orden</span>
+          <button type="button" onClick={() => { setSearchParams({}, { replace: true }); setExpanded(null); }} className="text-gold hover:text-gold-soft underline underline-offset-2">Ver todo el Archivo</button>
+        </div>
+      )}
+
+      {/* Tabs de estado + filtro de sub-vendedor (si tiene equipo) + rango de fechas. Con una sola orden no hacen falta. */}
+      <div className={`flex-wrap items-center gap-2 mb-5 ${order ? 'hidden' : 'flex'}`}>
         <Tabs
           className="min-w-0 max-w-full"
           value={status}
@@ -199,7 +210,7 @@ export default function SellerArchive() {
         <div className="flex flex-col items-center rounded-2xl border border-gold/15 bg-ink-soft/30 p-8 md:p-12 text-center">
           <IconBox icon={Archive} className="mb-3" />
           <p className="text-cream/55 text-sm">
-            {status || memberId || from || to ? 'Sin órdenes en esta categoría.' : 'Tu archivo está vacío.'}
+            {order ? 'Esta orden ya no está en el Archivo: buscala en Órdenes.' : status || memberId || from || to ? 'Sin órdenes en esta categoría.' : 'Tu archivo está vacío.'}
           </p>
         </div>
       ) : (

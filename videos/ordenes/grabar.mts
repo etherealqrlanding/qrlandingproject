@@ -91,18 +91,27 @@ try {
     items: ['En efectivo, rendís el <b>neto</b>', 'Tu ganancia: lo que cobrás <b>menos el neto</b>'],
   }, 'izq');
 
-  // 5 — Liquidaciones
-  await d.texto('En <b>Liquidaciones</b>, tus incentivos acreditados', 5); voz.decir('5');
-  const menuLiq = page.getByRole('link', { name: 'Liquidaciones' });
+  // 5 — Mi cuenta
+  await d.texto('En <b>Mi cuenta</b>, lo que cobrás y el historial', 5); voz.decir('5');
+  const menuLiq = page.getByRole('link', { name: 'Mi cuenta' });
   await d.resaltar(menuLiq); await dormir(400);
   await d.tocar(menuLiq); await d.quitar();
-  await page.getByRole('heading', { name: 'Liquidaciones', exact: true }).waitFor(); await dormir(900);
+  await page.getByRole('heading', { name: 'Mi cuenta', exact: true }).waitFor(); await dormir(900);
   await voz.fin();
-  const bloque = page.getByText(/^\d+ de \w+ de 20\d\d$/).filter({ visible: true }).first().locator('xpath=ancestor::*[self::button or self::tr or self::li][1]');
-  await explicar('5x', bloque, {
+  const movimiento = page.locator('table > tbody > tr').first(); // la primera: el subtítulo no la tapa
+  await explicar('5x', movimiento, {
     titulo: 'Cómo se liquida',
-    items: ['<b>Online:</b> nosotros cobramos y te liquidamos tu comisión', '<b>Efectivo:</b> vos cobrás y rendís el neto', 'Cada liquidación te llega por <b>mail</b> y como aviso en el portal'],
+    items: ['<b>Online:</b> nosotros cobramos y te liquidamos tu incentivo', '<b>Efectivo:</b> vos cobrás y rendís el neto', 'Cada liquidación te llega por <b>mail</b> y como aviso en el portal'],
   }, 'abajo');
+
+  await d.texto('Tocá un movimiento y <b>Ver la orden</b>', 5); voz.decir('5b');
+  await d.tocar(movimiento, 400);
+  const verOrden = page.getByRole('link', { name: /Ver la orden/ }).filter({ visible: true }).first();
+  await verOrden.waitFor(); await dormir(800);
+  await d.resaltar(verOrden); await dormir(500);
+  await d.tocar(verOrden, 400); await d.quitar();
+  await page.getByRole('heading', { name: 'Órdenes', exact: true }).waitFor(); await dormir(900);
+  await voz.fin();
 
   // 6 — Cierre
   await d.texto(null); await dormir(300);

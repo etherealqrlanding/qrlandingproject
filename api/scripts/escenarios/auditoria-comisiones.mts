@@ -260,6 +260,72 @@ try {
   const sinTraslado = await nuevaOnline(2, false);
   check('sin traslado da lo mismo que antes (10 % de 200)', (await foto(sinTraslado)).com === 20, `${(await foto(sinTraslado)).com}`);
   check('en efectivo no cambia y no se marca', (await marca(await con(DES, 2, 0, true))) === false);
+
+  decir('\n── 7. Resumen del mes y Mi cuenta (25/12)');
+  // Se parte de cero: las ventas anteriores del escenario salen del cálculo.
+  await pool.query(`UPDATE orders SET status='cancelled' WHERE id IN (SELECT order_id FROM order_attributions WHERE seller_id=$1)`, [sellerId]);
+  await pool.query(`UPDATE order_attributions SET paid_to_seller_at=NULL, net_settled_at=NULL WHERE seller_id=$1`, [sellerId]);
+  const resumen = async () => (await api('GET', '/seller/me/month-summary', undefined, 'vendedor')).data;
+  const cuenta = async () => (await api('GET', '/seller/me/account', undefined, 'vendedor')).data;
+  const detalle = async (q: string) => (await api('GET', `/seller/me/account/orders?${q}`, undefined, 'vendedor'));
+  const suma = (xs: any[], k: string) => Math.round(xs.reduce((s, x) => s + x[k], 0));
+  const vacio = await resumen();
+  check('sin ventas confirmadas: todo en cero (canceladas afuera)', vacio.current.gain_ars === 0 && vacio.current.confirmed_orders === 0 && vacio.previous.gain_ars === 0);
+
+  const e1 = await nueva(CON, 'cash', 2, 1), e2 = await nueva(CON, 'cash', 1, 0);
+  check('una reserva en efectivo sin cobrar no cuenta', (await resumen()).current.confirmed_orders === 0);
+  for (const id of [e1, e2]) await api('POST', `/admin/orders/${id}/collect-cash`, { currency: 'ARS' });
+  // e1: 250 − neto 150; e2: 100 − neto 60; a 1050 → 105.000 + 42.000.
+  const soloEfectivo = (await resumen()).current;
+  check('2 en efectivo y ninguna online: la ganancia NO es cero', soloEfectivo.gain_ars === 147000 && soloEfectivo.assisted_orders === 2, String(soloEfectivo.gain_ars));
+  check('cuenta pasajeros, no reservas', soloEfectivo.people === 4, String(soloEfectivo.people));
+
+  const t1 = await nuevaOnline(2, false), t2 = await nuevaOnline(1, false), t3 = await nuevaOnline(1, false);
+  const pagar = (id: string, cuando: string) => pool.query(`UPDATE orders SET status='paid', paid_at=${cuando} WHERE public_id=$1`, [id]);
+  const MES = `date_trunc('month', NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires')`;
+  await pagar(t1, 'NOW()');
+  // Bordes del mes en hora de Buenos Aires: el último segundo del anterior y el primero de este.
+  await pagar(t2, `(${MES} - INTERVAL '1 second') AT TIME ZONE 'America/Argentina/Buenos_Aires'`);
+  await pagar(t3, `${MES} AT TIME ZONE 'America/Argentina/Buenos_Aires'`);
+  const [c1, c2, c3] = [await foto(t1), await foto(t2), await foto(t3)];
+  const mes = await resumen();
+  check('ganancia = incentivos + ganancia estimada', mes.current.incentives_ars === c1.com_ars + c3.com_ars && mes.current.gain_ars === mes.current.incentives_ars + 147000, JSON.stringify(mes.current));
+  check('el corte de mes es el de Buenos Aires', mes.current.online_orders === 2 && mes.previous.online_orders === 1 && mes.previous.gain_ars === c2.com_ars, JSON.stringify(mes.previous));
+
+  const yo = await comisionPendiente();
+  const c0 = await cuenta();
+  check('"A cobrar" es el mismo pendiente de siempre', c0.pending.total_ars === yo.commission_pending_ars && c0.pending.orders_count === 3 && c0.entries.length === 0, String(c0.pending.total_ars));
+  check('"A rendir" + ganancia estimada = precio sugerido', yo.net_pending_settlement_ars + 147000 === (await foto(e1)).ars + (await foto(e2)).ars, String(yo.net_pending_settlement_ars));
+  check('el detalle de "A cobrar" suma lo mismo', suma((await detalle('concept=incentivo')).data, 'amount_ars') === Math.round(c0.pending.total_ars));
+
+  await api('POST', `/admin/sellers/${sellerId}/commissions/mark-paid`, { order_ids: [c1.id, c2.id] });
+  await pool.query(`UPDATE order_attributions SET paid_to_seller_at='2026-10-10T23:30:00-03:00' WHERE order_id=$1`, [c2.id]);
+  await rendir([(await foto(e1)).id]);
+  const cu = await cuenta();
+  const inc = cu.entries.filter((x: any) => x.concept === 'incentivo'), ren = cu.entries.filter((x: any) => x.concept === 'rendicion');
+  check('el historial junta incentivos y rendiciones', inc.length === 2 && ren.length === 1 && ren[0].total_ars === 157500, JSON.stringify(cu.entries));
+  check('"Cobrado" separa el mes del total, y el total coincide con el historial', cu.paid_month_ars === c1.com_ars && cu.paid_total_ars === suma(inc, 'total_ars'), `${cu.paid_month_ars}/${cu.paid_total_ars}`);
+  check('lo liquidado a las 23:30 figura ese día', inc.some((x: any) => x.date === '2026-10-10'));
+  check('A cobrar + Cobrado = todos los incentivos', cu.pending.total_ars + cu.paid_total_ars === c1.com_ars + c2.com_ars + c3.com_ars);
+  check('"A rendir" baja lo rendido', (await comisionPendiente()).net_pending_settlement_ars === 63000);
+  const dRen = (await detalle(`concept=rendicion&date=${ren[0].date}`)).data;
+  check('el detalle de la rendición suma su monto', dRen.length === 1 && suma(dRen, 'amount_ars') === 157500);
+  // El enlace "Ver la orden" tiene que llevar a la pantalla donde la orden está de verdad.
+  const enOrdenes = async (id: string) => (await api('GET', '/seller/me/orders', undefined, 'vendedor')).data.some((o: any) => o.public_id === id);
+  const enArchivo = async (id: string) => (await api('GET', `/seller/me/orders/archive?order=${id}`, undefined, 'vendedor')).data.orders.map((o: any) => o.public_id);
+  check('rendida recién: el enlace va a Órdenes', dRen[0].archived === false && await enOrdenes(e1));
+  await pool.query(`UPDATE orders SET archived_at = NOW() WHERE public_id = $1`, [e1]);
+  const dArch = (await detalle(`concept=rendicion&date=${ren[0].date}`)).data[0];
+  const soloEsa = await enArchivo(e1);
+  check('archivada: el enlace va al Archivo y trae solo esa', dArch.archived === true && !(await enOrdenes(e1)) && soloEsa.length === 1 && soloEsa[0] === e1, JSON.stringify(soloEsa));
+  check('una orden que no está en el Archivo no aparece ahí', (await enArchivo(t1)).length === 0);
+  check('un identificador inválido se rechaza', (await api('GET', '/seller/me/orders/archive?order=1042', undefined, 'vendedor')).status === 400);
+  check('el detalle trae los datos para reconocerla', dArch.status === 'paid' && !!dArch.created_at && !!dArch.paid_at && dArch.total_ars > dArch.amount_ars);
+  check('pedir una rendición sin fecha se rechaza', (await detalle('concept=rendicion')).status === 400);
+  await pool.query(`UPDATE orders SET status='refunded' WHERE id=$1`, [c1.id]);
+  const trasReintegro = await cuenta();
+  check('reintegrada después de liquidarse: sigue en Mi cuenta y sale del Resumen',
+    trasReintegro.paid_total_ars === cu.paid_total_ars && (await resumen()).current.online_orders === 1);
 } catch (e) {
   fallas++;
   decir('✗ se cortó:', (e as Error).stack);

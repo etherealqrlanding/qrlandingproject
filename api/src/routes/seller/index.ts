@@ -35,6 +35,8 @@ import { ORDER_LINK_EXPIRY_HOURS } from '../../services/paymentWindows.js';
 import { getExchangeRate, getBaseExchangeRate, getExchangeRateMode, convertUsdToArs, getModifyWindow, getCancelWindow, getSameDayCutoff, getArchiveRetentionDays, checkOperationWindow, getSellerKindBaseCommission, isOnlineMethodEnabled, isCardCheckoutAvailable, bookingWindowError } from '../../services/settings.js';
 import { computeEffectiveCommissionPercentForCatalog, NULL_KIND_BUCKET } from '../../services/commission.js';
 import { createPendingOrder, failOrderWithoutCharge, setOrderPixCharge, logPaymentEvent, applyOrderReduction, listSellerArchive, restoreFromSellerArchive, archiveBySeller, ConcurrentModificationError, updateTransferHotel } from '../../repos/orders.js';
+import { getQrScans } from '../../repos/sellerQrScans.js';
+import { getSellerMonthSummary, getSellerAccount, getSellerAccountOrders } from '../../repos/sellerAccount.js';
 import { getSellerFaq } from '../../services/content.js';
 import { listNotifications, markAllRead, getUnreadCount, deleteNotification, notifyAdminsNewOrderPaid } from '../../repos/notifications.js';
 import { checkSingleDateAvailability, checkAvailabilityTxLocked } from '../../repos/availability.js';
@@ -408,7 +410,37 @@ sellerRouter.get('/me/orders', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// GET /api/seller/me/month-summary — Resumen: ganancia del mes, y del anterior para comparar
+sellerRouter.get('/me/month-summary', async (req, res, next) => {
+  try { res.json({ data: await getSellerMonthSummary(req.seller!.sellerId) }); } catch (err) { next(err); }
+});
+
+// GET /api/seller/me/qr-scans — Resumen: escaneos del QR por día (toda la cuenta)
+sellerRouter.get('/me/qr-scans', async (req, res, next) => {
+  try { res.json({ data: await getQrScans(req.seller!.sellerId) }); } catch (err) { next(err); }
+});
+
+// GET /api/seller/me/account — Mi cuenta: a cobrar, cobrado e historial (incentivos y rendiciones)
+sellerRouter.get('/me/account', async (req, res, next) => {
+  try { res.json({ data: await getSellerAccount(req.seller!.sellerId) }); } catch (err) { next(err); }
+});
+
+const accountOrdersSchema = z.object({
+  concept: z.enum(['incentivo', 'rendicion']),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), // sin fecha: los incentivos a cobrar
+}).refine((q) => q.concept === 'incentivo' || q.date != null);
+
+// GET /api/seller/me/account/orders — reservas incluidas en una fila del historial
+sellerRouter.get('/me/account/orders', async (req, res, next) => {
+  try {
+    const parsed = accountOrdersSchema.safeParse(req.query);
+    if (!parsed.success) return res.status(400).json({ error: 'Parámetros inválidos' });
+    res.json({ data: await getSellerAccountOrders(req.seller!.sellerId, parsed.data.concept, parsed.data.date ?? null) });
+  } catch (err) { next(err); }
+});
+
 // GET /api/seller/me/commissions — historial de liquidaciones (agrupado por fecha de pago)
+// La web usa /me/account desde el 25/12; estas dos quedan para los portales que sigan abiertos con la versión anterior.
 sellerRouter.get('/me/commissions', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
@@ -1684,6 +1716,7 @@ const sellerArchiveQuery = z.object({
   status:    z.enum(['cancelled', 'refunded', 'expired', 'settled']).optional(),
   search:    z.string().max(120).optional(),
   member_id: z.coerce.number().int().optional(),
+  order:     z.string().uuid().optional(),
   from:      z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to:        z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });

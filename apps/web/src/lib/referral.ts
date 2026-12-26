@@ -2,6 +2,8 @@ import Cookies from 'js-cookie';
 
 export const REF_COOKIE = 'et_ref';
 export const REF_PARAM = 'ref';
+/** Marca de los links compartidos a la portada, para no contarlos como escaneos del QR (qrScan.ts). */
+export const VIA_PARAM = 'via';
 export const REF_TTL_DAYS = 30;
 
 const VALID_REF = /^[A-Za-z0-9_-]{3,32}$/;

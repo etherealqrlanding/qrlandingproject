@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../lib/api';
-import { REF_PARAM, aliasFromPath, asAlias, isValidRef, storeRef } from '../lib/referral';
+import { REF_PARAM, VIA_PARAM, aliasFromPath, asAlias, isValidRef, storeRef } from '../lib/referral';
+import { countsAsNewScan, qrCodeFromUrl } from '../lib/qrScan';
+
+/** Con las cookies bloqueadas, solo nombrar localStorage tira error. */
+function safeStorage(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
+}
 
 /**
  * Captura el recomendador que trae el link o el QR y lo guarda en la cookie (30 días). Tres formas, todas válidas:
@@ -47,6 +53,7 @@ export function useRefCapture(): { freshCode: string | null; freshTick: number; 
     const incoming = params.get(REF_PARAM);
     if (!incoming) return;
     const next = new URLSearchParams(params);
+    next.delete(VIA_PARAM);
     const alias = asAlias(incoming);
     if (alias) {
       // Sin cancelar al salir del efecto: limpiar el parámetro (abajo) lo vuelve a disparar y la traducción en curso
@@ -61,6 +68,8 @@ export function useRefCapture(): { freshCode: string | null; freshTick: number; 
       return;
     }
     if (isValidRef(incoming)) accept(incoming);
+    const scanned = qrCodeFromUrl(location.pathname, params);
+    if (scanned && countsAsNewScan(scanned, safeStorage(), Date.now())) api.checkout.countQrScan(scanned);
     next.delete(REF_PARAM);
     setParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps

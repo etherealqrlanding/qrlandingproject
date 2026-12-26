@@ -41,9 +41,9 @@ export function sellerPush(type: string, orderNumber: number | null | undefined,
     case 'addon_closed':
       return { title: 'Ampliación anulada', body: conNumero('Una ampliación pendiente se anuló', orderNumber), url: detalle, tag: `orden-${orderPublicId ?? 'ampliacion'}` };
     case 'net_settled':
-      return { title: 'Rendición registrada', body: 'Registramos una rendición de tu neto en efectivo', url: '/seller/liquidaciones', tag: 'liquidacion' };
+      return { title: 'Rendición registrada', body: 'Registramos una rendición de tu neto en efectivo', url: '/seller/mi-cuenta', tag: 'liquidacion' };
     case 'commission_paid':
-      return { title: 'Liquidación procesada', body: 'Te liquidamos incentivos: mirá tu historial', url: '/seller/liquidaciones', tag: 'liquidacion' };
+      return { title: 'Liquidación procesada', body: 'Te liquidamos incentivos: mirá tu historial', url: '/seller/mi-cuenta', tag: 'liquidacion' };
     default:
       // Cualquier otro aviso del portal también llega, pero genérico (nunca con el texto del aviso).
       return { title: 'Tenés un aviso nuevo', body: conNumero('Entrá para verlo', orderNumber), url: detalle, tag: 'aviso' };

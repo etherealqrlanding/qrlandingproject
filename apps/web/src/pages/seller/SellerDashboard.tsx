@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
-import { sellerApi } from '../../lib/sellerApi';
+import { sellerApi, type SellerApiError, type SellerMonthSummary } from '../../lib/sellerApi';
 import ShareButton from '../../components/ShareButton';
 import { buildAliasUrl, buildShareUrl } from '../../lib/shareLinks';
 import { sellerKindLabel } from '../../lib/sellerKinds';
 import StatCard from '../../components/seller/StatCard';
+import QrScansCard from '../../components/seller/QrScansCard';
 import IconBox from '../../components/ui/IconBox';
-import { BadgeCheck, Check, CircleDollarSign, Copy, Download, HandCoins, Hourglass, ReceiptText, Sparkles, UserRound } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Check, Copy, Download, HandCoins, Sparkles, TrendingUp, UserRound, Users } from 'lucide-react';
+import { compareGain, monthName, reservas, showsCash } from '../../lib/sellerSummary';
 import { splitAccountName } from '../../lib/accountName';
-import { ars, pct } from '../../lib/formato';
+import { ars } from '../../lib/formato';
 
 function fmt(n: number) {
   return `${ars(n)}`;
@@ -50,11 +53,73 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
+/** "¿Cómo me está yendo?": la ganancia del mes, sin deudas ni liquidaciones (eso vive en Mi cuenta). */
+function MonthOverview({ s, isPermanent }: Readonly<{ s: SellerMonthSummary; isPermanent: boolean }>) {
+  const { current: c, previous: p } = s;
+  const month = monthName(s.month);
+  const cmp = compareGain(c.gain_ars, p.gain_ars, s.previous_month);
+  // También si la cuenta dejó de tener efectivo este mes: si no, las partes no sumarían el total.
+  const cash = showsCash(isPermanent, c.assisted_orders);
+  return (
+    <section className="mb-4 md:mb-7 space-y-2.5 md:space-y-3">
+      <div className="rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/[0.09] via-ink-soft/60 to-ink-soft/30 p-4 md:p-6 sm:flex sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-cream/60">Tu ganancia de {month}</p>
+          <p className="mt-1 font-display text-4xl md:text-5xl text-gold leading-tight break-words">{fmt(c.gain_ars)}</p>
+          <p className="mt-1 text-xs md:text-sm text-cream/55">
+            Incentivos por recomendación{cash && ' + ganancia estimada en reservas asistidas'}
+          </p>
+        </div>
+        {cmp && (
+          <div className="mt-4 sm:mt-0 sm:w-64 sm:shrink-0 sm:text-right">
+            {cmp.badge && (
+              <span className="mb-2.5 inline-flex items-center rounded-full border border-emerald-400/35 bg-emerald-400/10 px-3 py-1 text-xs md:text-sm text-emerald-300">▲ {cmp.badge}</span>
+            )}
+            <div className="h-1.5 overflow-hidden rounded-full bg-cream/10" aria-hidden>
+              <div className="h-full rounded-full bg-gradient-to-r from-gold/70 to-gold-soft" style={{ width: `${cmp.progress}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-cream/60">{cmp.text}</p>
+          </div>
+        )}
+      </div>
+
+      {cash && (
+        <div className="grid sm:grid-cols-2 gap-2.5 md:gap-3">
+          <StatCard alwaysSub icon={Sparkles} label="Incentivos por recomendación" value={fmt(c.incentives_ars)} sub={`${reservas(c.online_orders)} ${c.online_orders === 1 ? 'pagada' : 'pagadas'} online`} />
+          <StatCard alwaysSub icon={HandCoins} label="Ganancia estimada en reservas asistidas" value={fmt(c.assisted_gain_ars)} sub={`${reservas(c.assisted_orders)} en efectivo · Calculada sobre el precio sugerido`} />
+        </div>
+      )}
+
+      <div className={`grid grid-cols-2 gap-2.5 md:gap-3 ${cash && p.gain_ars > 0 ? 'sm:grid-cols-3' : ''}`}>
+        <StatCard alwaysSub icon={BadgeCheck} label="Reservas confirmadas" value={String(c.confirmed_orders)} sub={`en ${month}`} />
+        <StatCard alwaysSub icon={Users} label="Pasajeros que recomendaste" value={String(c.people)} sub="van a un show gracias a vos" />
+        {cash && p.gain_ars > 0 && (
+          <div className="hidden sm:block">
+            <StatCard icon={TrendingUp} label={monthName(s.previous_month)} value={fmt(p.gain_ars)} sub="tu ganancia del mes anterior" />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function SellerDashboard() {
   const { me } = useSellerAuth();
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState(false);
   const qrObjectUrl = useRef<string | null>(null);
+  const [summary, setSummary] = useState<SellerMonthSummary | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+
+  // `me` se vuelve a pedir con cada aviso (venta, cobro, liquidación): el resumen se actualiza junto con él.
+  useEffect(() => {
+    if (!me) return undefined;
+    let cancelled = false;
+    sellerApi.monthSummary()
+      .then((s) => { if (!cancelled) { setSummary(s); setSummaryError(null); } })
+      .catch((err) => { if (!cancelled) setSummaryError((err as SellerApiError).message); });
+    return () => { cancelled = true; };
+  }, [me]);
 
   useEffect(() => {
     if (!me) return;
@@ -84,12 +149,6 @@ export default function SellerDashboard() {
 
   if (!me) return null;
 
-  // Comisión BASE de tu perfil -- la efectiva de una venta puntual puede variar según
-  // el servicio (ver el catálogo, que muestra el % vigente antes de reservar).
-  const baseCommissionRate = pct(me.base_commission_percent);
-  const pending = me.commission_pending_ars;
-  const earned = me.commission_earned_ars;
-  const paid = me.commission_paid_ars;
   const netToSettle = me.net_pending_settlement_ars ?? 0;
   const refLink = buildAliasUrl(me.alias);
   const showsLink = buildShareUrl('/shows', me.alias);
@@ -118,46 +177,33 @@ export default function SellerDashboard() {
           <p className="mt-0.5 font-display text-lg md:text-2xl text-gold-soft leading-tight">{splitAccountName(me.name).detail}</p>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 text-gold-soft">
-            Incentivo base (online) <b className="font-semibold text-gold">{baseCommissionRate}</b>
-          </span>
           <span className="rounded-full border border-cream/15 bg-cream/[0.03] px-2.5 py-1 text-cream/60">
             Alias <span className="font-mono text-gold-soft">{me.alias}</span>
           </span>
         </div>
       </header>
 
-      {/* Stats */}
-      <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 md:gap-3 mb-4 md:mb-7">
-        <StatCard icon={ReceiptText} label="Ventas" value={String(me.orders_paid)} sub="órdenes cobradas" />
-        <StatCard icon={CircleDollarSign} label="Facturación" value={fmt(me.revenue_paid_ars)} sub="ventas con tarjeta o PIX" />
-        <StatCard icon={Sparkles} label="Incentivo ganado" value={fmt(earned)} sub="según tu perfil y cada servicio" />
-        <StatCard icon={BadgeCheck} label="Ya cobrado" value={fmt(paid)} sub="liquidado a tu cuenta" />
-        <StatCard icon={Hourglass} label="Pendiente (online)" value={fmt(pending)} sub={pending > 0 ? 'a cobrar del operador' : 'al día'} />
-        <StatCard icon={HandCoins} label="Neto a rendir" value={fmt(netToSettle)} sub={netToSettle > 0 ? 'de ventas en efectivo' : 'al día'} />
-      </section>
-
-      {pending > 0 && (
-        <div className="flex gap-3 rounded-2xl border border-gold/25 bg-gold/5 p-3.5 md:p-4 text-sm text-cream/80 mb-3 md:mb-4">
-          <IconBox icon={Hourglass} size="sm" />
-          <div className="min-w-0">
-            <p className="font-medium text-gold mb-0.5">Tenés incentivo por recomendación pendiente de liquidación</p>
-            <p className="text-xs md:text-sm">
-              {fmt(pending)} (ventas con tarjeta o PIX) no te fue transferido aún. Cuando el equipo procese el pago lo verás en <strong>Liquidaciones</strong>.
-            </p>
-          </div>
-        </div>
+      {summaryError && !summary && (
+        <div role="alert" className="mb-4 rounded-xl border border-bordeaux-light/40 bg-bordeaux-deep/20 p-3 text-sm text-cream/90">{summaryError}</div>
       )}
+      {summary
+        ? <MonthOverview s={summary} isPermanent={me.is_permanent} />
+        : !summaryError && <div className="mb-4 md:mb-7 h-72 rounded-2xl bg-ink-soft/50 animate-pulse" />}
+
+      <QrScansCard refresh={me} />
 
       {netToSettle > 0 && (
-        <div className="flex gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 md:p-4 text-sm text-cream/80 mb-3 md:mb-4">
+        <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 md:p-4 text-sm text-cream/80 mb-3 md:mb-4">
           <IconBox icon={HandCoins} size="sm" tone="emerald" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="font-medium text-emerald-400 mb-0.5">Tenés neto pendiente de rendir</p>
             <p className="text-xs md:text-sm">
               Por tus ventas en <strong>efectivo</strong> nos tenés que rendir el neto: <strong>{fmt(netToSettle)}</strong>. El monto que le cobrás al pasajero lo definís vos.
             </p>
           </div>
+          <Link to="/seller/mi-cuenta" className="basis-full pl-11 sm:basis-auto sm:pl-0 inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-emerald-400 hover:text-emerald-300">
+            Ver Mi cuenta <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+          </Link>
         </div>
       )}
 
@@ -176,7 +222,6 @@ export default function SellerDashboard() {
               <span className="font-mono text-gold-soft">{me.alias}</span>
             </InfoRow>
             {me.kind && <InfoRow label="Perfil">{sellerKindLabel(me.kind)}</InfoRow>}
-            <InfoRow label="Incentivo base (online)"><span className="text-gold">{baseCommissionRate}</span></InfoRow>
             {me.contact_email && <InfoRow label="Email">{me.contact_email}</InfoRow>}
             {me.contact_phone && <InfoRow label="Teléfono">{me.contact_phone}</InfoRow>}
 

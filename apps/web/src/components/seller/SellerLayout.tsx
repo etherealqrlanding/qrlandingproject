@@ -27,7 +27,7 @@ const NAV: NavItem[] = [
   { to: '/seller/nueva-reserva', label: 'Nueva Reserva', Icon: CirclePlus },
   { to: '/seller/ventas', label: 'Órdenes', Icon: ClipboardList },
   { to: '/seller/configuracion', label: 'Configuración', Icon: Settings },
-  { to: '/seller/liquidaciones', label: 'Liquidaciones', Icon: Wallet },
+  { to: '/seller/mi-cuenta', label: 'Mi cuenta', Icon: Wallet },
   { to: '/seller/notificaciones', label: 'Notificaciones', Icon: Bell },
   { to: '/seller/archivo', label: 'Archivo', Icon: Archive },
   { to: '/seller/guia', label: 'Guía', Icon: PlayCircle },

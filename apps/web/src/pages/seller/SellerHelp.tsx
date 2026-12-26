@@ -12,7 +12,7 @@ const BENEFITS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Coins,
     title: 'Incentivo por cada venta',
-    body: 'Ganás un porcentaje fijo del servicio de cada reserva generada con tu alias (adultos y menores, sin contar el traslado), ya sea que el pasajero pague en efectivo o con tarjeta.',
+    body: 'Ganás un incentivo por cada reserva generada con tu alias. En las ventas online es un porcentaje del servicio, sin contar el traslado, y varía según el show y la opción. En efectivo, es lo que cobrás menos el neto que nos rendís.',
   },
   {
     icon: QrCode,
@@ -27,7 +27,7 @@ const BENEFITS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Wallet,
     title: 'Liquidaciones transparentes',
-    body: 'Cada centavo queda registrado. Ves en tiempo real tu incentivo por recomendación ganado, pendiente y ya cobrado, con historial completo en la sección Liquidaciones.',
+    body: 'Cada centavo queda registrado. Ves en tiempo real tu incentivo por recomendación ganado, pendiente y ya cobrado, con historial completo en la sección Mi cuenta.',
   },
 ];
 
@@ -55,7 +55,7 @@ const TIPS = [
   {
     num: '05',
     title: 'Revisá el neto a rendir periódicamente',
-    body: 'En ventas en efectivo, vos cobrás el total y le rendís el neto al operador. Revisá el Resumen para no acumular pendientes y mantener la cuenta al día.',
+    body: 'En ventas en efectivo, vos cobrás el total y le rendís el neto al operador. Revisá Mi cuenta para no acumular pendientes y mantener la cuenta al día.',
   },
 ];
 

@@ -785,7 +785,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     await client.query('COMMIT');
 
     tellSeller(order.id, isPartial
-      ? `hicimos un reintegro parcial de ${usd(amountUsdToRefund)} al pasajero. Tu comisión se ajustó al nuevo total.`
+      ? `hicimos un reintegro parcial de ${usd(amountUsdToRefund)} al pasajero. Tu incentivo se ajustó al nuevo total.`
       : 'reintegramos la reserva completa al pasajero. La venta queda anulada.');
 
     // 4) Notificar (fire-and-forget) — incluye cliente + admin + vendedor si hubo atribución
@@ -1027,7 +1027,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
       tellSeller(row.order_id, `cambiamos la fecha del ${plan.prevDate} al ${plan.newDate}.`);
     }
     tellSeller(row.order_id, calc.refundUsd > 0
-      ? `la redujimos a ${parsed.data.adults + parsed.data.children} pax y le reintegramos ${usd(calc.refundUsd)} al pasajero por tarjeta. Tu comisión se ajustó al nuevo total.`
+      ? `la redujimos a ${parsed.data.adults + parsed.data.children} pax y le reintegramos ${usd(calc.refundUsd)} al pasajero por tarjeta. Tu incentivo se ajustó al nuevo total.`
       : 'actualizamos la reserva sin cambios en el importe.');
 
     // 6) Notificar (fire-and-forget). Sin "notificar al cliente" el admin y el recomendador igual reciben su mail.

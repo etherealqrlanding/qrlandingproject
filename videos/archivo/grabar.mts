@@ -73,7 +73,9 @@ try {
   await restaurar.evaluate((el) => el.scrollIntoView({ block: 'center' })); await dormir(700);
   await d.resaltar(restaurar); await dormir(1200);
   await voz.fin();
-  await d.tocar(restaurar); await d.quitar(); await dormir(1200);
+  await d.tocar(restaurar); await d.quitar(); await dormir(1700);
+  // El cartel de confirmación queda justo sobre el botón CSV: se cierra antes de señalarlo.
+  await page.locator('.animate-toast-in button').last().evaluate((b: HTMLElement) => b.click()).catch(() => {}); await dormir(300);
 
   // 4 — CSV
   await d.texto('Descargá tu archivo en <b>CSV</b>', 4); voz.decir('4');

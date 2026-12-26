@@ -3,7 +3,7 @@ import { SALUDOS } from '../lib/saludos.mts';
 export const FRASES: Record<string, string> = {
   '0': `${SALUDOS.equipo} Te muestro cómo sumar a tu equipo y usar el PIN en las ventas.`,
   '1': 'En Mi Equipo cargás a la gente que vende bajo tu mismo código, por ejemplo, conserjes.',
-  '1x': 'Las personas de tu equipo no tienen usuario: firman cada venta con su PIN. Es solo para tu control: no cambia tu comisión, y cobrás vos. Y si alguien reclama una venta online sin recomendador, la aprobás con tu PIN de administrador.',
+  '1x': 'Las personas de tu equipo no tienen usuario: firman cada venta con su PIN. Es solo para tu control: no cambia tu incentivo, y cobrás vos. Y si alguien reclama una venta online sin recomendador, la aprobás con tu PIN de administrador.',
   '2': 'Arriba ves al administrador de la cuenta.',
   '2x': 'Su PIN es el que se pide para sumar, desactivar o eliminar gente. Te lo damos nosotros, y podés cambiarlo con Editar.',
   '3': 'Para sumar a alguien, tocá Agregar persona. Cargá su nombre, un PIN y su teléfono.',

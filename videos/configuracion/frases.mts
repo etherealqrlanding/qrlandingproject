@@ -4,7 +4,7 @@ import { SALUDOS } from '../lib/saludos.mts';
 export const FRASES: Record<string, string> = {
   '0': `${SALUDOS.configuracion} Te muestro qué ves en Configuración, y por qué te conviene mirarla.`,
   '1': 'Configuración reúne los valores que define el equipo y que afectan tus reservas. Siempre están actualizados.',
-  '2': 'Primero, el tipo de cambio. Es el dólar que se usa para cobrar, y para calcular tu comisión.',
+  '2': 'Primero, el tipo de cambio. Es el dólar que se usa para cobrar, y para calcular tu incentivo.',
   '2x': 'Puede actualizarse solo, o fijarlo el equipo a mano. Tené en cuenta que el pasajero paga con ese valor.',
   '3': 'Después, las anticipaciones mínimas para modificar y para cancelar una reserva.',
   '3x': 'Si falta menos que ese tiempo para el servicio, ya no se puede modificar ni cancelar la reserva. Por eso, hacelo con tiempo.',

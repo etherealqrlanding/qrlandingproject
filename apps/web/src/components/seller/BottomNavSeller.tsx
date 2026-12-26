@@ -21,7 +21,7 @@ const PINNED: { to: string; label: string; icon: LucideIcon; end?: boolean; noti
 const MORE_BASE: { to: string; label: string; icon: LucideIcon; notif?: boolean }[] = [
   { to: '/seller/notificaciones', label: 'Alertas', icon: Bell, notif: true },
   { to: '/seller/configuracion', label: 'Configuración', icon: Settings },
-  { to: '/seller/liquidaciones', label: 'Liquidaciones', icon: Wallet },
+  { to: '/seller/mi-cuenta', label: 'Mi cuenta', icon: Wallet },
   { to: '/seller/archivo', label: 'Archivo', icon: Archive },
   { to: '/seller/guia', label: 'Guía', icon: PlayCircle },
   { to: '/seller/ayuda', label: 'Ayuda', icon: CircleHelp },

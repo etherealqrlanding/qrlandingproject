@@ -46,7 +46,7 @@ try {
   await voz.fin();
   await explicar('1x', page.getByText(/^Si trabajás con más gente bajo tu mismo código/).first(), {
     titulo: 'Tu equipo',
-    items: ['No tienen usuario: firman cada venta con su <b>PIN</b>', 'Es para tu control: <b>no cambia tu comisión</b>; cobrás vos', 'Un reclamo de venta online lo aprobás con tu <b>PIN de administrador</b>'],
+    items: ['No tienen usuario: firman cada venta con su <b>PIN</b>', 'Es para tu control: <b>no cambia tu incentivo</b>; cobrás vos', 'Un reclamo de venta online lo aprobás con tu <b>PIN de administrador</b>'],
   }, 'abajo');
 
   // 2 — Administrador

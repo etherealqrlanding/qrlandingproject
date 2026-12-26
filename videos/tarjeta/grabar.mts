@@ -94,7 +94,7 @@ try {
   const liquidamos = page.getByText('Te liquidamos', { exact: true }).filter({ visible: true }).first();
   await explicar('5x', [ganancia, ganancia.locator('xpath=following-sibling::*[1]'), liquidamos, liquidamos.locator('xpath=following-sibling::*[1]')], {
     titulo: 'Tu incentivo',
-    items: ['<b>Estimada:</b> se confirma cuando el pasajero paga', 'Al pagar, pasa a <b>Pagada</b>', 'Después te la <b>liquidamos</b>'],
+    items: ['<b>Estimado:</b> se confirma cuando el pasajero paga', 'Al pagar, la reserva pasa a <b>Pagada</b>', 'Después te lo <b>liquidamos</b>'],
   }, 'izq');
 
   // 6 — Cambios y cancelaciones

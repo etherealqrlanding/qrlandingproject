@@ -75,7 +75,7 @@ export default function SellerCatalog() {
               'Tocá un show para ver horarios, qué incluye y los días disponibles',
               'Con «Disponibilidad» ves qué fechas tienen lugar antes de prometerle algo al pasajero',
               'Con «Compartir» le mandás el show a tu pasajero con tu alias, y la venta queda a tu nombre',
-              'El % que ves en cada servicio es tu comisión por venta online (tarjeta o PIX)',
+              'El % que ves en cada servicio es tu incentivo por venta online (tarjeta o PIX)',
             ]}
           />
         </div>

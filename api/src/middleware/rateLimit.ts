@@ -60,6 +60,17 @@ export const refLimiter = rateLimit({
   message: jsonMessage('Demasiadas solicitudes. Esperá unos minutos e intentá de nuevo.'),
 });
 
+// Contador de escaneos del QR: suma uno por visita. Límite propio (no comparte el de los alias) y holgado, porque los
+// turistas de un hotel salen todos por la misma conexión; corta a quien quiera inflar el número.
+export const scanLimiter = rateLimit({
+  keyGenerator: claveCliente,
+  windowMs: 15 * 60_000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: jsonMessage('Demasiadas solicitudes. Esperá unos minutos e intentá de nuevo.'),
+});
+
 // Webhook de Mercado Pago: es un endpoint público sin auth (lo llama MP, identificado
 // solo por firma opcional), así que cualquiera puede pegarle igual que a cualquier otra
 // ruta pública. Antes quedaba exento a propósito asumiendo que "solo MP lo llama", pero

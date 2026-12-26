@@ -243,7 +243,7 @@ export default function SellerBookingModal({ product, option, onClose, isPermane
                     <strong className="text-cream/90">Estás ingresando esta reserva como recomendador.</strong>{' '}
                     La orden quedará marcada como <em>ingresada manualmente</em>.
                     Elegí <strong>Efectivo</strong> si el pasajero paga en el momento,
-                    o <strong>Tarjeta</strong> para redirigir al pago online.
+                    o <strong>Tarjeta o PIX</strong> para enviarle al pasajero un link de pago por email.
                   </div>
                 </div>
               )}

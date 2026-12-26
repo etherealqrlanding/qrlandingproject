@@ -21,14 +21,11 @@ const DEFAULT_CONFIG = { Icon: Bell, tone: 'gold' as const, accent: 'border-gold
 
 // Notificaciones "en lote" (varias órdenes a la vez) no tienen una única orden a la
 // que ir -- para esas mandamos a otra pantalla en vez de a una orden puntual. El
-// resto de los tipos ya trae order_public_id en su metadata. Ojo: commission_paid
-// (incentivo por Mercado Pago que te liquidamos) y net_settled (neto en efectivo que
-// VOS nos rendiste) son cosas distintas -- la primera va a Liquidaciones, la segunda
-// a Archivo con el filtro "Rendidas", porque Liquidaciones nunca mostró rendiciones
-// de efectivo (solo trackea comisión de MP).
+// resto de los tipos ya trae order_public_id en su metadata. Las dos van a Mi cuenta, que
+// desde el 25/12 muestra los incentivos liquidados (commission_paid) y las rendiciones (net_settled).
 const BULK_CTA: Record<string, { to: string; label: string }> = {
-  commission_paid: { to: '/seller/liquidaciones', label: 'Ver liquidaciones' },
-  net_settled: { to: '/seller/archivo?status=settled', label: 'Ver rendidas' },
+  commission_paid: { to: '/seller/mi-cuenta', label: 'Ver Mi cuenta' },
+  net_settled: { to: '/seller/mi-cuenta', label: 'Ver Mi cuenta' },
 };
 
 function fmtDate(iso: string) {

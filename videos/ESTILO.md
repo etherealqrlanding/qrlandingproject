@@ -29,7 +29,8 @@ identidad para que todos se vean y suenen igual.
 
 ## Qué se cuenta (y qué no)
 - Cada video explica **una** tarea de punta a punta.
-- **Videos por capacidad:** la sección Guía del portal muestra solo los de las funciones que la cuenta tiene (efectivo = `is_permanent`, tarjeta/PIX = `card_enabled`). Los generales (QR, órdenes, liquidaciones, avisos) van para todos. Un video general no menciona el efectivo salvo con "si tu cuenta lo tiene habilitado".
+- **Videos por capacidad:** la sección Guía del portal muestra solo los de las funciones que la cuenta tiene (efectivo = `is_permanent`, tarjeta/PIX = `card_enabled`). Los generales (QR, órdenes, Mi cuenta, avisos) van para todos. Un video general no menciona el efectivo salvo con "si tu cuenta lo tiene habilitado".
+- **Vocabulario del portal:** "incentivo", nunca "comisión" ni "facturación"; "Mi cuenta", no "Liquidaciones".
 - No se afirma nada que el portal no haga (ej.: el recomendador **no** acepta términos y condiciones al cargar una reserva; eso es del turista).
 
 ## Cómo se arma un video nuevo
@@ -45,6 +46,7 @@ Comandos (desde `api/`, con Node 22):
 | Voz (una vez, o al cambiar frases) | `npx tsx ../videos/<nombre>/voz.mts` |
 | **Boceto** (960×540, baja calidad, para revisar ritmo, textos y voz) | `BOCETO=1 SIN_BUILD=1 npx tsx ../videos/<nombre>/grabar.mts` |
 | **Final** (1920×1080) | `SIN_BUILD=1 npx tsx ../videos/<nombre>/grabar.mts` |
+| **Pasar a la app** (720p, en `apps/web/public/guia/`; informa la duración para `guideVideos.ts`) | `npx tsx ../videos/publicar.mts <nombre> [<nombre>…]` |
 
 `SIN_BUILD=1` reutiliza la web ya compilada; sacalo si cambiaste la app. La salida queda en `videos/salida/` (no se sube al repo).
 

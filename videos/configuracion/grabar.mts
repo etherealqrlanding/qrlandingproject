@@ -53,7 +53,7 @@ try {
   await voz.fin();
   await explicar('2x', cambio, {
     titulo: 'Tipo de cambio',
-    items: ['Es el dólar con el que <b>se cobra</b>', 'Con él se calcula <b>tu comisión</b>', 'Se actualiza <b>solo</b> o lo fija el equipo'],
+    items: ['Es el dólar con el que <b>se cobra</b>', 'Con él se calcula <b>tu incentivo</b>', 'Se actualiza <b>solo</b> o lo fija el equipo'],
   }, 'abajo');
 
   // 3 — Ventanas para modificar y cancelar

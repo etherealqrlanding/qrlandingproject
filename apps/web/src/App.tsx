@@ -51,7 +51,7 @@ import SellerLayout from './components/seller/SellerLayout';
 import ProtectedSellerRoute from './components/seller/ProtectedSellerRoute';
 import SellerDashboard from './pages/seller/SellerDashboard';
 import SellerOrders from './pages/seller/SellerOrders';
-import SellerCommissions from './pages/seller/SellerCommissions';
+import SellerAccount from './pages/seller/SellerAccount';
 import SellerBooking from './pages/seller/SellerBooking';
 import SellerNotifications from './pages/seller/SellerNotifications';
 import SellerCatalog from './pages/seller/SellerCatalog';
@@ -150,7 +150,9 @@ export default function App() {
             <Route path="catalogo" element={<SellerCatalog />} />
             <Route path="ventas" element={<SellerOrders />} />
             <Route path="equipo" element={<SellerTeam />} />
-            <Route path="liquidaciones" element={<SellerCommissions />} />
+            <Route path="mi-cuenta" element={<SellerAccount />} />
+            {/* Dirección anterior: la llevan los avisos push ya enviados y los accesos guardados */}
+            <Route path="liquidaciones" element={<Navigate to="/seller/mi-cuenta" replace />} />
             <Route path="nueva-reserva" element={<SellerBooking />} />
             <Route path="notificaciones" element={<SellerNotifications />} />
             <Route path="archivo" element={<SellerArchive />} />

@@ -5,7 +5,7 @@ import { crearRecomendador, abrirNavegador, entrarComoRecomendador, SITIO, cerra
 import { prepararDirector, director } from '../lib/director.mts';
 import { Grabadora } from '../lib/grabadora.mts';
 import { Voz } from '../lib/voz.mts';
-import { reservaEjemplo, ventaOnlineEjemplo } from '../lib/datos.mts';
+import { reservaEjemplo, ventaOnlineEjemplo, escaneosEjemplo } from '../lib/datos.mts';
 import { FRASES, AJUSTES } from './frases.mts';
 
 const SALIDA = join(RAIZ, 'videos', 'salida');
@@ -35,12 +35,13 @@ async function irA(nombre: string | RegExp, titulo: string) {
 }
 
 try {
-  // Datos de ejemplo para que Resumen, Órdenes y Liquidaciones se vean con vida.
+  // Datos de ejemplo para que Resumen, Órdenes y Mi cuenta se vean con vida.
   await reservaEjemplo('Lucía Fernández', 2, 12, 'pendiente', 1);
   await reservaEjemplo('Carlos Méndez', 3, 9, 'cobrada', 2);
   await ventaOnlineEjemplo(await reservaEjemplo('Martín Silva', 2, 15, 'cobrada', 4), true);
   await ventaOnlineEjemplo(await reservaEjemplo('Ana Torres', 2, 18, 'cobrada', 5), false);
 
+  await escaneosEjemplo(page);
   await entrarComoRecomendador(page);
   await page.goto(`${SITIO}/seller`);
   await page.getByText('Tu perfil de recomendador').waitFor();
@@ -60,7 +61,7 @@ try {
   await voz.fin();
   await explicar('1x', saludo, {
     titulo: 'Cómo funciona',
-    items: ['Compartís tu <b>QR o tu alias</b>', 'El pasajero <b>elige y reserva</b>', 'La venta queda <b>a tu nombre</b> y ganás tu comisión'],
+    items: ['Compartís tu <b>QR o tu alias</b>', 'El pasajero <b>elige y reserva</b>', 'La venta queda <b>a tu nombre</b> y ganás'],
   }, 'abajo');
 
   // 2 — Catálogo
@@ -79,9 +80,9 @@ try {
   await page.locator('tbody tr').first().waitFor(); await dormir(400);
   await voz.fin();
 
-  // 5 — Liquidaciones
-  await d.texto('Lo que ganaste, en <b>Liquidaciones</b>', 5); voz.decir('5');
-  await irA('Liquidaciones', 'Liquidaciones');
+  // 5 — Mi cuenta
+  await d.texto('Lo que cobrás, en <b>Mi cuenta</b>', 5); voz.decir('5');
+  await irA('Mi cuenta', 'Mi cuenta');
   await voz.fin();
 
   // 6 — Notificaciones

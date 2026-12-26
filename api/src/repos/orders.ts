@@ -1170,6 +1170,8 @@ export async function listSellerArchive(sellerId: number, params: {
   memberId?: number;
   from?: string;
   to?: string;
+  /** Una sola orden: el enlace de "Mi cuenta" llega directo a ella, esté en la página que esté. */
+  order?: string;
 }): Promise<ArchivePage> {
   const page  = Math.max(1, params.page  ?? 1);
   const limit = Math.min(100, Math.max(1, params.limit ?? 20));
@@ -1212,6 +1214,10 @@ export async function listSellerArchive(sellerId: number, params: {
   if (params.memberId) {
     args.push(params.memberId);
     extra.push(`a.seller_member_id = $${args.length}`);
+  }
+  if (params.order) {
+    args.push(params.order);
+    extra.push(`o.public_id = $${args.length}`);
   }
   if (params.from) {
     args.push(params.from);

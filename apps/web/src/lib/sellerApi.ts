@@ -1,4 +1,5 @@
 // Cliente para los endpoints /api/seller/*: añade Authorization: Bearer <jwt>
+import type { QrScans } from './sellerQrScans';
 import { supabase } from './supabase';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000';
@@ -300,15 +301,44 @@ export interface SellerPendingAddon {
   transfer_room: string | null;
 }
 
-export interface SellerCommission {
-  paid_date: string;
+/** Totales de un mes (el del pago, hora de Buenos Aires). Ganancia = incentivos online + ganancia estimada en efectivo. */
+export interface SellerMonthTotals {
+  gain_ars: number;
+  incentives_ars: number;
+  online_orders: number;
+  assisted_gain_ars: number;
+  assisted_orders: number;
+  confirmed_orders: number;
+  people: number;
+}
+
+export interface SellerMonthSummary {
+  month: string; // YYYY-MM
+  current: SellerMonthTotals;
+  previous_month: string;
+  previous: SellerMonthTotals;
+}
+
+export interface SellerAccountEntry {
+  date: string;
+  concept: 'incentivo' | 'rendicion';
   orders_count: number;
   total_usd: number;
   total_ars: number;
+  from_date: string | null;
+  to_date: string | null;
 }
 
-export interface SellerCommissionOrder {
+export interface SellerAccount {
+  pending: Omit<SellerAccountEntry, 'date' | 'concept'>;
+  paid_month_ars: number;
+  paid_total_ars: number;
+  entries: SellerAccountEntry[];
+}
+
+export interface SellerAccountOrder {
   public_id: string;
+  order_number: number;
   product_name: string;
   option_name: string;
   service_date: string;
@@ -316,15 +346,20 @@ export interface SellerCommissionOrder {
   children: number;
   infants?: number | null;
   customer_name: string;
-  customer_email: string;
-  customer_phone: string | null;
   customer_nationality: string | null;
-  payment_method: string;
-  total_usd: number;
-  total_ars: number;
-  commission_amount_usd: number;
-  commission_amount_ars: number;
+  customer_phone: string | null;
+  seller_member_name: string | null;
+  status: string;
   created_at: string;
+  paid_at: string | null;
+  transfer_qty: number | null;
+  transfer_hotel: string | null;
+  transfer_room: string | null;
+  payment_method: string;
+  total_ars: number;
+  amount_ars: number;
+  /** Ya no figura en Órdenes: está en el Archivo. */
+  archived: boolean;
 }
 
 export interface SellerArchivedOrder {
@@ -375,7 +410,7 @@ export interface SellerNotification {
 }
 
 // Nombre del evento global (window) que se dispara cuando llega una notificación en
-// vivo por SSE — las pantallas de datos (Mis Ventas, Liquidaciones, el balance del
+// vivo por SSE — las pantallas de datos (Órdenes, Mi cuenta, el balance del
 // header) lo escuchan para refrescarse solas en vez de esperar a que el vendedor
 // recargue a mano. Vive acá (no en SellerLayout) para que useSellerAuth pueda
 // escucharlo sin crear un import circular con el layout.
@@ -428,8 +463,12 @@ export const sellerApi = {
     const qs = status ? `?status=${encodeURIComponent(status)}` : '';
     return request<SellerOrder[]>(`/api/seller/me/orders${qs}`);
   },
-  commissions: () => request<SellerCommission[]>('/api/seller/me/commissions'),
-  commissionOrders: (date: string) => request<SellerCommissionOrder[]>(`/api/seller/me/commissions/${encodeURIComponent(date)}/orders`),
+  monthSummary: () => request<SellerMonthSummary>('/api/seller/me/month-summary'),
+  qrScans: () => request<QrScans>('/api/seller/me/qr-scans'),
+  account: () => request<SellerAccount>('/api/seller/me/account'),
+  /** Reservas de una fila del historial. Sin fecha: los incentivos que faltan cobrar. */
+  accountOrders: (concept: SellerAccountEntry['concept'], date: string | null) =>
+    request<SellerAccountOrder[]>(`/api/seller/me/account/orders?concept=${concept}${date ? `&date=${date}` : ''}`),
   checkout: {
     create: (input: SellerBookingInput) =>
       request<SellerBookingResult>('/api/seller/me/checkout', {
@@ -575,7 +614,7 @@ export const sellerApi = {
     }>('/api/seller/me/settings'),
   faq: () => request<{ items: { q_es: string; a_es: string }[]; updated_at: string | null }>('/api/seller/me/faq'),
   archive: {
-    list: (params?: { page?: number; limit?: number; status?: string; search?: string; member_id?: number; from?: string; to?: string }) => {
+    list: (params?: { page?: number; limit?: number; status?: string; search?: string; member_id?: number; order?: string; from?: string; to?: string }) => {
       const qs = params
         ? '?' + Object.entries(params).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
         : '';

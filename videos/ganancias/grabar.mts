@@ -1,12 +1,12 @@
 // Video «Cuánto ganás con cada venta» — portal del recomendador. Ver videos/ESTILO.md.
-// Sin números concretos en la voz ni en las tarjetas (las comisiones cambian).
+// Sin números concretos en la voz ni en las tarjetas (los incentivos cambian).
 // Desde api/:  npx tsx ../videos/ganancias/grabar.mts   (BOCETO=1 para revisar rápido; SIN_BUILD=1 reutiliza la web compilada)
 import { join } from 'node:path';
 import { crearRecomendador, abrirNavegador, entrarComoRecomendador, SITIO, cerrar, dormir, decir, RAIZ } from '../lib/entorno.mts';
 import { prepararDirector, director } from '../lib/director.mts';
 import { Grabadora } from '../lib/grabadora.mts';
 import { Voz } from '../lib/voz.mts';
-import { reservaEjemplo, ventaOnlineEjemplo } from '../lib/datos.mts';
+import { reservaEjemplo, ventaOnlineEjemplo, ventaMesAnterior, escaneosEjemplo } from '../lib/datos.mts';
 import { FRASES, AJUSTES } from './frases.mts';
 
 const SALIDA = join(RAIZ, 'videos', 'salida');
@@ -39,6 +39,8 @@ try {
   await ventaOnlineEjemplo(await reservaEjemplo('Martín Silva', 2, 15, 'cobrada', 4), true);
   await ventaOnlineEjemplo(await reservaEjemplo('Ana Torres', 2, 18, 'cobrada', 5), false);
 
+  await ventaMesAnterior(await reservaEjemplo('Rosa Díaz', 5, 20, 'rendida', 6));
+  await escaneosEjemplo(page);
   await entrarComoRecomendador(page);
   await page.goto(`${SITIO}/seller`);
   await page.getByText('Tu perfil de recomendador').waitFor();
@@ -52,14 +54,14 @@ try {
   await d.cartel(null); await dormir(400);
 
   // 1 — Resumen
-  await d.texto('Tus números, en el <b>Resumen</b>', 1); voz.decir('1');
-  const stats = ['Incentivo ganado', 'Ya cobrado', 'Pendiente (online)', 'Neto a rendir'].map(tarjetaDe);
-  await d.resaltar(stats); await dormir(400);
+  await d.texto('Tu ganancia del mes, en el <b>Resumen</b>', 1); voz.decir('1');
+  const partes = ['Incentivos por recomendación', 'Ganancia estimada en reservas asistidas'].map(tarjetaDe);
+  await d.resaltar(page.getByText(/^Tu ganancia de/).first().locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')); await dormir(400);
   await voz.fin();
   await d.quitar();
-  await explicar('1x', stats, {
-    titulo: 'Tus números',
-    items: ['<b>Incentivo ganado:</b> lo que sumaste', '<b>Ya cobrado:</b> lo que te liquidamos', '<b>Pendiente:</b> lo que falta liquidarte'],
+  await explicar('1x', partes, {
+    titulo: 'De qué se compone',
+    items: ['<b>Incentivos por recomendación:</b> ventas online', '<b>Reservas asistidas:</b> las que cobrás en efectivo, si tu cuenta lo tiene'],
   }, 'abajo');
 
   // 2 — Venta online: el catálogo
@@ -72,7 +74,7 @@ try {
   }
   await voz.fin();
   await explicar('2x', page.getByText(/Tu incentivo online/).first(), {
-    titulo: 'Comisión online',
+    titulo: 'Tu incentivo online',
     items: ['Un <b>porcentaje del servicio</b>', '<b>Sin el traslado</b>', 'Puede <b>variar</b> según el servicio'],
   }, 'abajo');
 
@@ -86,12 +88,12 @@ try {
   await voz.fin();
   await explicar('3x', rendir, {
     titulo: 'Venta en efectivo',
-    items: ['El pasajero te paga <b>a vos</b>', 'Tu ganancia: <b>lo que cobrás menos el neto</b>', 'El neto se <b>rinde</b> a Tango QR'],
+    items: ['El pasajero te paga <b>a vos</b>', 'Tu ganancia: <b>lo que cobrás menos el neto</b>', 'El neto se <b>rinde</b> a Tango QR', 'En el Resumen es <b>estimada</b>: usa el precio sugerido'],
   }, 'abajo');
 
-  // 4 — Liquidaciones
-  await d.texto('Cada pago, en <b>Liquidaciones</b>', 4); voz.decir('4');
-  await irA('Liquidaciones', 'Liquidaciones');
+  // 4 — Mi cuenta
+  await d.texto('Cada pago, en <b>Mi cuenta</b>', 4); voz.decir('4');
+  await irA('Mi cuenta', 'Mi cuenta');
   await dormir(500);
   await voz.fin();
 

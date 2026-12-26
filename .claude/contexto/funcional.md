@@ -267,8 +267,12 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Nombre de la cuenta del recomendador** (saludo del Resumen y barra lateral): si el nombre viene como "Hotel Carsson - Conserjería", se muestra el lugar grande ("Hola, Hotel Carsson") y el sector después del guion más chico y debajo ("Conserjería"). Antes el saludo cortaba todo menos la primera palabra ("Hola, Hotel").
 - **Tarjetas de servicio del recomendador** (Catálogo, Nueva reserva y la reserva que carga el admin): cada servicio muestra al lado del título el **logo de su casa** (si no tiene logo, una foto de la casa) y el nombre de la casa arriba del título, para asociar cada servicio con su casa.
 - **Portal del recomendador:** Catálogo (con su comisión por servicio), Nueva reserva, Órdenes (sus
-  ventas: confirmar cobro, cancelar, modificar efectivo, ver su ganancia), Liquidaciones, Mi equipo,
+  ventas: confirmar cobro, cancelar, modificar efectivo, ver su ganancia), Mi cuenta, Mi equipo,
   Notificaciones, Archivo, Configuración (ve el dólar, las ventanas y el horario límite), **Guía** y Ayuda.
+- **Resumen del recomendador (25/12/2026) = "¿cómo me está yendo?":** sin deudas ni liquidaciones. Muestra **Tu ganancia de [mes]** (incentivos por recomendación de las ventas online + ganancia estimada en reservas asistidas), comparada con el mes anterior ("23% más que noviembre", o "Te faltan ARS X para igualar noviembre"; sin ganancia el mes anterior no se compara), las reservas confirmadas y los pasajeros (adultos, menores e infantes). **Reserva asistida** = en efectivo; su ganancia es **estimada**: precio sugerido − neto a rendir (el recomendador puede cobrar otro valor). Cuenta lo pagado online y lo cobrado en efectivo, en el mes del pago (hora de Buenos Aires); canceladas, caducadas y reintegradas quedan afuera. Es de toda la cuenta, con su equipo. Si debe neto, el cartel verde lleva a Mi cuenta.
+- **Escaneos de tu QR (Resumen, desde el 25/12/2026):** cuántas veces escanearon el QR del recomendador **Hoy**, en **7**, **15** o **30 días** (abre en 7), o en **un día puntual o un rango elegido en un calendario** ("Elegir días"; hasta un año atrás y nunca antes de que se empezara a contar; en el celular se abre centrado), con barras por día (por semana si el período pasa de 62 días) y la comparación con el período anterior, en tono neutro si bajó. Cuenta **solo el QR**, incluidos los ya impresos: los links compartidos y el alias no suman. El mismo celular cuenta una vez cada 30 minutos. Es de toda la cuenta (el equipo comparte el QR) y **aproximado**: si alguien escanea y cierra antes de que cargue la página, no se cuenta. Los escaneos anteriores a que se publicara no existen; mientras el período los abarque, la tarjeta dice "Contamos desde el…". Solo se guarda un total por día, sin datos del turista (`seller_qr_scans`, migr. 089).
+- **Mi cuenta (antes "Liquidaciones") = "¿cómo están mis números?":** **A cobrar** (incentivos online pendientes de pago), **Cobrado** (lo pagado este mes y el total) y **A rendir** (neto de las reservas en efectivo), más un **historial** que junta los incentivos pagados y las rendiciones recibidas; al tocar una fila se ven sus reservas, cada una con fecha del show, pasajeros, cuándo se reservó y se pagó, precio, traslado, nacionalidad, teléfono y quién la cargó, y un botón **"Ver la orden"** que la abre en Órdenes o, si ya pasó al Archivo, en el Archivo (sola, con "Ver todo el Archivo" para volver a la lista). Una cuenta sin efectivo no ve lo de reservas asistidas ni "A rendir", salvo que todavía deba un neto. La dirección vieja (`/seller/liquidaciones`) lleva a la nueva.
+- **Vocabulario del portal:** "incentivo", nunca "comisión" ni "facturación".
 - **Guía (videos):** sección del portal con videos cortos (voz, subtítulos y tarjetas de información) que explican cómo usarlo: un pantallazo de qué es Tango QR, cuánto ganás con cada venta, tu Archivo y qué ves en Configuración, compartir el QR y el alias, cargar una reserva en efectivo, modificar una reserva en efectivo, cancelar una reserva en efectivo, cargar una reserva con tarjeta o PIX, sumar al equipo y usar el PIN, seguir órdenes y liquidaciones. **Cada cuenta ve solo los videos de las funciones que tiene**: los de efectivo (cargar, modificar y cancelar) solo las cuentas permanentes (`is_permanent`), el de tarjeta/PIX solo las que tienen tarjeta habilitada (`card_enabled`), el de Mi equipo solo las que tienen el equipo habilitado (`team_enabled`); los generales, todas. Se prende o apaga solo al cambiar esas funciones. Los archivos están en `apps/web/public/guia/` y el catálogo en `lib/guideVideos.ts` (con test). Los videos se producen con `videos/` (guía de estilo en `videos/ESTILO.md`). Si cambia una pantalla que un video muestra, hay que volver a grabarlo.
 - **Ficha del recomendador**, por pestañas: Datos, Código QR, **Órdenes** (todas sus órdenes con los mismos filtros y acciones
   que la pantalla Órdenes: estado, fechas y, si tiene equipo, la persona que la cargó), Ventas e incentivos (liquidar y rendir)
@@ -299,7 +303,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Lo liquidado no cambia para atrás:** si una venta ya liquidada se reduce, se amplía o se
   reintegra, su comisión no se recalcula; queda registrada la diferencia en el historial de la orden
   para ajustarla a mano en la próxima liquidación.
-- El historial de liquidaciones del recomendador muestra lo liquidado aunque después se haya
+- El historial de Mi cuenta del recomendador muestra lo liquidado aunque después se haya
   reintegrado la venta.
 - **Neto en efectivo:** neto en USD × dólar de la orden; si el servicio no tenía neto, total − comisión.
   Es el mismo número en los emails, el portal y el panel.
@@ -312,7 +316,9 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   (política vigente).
 
 **Dónde mirar:** `api/src/repos/sellers.ts` (markCommissionsPaid, markNetSettled),
-`apps/web/src/pages/admin/sections/SellerOrdersSection.tsx`, `apps/web/src/pages/seller/SellerCommissions.tsx`.
+`api/src/repos/sellerAccount.ts` y `services/sellerAccountLogic.ts` (Resumen y Mi cuenta),
+`api/src/repos/sellerQrScans.ts` y `apps/web/src/lib/qrScan.ts` (escaneos del QR),
+`apps/web/src/pages/admin/sections/SellerOrdersSection.tsx`, `apps/web/src/pages/seller/SellerAccount.tsx`, `SellerDashboard.tsx`.
 
 ---
 
