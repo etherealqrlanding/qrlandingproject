@@ -1,3 +1,4 @@
+import { createdFromSql, createdToSql, orderSearchSql } from '../../services/orderFilterSql.js';
 import { todayInBuenosAires } from '../../services/bookingWindowLogic.js';
 import { missingTransferHotel, cashToReturn, TRANSFER_HOTEL_MESSAGE } from '../../services/orderChangeLogic.js';
 import { Router } from 'express';
@@ -367,20 +368,9 @@ adminOrdersRouter.get('/', async (req, res, next) => {
     if (parsed.data.status) add(`o.status = $${params.length + 1}`, parsed.data.status);
     if (parsed.data.ref) add(`o.ref_code = $${params.length + 1}`, parsed.data.ref);
     if (parsed.data.member_id) add(`a.seller_member_id = $${params.length + 1}`, parsed.data.member_id);
-    if (parsed.data.from) add(`o.created_at >= $${params.length + 1}::date`, parsed.data.from);
-    if (parsed.data.to) add(`o.created_at < ($${params.length + 1}::date + INTERVAL '1 day')`, parsed.data.to);
-    if (parsed.data.search) {
-      const term = `%${parsed.data.search.toLowerCase()}%`;
-      params.push(term);
-      // "#1042" o "1042" busca la reserva por su número; lo demás, por email o nombre del cliente.
-      const numero = /^#?\s*(\d{3,9})$/.exec(parsed.data.search.trim());
-      if (numero) {
-        params.push(Number(numero[1]));
-        where.push(`(o.order_number = $${params.length} OR LOWER(o.customer_email) LIKE $${params.length - 1} OR LOWER(o.customer_name) LIKE $${params.length - 1})`);
-      } else {
-        where.push(`(LOWER(o.customer_email) LIKE $${params.length} OR LOWER(o.customer_name) LIKE $${params.length})`);
-      }
-    }
+    if (parsed.data.from) add(createdFromSql(params.length + 1), parsed.data.from);
+    if (parsed.data.to) add(createdToSql(params.length + 1), parsed.data.to);
+    if (parsed.data.search) where.push(orderSearchSql(parsed.data.search, params));
     const limit = parsed.data.limit ?? 100;
 
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
@@ -569,6 +559,10 @@ adminOrdersRouter.get('/:publicId', async (req, res, next) => {
 // 'refunded' está excluido a propósito: el único camino para llegar a ese estado
 // es vía el endpoint /refund que llama a Mercado Pago. Permitir setearlo manualmente
 // dejaría la DB inconsistente con MP (orden marcada como reintegrada pero sin devolución real).
+const STATUS_LABEL: Record<string, string> = {
+  pending: 'pendiente', paid: 'pagada', failed: 'fallida', cancelled: 'cancelada', expired: 'caducada', refunded: 'reintegrada',
+};
+
 const updateStatusSchema = z.object({
   status: z.enum(['pending', 'paid', 'failed', 'cancelled']),
   note: z.string().max(500).optional(),
@@ -1712,6 +1706,12 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
     if (!prev) return res.status(404).json({ error: 'Not found' });
     const previousStatus = prev.status;
 
+    // El dinero de una reintegrada ya volvió al cliente: pasarla a pagada o pendiente dejaba una reserva válida sin cobro
+    // (y volvía a sumar lo que se le debe al recomendador).
+    if (previousStatus === 'refunded') {
+      return res.status(409).json({ error: 'Esta reserva ya se reintegró: el dinero volvió al cliente, así que no se puede cambiar su estado. Si quiere viajar, cargá una reserva nueva.' });
+    }
+
     // Una venta en efectivo se marca pagada con "Confirmar cobro" (pide la moneda, deja la marca de cobro y
     // manda los mails de efectivo). Con el selector de estado quedaba "pagada" sin cobro registrado y los
     // mails hablaban de un pago online. Se permite solo si ya tenía un cobro (reactivar una cancelada).
@@ -1760,30 +1760,41 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
       return res.status(400).json({ error: 'Para cerrar una venta ya saldada con el recomendador, anotá el motivo.' });
     }
 
-    // Reactivar una orden cerrada (cancelada, caducada, fallida o reintegrada) vuelve a
+    // Reactivar una orden cerrada (cancelada, caducada o fallida) vuelve a
     // ocupar cupo: mientras estuvo cerrada ese lugar pudo venderse. Antes se reactivaba sin
     // mirar el cupo y el admin podía sobrevender la fecha con un clic. Mismo lock que el
     // checkout. `WHERE status = previo` hace la transición atómica frente a un webhook o
     // a otra acción que la haya cambiado en el medio.
     const holdsCapacity = (s: string) => s === 'pending' || s === 'paid';
+    const reactivates = holdsCapacity(parsed.data.status) && !holdsCapacity(previousStatus);
+    const closes = !holdsCapacity(parsed.data.status) && holdsCapacity(previousStatus);
+    const note = parsed.data.note?.trim();
+    const noteLine = note ? `[${new Date().toISOString()}] ${STATUS_LABEL[previousStatus] ?? previousStatus} → ${STATUS_LABEL[parsed.data.status]}: ${note}` : null;
     const client: PoolClient = await pool.connect();
     let rows: { id: number; status: string }[];
     try {
       await client.query('BEGIN');
-      if (holdsCapacity(parsed.data.status) && !holdsCapacity(previousStatus)) {
+      if (reactivates) {
         await checkAvailabilityTxLocked(client, prev.option_id, prev.default_capacity_per_day, prev.service_date, prev.pax);
       }
       ({ rows } = await client.query<{ id: number; status: string }>(
         `UPDATE orders
             SET status = $1::order_status,
-                internal_notes = COALESCE($2, internal_notes),
+                -- La nota se SUMA a las anteriores (reintegros, modificaciones): antes las pisaba.
+                internal_notes = CASE WHEN $2::text IS NULL THEN internal_notes ELSE COALESCE(internal_notes || E'\\n', '') || $2::text END,
                 paid_at = CASE WHEN $1 = 'paid' AND paid_at IS NULL THEN NOW() ELSE paid_at END,
-                cancelled_by   = CASE WHEN $1 = 'cancelled' THEN 'admin' ELSE cancelled_by END,
-                cancelled_at   = CASE WHEN $1 = 'cancelled' AND cancelled_at IS NULL THEN NOW() ELSE cancelled_at END,
+                -- Al reactivarla se borran los datos de la cancelación y sale del Archivo: antes quedaba activa y ocupando
+                -- cupo sin aparecer en Órdenes, y si se volvía a cancelar se archivaba en el acto.
+                cancelled_by   = CASE WHEN $1 = 'cancelled' THEN 'admin' WHEN $5 THEN NULL ELSE cancelled_by END,
+                cancelled_at   = CASE WHEN $1 = 'cancelled' THEN COALESCE(cancelled_at, NOW()) WHEN $5 THEN NULL ELSE cancelled_at END,
+                cancel_reason  = CASE WHEN $5 THEN NULL ELSE cancel_reason END,
+                archived_at    = CASE WHEN $5 THEN NULL ELSE archived_at END,
+                archived_by_admin_id = CASE WHEN $5 THEN NULL ELSE archived_by_admin_id END,
+                restored_at    = CASE WHEN $5 THEN NULL ELSE restored_at END,
                 updated_at = NOW()
           WHERE public_id = $3 AND status = $4::order_status
           RETURNING id, status::text AS status`,
-        [parsed.data.status, parsed.data.note ?? null, publicId, previousStatus],
+        [parsed.data.status, noteLine, publicId, previousStatus, reactivates],
       ));
       await client.query('COMMIT');
     } catch (err) {
@@ -1814,8 +1825,7 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
       });
     }
     if (parsed.data.status !== previousStatus) {
-      const label: Record<string, string> = { pending: 'pendiente', paid: 'pagada', failed: 'fallida', cancelled: 'cancelada' };
-      tellSeller(rows[0].id, `cambiamos su estado de "${label[previousStatus] ?? previousStatus}" a "${label[parsed.data.status] ?? parsed.data.status}".`);
+      tellSeller(rows[0].id, `cambiamos su estado de "${STATUS_LABEL[previousStatus] ?? previousStatus}" a "${STATUS_LABEL[parsed.data.status]}".`);
     }
 
     // Disparar notificaciones por email según la transición de estado
@@ -1825,7 +1835,8 @@ adminOrdersRouter.patch('/:publicId/status', async (req, res, next) => {
         console.error('[email] manual paid notification failed for order', rows[0].id, err),
       );
     }
-    if (parsed.data.status === 'cancelled' && previousStatus !== 'cancelled') {
+    // "Fallida" sobre una reserva vigente también la deja sin efecto: el cliente puede tener su entrada y hay que avisarle.
+    if ((parsed.data.status === 'cancelled' && previousStatus !== 'cancelled') || closes) {
       sendAdminCancelledNotifications(rows[0].id, parsed.data.note ?? null).catch((err) =>
         console.error('[email] admin cancel notification failed for order', rows[0].id, err),
       );

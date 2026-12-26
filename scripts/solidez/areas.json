@@ -32,6 +32,12 @@
       "prueba": "escenario:modificaciones"
     },
     {
+      "id": "cambios-en-cascada",
+      "nombre": "Cerrar, reactivar o archivar deja congruentes ampliación, cupo, listas y mails",
+      "peso": 3,
+      "prueba": "escenario:auditoria-cascada"
+    },
+    {
       "id": "cupos-y-liquidaciones",
       "nombre": "Holds con lock, caducidad, liquidaciones y avisos",
       "peso": 3,

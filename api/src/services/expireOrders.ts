@@ -65,10 +65,10 @@ export async function getCashExpirySince(): Promise<Date | null> {
   return rows[0]?.since ?? null;
 }
 
-// Referencia de plazo de una reserva en efectivo: lo último entre que se creó y que el admin la reactivó (Pendiente).
+// Referencia de plazo de una reserva (efectivo, tarjeta o PIX): lo último entre que se creó y que el admin la reactivó (Pendiente).
 // Una reserva reactivada tiene un plazo nuevo desde ese momento: antes se volvía a caducar en el siguiente barrido
 // porque se medía desde que se creó. Mismo criterio que cashExpiryHours (paymentWindows.ts).
-const CASH_REF_AT = `GREATEST(o.created_at, COALESCE((
+const REF_AT = `GREATEST(o.created_at, COALESCE((
           SELECT MAX(pe.created_at) FROM payment_events pe
            WHERE pe.order_id = o.id AND pe.event_type = 'admin_status_change' AND pe.payload->>'status' = 'pending'
         ), o.created_at))`;
@@ -78,7 +78,7 @@ export async function expireStaleCashOrders(): Promise<number> {
   const { rows } = await pool.query<{ id: number }>(
     `UPDATE orders
         SET status = 'expired', updated_at = NOW()
-      FROM (SELECT o.id, ${CASH_REF_AT} AS ref_at
+      FROM (SELECT o.id, ${REF_AT} AS ref_at
               FROM orders o WHERE o.payment_method = 'cash' AND o.status = 'pending') r
       WHERE orders.id = r.id
         AND orders.status = 'pending'
@@ -116,11 +116,11 @@ export async function expireStaleCashOrders(): Promise<number> {
  */
 export async function expireStaleMpOrders(): Promise<number> {
   const { rows } = await pool.query<{ id: number; public_id: string }>(
-    `SELECT id, public_id
-       FROM orders
-      WHERE payment_method = 'mercadopago'
-        AND status = 'pending'
-        AND created_at < NOW() - make_interval(hours => $1)`,
+    `SELECT o.id, o.public_id
+       FROM orders o
+      WHERE o.payment_method = 'mercadopago'
+        AND o.status = 'pending'
+        AND ${REF_AT} < NOW() - make_interval(hours => $1)`,
     [MP_EXPIRY_HOURS],
   );
 
@@ -160,12 +160,12 @@ export async function expireStaleMpOrders(): Promise<number> {
  */
 export async function expireStalePixOrders(): Promise<number> {
   const { rows } = await pool.query<{ id: number; public_id: string }>(
-    `SELECT id, public_id
-       FROM orders
-      WHERE payment_method = 'pix'
-        AND status = 'pending'
-        AND (pix_expires_at IS NULL OR pix_expires_at < NOW())
-        AND created_at < NOW() - make_interval(hours => $1)`,
+    `SELECT o.id, o.public_id
+       FROM orders o
+      WHERE o.payment_method = 'pix'
+        AND o.status = 'pending'
+        AND (o.pix_expires_at IS NULL OR o.pix_expires_at < NOW())
+        AND ${REF_AT} < NOW() - make_interval(hours => $1)`,
     [PIX_EXPIRY_HOURS],
   );
 
@@ -196,7 +196,7 @@ export async function expireStalePixOrders(): Promise<number> {
 /**
  * Caduca las ampliaciones (addons) con link de MP no pagadas: libera el cupo que reservaban.
  * Igual que las órdenes MP, antes de caducar consulta MP (vía syncAddonWithMp): si hay un
- * pago aprobado lo aplica; solo caduca las que MP no conoce.
+ * pago aprobado lo aplica y si está en revisión la conserva; caduca las que MP no conoce o solo tienen rechazos.
  */
 export async function expireStaleMpAddons(): Promise<number> {
   const stale = await listStalePendingAddons(ADDON_EXPIRY_HOURS);
@@ -204,7 +204,7 @@ export async function expireStaleMpAddons(): Promise<number> {
   for (const { id, public_id, order_id } of stale) {
     try {
       const result = await syncAddonWithMp(public_id);
-      if (result.status !== 'paid' && !result.hasPayment) {
+      if (result.status !== 'paid' && !result.inProgress) {
         await expireAddon(id);
         await logPaymentEvent(order_id, 'addon_expired_auto', null, {
           reason: `Ampliación con link de MP no pagada (>${ADDON_EXPIRY_HOURS} hs)`,
@@ -233,8 +233,8 @@ export async function remindCashOrdersAboutToExpire(): Promise<number> {
     `SELECT x.id, x.seller_id, x.public_id,
             GREATEST(1, ROUND(EXTRACT(EPOCH FROM (x.expires_at - NOW())) / 3600))::int AS hours_left
        FROM (
-         SELECT o.id, o.public_id, a.seller_id, ${CASH_REF_AT} AS ref_at,
-                ${CASH_REF_AT} + make_interval(hours => CASE WHEN $2::timestamptz IS NOT NULL AND ${CASH_REF_AT} < $2::timestamptz THEN $3::int ELSE $1::int END) AS expires_at
+         SELECT o.id, o.public_id, a.seller_id, ${REF_AT} AS ref_at,
+                ${REF_AT} + make_interval(hours => CASE WHEN $2::timestamptz IS NOT NULL AND ${REF_AT} < $2::timestamptz THEN $3::int ELSE $1::int END) AS expires_at
            FROM orders o
            JOIN order_attributions a ON a.order_id = o.id
            JOIN sellers s ON s.id = a.seller_id AND NOT s.is_house

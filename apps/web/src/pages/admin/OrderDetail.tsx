@@ -770,7 +770,8 @@ export default function OrderDetail() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-gold/10 bg-ink-soft/40 p-4 md:p-5">
+          {/* Una reintegrada no cambia de estado: el dinero ya volvió al cliente (el servidor también lo rechaza). */}
+          {order.status !== 'refunded' && <div className="rounded-2xl border border-gold/10 bg-ink-soft/40 p-4 md:p-5">
             <p className="text-xs uppercase tracking-widest text-gold-soft mb-3">Cambiar estado manual</p>
             <p className="text-xs text-cream/40 mb-3">Para casos especiales (cancelaciones sin reintegro, marcar como pagada fuera del sistema, etc.)</p>
             <SimpleSelect className="mb-2" value={newStatus} onChange={setNewStatus} options={[
@@ -791,7 +792,7 @@ export default function OrderDetail() {
             >
               Aplicar cambio manual
             </button>
-          </div>
+          </div>}
 
           {order.internal_notes && (
             <div className="rounded-2xl border border-gold/10 bg-ink-soft/40 p-4 md:p-5">

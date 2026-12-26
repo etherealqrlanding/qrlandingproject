@@ -1280,17 +1280,19 @@ async function applyAddonAndNotify(publicId: string, mpPaymentId: string | null)
 }
 
 // Respaldo del webhook para addons: consulta MP por la ref del addon y lo aplica si está aprobado.
-export async function syncAddonWithMp(publicId: string): Promise<{ found: boolean; status: string; hasPayment: boolean }> {
+export async function syncAddonWithMp(publicId: string): Promise<{ found: boolean; status: string; inProgress: boolean }> {
   const addon = await findAddonByPublicId(publicId);
-  if (!addon) return { found: false, status: 'not_found', hasPayment: false };
-  if (addon.status === 'paid') return { found: true, status: 'paid', hasPayment: true };
+  if (!addon) return { found: false, status: 'not_found', inProgress: false };
+  if (addon.status === 'paid') return { found: true, status: 'paid', inProgress: false };
   const payment = await searchPaymentByExternalRef(publicId);
-  if (!payment) return { found: true, status: addon.status, hasPayment: false };
+  if (!payment) return { found: true, status: addon.status, inProgress: false };
   if (mapMpStatusToOrderStatus(payment.status) === 'paid') {
     await applyAddonAndNotify(publicId, payment.id != null ? String(payment.id) : null);
-    return { found: true, status: 'paid', hasPayment: true };
+    return { found: true, status: 'paid', inProgress: false };
   }
-  return { found: true, status: addon.status, hasPayment: true };
+  // Un intento rechazado no es un pago en curso (mismo criterio que las reservas): antes alcanzaba con uno para que la
+  // ampliación no caducara nunca, reteniendo el cupo y trabando las modificaciones.
+  return { found: true, status: addon.status, inProgress: payment.inProgress };
 }
 
 // ─── POST /api/checkout/webhook ──────────────────────────

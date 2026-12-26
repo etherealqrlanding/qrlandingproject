@@ -230,7 +230,7 @@ export default function OrdersArchive() {
         <form onSubmit={handleSearch} className="flex gap-2">
           <input
             type="text" value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Buscar por nombre o email…"
+            placeholder="Buscar por nombre, email o N° de reserva…"
             className="input text-sm py-1.5 w-56"
           />
           <button type="submit" className="px-3 py-1.5 rounded-md bg-gold/10 border border-gold/30 text-xs text-gold hover:bg-gold/20 transition">

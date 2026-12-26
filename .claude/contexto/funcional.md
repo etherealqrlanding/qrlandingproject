@@ -146,7 +146,10 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   - una orden **pagada online** (tarjeta o PIX) no se puede cancelar así: hay que **Reintegrar**
     (tarjeta) o devolver desde Nautt (PIX). Solo se permite cerrarla sin reintegro si el admin confirma
     que el dinero ya se devolvió por fuera y **escribe el motivo** (queda en el historial);
-  - **reactivar** una orden cancelada, caducada o fallida vuelve a ocupar cupo: si no hay lugar, no deja.
+  - **reactivar** una orden cancelada, caducada o fallida vuelve a ocupar cupo: si no hay lugar, no deja. Si estaba archivada vuelve a Órdenes, y tiene un plazo nuevo para pagarse;
+  - una orden **reintegrada** ya no cambia de estado (el panel no muestra esa opción): si el pasajero quiere viajar, se carga una reserva nueva;
+  - marcarla **Fallida** avisa al cliente, al recomendador y al admin y anula la ampliación pendiente, igual que cancelarla;
+  - la **nota** que se escribe se agrega a las notas internas anteriores, con fecha.
 - **Una orden pagada solo cambia por su propio pago.** Un intento rechazado que llega tarde o un pago
   viejo no la tocan. Un **segundo pago aprobado** para la misma reserva es un **doble cobro**: no pisa
   el primero y dispara una alerta [URGENTE] para devolverlo.
@@ -167,7 +170,8 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   (un recomendador con ventas no se puede borrar). También se puede hacer **en lote**: al seleccionar varias órdenes en la lista aparece
   "Borrar…" (junto a Archivar), solo en la pestaña Órdenes de la ficha de un recomendador (donde se ven también sus órdenes archivadas, marcadas) y nunca en la lista general ni en el Archivo, para no borrar por error órdenes de otros; mismo motivo y confirmaciones; es todo o nada (si una está bloqueada, no se borra ninguna). Lo normal es **archivar**.
 - **Archivo:** las órdenes cerradas se archivan solas a los N días (Settings → "Archivo automático",
-  por defecto 5). Se pueden restaurar.
+  por defecto 5). Se pueden restaurar. Se busca por nombre, email o número de reserva. Archivar una venta que falta rendir o liquidar no la salda: sigue en la lista de pendientes del recomendador.
+- **Filtros por fecha** (Órdenes y Archivo): usan el día de Buenos Aires, también para lo vendido después de las 21 h.
 
 **Dónde mirar:** `api/src/routes/admin/orders.ts`, `api/src/services/paymentTransitionLogic.ts`,
 `api/src/services/expireOrders.ts`, `apps/web/src/pages/admin/OrderDetail.tsx`.
@@ -359,6 +363,8 @@ o fue **marcado como spam** (rojo): un rebote o una queja le llega al admin con 
 indica qué hacer (revisar el email cargado y avisarle por WhatsApp). Pasa también con invitaciones y recuperación de contraseña.
 
 **Quién aparece en cada mail (desde el 20/12/2026):** todo mail de una reserva que le llega al **recomendador** trae el **nombre del cliente** (y su teléfono cuando se lo tiene), y todo mail al **admin** trae el **cliente** y el **recomendador** (nombre y alias); también las alertas "pago a reconciliar" y "mail que no llegó" cuando la referencia es de una reserva. El mail de reintegro del admin ya no es el del cliente. El escenario `mails-efectivo` lo comprueba para todos los tipos de mail.
+
+**Cómo se nombra al recomendador en los mails al cliente:** con el **nombre que ve el pasajero** si está en modo Hotel, "tu conserje" en modo Conserje y "tu recomendador" en Neutro. El nombre interno (Nombre / Razón social) no sale nunca. En un **reintegro parcial**, el recomendador lee que la reserva sigue vigente y cuánto incentivo le queda.
 
 En efectivo los mails al cliente **no muestran importes** (el recomendador cobra lo que define). Solo una
 reserva **pagada** lleva "este email es tu entrada" y el voucher. Destildar "notificar al cliente" no deja sin

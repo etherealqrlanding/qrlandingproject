@@ -1,3 +1,4 @@
+import { passengerSellerLabel } from './sellerWelcomeLogic.js';
 import { Resend } from 'resend';
 import { formatAmount, usd, ars, brl } from './moneyFormat.js';
 import { ORDER_LINK_EXPIRY_HOURS, CASH_ORDER_EXPIRY_HOURS } from './paymentWindows.js';
@@ -179,6 +180,12 @@ function recomendadorRows(data: { seller_name?: unknown; seller_alias?: unknown;
     + (alias ? `<div style="${baseStyles.row}"><span>Alias</span><span style="font-family:monospace">${escapeHtml(alias)}</span></div>` : '');
 }
 
+// Cómo se nombra al recomendador en los mails al CLIENTE: nunca con el nombre interno (seller_name), que es solo nuestro.
+function passengerLabel(data: { seller_name?: unknown; seller_welcome_mode?: unknown; seller_public_name?: unknown }): string {
+  if (!data.seller_name) return 'quien te recomendó la experiencia';
+  return escapeHtml(passengerSellerLabel(data.seller_welcome_mode, data.seller_public_name));
+}
+
 function numeroRow(d: { order_number?: number | null }): string {
   return d.order_number != null
     ? `<div style="${baseStyles.row}"><span>N° de reserva</span><span style="font-weight:700">#${d.order_number}</span></div>`
@@ -234,7 +241,9 @@ export interface OrderEmailData {
   show_time?: string | null;
   includes?: string[] | null;
   address?: string | null;
-  seller_name?: string | null;
+  seller_name?: string | null; // nombre INTERNO: solo para mails al admin y al recomendador
+  seller_welcome_mode?: string | null;
+  seller_public_name?: string | null;
   seller_email?: string | null;
   cash_collected_currency?: 'ARS' | 'USD' | null;
   net_total_usd?: number | null;
@@ -431,7 +440,7 @@ function reservationCard(d: OrderEmailData, opts?: { showAmounts?: boolean; show
     : '';
 
   const contactBlock = (opts?.showContact && d.seller_name)
-    ? `<p style="font-size:13px;color:rgba(245,239,230,0.6)">Tu reserva fue gestionada por <strong style="color:#e0c787">${escapeHtml(d.seller_name)}</strong>. Ante cualquier duda podés contactarnos y mencionar tu número de reserva.</p>`
+    ? `<p style="font-size:13px;color:rgba(245,239,230,0.6)">Tu reserva fue gestionada por <strong style="color:#e0c787">${passengerLabel(d)}</strong>. Ante cualquier duda podés contactarnos y mencionar tu número de reserva.</p>`
     : '';
 
   return `<div style="${baseStyles.card}"><p style="${baseStyles.eyebrow}">Detalles de tu reserva</p>${rows.join('')}</div>${includesBlock}${contactBlock}`;
@@ -527,21 +536,23 @@ function htmlForAdmin(data: OrderEmailData & { seller_name?: string | null; sell
 function htmlForSellerRefund(data: OrderEmailData & {
   seller_name: string; commission_usd: number; commission_ars: number; reason?: string | null; is_partial?: boolean;
 }): string {
+  // En un parcial la venta sigue vigente y commission_ars ya es el incentivo que le QUEDA. Antes el mail decía "fue
+  // cancelada" y mostraba ese mismo monto como el que "no aplica".
   return `
 <!doctype html>
 <html><body style="${baseStyles.body}"><div style="${baseStyles.container}">
   <p style="${baseStyles.eyebrow}">Tango QR · Recomendadores</p>
-  <h1 style="${baseStyles.title}">Una venta tuya fue cancelada</h1>
+  <h1 style="${baseStyles.title}">${data.is_partial ? 'Reintegro parcial en una venta tuya' : 'Una venta tuya fue cancelada'}</h1>
   <p>Hola ${escapeHtml(data.seller_name)}, te avisamos que una venta atribuida a tu alias fue ${data.is_partial ? 'reintegrada parcialmente' : 'cancelada y reintegrada al cliente'}${data.reason ? ` — ${escapeHtml(data.reason)}` : ''}.</p>
   ${data.is_partial
-    ? `<p>El incentivo por recomendación correspondiente a esta venta se ajustará proporcionalmente.</p>`
+    ? `<p><strong>La reserva sigue vigente.</strong> Le devolvimos ${fmtArs(data.total_ars)} al pasajero.</p>`
     : `<p><strong>El incentivo por recomendación de ${fmtArs(data.commission_ars)} que correspondía a esta venta ya no aplica.</strong></p>`}
   <div style="${baseStyles.card}">
-    <div style="${baseStyles.row}"><span>Servicio cancelado</span><strong>${escapeHtml(data.option_name)}</strong></div>
+    <div style="${baseStyles.row}"><span>${data.is_partial ? 'Servicio' : 'Servicio cancelado'}</span><strong>${escapeHtml(data.option_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Casa</span><strong>${escapeHtml(data.product_name)}</strong></div>
     <div style="${baseStyles.row}"><span>Cliente</span><span>${escapeHtml(data.customer_name)}</span></div>
-    <div style="${baseStyles.row}"><span>Fecha solicitada</span><strong>${data.service_date}</strong></div>
-    <div style="${baseStyles.row}"><span>Incentivo por recomendación que no aplica</span><strong style="color:#c8a85a">${fmtArs(data.commission_ars)}</strong></div>
+    <div style="${baseStyles.row}"><span>${data.is_partial ? 'Fecha' : 'Fecha solicitada'}</span><strong>${data.service_date}</strong></div>
+    <div style="${baseStyles.row}"><span>${data.is_partial ? 'Tu incentivo por esta venta' : 'Incentivo por recomendación que no aplica'}</span><strong style="color:#c8a85a">${fmtArs(data.commission_ars)}</strong></div>
   </div>
   <p>Cualquier consulta sobre tus ventas o pagos, escribinos.</p>
   ${supportBlock()}
@@ -658,6 +669,7 @@ export const ORDER_EMAIL_SELECT = `
        p.dinner_show_time_es, p.show_only_time_es,
        p.dinner_transfer_window_es, p.show_only_transfer_window_es,
        s.id AS seller_id, s.name AS seller_name, s.code AS seller_code, s.alias AS seller_alias, s.contact_email AS seller_email,
+       s.welcome_mode AS seller_welcome_mode, s.public_name AS seller_public_name,
        a.commission_amount_usd::float AS commission_usd,
        a.commission_amount_ars::float AS commission_ars,
        a.commission_percent_snapshot::float AS commission_percent,
@@ -715,6 +727,8 @@ export function toOrderData(data: Record<string, unknown>): OrderEmailData {
     includes: (data.includes_es as string[]) ?? null,
     address: (data.address_es as string) ?? null,
     seller_name: (data.seller_name as string) ?? null,
+    seller_welcome_mode: (data.seller_welcome_mode as string) ?? null,
+    seller_public_name: (data.seller_public_name as string) ?? null,
     seller_email: (data.seller_email as string) ?? null,
     cash_collected_currency: (data.cash_collected_currency as 'ARS' | 'USD') ?? null,
     net_total_usd: (data.net_total_usd as number) ?? null,
@@ -915,7 +929,7 @@ export async function sendCashOrderNotifications(orderId: number): Promise<void>
   if (!data) return;
 
   const baseData: OrderEmailData = toOrderData(data);
-  const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
+  const sellerLabel = passengerLabel(data);
   // Aviso push al admin: se tomó una reserva con pago en efectivo.
   void pushToAdmins('cash_booking', data.public_id as string);
 
@@ -1411,7 +1425,7 @@ export async function sendOrderModifiedNotifications(
   const orderData = toOrderData(data);
   const isCash = orderData.payment_method === 'cash';
   const arsStr = formatAmount(refundedArs);
-  const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
+  const sellerLabel = passengerLabel(data);
   // Sin cobrar, o un cambio que no mueve el importe: no se habla de devolución.
   const nothingToReturn = refundedArs <= 0;
   const refundLine = nothingToReturn
@@ -1529,7 +1543,7 @@ export async function sendCashAddonPendingNotifications(
   if (!data) return;
 
   const orderData = toOrderData(data);
-  const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
+  const sellerLabel = passengerLabel(data);
   const arsStr = formatAmount(chargeArs);
   const origTransferQty = orderData.transfer_qty ?? 0;
   const breakdownBlock = modificationBreakdown({
@@ -1855,7 +1869,7 @@ export async function sendSellerCancelledNotifications(
   const orderData = toOrderData(data);
   // Aviso push al admin: un recomendador canceló una reserva.
   void pushToAdmins('order_cancelled', data.public_id as string);
-  const sellerLabel = data.seller_name ? escapeHtml(data.seller_name) : 'el recomendador';
+  const sellerLabel = passengerLabel(data);
   const reasonLine = reason ? `<p style="color:rgba(245,239,230,0.7)">Motivo indicado: ${escapeHtml(reason)}</p>` : '';
   // Esta función solo se usa para cancelaciones de reservas en EFECTIVO (el vendedor no
   // puede cancelar Mercado Pago). Si nunca se llegó a cobrar, no hay nada que devolver —
@@ -2168,7 +2182,7 @@ export async function sendAddonClosedNotifications(
   <p style="${baseStyles.eyebrow}">Tango QR · Buenos Aires</p>
   <h1 style="${baseStyles.title}">La ampliación quedó sin efecto</h1>
   <p>${intro}</p>
-  <p>No tenés que pagar los <strong style="color:#c8a85a">${fmtArs(input.chargeArs)}</strong> de esa ampliación. Tu reserva original sigue vigente:</p>
+  <p>No tenés que pagar nada por esa ampliación. Tu reserva original sigue vigente:</p>
   ${reservationCard(orderData, { showAmounts: false })}
   ${supportBlock()}
   <p style="${baseStyles.footer}">Tango QR · Buenos Aires · ${new Date().getFullYear()}</p>
@@ -2191,7 +2205,7 @@ export async function sendCashOrderExpiredNotifications(orderId: number): Promis
   const data = rows[0];
   if (!data) return;
   const orderData = toOrderData(data);
-  const sellerLabel = escapeHtml(data.seller_name ?? 'quien te recomendó la experiencia');
+  const sellerLabel = passengerLabel(data);
 
   await send(data.customer_email, `Tu reserva caducó — ${orderData.option_name}`, `
 <!doctype html>

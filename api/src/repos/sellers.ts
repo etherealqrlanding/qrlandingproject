@@ -291,6 +291,8 @@ export async function listSellerOrders(
     params.push(opts.status);
     statusFilter = ` AND o.status = $${params.length}`;
   }
+  // Lo que falta liquidar o rendir se lista aunque la orden esté archivada: los totales la siguen sumando y, si no, no
+  // había forma de saldarla.
   // Liquidación: MP se salda vía paid_to_seller_at, efectivo vía net_settled_at.
   let settlementFilter = '';
   if (opts?.settlement === 'pending') {
@@ -385,7 +387,7 @@ export async function listSellerOrders(
        LEFT JOIN order_attribution_requests r ON r.order_id = o.id AND r.status = 'pending'
        LEFT JOIN seller_members rm ON rm.id = r.seller_member_id
       WHERE a.seller_id = $1
-        AND o.archived_at IS NULL
+        ${opts?.settlement === 'pending' ? '' : 'AND o.archived_at IS NULL'}
         ${terminalStatusFilter}
         ${statusFilter}${settlementFilter}${autoArchivedFilter}
       ORDER BY o.created_at DESC`,

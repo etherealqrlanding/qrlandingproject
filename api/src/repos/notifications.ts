@@ -271,7 +271,7 @@ export async function createOrderReducedByAdminNotification(input: {
     seller_id: input.sellerId,
     type: 'order_modified_by_admin',
     title: '✎ El equipo modificó una reserva tuya',
-    body: `Modificamos la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). ${input.refundArs > 0 ? `Devolvimos ${fmtArs(input.refundArs)} al pasajero en tu nombre.` : 'No hay nada que devolver.'} Ahora queda en ${paxWords(input.newAdults, input.newChildren, input.newInfants ?? 0)}.`,
+    body: `Modificamos la reserva de ${input.customerName} para "${input.optionName}" (${input.serviceDate}). ${input.refundArs > 0 ? `Devolvele ${fmtArs(input.refundArs)} al pasajero en efectivo.` : 'No hay nada que devolver.'} Ahora queda en ${paxWords(input.newAdults, input.newChildren, input.newInfants ?? 0)}.`,
     metadata: {
       order_id: input.orderId, order_public_id: input.orderPublicId,
       refund_ars: input.refundArs, new_adults: input.newAdults, new_children: input.newChildren,

@@ -39,6 +39,8 @@ código. Las fuentes están citadas para poder verificarlas.
   sola vez y etiquetas internas como "Habitaciones" o "Recepción" no salen nunca. `GET /api/checkout/seller-info` ya no devuelve el nombre interno.
   Los pasos de "¿Qué podés hacer?" siguen el Perfil (el paso de pago lo arman los medios realmente habilitados). Todos los recomendadores
   existentes quedaron en Neutro salvo REC-3I7L (Hotel Carsson - Habitaciones): Hotel, "Hotel Carsson". El código del QR no cambia.
+- **En los mails al pasajero** (desde el 26/12/2026) el recomendador se nombra con esa misma regla (`passengerSellerLabel`): el nombre visible solo en
+  modo Hotel, "tu conserje" en Conserje y "tu recomendador" en Neutro. El nombre interno sale únicamente en los mails al admin y al recomendador.
 - La landing guarda el `ref` (siempre el código) en la cookie `et_ref` por 30 días (`useRefCapture`). En el checkout
   se persiste en `order_attributions`.
 - **Reclamo de atribución** (migr. 053): un sub-vendedor puede reclamar una venta online sin
@@ -222,7 +224,12 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
 - Una orden **pagada online** no se cierra con un cambio de estado manual (409 `REFUND_REQUIRED`):
   se reintegra. Solo se puede si el admin confirma que el dinero ya se devolvió por fuera y anota
   el motivo (queda `sin_reintegro_confirmado` en el historial).
-- Al cerrarse una orden (cancelada, caducada o reintegrada) se cancelan sus ampliaciones pendientes.
+- Al cerrarse una orden (cancelada, caducada, fallida o reintegrada) se cancelan sus ampliaciones pendientes. Si igual se cobra una con tarjeta, no se
+  suma: alerta [URGENTE] al admin.
+- **Cambio de estado a mano** (reglas del 26/12/2026, escenario `auditoria-cascada`): "Fallida" sobre una reserva vigente avisa a las tres partes igual que
+  "Cancelada"; una **reintegrada no cambia más de estado** (se carga una reserva nueva); reactivar saca la orden del Archivo, borra los datos de la cancelación y
+  le da el plazo completo otra vez (12 h efectivo, 3 h tarjeta, 1 h PIX); la nota se suma a las notas internas, nunca las reemplaza.
+- **Archivar no salda:** una venta archivada sin rendir o sin liquidar sigue en la lista de pendientes de la ficha del recomendador.
 - **Borrado definitivo (2026-12-16, `orderDeleteLogic.ts`, `POST /api/admin/orders/:id/delete`):** solo `super_admin` y `admin` (el Operador
   no). Pensado para limpiar órdenes de prueba de los primeros clientes y, de paso, poder borrar recomendadores que tenían una venta.
   Irreversible: se lleva ítems, atribución (comisión/liquidación), ampliaciones, links de acción, reclamos y los avisos del
@@ -349,7 +356,7 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
     transacción (`repos/reschedule.ts`); con reintegro, la fecha se valida antes de devolver plata. La
     anticipación mínima se mide sobre la fecha actual. Orden de locks: cupo de la fecha → fila.
   - Anular o caducar una ampliación pendiente avisa (`services/addonClosed.ts`).
-  - El link de MP de una ampliación vence a las 3 h, igual que su cupo. Si igual se cobra una
+  - El link de MP de una ampliación vence a las 3 h, igual que su cupo, también si el cliente tuvo intentos rechazados (solo un pago en revisión la conserva). Si igual se cobra una
     ampliación caducada, o el cargo ya no coincide con la orden, no se fusiona sola: alerta
     [URGENTE] al admin.
   - El reintegro de una reducción por MP sale del pago original: su tope es el total menos las

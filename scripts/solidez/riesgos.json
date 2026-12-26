@@ -1006,6 +1006,90 @@
       "estado": "cerrado",
       "area": "web",
       "descripcion": "El selector de hoteles quedaba en 'Cargando hoteles…' para siempre en la web, el portal y el panel (el pedido de la lista desarmaba dos veces la respuesta): con traslado el hotel es obligatorio, así que no se podía reservar con traslado. En producción desde a3bc803 (hoteles editables, 2026-12-20). Encontrado el 2026-12-26 con banco:flujos, que no se había vuelto a correr desde ese cambio. Corregido el 2026-12-26 (banco:flujos 120/120)."
+    },
+    {
+      "id": "ampliacion-rechazada-no-caduca",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "cupos",
+      "descripcion": "Una ampliación con tarjeta con un intento rechazado no caducaba nunca: retenía cupo y trababa las modificaciones. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "fallida-sin-cascada",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Marcar una reserva como Fallida no avisaba a nadie ni cancelaba la ampliación pendiente, y si se pagaba se sumaba a la orden cerrada sin alerta. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "reactivada-online-recaduca",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "pagos",
+      "descripcion": "Una reserva de tarjeta o PIX reactivada volvía a caducar en el barrido siguiente. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "reactivada-queda-archivada",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "cupos",
+      "descripcion": "Reactivar una orden archivada la dejaba ocupando cupo sin aparecer en Órdenes. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "archivada-sin-rendir-desaparece",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "liquidaciones",
+      "descripcion": "Una venta archivada sin rendir desaparecía de la lista para rendir aunque el total la sumaba. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "reintegrada-se-puede-reactivar",
+      "severidad": "alta",
+      "estado": "abierto",
+      "area": "reintegros",
+      "descripcion": "El panel permitía pasar una reintegrada a Pagada o Pendiente con el dinero ya devuelto. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "mail-recomendador-reintegro-parcial",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "El reintegro parcial le decía al recomendador que la venta se canceló y que su incentivo no aplicaba. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "nombre-interno-en-mails",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "Los mails al pasajero mostraban el nombre interno del recomendador. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "mail-ampliacion-anulada-con-importe",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "El mail de ampliación en efectivo anulada mostraba el importe al cliente. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "aviso-reduccion-efectivo-al-reves",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "emails",
+      "descripcion": "El aviso de reducción en efectivo decía que ya habíamos devuelto el dinero, y lo tiene que devolver el recomendador. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "nota-de-estado-pisa-notas",
+      "severidad": "media",
+      "estado": "abierto",
+      "area": "panel",
+      "descripcion": "La nota de un cambio de estado borraba las notas internas anteriores. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+    },
+    {
+      "id": "filtros-fecha-utc",
+      "severidad": "baja",
+      "estado": "abierto",
+      "area": "panel",
+      "descripcion": "Los filtros por fecha de Órdenes y Archivo usaban el día UTC y el Archivo no buscaba por número de reserva. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
     }
   ]
 }

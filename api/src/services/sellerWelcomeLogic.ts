@@ -28,6 +28,16 @@ export function publicWelcome(modeRaw: unknown, publicNameRaw: unknown): { welco
   return { welcome_mode: 'neutro', public_name: null };
 }
 
+/**
+ * Cómo se nombra al recomendador en los mails al PASAJERO. Usa la misma regla que el cartel del QR: el nombre visible solo en
+ * modo Hotel. Nunca el nombre interno (`sellers.name`, por ejemplo "Hotel Carsson - Habitaciones").
+ */
+export function passengerSellerLabel(modeRaw: unknown, publicNameRaw: unknown): string {
+  const w = publicWelcome(modeRaw, publicNameRaw);
+  if (w.public_name) return w.public_name;
+  return w.welcome_mode === 'conserje' ? 'tu conserje' : 'tu recomendador';
+}
+
 /** Error de validación del alta/edición, o null si está bien. */
 export function welcomeInputError(mode: WelcomeMode, publicName: string | null): string | null {
   if (publicName && publicName.length > PUBLIC_NAME_MAX) return `El nombre que ve el pasajero admite hasta ${PUBLIC_NAME_MAX} caracteres.`;

@@ -1,3 +1,4 @@
+import { createdFromSql, createdToSql, orderSearchSql } from '../services/orderFilterSql.js';
 import { zoneChangeDifference } from '../services/transferZoneLogic.js';
 import type { PoolClient } from 'pg';
 import { pool } from '../db.js';
@@ -1134,13 +1135,9 @@ export async function listAdminArchive(params: {
 
   if (params.status) add(`o.status = $${args.length + 1}`, params.status);
   if (params.ref) add(`o.ref_code = $${args.length + 1}`, params.ref);
-  if (params.from) add(`o.created_at >= $${args.length + 1}::date`, params.from);
-  if (params.to) add(`o.created_at < ($${args.length + 1}::date + INTERVAL '1 day')`, params.to);
-  if (params.search) {
-    const term = `%${params.search.toLowerCase()}%`;
-    args.push(term);
-    where.push(`(LOWER(o.customer_name) LIKE $${args.length} OR LOWER(o.customer_email) LIKE $${args.length})`);
-  }
+  if (params.from) add(createdFromSql(args.length + 1), params.from);
+  if (params.to) add(createdToSql(args.length + 1), params.to);
+  if (params.search) where.push(orderSearchSql(params.search, args));
 
   const whereSql = `WHERE ${where.join(' AND ')}`;
   args.push(limit, offset);
@@ -1206,11 +1203,7 @@ export async function listSellerArchive(sellerId: number, params: {
   else if (params.status === 'expired')  extra.push(`o.status IN ('expired', 'failed')`);
   else if (params.status === 'settled')  extra.push(`a.net_settled_at IS NOT NULL AND o.restored_at IS NULL`);
 
-  if (params.search) {
-    const term = `%${params.search.toLowerCase()}%`;
-    args.push(term);
-    extra.push(`(LOWER(o.customer_name) LIKE $${args.length} OR LOWER(o.customer_email) LIKE $${args.length})`);
-  }
+  if (params.search) extra.push(orderSearchSql(params.search, args));
   if (params.memberId) {
     args.push(params.memberId);
     extra.push(`a.seller_member_id = $${args.length}`);
@@ -1221,11 +1214,11 @@ export async function listSellerArchive(sellerId: number, params: {
   }
   if (params.from) {
     args.push(params.from);
-    extra.push(`o.created_at >= $${args.length}::date`);
+    extra.push(createdFromSql(args.length));
   }
   if (params.to) {
     args.push(params.to);
-    extra.push(`o.created_at < ($${args.length}::date + INTERVAL '1 day')`);
+    extra.push(createdToSql(args.length));
   }
 
   const whereSql = `WHERE ${baseWhere}${extra.length ? ' AND ' + extra.join(' AND ') : ''}`;

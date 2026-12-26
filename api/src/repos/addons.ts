@@ -308,7 +308,10 @@ export async function applyAddonPayment(
     );
     const cur = orderRows[0];
     if (!cur) { await client.query('ROLLBACK'); return { applied: false }; }
-    if (cur.status === 'refunded' || cur.status === 'cancelled') {
+    // Fallida y caducada también son cerradas: antes un pago con tarjeta se sumaba igual a la reserva muerta, sin alerta.
+    // (Una ampliación en EFECTIVO de una reserva caducada sigue cayendo en el "primero cobrá la reserva" de abajo.)
+    if (cur.status === 'refunded' || cur.status === 'cancelled'
+      || (addon.payment_method === 'mercadopago' && (cur.status === 'failed' || cur.status === 'expired'))) {
       // La orden se cerró (reintegro/cancelación) mientras este pago de ampliación estaba
       // en tránsito — no fusionamos pax a una reserva que ya no existe. El dinero cobrado
       // por MP queda registrado para reconciliar manualmente (mismo criterio que el
