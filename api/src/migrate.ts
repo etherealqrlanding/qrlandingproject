@@ -56,6 +56,8 @@ async function run() {
     const path = join(MIGRATIONS_DIR, file);
     const sql = await readFile(path, 'utf-8');
     const client = await pool.connect();
+    // Una migración puede contar qué hizo con RAISE WARNING (los NOTICE de "ya existe" no se muestran).
+    client.on('notice', (n) => { if (n.severity === 'WARNING') console.log(`  · ${n.message}`); });
     try {
       await client.query('BEGIN');
       await client.query(sql);
