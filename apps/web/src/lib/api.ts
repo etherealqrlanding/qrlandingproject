@@ -139,7 +139,7 @@ export interface AvailabilityDay {
 }
 
 export const api = {
-  hotels: () => request<{ data: Array<{ name: string; address: string; zone: string; active: boolean }> }>('/api/hotels').then((r) => r.data),
+  hotels: () => request<Array<{ name: string; address: string; zone: string; active: boolean }>>('/api/hotels'), // request() ya devuelve `data`
   push: {
     publicKey: () => request<{ enabled: boolean; key: string | null }>('/api/push/public-key'),
   },

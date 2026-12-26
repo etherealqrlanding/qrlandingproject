@@ -999,6 +999,13 @@
       "estado": "cerrado",
       "area": "web",
       "descripcion": "Detalles del front encontrados al actualizar banco:flujos al rediseño: el aviso al rendir decía '##1903' (doble numeral); en celular el botón de cerrar sesión del panel y del portal quedaba aplastado a 22 px; la pantalla de mantenimiento y una etiqueta de la barra inferior estaban solo en español. Además, desde las tablas de anchos fijos del 06/12, en Admins el selector de rol y los botones pisaban 'Último login' y 'Estado', en Productos la miniatura, en las ventas del portal las etiquetas de estado, y en el celular las pestañas del recomendador escondían 'Equipo'. Corregido en local el 2026-12-07 (banco:flujos mide 9 pantallas de 390 a 1920 px: 77/77) En producción desde el 2026-12-07 (507c321)."
+    },
+    {
+      "id": "web-hoteles-no-cargaban",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "web",
+      "descripcion": "El selector de hoteles quedaba en 'Cargando hoteles…' para siempre en la web, el portal y el panel (el pedido de la lista desarmaba dos veces la respuesta): con traslado el hotel es obligatorio, así que no se podía reservar con traslado. En producción desde a3bc803 (hoteles editables, 2026-12-20). Encontrado el 2026-12-26 con banco:flujos, que no se había vuelto a correr desde ese cambio. Corregido el 2026-12-26 (banco:flujos 120/120)."
     }
   ]
 }
