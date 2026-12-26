@@ -23,11 +23,15 @@ export type IgnoreReason =
   | 'sin_cambio_en_orden_pagada' // el mismo pago reporta pending/failed (p. ej. in_mediation) → sigue pagada
   | 'estado_terminal' // orden cancelada/reintegrada/caducada: no se reabre sola
   | 'intento_rechazado_link_vigente' // rechazo en un link de tarjeta que se puede volver a intentar
-  | 'pago_aprobado_sobre_orden_cerrada'; // pagó una orden cancelada/reintegrada/caducada → revisar
+  | 'pago_aprobado_sobre_orden_cerrada' // pagó una orden cancelada/reintegrada/caducada → revisar
+  | 'pago_aprobado_sobre_fallida_sin_cupo' // pagó una fallida cuyo lugar ya se vendió → devolver o reubicar
+  | 'devolucion_propia'; // el pago original ya lo devolvimos nosotros (reducciones): la reserva sigue por sus ampliaciones
 
 export function decidePaymentUpdate(
   // linkRetryable: orden con link de tarjeta (portal/panel), donde un intento rechazado no es final.
-  current: { status: OrderStatus; paymentId: string | null; linkRetryable?: boolean },
+  // noSeat: orden fallida (no ocupa cupo) cuya fecha ya no tiene lugar.
+  // originalReturned: el pago original ya se devolvió entero desde el panel (ver originalPaymentReturned).
+  current: { status: OrderStatus; paymentId: string | null; linkRetryable?: boolean; noSeat?: boolean; originalReturned?: boolean },
   incoming: { status: GatewayStatus; paymentId: string | null },
 ): PaymentDecision {
   const samePayment = current.paymentId == null || incoming.paymentId == null || current.paymentId === incoming.paymentId;
@@ -40,6 +44,10 @@ export function decidePaymentUpdate(
       // Tampoco se guarda el id del intento rechazado.
       if (current.status === 'pending' && current.linkRetryable && (incoming.status === 'failed' || incoming.status === 'cancelled')) {
         return { action: 'ignore', reason: 'intento_rechazado_link_vigente', alert: false };
+      }
+      // Una fallida soltó su cupo: si mientras tanto se vendió, el pago tardío no la reabre (antes sobrevendía sin avisar).
+      if (current.status === 'failed' && current.noSeat && incoming.status === 'paid') {
+        return { action: 'ignore', reason: 'pago_aprobado_sobre_fallida_sin_cupo', alert: true };
       }
       // Todavía no hay un pago confirmado: el evento manda (un rechazo seguido de un aprobado, un
       // cupón pendiente, etc.). Solo se guarda el id si este evento es del pago que la confirma o
@@ -60,6 +68,11 @@ export function decidePaymentUpdate(
       // reintegrarlo después; el estado no cambia (ya está pagada).
       if (current.paymentId == null && incoming.status === 'paid' && incoming.paymentId != null) {
         return { action: 'apply', status: 'paid', setPaymentId: true };
+      }
+      // Las reducciones devolvieron todo el pago original y la reserva sigue pagada por sus ampliaciones: el aviso de MP
+      // es el eco de nuestra devolución. Antes anulaba una reserva vigente.
+      if (current.originalReturned && incoming.status === 'refunded') {
+        return { action: 'ignore', reason: 'devolucion_propia', alert: false };
       }
       // Mismo pago: solo un reintegro o contracargo real cambia una orden pagada.
       if (incoming.status === 'refunded' || incoming.status === 'cancelled') {

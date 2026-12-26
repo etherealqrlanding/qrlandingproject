@@ -249,6 +249,12 @@ sumarse. El resultado se acota a 0–100. Regla pura en `commissionRule.ts` (con
   un **segundo pago aprobado es un doble cobro**: no pisa el primero y dispara la alerta
   [URGENTE] al admin. Regla en `paymentTransitionLogic.ts` (con tests); no la saltees con un
   `UPDATE` directo.
+- **Pago que llega sobre una "Fallida"** (26/12/2026): si la fecha todavía tiene lugar, la reserva se confirma y sale del Archivo; si no,
+  no se reabre y sale alerta [URGENTE] para devolver el pago. Antes volvía a "Pagada" sin mirar el cupo.
+- **Devolución nuestra que agota el pago original** (ampliar con otro pago y después reducir): el aviso de MP por ese reintegro **no
+  anula** la reserva, que sigue pagada por la ampliación, y el reintegro total devuelve solo lo que queda en cada pago
+  (`originalPaymentReturned` en `refundLogic.ts`).
+- **Ampliación pagada dos veces** (mismo link): alerta [URGENTE] de doble cobro, igual que con una reserva.
 - Regenerar el link de MP o el QR de PIX **solo si el anterior venció** y no hay un pago aprobado o
   en curso. La página de retorno re-consulta varias veces antes de ofrecer "pagar de nuevo".
 - MP **no acepta Rapipago, Pago Fácil ni cajero** (`excluded_payment_types: ticket, atm`), por

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { refundIdempotencyKey, planRefund, addonRefundIdempotencyKey } from '../src/services/refundLogic.ts';
+import { refundIdempotencyKey, planRefund, addonRefundIdempotencyKey, originalPaymentReturned } from '../src/services/refundLogic.ts';
 
 test('🔴 reintegro total de una orden con ampliaciones pagadas por MP: devuelve también cada ampliación', () => {
   assert.deepEqual(
@@ -54,4 +54,14 @@ test('total vs parcial y distintas órdenes no chocan', () => {
 
 test('los decimales de ARS no generan claves distintas por ruido de punto flotante', () => {
   assert.equal(refundIdempotencyKey(7, 0.1 + 0.2, 100.005 - 0.005), refundIdempotencyKey(7, 0.3, 100));
+});
+
+test('pago original agotado: solo cuando las reducciones lo devolvieron entero y queda una ampliación pagada', () => {
+  // Pagó 210.000, amplió por 210.000 y se redujo por 210.000: lo que queda es de la ampliación.
+  assert.equal(originalPaymentReturned({ totalArs: 210000, refundedArs: 210000, paidMpAddonsArs: 210000 }), true);
+  assert.equal(originalPaymentReturned({ totalArs: 210000.4, refundedArs: 209999.6, paidMpAddonsArs: 210000 }), true);
+  // Todavía queda algo del original: un contracargo de ese resto sí tiene que anular la reserva.
+  assert.equal(originalPaymentReturned({ totalArs: 260000, refundedArs: 160000, paidMpAddonsArs: 210000 }), false);
+  assert.equal(originalPaymentReturned({ totalArs: 210000, refundedArs: 0, paidMpAddonsArs: 0 }), false);
+  assert.equal(originalPaymentReturned({ totalArs: 100000, refundedArs: 50000, paidMpAddonsArs: 0 }), false);
 });

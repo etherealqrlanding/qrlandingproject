@@ -45,6 +45,15 @@ export function planRefund(input: {
 }
 
 /**
+ * ¿El pago ORIGINAL de la orden ya se devolvió entero? Pasa cuando se amplía con otro pago y después se reduce: la
+ * reducción sale siempre del pago original y puede agotarlo, con la reserva vigente por la ampliación.
+ * En pesos, que es lo que cobró la pasarela; se tolera menos de un peso de redondeo.
+ */
+export function originalPaymentReturned(input: { totalArs: number; refundedArs: number; paidMpAddonsArs: number }): boolean {
+  return input.paidMpAddonsArs > 0 && input.refundedArs > 0 && input.totalArs - input.paidMpAddonsArs < 1;
+}
+
+/**
  * Clave de idempotencia para el refund en Mercado Pago (reintegro parcial o total, y el de
  * una modificación que reduce la reserva).
  *

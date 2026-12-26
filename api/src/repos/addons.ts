@@ -5,7 +5,7 @@ import { computeOrderIncrease, type OrderIncreaseSnapshot } from '../services/or
 import { recomputeCashCommission, netUnitsFromRow } from '../services/orderCommission.js';
 import { updateAttributionCommission } from './orders.js';
 import { commissionAfterServiceChange, serviceUsd } from '../services/commissionBaseLogic.js';
-import { planReschedule, moveOrderDate } from './reschedule.js';
+import { planReschedule, moveOrderDate, RescheduleError } from './reschedule.js';
 import { usd } from '../services/moneyFormat.js';
 
 // Objeto con .query — sirve tanto para el pool como para un client dentro de una transacción.
@@ -99,7 +99,13 @@ export async function createOrderAddon(input: CreateAddonInput): Promise<Created
         client, input.optionId, input.defaultCapacityPerDay, serviceDate, input.extraAdults + input.extraChildren,
       );
     }
-    await client.query(`SELECT id FROM orders WHERE id = $1 FOR UPDATE`, [input.orderId]);
+    const { rows: locked } = await client.query<{ status: string }>(
+      `SELECT status::text AS status FROM orders WHERE id = $1 FOR UPDATE`, [input.orderId],
+    );
+    // Pudo cancelarse o reintegrarse mientras esperábamos: antes quedaba una ampliación viva (y su cupo tomado) en una
+    // reserva cerrada. En efectivo se puede ampliar también sin cobrar.
+    const open = locked[0]?.status === 'paid' || (locked[0]?.status === 'pending' && input.paymentMethod === 'cash');
+    if (!open) throw new RescheduleError(409, 'La reserva cambió mientras tanto y ya no se puede ampliar. Recargá y volvé a intentar.');
     await assertNoPendingAddon(input.orderId, client);
     if (plan) {
       await moveOrderDate(client, plan);
@@ -224,13 +230,13 @@ export async function applyAddonPayment(
     await client.query('BEGIN');
 
     const { rows: addonRows } = await client.query<{
-      id: number; order_id: number; status: string; payment_method: string;
+      id: number; order_id: number; status: string; payment_method: string; mp_payment_id: string | null;
       extra_adults: number; extra_children: number; extra_infants: number;
       charge_usd: number; charge_ars: number;
       add_transfer: boolean; transfer_hotel: string | null; transfer_room: string | null;
       transfer_unit_price_usd: number | null; net_transfer_unit: number | null;
     }>(
-      `SELECT id, order_id, status, payment_method, extra_adults, extra_children, extra_infants,
+      `SELECT id, order_id, status, payment_method, mp_payment_id, extra_adults, extra_children, extra_infants,
               charge_usd::float AS charge_usd, charge_ars::float AS charge_ars,
               add_transfer, transfer_hotel, transfer_room,
               transfer_unit_price_usd::float AS transfer_unit_price_usd,
@@ -242,6 +248,19 @@ export async function applyAddonPayment(
     if (!addon) { await client.query('ROLLBACK'); return { applied: false }; }
     if (addon.status === 'paid') {
       await client.query('ROLLBACK');
+      // El mismo pago avisado de nuevo no es nada; OTRO pago aprobado es un doble cobro (antes no se enteraba nadie).
+      if (mpPaymentId && addon.mp_payment_id && mpPaymentId !== addon.mp_payment_id) {
+        await pool.query(
+          `INSERT INTO payment_events (order_id, event_type, mp_resource_id, payload)
+           SELECT $1::int, 'addon_paid_duplicate', $2::text, $3::jsonb
+            WHERE NOT EXISTS (SELECT 1 FROM payment_events WHERE event_type = 'addon_paid_duplicate' AND mp_resource_id = $2::text)`,
+          [addon.order_id, mpPaymentId, JSON.stringify({ addon_id: addon.id, first_payment_id: addon.mp_payment_id, charge_usd: addon.charge_usd })],
+        );
+        return {
+          applied: true, alreadyApplied: true, orderId: addon.order_id,
+          needsReview: `DOBLE COBRO: llegó un SEGUNDO pago aprobado de una ampliación (${usd(addon.charge_usd)}) que ya estaba pagada. El cliente pagó dos veces: reintegrá este segundo pago desde el panel de Mercado Pago.`,
+        };
+      }
       return { applied: true, alreadyApplied: true, orderId: addon.order_id };
     }
     if (addon.status !== 'pending') {
@@ -269,6 +288,8 @@ export async function applyAddonPayment(
     // (ej. llegó casi al mismo tiempo que este pago de ampliación), una de las dos
     // transacciones espera a la otra en vez de correr con datos ya obsoletos: quien llegue
     // segundo ve el estado ya committeado, no el de antes.
+    // Primero se espera el turno y DESPUÉS se lee: así el incentivo y el neto son los que dejó la operación anterior.
+    await client.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [addon.order_id]);
     const { rows: orderRows } = await client.query<{
       order_id: number; status: string; exchange_rate_used: number; commission_exchange_rate_used: number; payment_method: string;
       total_usd: number; total_ars: number;

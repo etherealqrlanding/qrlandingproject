@@ -104,3 +104,19 @@ test('la hora del pago del proveedor solo se usa si es creíble', () => {
     assert.equal(plausiblePaidAt(raw, created, now), null);
   }
 });
+
+test('🔴 pago tardío sobre una fallida: con lugar la confirma; si el lugar ya se vendió no la reabre y avisa', () => {
+  const fallida = { status: 'failed' as const, paymentId: null };
+  assert.deepEqual(decidePaymentUpdate({ ...fallida, noSeat: false }, { status: 'paid', paymentId: 'P1' }), { action: 'apply', status: 'paid', setPaymentId: true });
+  assert.deepEqual(
+    decidePaymentUpdate({ ...fallida, noSeat: true }, { status: 'paid', paymentId: 'P1' }),
+    { action: 'ignore', reason: 'pago_aprobado_sobre_fallida_sin_cupo', alert: true },
+  );
+});
+
+test('🔴 el aviso de una devolución nuestra que agotó el pago original no anula una reserva vigente por su ampliación', () => {
+  assert.deepEqual(
+    decidePaymentUpdate({ ...paid, originalReturned: true }, { status: 'refunded', paymentId: 'P2' }),
+    { action: 'ignore', reason: 'devolucion_propia', alert: false },
+  );
+});

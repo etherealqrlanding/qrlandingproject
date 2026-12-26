@@ -1086,6 +1086,8 @@ async function applyGatewayResolution(
     if (reason === 'sin_cambio_en_orden_pagada' && newStatus === updated.status) {
       return { applied: true, status: updated.status, orderId: updated.id };
     }
+    // Eco de una devolución hecha desde el panel: la reserva sigue pagada por sus ampliaciones, no hay nada que revisar.
+    if (reason === 'devolucion_propia') return { applied: true, status: updated.status, orderId: updated.id };
     // Ver paymentTransitionLogic.ts: otro intento sobre una orden pagada, un doble cobro o un pago
     // sobre una orden ya cerrada. Queda registrado; la orden no se toca.
     await logPaymentEventOnce(updated.id, `webhook_ignored_${reason}`, eventDataId ?? gateway.paymentId, {
@@ -1100,12 +1102,18 @@ async function applyGatewayResolution(
         gateway: gateway.label, reference: publicId, paymentId: gateway.paymentId,
         reason: reason === 'pago_duplicado'
           ? 'DOBLE COBRO: llegó un SEGUNDO pago aprobado para una reserva que ya estaba pagada con otro pago. El cliente pagó dos veces: reintegrá este segundo pago desde el panel de Mercado Pago/Nautt.'
+          : reason === 'pago_aprobado_sobre_fallida_sin_cupo'
+          ? 'Llegó un pago APROBADO para una reserva que estaba FALLIDA y esa fecha ya no tiene lugar. No se reabrió: devolvé el pago desde el panel del medio de pago o conseguile lugar y reactivala a mano.'
           : `Llegó un pago APROBADO para una reserva que ya estaba ${updated.status === 'expired' ? 'CADUCADA' : updated.status === 'refunded' ? 'REINTEGRADA' : 'CANCELADA'}. El sistema no la reabre solo (el cupo pudo revenderse): decidí si se confirma o se reintegra.`,
       });
     }
     return { applied: false, status: updated.status, orderId: updated.id };
   }
 
+  // Se había marcado pagada a mano y ahora llegó el pago real: el estado no cambia, pero queda anotado que se cobró.
+  if (updated.status === 'paid' && updated.priorStatus === 'paid' && updated.decision.setPaymentId) {
+    await logPaymentEventOnce(updated.id, 'order_payment_linked', gateway.paymentId, { payment_id: gateway.paymentId, status: gateway.gatewayStatus });
+  }
   // Solo se loguea en el histórico cuando el estado REALMENTE cambió — el gateway puede
   // reenviar la misma notificación varias veces (reintentos de webhook) y antes cada
   // una agregaba un evento idéntico al histórico de la orden, aunque no cambiara nada.

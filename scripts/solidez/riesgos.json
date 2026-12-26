@@ -1010,86 +1010,162 @@
     {
       "id": "ampliacion-rechazada-no-caduca",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "cupos",
-      "descripcion": "Una ampliación con tarjeta con un intento rechazado no caducaba nunca: retenía cupo y trababa las modificaciones. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "Una ampliación con tarjeta con un intento rechazado no caducaba nunca: retenía cupo y trababa las modificaciones. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "fallida-sin-cascada",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Marcar una reserva como Fallida no avisaba a nadie ni cancelaba la ampliación pendiente, y si se pagaba se sumaba a la orden cerrada sin alerta. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "Marcar una reserva como Fallida no avisaba a nadie ni cancelaba la ampliación pendiente, y si se pagaba se sumaba a la orden cerrada sin alerta. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "reactivada-online-recaduca",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "pagos",
-      "descripcion": "Una reserva de tarjeta o PIX reactivada volvía a caducar en el barrido siguiente. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "Una reserva de tarjeta o PIX reactivada volvía a caducar en el barrido siguiente. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "reactivada-queda-archivada",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "cupos",
-      "descripcion": "Reactivar una orden archivada la dejaba ocupando cupo sin aparecer en Órdenes. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "Reactivar una orden archivada la dejaba ocupando cupo sin aparecer en Órdenes. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "archivada-sin-rendir-desaparece",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "liquidaciones",
-      "descripcion": "Una venta archivada sin rendir desaparecía de la lista para rendir aunque el total la sumaba. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "Una venta archivada sin rendir desaparecía de la lista para rendir aunque el total la sumaba. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "reintegrada-se-puede-reactivar",
       "severidad": "alta",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "reintegros",
-      "descripcion": "El panel permitía pasar una reintegrada a Pagada o Pendiente con el dinero ya devuelto. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "El panel permitía pasar una reintegrada a Pagada o Pendiente con el dinero ya devuelto. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "mail-recomendador-reintegro-parcial",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "El reintegro parcial le decía al recomendador que la venta se canceló y que su incentivo no aplicaba. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "El reintegro parcial le decía al recomendador que la venta se canceló y que su incentivo no aplicaba. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "nombre-interno-en-mails",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "Los mails al pasajero mostraban el nombre interno del recomendador. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "Los mails al pasajero mostraban el nombre interno del recomendador. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "mail-ampliacion-anulada-con-importe",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "El mail de ampliación en efectivo anulada mostraba el importe al cliente. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "El mail de ampliación en efectivo anulada mostraba el importe al cliente. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "aviso-reduccion-efectivo-al-reves",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "emails",
-      "descripcion": "El aviso de reducción en efectivo decía que ya habíamos devuelto el dinero, y lo tiene que devolver el recomendador. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "El aviso de reducción en efectivo decía que ya habíamos devuelto el dinero, y lo tiene que devolver el recomendador. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "nota-de-estado-pisa-notas",
       "severidad": "media",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "panel",
-      "descripcion": "La nota de un cambio de estado borraba las notas internas anteriores. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "La nota de un cambio de estado borraba las notas internas anteriores. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
     },
     {
       "id": "filtros-fecha-utc",
       "severidad": "baja",
-      "estado": "abierto",
+      "estado": "cerrado",
       "area": "panel",
-      "descripcion": "Los filtros por fecha de Órdenes y Archivo usaban el día UTC y el Archivo no buscaba por número de reserva. Encontrado en la auditoría general del 2026-12-26 y corregido en local ese día (escenario auditoria-cascada); cerrar cuando esté en prod"
+      "descripcion": "Los filtros por fecha de Órdenes y Archivo usaban el día UTC y el Archivo no buscaba por número de reserva. Encontrado en la auditoría general del 2026-12-26 y corregido ese día (escenario auditoria-cascada)",
+      "cerrado": "2026-12-26"
+    },
+    {
+      "id": "aviso-devolucion-anula-reserva-ampliada",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Si las reducciones devuelven todo el pago original de una reserva con una ampliación pagada aparte, el aviso de Mercado Pago (pago original reintegrado) pasa la reserva a Reintegrada aunque sigue vigente. Encontrado con las operaciones al azar del 2026-12-26; corregido ese día (escenario operaciones-azar).",
+      "cerrado": "2026-12-26"
+    },
+    {
+      "id": "reintegro-total-trabado-pago-original-agotado",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Con el pago original ya devuelto por completo por reducciones, el reintegro total falla (502) y la ampliación pagada no se puede devolver desde el panel. Encontrado con las operaciones al azar del 2026-12-26; corregido ese día (escenario operaciones-azar).",
+      "cerrado": "2026-12-26"
+    },
+    {
+      "id": "pago-tardio-reabre-fallida-sin-cupo",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Un pago con tarjeta que llega sobre una reserva marcada Fallida la vuelve a Pagada sin mirar el cupo (sobreventa sin alerta) y la deja en el Archivo. Encontrado con las operaciones al azar del 2026-12-26; corregido ese día (escenario operaciones-azar).",
+      "cerrado": "2026-12-26"
+    },
+    {
+      "id": "doble-pago-ampliacion-sin-alerta",
+      "severidad": "alta",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Un segundo pago aprobado de una ampliación ya pagada se ignora sin avisar al admin. Encontrado con las operaciones al azar del 2026-12-26; corregido ese día (escenario operaciones-azar).",
+      "cerrado": "2026-12-26"
+    },
+    {
+      "id": "link-ampliacion-sin-historial",
+      "severidad": "baja",
+      "estado": "cerrado",
+      "area": "panel",
+      "descripcion": "Crear el link de pago de una ampliación con tarjeta no queda en el historial de la orden. Encontrado con las operaciones al azar del 2026-12-26; corregido ese día (escenario operaciones-azar).",
+      "cerrado": "2026-12-26"
+    },
+    {
+      "id": "pago-real-sobre-pagada-a-mano-sin-historial",
+      "severidad": "baja",
+      "estado": "cerrado",
+      "area": "panel",
+      "descripcion": "Si una orden con tarjeta se marcó pagada a mano y después llega el pago real, se asocia pero no queda en el historial. Encontrado con las operaciones al azar del 2026-12-26; corregido ese día (escenario operaciones-azar).",
+      "cerrado": "2026-12-26"
+    },
+    {
+      "id": "incentivo-viejo-en-cambios-simultaneos",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "pagos",
+      "descripcion": "Una reducción y un reintegro parcial de la misma orden con tarjeta al mismo tiempo: el segundo calcula con el incentivo anterior al primero y el recomendador queda con incentivo de más (la consulta bloquea la orden pero no la atribución). Encontrado con las operaciones al azar del 2026-12-26; corregido ese día (escenario operaciones-azar).",
+      "cerrado": "2026-12-26"
+    },
+    {
+      "id": "ampliar-mientras-se-cancela",
+      "severidad": "media",
+      "estado": "cerrado",
+      "area": "modificaciones",
+      "descripcion": "Ampliar una reserva en el mismo momento en que se cancela deja una ampliación pendiente en una reserva cancelada, que ocupa cupo hasta que vence (createOrderAddon no vuelve a mirar el estado con la orden bloqueada). Encontrado con las operaciones al azar del 2026-12-26; corregido ese día (escenario operaciones-azar).",
+      "cerrado": "2026-12-26"
     }
   ]
 }

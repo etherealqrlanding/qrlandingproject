@@ -8,7 +8,7 @@ import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import { pool } from '../../db.js';
 import { RouteValidationError } from '../../errors.js';
-import { refundIdempotencyKey, planRefund, addonRefundIdempotencyKey } from '../../services/refundLogic.js';
+import { refundIdempotencyKey, planRefund, originalPaymentReturned, addonRefundIdempotencyKey } from '../../services/refundLogic.js';
 import { createPixCharge } from '../../services/nautt.js';
 // Las ampliaciones pagadas por link son siempre de Mercado Pago.
 import { refundPayment } from '../../services/mercadopago.js';
@@ -580,6 +580,15 @@ const refundSchema = z.object({
   amount_usd: z.number().positive().optional(),
 });
 
+/**
+ * Espera el turno sobre la orden ANTES de leerla. Con un solo SELECT ... FOR UPDATE, si otra operación la tenía tomada,
+ * Postgres relee la orden al destrabarse pero NO la atribución (viene de un LEFT JOIN, sin lock): la segunda calculaba
+ * con el incentivo viejo y pisaba el que había dejado la primera.
+ */
+async function lockOrderRow(client: PoolClient, publicId: string): Promise<void> {
+  await client.query('SELECT id FROM orders WHERE public_id = $1 FOR UPDATE', [publicId]);
+}
+
 adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
   const publicId = req.params.publicId;
   if (!/^[0-9a-f-]{8,40}$/i.test(publicId)) return res.status(400).json({ error: 'Invalid id' });
@@ -596,6 +605,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
   let refundAlreadyIssued = false;
   try {
     await client.query('BEGIN');
+    await lockOrderRow(client, publicId);
 
     const { rows: orderRows } = await client.query<{
       id: number; status: string; mp_payment_id: string | null; payment_method: string; card_provider: string | null;
@@ -648,8 +658,8 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
 
     // Ampliaciones pagadas con su PROPIO pago de MP: también hay que devolverlas en un
     // reintegro total (ver planRefund en refundLogic.ts). Lockeadas junto con la orden.
-    const { rows: paidMpAddons } = await client.query<{ id: number; mp_payment_id: string; charge_usd: number }>(
-      `SELECT id, mp_payment_id, charge_usd::float AS charge_usd
+    const { rows: paidMpAddons } = await client.query<{ id: number; mp_payment_id: string; charge_usd: number; charge_ars: number }>(
+      `SELECT id, mp_payment_id, charge_usd::float AS charge_usd, charge_ars::float AS charge_ars
          FROM order_addons
         WHERE order_id = $1 AND status = 'paid' AND payment_method = 'mercadopago' AND mp_payment_id IS NOT NULL
         ORDER BY id
@@ -677,15 +687,23 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
     //    de las ampliaciones), MP NO reintegra dos veces lo que ya salió. Incluye lo ya
     //    reintegrado para que un segundo parcial del mismo monto no choque (refundLogic.ts).
     const idempotencyKey = refundIdempotencyKey(order.id, order.refunded_amount_ars, isPartial ? amountArs : undefined);
+    // Si las reducciones ya devolvieron todo el pago original, ahí no queda nada: la pasarela rechazaría el pedido y la
+    // plata de las ampliaciones quedaba sin poder devolverse.
+    const originalReturned = originalPaymentReturned({
+      totalArs: order.total_ars, refundedArs: order.refunded_amount_ars, paidMpAddonsArs: paidMpAddons.reduce((s, a) => s + a.charge_ars, 0),
+    });
     const addonRefunds: { addon_id: number; mp_payment_id: string; refund_id: string | number | null }[] = [];
     try {
-      refundResponse = await refundCardPayment({
-        paymentId: order.mp_payment_id, amountArs, recordedArs: order.refunded_amount_ars, idempotencyKey,
-      });
-      refundAlreadyIssued = true;
+      if (!originalReturned) {
+        refundResponse = await refundCardPayment({
+          paymentId: order.mp_payment_id, amountArs, recordedArs: order.refunded_amount_ars, idempotencyKey,
+        });
+        refundAlreadyIssued = true;
+      }
       if (plan.kind === 'full') {
         for (const addon of paidMpAddons) {
           const r = await refundPayment(addon.mp_payment_id, undefined, addonRefundIdempotencyKey(addon.id));
+          refundAlreadyIssued = true;
           addonRefunds.push({ addon_id: addon.id, mp_payment_id: addon.mp_payment_id, refund_id: r?.id ?? null });
         }
       }
@@ -694,7 +712,7 @@ adminOrdersRouter.post('/:publicId/refund', async (req, res, next) => {
       const message = (err as Error).message ?? 'Refund failed';
       await logPaymentEvent(order.id, 'refund_failed', order.mp_payment_id, {
         error: message, reason: parsed.data.reason, amount_usd: amountUsdToRefund,
-        original_refunded: refundAlreadyIssued, addon_refunds_done: addonRefunds,
+        original_refunded: refundAlreadyIssued || originalReturned, addon_refunds_done: addonRefunds,
       });
       // Si el pago original (o alguna ampliación) ya se reintegró y falló otra, reintentar es
       // seguro: las claves de idempotencia hacen que MP no repita lo que ya salió.
@@ -859,6 +877,7 @@ adminOrdersRouter.post('/:publicId/modify', async (req, res, next) => {
   try {
     await client.query('BEGIN');
     if (parsed.data.new_date) await lockDestinationDate(client, publicId, parsed.data.new_date);
+    await lockOrderRow(client, publicId);
 
     // 1) Cargar orden + item + atribución CON LOCK (todo lo congelado que necesita el cálculo)
     const { rows } = await client.query<{

@@ -3,10 +3,11 @@ import { zoneChangeDifference } from '../services/transferZoneLogic.js';
 import type { PoolClient } from 'pg';
 import { pool } from '../db.js';
 import { showAlreadyPassed, SHOW_PASSED_MESSAGE } from '../services/orderChangeLogic.js';
-import { checkAvailabilityTxLocked } from './availability.js';
+import { AvailabilityError, checkAvailabilityTxLocked } from './availability.js';
 import { getArchiveRetentionDays } from '../services/settings.js';
 import { computeEffectiveCommissionPercent } from '../services/commission.js';
 import { onlineCommissionOnService, serviceUsd } from '../services/commissionBaseLogic.js';
+import { originalPaymentReturned } from '../services/refundLogic.js';
 import { decidePaymentUpdate, plausiblePaidAt, type PaymentDecision, type OrderStatus } from '../services/paymentTransitionLogic.js';
 
 export interface CreateOrderInput {
@@ -450,8 +451,34 @@ export async function updateOrderFromPayment(
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows: priorRows } = await client.query<{ id: number; status: OrderStatus; mp_payment_id: string | null; payment_method: string }>(
-      `SELECT id, status::text AS status, mp_payment_id, payment_method FROM orders WHERE public_id = $1 FOR UPDATE`,
+    // Una fallida no ocupa cupo: para volver a pagada hay que ver si queda lugar. El lock de cupo va ANTES que el de la fila
+    // (mismo orden que el resto de las rutas, si no hay deadlocks), por eso se mira el estado una vez sin bloquear.
+    let seat: 'libre' | 'sin_lugar' | null = null;
+    if (fields.status === 'paid') {
+      const { rows: failed } = await client.query<{ option_id: number; service_date: string; pax: number; capacity: number }>(
+        `SELECT oi.option_id, to_char(oi.service_date, 'YYYY-MM-DD') AS service_date, (oi.adults + oi.children) AS pax,
+                po.default_capacity_per_day AS capacity
+           FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN product_options po ON po.id = oi.option_id
+          WHERE o.public_id = $1 AND o.status = 'failed'
+          ORDER BY oi.id LIMIT 1`,
+        [publicId],
+      );
+      if (failed[0]) {
+        try {
+          await checkAvailabilityTxLocked(client, failed[0].option_id, failed[0].capacity, failed[0].service_date, failed[0].pax);
+          seat = 'libre';
+        } catch (err) {
+          if (!(err instanceof AvailabilityError)) throw err;
+          seat = 'sin_lugar';
+        }
+      }
+    }
+    const { rows: priorRows } = await client.query<{
+      id: number; status: OrderStatus; mp_payment_id: string | null; payment_method: string; total_ars: number; refunded_ars: number;
+    }>(
+      `SELECT id, status::text AS status, mp_payment_id, payment_method,
+              total_ars::float AS total_ars, COALESCE(refunded_amount_ars, 0)::float AS refunded_ars
+         FROM orders WHERE public_id = $1 FOR UPDATE`,
       [publicId],
     );
     const prior = priorRows[0];
@@ -459,8 +486,22 @@ export async function updateOrderFromPayment(
       await client.query('ROLLBACK');
       return null;
     }
+    // Pasó a fallida justo entre las dos lecturas: se empieza de nuevo para mirar el cupo.
+    if (prior.status === 'failed' && fields.status === 'paid' && seat === null) {
+      await client.query('ROLLBACK');
+      return updateOrderFromPayment(publicId, fields);
+    }
+    let originalReturned = false;
+    if (prior.status === 'paid' && fields.status === 'refunded') {
+      const { rows: ad } = await client.query<{ ars: number }>(
+        `SELECT COALESCE(SUM(charge_ars), 0)::float AS ars FROM order_addons
+          WHERE order_id = $1 AND status = 'paid' AND payment_method = 'mercadopago' AND mp_payment_id IS NOT NULL`,
+        [prior.id],
+      );
+      originalReturned = originalPaymentReturned({ totalArs: prior.total_ars, refundedArs: prior.refunded_ars, paidMpAddonsArs: ad[0].ars });
+    }
     const decision = decidePaymentUpdate(
-      { status: prior.status, paymentId: prior.mp_payment_id, linkRetryable: prior.payment_method === 'mercadopago' },
+      { status: prior.status, paymentId: prior.mp_payment_id, linkRetryable: prior.payment_method === 'mercadopago', noSeat: seat === 'sin_lugar', originalReturned },
       { status: fields.status, paymentId: fields.mp_payment_id ?? null },
     );
     if (decision.action === 'ignore') {
@@ -475,6 +516,13 @@ export async function updateOrderFromPayment(
               mp_payment_method = CASE WHEN $2::boolean THEN COALESCE($5, mp_payment_method) ELSE mp_payment_method END,
               paid_at = CASE WHEN $1 = 'paid' THEN COALESCE(paid_at, $6) ELSE paid_at END,
               card_provider = CASE WHEN $2::boolean AND $1 = 'paid' THEN COALESCE($8, card_provider) ELSE card_provider END,
+              -- Una fallida que se paga vuelve a estar vigente: sale del Archivo y se borran los datos de la cancelación.
+              archived_at          = CASE WHEN $9::boolean THEN NULL ELSE archived_at END,
+              archived_by_admin_id = CASE WHEN $9::boolean THEN NULL ELSE archived_by_admin_id END,
+              restored_at          = CASE WHEN $9::boolean THEN NULL ELSE restored_at END,
+              cancelled_by         = CASE WHEN $9::boolean THEN NULL ELSE cancelled_by END,
+              cancelled_at         = CASE WHEN $9::boolean THEN NULL ELSE cancelled_at END,
+              cancel_reason        = CASE WHEN $9::boolean THEN NULL ELSE cancel_reason END,
               updated_at = NOW()
         WHERE id = $7
         RETURNING status::text AS status`,
@@ -487,6 +535,7 @@ export async function updateOrderFromPayment(
         fields.paid_at ?? new Date(),
         prior.id,
         fields.card_provider ?? null,
+        prior.status === 'failed' && decision.status === 'paid',
       ],
     );
     await client.query('COMMIT');

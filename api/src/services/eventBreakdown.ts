@@ -6,7 +6,7 @@ import {
   type Composition, type EventBreakdown,
 } from './eventBreakdownLogic.js';
 
-const ADDON_EVENTS = new Set(['addon_cash_created', 'addon_cash_collected', 'addon_paid']);
+const ADDON_EVENTS = new Set(['addon_cash_created', 'addon_link_created', 'addon_cash_collected', 'addon_paid']);
 // Los que de verdad cambian la composición de la reserva (los guardan con su "antes" y su "después").
 const CHANGING_EVENTS = new Set(['addon_cash_collected', 'addon_paid', 'order_modified', 'order_increased_free']);
 // El primer paso de la orden: ahí se muestra qué incluía la compra original.

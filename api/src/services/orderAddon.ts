@@ -291,6 +291,12 @@ export async function createAddonForOrder(params: {
     };
   }
 
+  // La de efectivo ya quedaba anotada al crearse; la de tarjeta recién aparecía en el historial al pagarse.
+  await logPaymentEvent(row.order_id, 'addon_link_created', pref.id, {
+    addon_id: addon.id, extra_adults: calc.extraAdults, extra_children: calc.extraChildren, extra_infants: calc.extraInfants,
+    transfer_added: calc.transferAdded, charge_usd: calc.chargeUsd, actor: 'admin',
+  }).catch((e) => console.error('[addons] no se pudo anotar el link de la ampliación', row.order_id, e));
+
   return {
     ok: true,
     appliedImmediately: false,

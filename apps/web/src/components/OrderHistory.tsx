@@ -42,7 +42,7 @@ function lineLabel(l: BreakdownLine): string {
 
 function breakdownTitle(type: string, b: Breakdown): string {
   if (b.kind === 'original') return 'Qué incluía la reserva original';
-  if (type === 'addon_cash_created') return 'A cobrar por esta ampliación';
+  if (type === 'addon_cash_created' || type === 'addon_link_created') return 'A cobrar por esta ampliación';
   if (b.kind === 'refund') return b.total_usd > 0 ? 'Qué se devolvió' : 'Qué se quitó (sin devolución)';
   return 'Qué se cobró';
 }
@@ -279,7 +279,7 @@ function eventDetail(type: string, payload: Record<string, unknown> | null | und
   if (type === 'order_cancelled') return detailCancelled(payload);
   if (type === 'refund_processed') return detailRefund(payload, false);
   if (type === 'refund_partial_processed') return detailRefund(payload, true);
-  if (type === 'addon_cash_created') return detailAddonCreated(payload);
+  if (type === 'addon_cash_created' || type === 'addon_link_created') return detailAddonCreated(payload);
   if (type === 'order_increased_free') return detailFreeIncrease(payload);
   if (type === 'addon_cancelled') return actorLabel(payload) ? `Por ${actorLabel(payload)}` : null;
   if (type === 'cash_order_created_by_admin' || type === 'preference_created_by_admin') return detailCreatedByAdmin(payload);
