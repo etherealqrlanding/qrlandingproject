@@ -10,6 +10,7 @@ import AvailabilityCheckModal from '../../components/AvailabilityCheckModal';
 import ShareButton from '../../components/ShareButton';
 import Collapse from '../../components/Collapse';
 import { revealCard } from '../../lib/scrollToTarget';
+import { initialOpenCards, toggleCard } from '../../lib/openCards';
 import { useSellerAuth } from '../../hooks/useSellerAuth';
 import { buildShareUrl } from '../../lib/shareLinks';
 import { buildHouseScheduleSummary } from '../../lib/schedule';
@@ -27,7 +28,8 @@ export default function SellerCatalog() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  // Servicios desplegados de la casa abierta (hasta dos). null = todavía no se tocó ninguno en esta casa.
+  const [openOptions, setOpenOptions] = useState<number[] | null>(null);
   const [details, setDetails] = useState<Record<string, ProductDetail | 'loading' | 'error'>>({});
   const [booking, setBooking] = useState<{ product: ProductDetail; option: ProductOption; initialDate?: string; initialAdults?: number; initialChildren?: number } | null>(null);
   const [checkingAvailability, setCheckingAvailability] = useState<{ slug: string; name: string } | null>(null);
@@ -47,11 +49,11 @@ export default function SellerCatalog() {
   const handleToggle = async (slug: string) => {
     if (expanded === slug) {
       setExpanded(null);
-      setSelectedOption(null);
+      setOpenOptions(null);
       return;
     }
     setExpanded(slug);
-    setSelectedOption(null);
+    setOpenOptions(null);
     revealCard(slug);
     if (details[slug]) return;
     setDetails((prev) => ({ ...prev, [slug]: 'loading' }));
@@ -227,11 +229,17 @@ export default function SellerCatalog() {
                           <p className="text-xs uppercase tracking-widest text-gold-soft mb-3">
                             Opciones disponibles ({detail.options.length})
                           </p>
+                          {detail.options.length > 1 && (
+                            <p className="-mt-2 mb-3 text-xs text-cream/55">Tocá un servicio para ver todo lo que incluye. Podés abrir dos a la vez para compararlos.</p>
+                          )}
                           {detail.options.length === 0 ? (
                             <p className="text-sm text-cream/40">Sin opciones cargadas.</p>
                           ) : (
                             <div className="space-y-3">
-                              {detail.options.map((opt) => (
+                              {detail.options.map((opt) => {
+                                const openIds = openOptions ?? initialOpenCards(detail.options.map((o) => o.id));
+                                const isOpenOption = openIds.includes(opt.id);
+                                return (
                                 <OptionInfoCard
                                   key={opt.id}
                                   option={opt}
@@ -242,11 +250,16 @@ export default function SellerCatalog() {
                                   houseName={detail.name}
                                   houseImage={detail.logo_url ?? detail.hero_image}
                                   houseImageIsLogo={!!detail.logo_url}
-                                  selected={selectedOption === opt.id}
-                                  onSelect={() => setSelectedOption(opt.id)}
+                                  selected={isOpenOption}
+                                  open={isOpenOption}
+                                  onToggle={() => {
+                                    setOpenOptions(toggleCard(openIds, opt.id));
+                                    if (!isOpenOption) revealCard(`option-${opt.id}`);
+                                  }}
                                   onBook={() => setBooking({ product: detail, option: opt })}
                                 />
-                              ))}
+                                );
+                              })}
                             </div>
                           )}
                         </div>

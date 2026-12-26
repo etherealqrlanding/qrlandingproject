@@ -105,7 +105,7 @@ async function casa(slug: string, modo: 'optional' | 'included') {
   const p = (await pool.query(
     `INSERT INTO products (slug, category_id, name, venue_name, is_active, available_days)
      VALUES ($1, (SELECT id FROM categories ORDER BY id LIMIT 1), $2, $2, TRUE, '{1,2,3,4,5,6,7}') RETURNING id`,
-    [slug, `Casa de prueba ${modo === 'optional' ? 'opcional' : 'incluido'}`])).rows[0];
+    [slug, `Casa de prueba ${slug === 'flujos-varios' ? 'varios' : modo === 'optional' ? 'opcional' : 'incluido'}`])).rows[0];
   const o = (await pool.query(
     `INSERT INTO product_options (product_id, code, name_es, name_en, price_adult_usd, price_child_usd, transfer_mode, transfer_price_usd, transfer_price_usd_palermo,
        net_price_currency, net_price_adult_usd, net_price_child_usd, net_transfer_price_usd, net_transfer_price_usd_palermo, available_days, default_capacity_per_day, is_active)
@@ -115,6 +115,15 @@ async function casa(slug: string, modo: 'optional' | 'included') {
 }
 const opcional = await casa('flujos-opcional', 'optional');
 await casa('flujos-incluido', 'included');
+// Casa con cuatro servicios, para el acordeón (las otras dos tienen uno solo, que arranca abierto).
+const varios = await casa('flujos-varios', 'optional');
+for (const [i, nombre] of ['Servicio dos', 'Servicio tres', 'Servicio cuatro'].entries()) {
+  await pool.query(
+    `INSERT INTO product_options (product_id, code, name_es, name_en, price_adult_usd, price_child_usd, transfer_mode, available_days, default_capacity_per_day, is_active, includes_es)
+     SELECT product_id, $2, $3, $3, $4, 40, 'none', available_days, 200, TRUE, ARRAY['Detalle de ' || $3::text] FROM product_options WHERE id = $1`,
+    [varios, `VARIOS${i}`, nombre, 110 + i * 10]);
+}
+const idsVarios: number[] = (await pool.query('SELECT id FROM product_options WHERE product_id = (SELECT product_id FROM product_options WHERE id = $1) ORDER BY id', [varios])).rows.map((r: any) => Number(r.id));
 
 // ─── Navegador (sin ventana y sin salida a internet) ─────
 const TIPOS: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2' };
@@ -196,7 +205,7 @@ const ordenPorCliente = async (nombre: string) => (await pool.query(
 
 /** La fecha del servicio es obligatoria (13/12): se elige en la tarjeta del servicio elegido, el primer día habilitado. */
 async function elegirFecha(page: any) {
-  const card = page.locator('[id^=product-option-][aria-pressed=true]').first();
+  const card = page.locator('[id^=product-option-][data-selected=true]').first();
   await card.locator('[data-date-trigger]').click();
   // En el celular el calendario se abre centrado, fuera de la tarjeta: se busca en toda la página.
   await page.locator('[data-date-popover] button:not([disabled])').filter({ hasText: /^\d+$/ }).first().click();
@@ -966,6 +975,94 @@ try {
       })()`);
       check('en la tarjeta, la info del servicio va antes que "Armá tu reserva"', enCard.armar != null && (enCard.dias == null || enCard.dias < enCard.armar), JSON.stringify(enCard));
       await captura(page, `casa-${celular ? 'celular' : 'escritorio'}`);
+    }, { celular });
+  }
+
+  for (const celular of [true, false]) {
+    await escenario(`Acordeón de servicios (${celular ? 'celular' : 'escritorio'}): cerrados, hasta dos abiertos`, async (page) => {
+      const cerrarCartel = async () => {
+        const c = page.getByRole('button', { name: /Explorar/ });
+        await c.waitFor({ state: 'visible', timeout: 10000 }).then(() => c.click()).catch(() => {});
+      };
+      const tarjeta = (i: number) => page.locator(`#product-option-${idsVarios[i]}`);
+      const encabezado = (i: number) => tarjeta(i).locator('[aria-expanded]').first();
+      const abiertas = async () => (await Promise.all(idsVarios.map((_, i) => encabezado(i).getAttribute('aria-expanded')))).map((v, i) => (v === 'true' ? i : -1)).filter((i) => i >= 0).join(',');
+      const arriba = (i: number) => page.evaluate(`document.getElementById('product-option-${idsVarios[i]}').getBoundingClientRect().top`);
+      const bajoElMenu = async (i: number) => { const y = await arriba(i); return y >= 0 && y < 160; };
+
+      await page.goto(`${SITIO}/shows/flujos-varios?ref=${CODIGO}`);
+      await page.waitForLoadState('networkidle');
+      await cerrarCartel();
+      check('al entrar sin elegir, los servicios están cerrados', await abiertas() === '', await abiertas());
+      const cerrada = await tarjeta(1).innerText();
+      check('cerrada muestra nombre y precio de adulto y menor, y no el detalle', /Servicio dos/.test(cerrada) && /USD 110/.test(cerrada) && /USD 40/.test(cerrada) && !/Detalle de/.test(cerrada), cerrada);
+      await tarjeta(0).scrollIntoViewIfNeeded();
+      await captura(page, `acordeon-cerrado-${celular ? 'celular' : 'escritorio'}`);
+
+      await encabezado(1).click(); await page.waitForTimeout(1500);
+      check('al tocarla se abre con toda su información y queda arriba', /Detalle de Servicio dos/.test(await tarjeta(1).innerText()) && await bajoElMenu(1), String(await arriba(1)));
+      await encabezado(2).click(); await page.waitForTimeout(1500);
+      check('se pueden tener dos abiertas', await abiertas() === '1,2', await abiertas());
+      await encabezado(3).click(); await page.waitForTimeout(1500);
+      check('al abrir la tercera se cierra la más vieja', await abiertas() === '2,3', await abiertas());
+      check('y la recién abierta queda arriba aunque se haya cerrado otra', await bajoElMenu(3), String(await arriba(3)));
+      check('"Tu elección" sigue a la última que se abrió', /Servicio cuatro/.test(await page.locator('aside').innerText()));
+
+      // Lo cargado no se pierde al cerrar y reabrir la misma tarjeta.
+      await mas(tarjeta(3), 'Adultos').click();
+      await elegirFecha(page);
+      await encabezado(3).click(); await page.waitForTimeout(300);
+      check('tocar una abierta la cierra', await abiertas() === '2', await abiertas());
+      check('cerrada, "Tu elección" conserva lo cargado', /2 × USD/.test(await page.locator('aside').innerText()));
+      await encabezado(3).click(); await page.waitForTimeout(1200);
+      check('al reabrirla están los pasajeros y la fecha', /2 × USD/.test(await tarjeta(3).innerText()) && !/Elegí fecha/.test(await tarjeta(3).innerText()));
+
+      // Con la elegida cerrada y sin fecha, "Reservar" la abre y muestra qué falta.
+      await page.goto(`${SITIO}/shows/flujos-varios?ref=${CODIGO}`);
+      await page.waitForLoadState('networkidle');
+      await cerrarCartel(); // con ?ref= el cartel vuelve a salir
+      if (celular) await page.getByRole('button', { name: 'Reservar ahora' }).last().click();
+      else await page.getByRole('button', { name: 'Pagar con Tarjeta' }).first().click();
+      await page.waitForTimeout(1500);
+      const aviso = tarjeta(0).getByRole('alert');
+      const caja = await aviso.boundingBox().catch(() => null);
+      check('reservar sin fecha abre la tarjeta y deja el aviso a la vista', await abiertas() === '0' && !!caja && caja.y > 0 && caja.y < 844, JSON.stringify(caja));
+      await encabezado(1).click(); await page.waitForTimeout(1200);
+      check('elegir después otro servicio no arrastra el aviso de la fecha', await tarjeta(1).getByRole('alert').count() === 0 && await bajoElMenu(1));
+
+      if (!celular) {
+        // El calendario de escritorio cuelga de la tarjeta: el acordeón no puede recortarlo.
+        await tarjeta(1).locator('[data-date-trigger]').click();
+        await page.waitForTimeout(500);
+        const visible = await page.evaluate(`(() => { const d = [...document.querySelectorAll('[data-date-popover] button:not([disabled])')].filter((b) => /^\\d+$/.test(b.textContent.trim())).pop(); d.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = d.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return d === e || d.contains(e); })()`);
+        check('el calendario se ve entero, sin recortes', visible === true);
+      }
+
+      // Desde la home: ?option= llega con ese servicio abierto y a la vista.
+      await page.goto(`${SITIO}/shows/flujos-varios?option=${idsVarios[2]}`);
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(2000);
+      check('viniendo de elegir el servicio en la home, llega abierto y arriba', await abiertas() === '2' && await bajoElMenu(2), `${await abiertas()} ${await arriba(2)}`);
+      await captura(page, `acordeon-desde-home-${celular ? 'celular' : 'escritorio'}`);
+    }, { celular });
+
+    await escenario(`Acordeón en el Catálogo del recomendador (${celular ? 'celular' : 'escritorio'})`, async (page) => {
+      await entrar(page, 'seller');
+      await page.goto(`${SITIO}/seller/catalogo`);
+      await page.getByRole('button', { name: /Casa de prueba varios/ }).first().click();
+      const tarjeta = (i: number) => page.locator(`[data-reveal="option-${idsVarios[i]}"]`);
+      const encabezado = (i: number) => tarjeta(i).locator('[aria-expanded]').first();
+      await encabezado(0).waitFor();
+      const abiertas = async () => (await Promise.all(idsVarios.map((_, i) => encabezado(i).getAttribute('aria-expanded')))).map((v, i) => (v === 'true' ? i : -1)).filter((i) => i >= 0).join(',');
+      check('los servicios arrancan cerrados, con precios', await abiertas() === '' && /USD 110/.test(await tarjeta(1).innerText()) && /USD 40/.test(await tarjeta(1).innerText()) && !/Detalle de/.test(await tarjeta(1).innerText()));
+      await captura(page, `catalogo-acordeon-${celular ? 'celular' : 'escritorio'}`);
+      for (const i of [1, 2, 3]) { await encabezado(i).click(); await page.waitForTimeout(1300); }
+      check('quedan dos abiertas como máximo', await abiertas() === '2,3', await abiertas());
+      const y = (await tarjeta(3).boundingBox())?.y ?? -1;
+      check('la recién abierta queda a la vista', y >= 0 && y < 400, String(y));
+      await tarjeta(3).getByRole('button', { name: /Reservar esta opción/ }).click();
+      await page.locator('#bf-name').waitFor();
+      check('desde la tarjeta abierta se reserva', await abiertas() === '2,3');
     }, { celular });
   }
 

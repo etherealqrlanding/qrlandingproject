@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import type { ProductOption } from '../../types/api';
 import MenuBlock from '../MenuBlock';
 import FadeImg from '../FadeImg';
 import Collapse from '../Collapse';
 import { fmtArs, useExchangeRate } from '../../lib/useExchangeRate';
-import { ArrowRight, Bus, ChevronRight, Clock3, Drama, Sparkles, UtensilsCrossed } from 'lucide-react';
+import { ArrowRight, Bus, ChevronDown, ChevronRight, Clock3, Drama, Sparkles, UtensilsCrossed } from 'lucide-react';
 import { revealCard } from '../../lib/scrollToTarget';
 import { usd, pct } from '../../lib/formato';
 
@@ -28,9 +28,13 @@ interface Props {
   houseName?: string | null;
   houseImage?: string | null;
   houseImageIsLogo?: boolean;
+  // Acordeón (Catálogo): con onToggle, la tarjeta cerrada muestra logo, nombre, precios e incentivo, y el resto se
+  // despliega al tocarla. Sin onToggle (cargar una reserva) queda siempre completa.
+  open?: boolean;
+  onToggle?: () => void;
 }
 
-export function OptionInfoCard({ option, productAvailableDays, productChildrenAgeLabel, commissionPercent, sellsCash, onBook, selected = false, onSelect, houseName, houseImage, houseImageIsLogo = false }: Props) {
+export function OptionInfoCard({ option, productAvailableDays, productChildrenAgeLabel, commissionPercent, sellsCash, onBook, selected = false, onSelect, houseName, houseImage, houseImageIsLogo = false, open = true, onToggle }: Props) {
   const hasTimes = option.pickup_window_es || option.dinner_time_es || option.show_time_es;
   const showChildPrice = option.price_child_usd != null;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -39,66 +43,8 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
   const adultArs = rate != null ? Math.round(Number(option.price_adult_usd) * rate) : null;
   const childArs = rate != null && option.price_child_usd != null ? Math.round(Number(option.price_child_usd) * rate) : null;
 
-  return (
-    <div
-      data-reveal={`option-${option.id}`}
-      onClick={onSelect ? () => { onSelect(); revealCard(`option-${option.id}`); } : undefined}
-      className={`rounded-2xl border p-4 space-y-3 shadow-md shadow-black/15 transition ${
-        selected ? 'border-gold/70 bg-ink/60 ring-1 ring-gold/40' : 'border-gold/15 bg-ink/40'
-      } ${onSelect ? 'cursor-pointer' : ''}`}
-    >
-      {/* Nombre + precio */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="flex min-w-0 items-start gap-3">
-          {houseImage && (
-            <span
-              className={`shrink-0 h-12 w-12 md:h-14 md:w-14 overflow-hidden rounded-xl border border-gold/30 ring-1 ring-inset ring-gold/10 ${houseImageIsLogo ? 'bg-ink p-1.5' : 'bg-ink'}`}
-              title={houseName ?? undefined}
-            >
-              <FadeImg src={houseImage} alt={houseName ?? ''} className={`h-full w-full ${houseImageIsLogo ? 'object-contain' : 'object-cover'}`} />
-            </span>
-          )}
-          <div className="min-w-0">
-            {houseName && houseImage && (
-              <p className="mb-0.5 truncate text-[10px] md:text-[11px] uppercase tracking-wider text-gold-soft">{houseName}</p>
-            )}
-            <p className="font-display text-lg md:text-xl text-cream leading-tight">{option.name_es}</p>
-            {option.name_en && option.name_en !== option.name_es && (
-              <p className="text-xs text-cream/35 italic mt-0.5">{option.name_en}</p>
-            )}
-            {option.description_es && (
-              <p className="text-xs text-cream/60 mt-1 leading-relaxed">{option.description_es}</p>
-            )}
-          </div>
-        </div>
-        <div className="sm:text-right shrink-0">
-          <p className="text-gold font-display text-xl leading-none whitespace-nowrap">
-            {usd(option.price_adult_usd)}
-            {adultArs != null && (
-              <> <span className="text-cream/30">/</span> <span className="text-lg">{fmtArs(adultArs)}</span></>
-            )}
-          </p>
-          <p className="text-[10px] text-cream/40 mt-0.5">por adulto</p>
-          {showChildPrice && (
-            <p className="text-xs text-cream/50 mt-1">
-              Menor{productChildrenAgeLabel ? ` (${productChildrenAgeLabel})` : ''}: {usd(option.price_child_usd)}
-              {childArs != null && <> / {fmtArs(childArs)}</>}
-            </p>
-          )}
-          {rate != null && (
-            // Es el dólar con el que se cobra la tarjeta (oficial + markup), el mismo del checkout:
-            // la referencia en pesos coincide con lo que paga el cliente online.
-            <p className="text-[10px] text-cream/35 mt-0.5">Dólar de hoy: {fmtArs(rate)}</p>
-          )}
-          {commissionPercent != null && (
-            <p className="text-[11px] text-gold-soft mt-1.5">Tu incentivo online: {pct(commissionPercent)} del servicio, sin el traslado</p>
-          )}
-          {commissionPercent != null && sellsCash && (
-            <p className="text-[10px] text-cream/40 mt-0.5 sm:max-w-[10rem] sm:ml-auto">En efectivo: lo que cobres menos el neto a rendir</p>
-          )}
-        </div>
-      </div>
-
+  const details = (
+    <>
       {/* Badges */}
       {(option.has_dinner || option.transfer_mode !== 'none') && (
         <div className="flex flex-wrap gap-1.5">
@@ -209,6 +155,86 @@ export function OptionInfoCard({ option, productAvailableDays, productChildrenAg
           </button>
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div
+      data-reveal={`option-${option.id}`}
+      onClick={onSelect ? () => { onSelect(); revealCard(`option-${option.id}`); } : undefined}
+      className={`rounded-2xl border p-4 space-y-3 shadow-md shadow-black/15 transition ${
+        selected ? 'border-gold/70 bg-ink/60 ring-1 ring-gold/40' : 'border-gold/15 bg-ink/40'
+      } ${onSelect ? 'cursor-pointer' : ''}`}
+    >
+      {/* Nombre + precio */}
+      <div
+        {...(onToggle ? {
+          role: 'button',
+          tabIndex: 0,
+          'aria-expanded': open,
+          onClick: onToggle,
+          onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } },
+        } : {})}
+        className={`flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 ${onToggle ? 'relative cursor-pointer select-none pr-8' : ''}`}
+      >
+        {onToggle && (
+          <ChevronDown
+            className={`absolute right-0 top-1 h-5 w-5 text-gold transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+            strokeWidth={2}
+            aria-hidden
+          />
+        )}
+        <div className="flex min-w-0 items-start gap-3">
+          {houseImage && (
+            <span
+              className={`shrink-0 h-12 w-12 md:h-14 md:w-14 overflow-hidden rounded-xl border border-gold/30 ring-1 ring-inset ring-gold/10 ${houseImageIsLogo ? 'bg-ink p-1.5' : 'bg-ink'}`}
+              title={houseName ?? undefined}
+            >
+              <FadeImg src={houseImage} alt={houseName ?? ''} className={`h-full w-full ${houseImageIsLogo ? 'object-contain' : 'object-cover'}`} />
+            </span>
+          )}
+          <div className="min-w-0">
+            {houseName && houseImage && (
+              <p className="mb-0.5 truncate text-[10px] md:text-[11px] uppercase tracking-wider text-gold-soft">{houseName}</p>
+            )}
+            <p className="font-display text-lg md:text-xl text-cream leading-tight">{option.name_es}</p>
+            {option.name_en && option.name_en !== option.name_es && (
+              <p className="text-xs text-cream/35 italic mt-0.5">{option.name_en}</p>
+            )}
+            {open && option.description_es && (
+              <p className="text-xs text-cream/60 mt-1 leading-relaxed">{option.description_es}</p>
+            )}
+          </div>
+        </div>
+        <div className="sm:text-right shrink-0">
+          <p className="text-gold font-display text-xl leading-none whitespace-nowrap">
+            {usd(option.price_adult_usd)}
+            {adultArs != null && (
+              <> <span className="text-cream/30">/</span> <span className="text-lg">{fmtArs(adultArs)}</span></>
+            )}
+          </p>
+          <p className="text-[10px] text-cream/40 mt-0.5">por adulto</p>
+          {showChildPrice && (
+            <p className="text-xs text-cream/50 mt-1">
+              Menor{productChildrenAgeLabel ? ` (${productChildrenAgeLabel})` : ''}: {usd(option.price_child_usd)}
+              {childArs != null && <> / {fmtArs(childArs)}</>}
+            </p>
+          )}
+          {open && rate != null && (
+            // Es el dólar con el que se cobra la tarjeta (oficial + markup), el mismo del checkout:
+            // la referencia en pesos coincide con lo que paga el cliente online.
+            <p className="text-[10px] text-cream/35 mt-0.5">Dólar de hoy: {fmtArs(rate)}</p>
+          )}
+          {commissionPercent != null && (
+            <p className="text-[11px] text-gold-soft mt-1.5">Tu incentivo online: {pct(commissionPercent)} del servicio, sin el traslado</p>
+          )}
+          {open && commissionPercent != null && sellsCash && (
+            <p className="text-[10px] text-cream/40 mt-0.5 sm:max-w-[10rem] sm:ml-auto">En efectivo: lo que cobres menos el neto a rendir</p>
+          )}
+        </div>
+      </div>
+
+      {open && (onToggle ? <Collapse className="space-y-3">{details}</Collapse> : details)}
     </div>
   );
 }

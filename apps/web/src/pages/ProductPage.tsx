@@ -20,10 +20,11 @@ import NumberStepper from '../components/NumberStepper';
 import { computeBookingTotals, round2, transferPriceRange, transferUnitPrice, transferZoneNote } from '../lib/pricing';
 import { zoneForHotel, useHotels } from '../lib/hotels';
 import TransferSection from '../components/TransferSection';
-import { Bus, CalendarDays, MapPin, Sparkles } from 'lucide-react';
+import { Bus, CalendarDays, ChevronDown, MapPin, Sparkles } from 'lucide-react';
 import { buildHouseScheduleLines } from '../lib/schedule';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 import { scrollToTarget } from '../lib/scrollToTarget';
+import { initialOpenCards, openCard, toggleCard } from '../lib/openCards';
 import { useIsPhone } from '../lib/useIsPhone';
 import { createPortal } from 'react-dom';
 import BackClose from '../components/BackClose';
@@ -99,6 +100,9 @@ export default function ProductPage() {
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null);
+  // Acordeón de servicios: cuáles están desplegados (hasta dos). Es aparte del servicio ELEGIDO, que es uno solo
+  // y es el que alimenta "Tu elección".
+  const [openIds, setOpenIds] = useState<number[]>([]);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState<'mercadopago' | 'cash' | 'pix'>('mercadopago');
   const [checkoutPrefill, setCheckoutPrefill] = useState<{ date?: string; adults?: number; children?: number; infants?: number; transferWanted?: boolean; transferHotel?: string; transferRoom?: string }>({});
@@ -109,9 +113,15 @@ export default function ProductPage() {
   const [selectionPreview, setSelectionPreview] = useState<SelectionPreview>({ adults: 1, children: 0, transferQty: 0, infants: 0, capacityBlocked: false });
   const [sellerInfo, setSellerInfo] = useState<SellerPublicInfo | null>(null);
   // La fecha del servicio es obligatoria antes de seguir (13/12). Si se intenta seguir desde
-  // "Tu elección" o la barra del celular sin fecha, este contador le avisa a la tarjeta del
-  // servicio elegido que muestre el error, abra el calendario y se ponga a la vista.
-  const [dateNudge, setDateNudge] = useState(0);
+  // "Tu elección" o la barra del celular sin fecha, este contador le avisa a la tarjeta de
+  // ESE servicio que muestre el error y se ponga a la vista (la despliega si estaba cerrada). Guarda el id para que
+  // elegir después otro servicio no le dispare el mismo aviso.
+  const [dateNudge, setDateNudge] = useState<{ optionId: number; n: number } | null>(null);
+  const nudgeDate = () => {
+    if (selectedOptionId == null) return;
+    setOpenIds((ids) => openCard(ids, selectedOptionId));
+    setDateNudge((prev) => ({ optionId: selectedOptionId, n: (prev?.n ?? 0) + 1 }));
+  };
   const goToOption = (id: number) => {
     // scrollToTarget re-mide la tarjeta en cada cuadro: la anterior se achica y esta se despliega mientras se
     // desplaza la vista, y con un scroll de destino fijo quedaba unos píxeles más abajo (sobre todo en el celular).
@@ -150,6 +160,8 @@ export default function ProductPage() {
           ? p.options.find((o) => String(o.id) === requestedOptionId)
           : null;
         setSelectedOptionId((requested ?? p.options[0])?.id ?? null);
+        setOpenIds(initialOpenCards(p.options.map((o) => o.id), requested?.id));
+        setDateNudge(null);
       })
       .catch((err: Error) => { if (!cancelled) setError(err.message); });
     return () => { cancelled = true; };
@@ -260,6 +272,7 @@ export default function ProductPage() {
           <section id="product-options" className="mt-8 md:mt-12 scroll-below-header">
             <h2 className="font-display text-2xl md:text-3xl text-cream">{t('product.options_title')}</h2>
             <p className="mt-2 text-cream/60 text-sm">{t('product.options_subtitle')}</p>
+            {product.options.length > 1 && <p className="mt-1 text-cream/60 text-sm">{t('product.options_hint')}</p>}
 
             <HowToBookCard cardOn={cardOn} pixOn={pixOn} showCash={showCashMethod} />
 
@@ -277,15 +290,20 @@ export default function ProductPage() {
                     ? product.images.map((img) => img.url)
                     : (product.hero_image ? [product.hero_image] : [])}
                   imageStartAt={i}
-                  selected={opt.id === selectedOptionId}
-                  dateNudge={opt.id === selectedOptionId ? dateNudge : 0}
-                  onSelect={() => {
-                    // Al elegir OTRO servicio, la tarjeta sube hasta quedar justo bajo el menú (13/12): así no hay
-                    // que andar scrolleando para encontrarla. Volver a tocar la ya elegida no mueve nada.
-                    if (opt.id === selectedOptionId) return;
+                  logoUrl={product.logo_url}
+                  open={openIds.includes(opt.id)}
+                  onToggle={() => {
+                    const opening = !openIds.includes(opt.id);
+                    setOpenIds(toggleCard(openIds, opt.id));
+                    if (!opening) return;
+                    // Al abrirla queda elegida y sube hasta quedar justo bajo el menú, aunque arriba se cierre otra.
                     setSelectedOptionId(opt.id);
                     requestAnimationFrame(() => goToOption(opt.id));
                   }}
+                  selected={opt.id === selectedOptionId}
+                  dateNudge={dateNudge?.optionId === opt.id ? dateNudge.n : 0}
+                  // Con dos abiertas, tocar adentro de la otra la elige sin mover la pantalla.
+                  onSelect={() => setSelectedOptionId(opt.id)}
                   onPreviewChange={setSelectionPreview}
                   onBook={(pax) => {
                     setSelectedOptionId(opt.id);
@@ -324,9 +342,13 @@ export default function ProductPage() {
             option={selectedOption}
             sellerInfo={sellerInfo}
             preview={selectionPreview}
-            onGoToOption={() => { if (selectedOptionId != null) goToOption(selectedOptionId); }}
+            onGoToOption={() => {
+              if (selectedOptionId == null) return;
+              setOpenIds((ids) => openCard(ids, selectedOptionId));
+              requestAnimationFrame(() => goToOption(selectedOptionId));
+            }}
             onBook={(method) => {
-              if (!selectionPreview.date) { setDateNudge((n) => n + 1); return; }
+              if (!selectionPreview.date) { nudgeDate(); return; }
               setCheckoutPaymentMethod(method);
               setCheckoutPrefill({
                 date: selectionPreview.date,
@@ -377,7 +399,7 @@ export default function ProductPage() {
             type="button"
             disabled={selectionPreview.capacityBlocked}
             onClick={() => {
-              if (!selectionPreview.date) { setDateNudge((n) => n + 1); return; }
+              if (!selectionPreview.date) { nudgeDate(); return; }
               setCheckoutPaymentMethod(defaultPaymentMethod);
               setCheckoutPrefill({
                 date: selectionPreview.date,
@@ -424,7 +446,7 @@ function formatShortDate(iso: string): string {
 }
 
 function OptionCard({
-  option, productAvailableDays, productChildrenAgeLabel, productInfantAgeLabel, imageUrls, imageStartAt, selected, dateNudge, onSelect, onPreviewChange, onBook, lang,
+  option, productAvailableDays, productChildrenAgeLabel, productInfantAgeLabel, imageUrls, imageStartAt, logoUrl, open, onToggle, selected, dateNudge, onSelect, onPreviewChange, onBook, lang,
 }: {
   option: ProductOption;
   productAvailableDays: number[];
@@ -432,6 +454,10 @@ function OptionCard({
   productInfantAgeLabel: string | null;
   imageUrls: string[];
   imageStartAt: number;
+  logoUrl: string | null;
+  // Desplegada o cerrada (acordeón). Cerrada muestra solo logo, nombre y precios; lo ya cargado no se pierde al cerrarla.
+  open: boolean;
+  onToggle: () => void;
   selected: boolean;
   // Cambia cuando se quiso seguir sin fecha desde afuera de la tarjeta (ver dateNudge en ProductPage).
   dateNudge: number;
@@ -500,6 +526,8 @@ function OptionCard({
   const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined);
   const dateFieldRef = useRef<HTMLDivElement>(null);
   const [dateError, setDateError] = useState(false);
+  // Cerrar la tarjeta también cierra su calendario: si no, al reabrirla aparecería desplegado.
+  useEffect(() => { if (!open) setDateOpen(false); }, [open]);
   const dateModal = useIsPhone();
   // Sin fecha no se sigue: se lleva a la persona hasta el aviso rojo de "falta la fecha". NO se abre el calendario
   // solo (18/12): quien tocó "Reservar" no entiende por qué le aparece un calendario; primero tiene que ver QUÉ falta,
@@ -614,12 +642,8 @@ function OptionCard({
   return (
     <div
       id={`product-option-${option.id}`}
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      onClick={onSelect}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(); } }}
-      className={`scroll-below-header text-left rounded-lg border p-5 transition cursor-pointer select-none ${
+      data-selected={selected}
+      className={`scroll-below-header text-left rounded-lg border transition ${
         selected
           // Tinte dorado sobre fondo SÓLIDO: con bg-gold/5 solo, se veían las chispas del fondo
           // (NightSky) a través de la tarjeta elegida.
@@ -627,6 +651,60 @@ function OptionCard({
           : 'border-gold/10 bg-ink-soft hover:border-gold/30'
       }`}
     >
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-controls={`product-option-body-${option.id}`}
+        onClick={onToggle}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}
+        className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 sm:gap-x-4 gap-y-3 rounded-lg p-4 sm:px-5 cursor-pointer select-none"
+      >
+        {(logoUrl || imageUrls.length > 0) && (
+          <span className={`shrink-0 h-14 w-14 overflow-hidden rounded-xl border border-gold/30 ring-1 ring-inset ring-gold/10 bg-ink ${logoUrl ? 'p-1.5' : ''}`}>
+            <FadeImg src={logoUrl ?? imageUrls[0]} alt="" className={`h-full w-full ${logoUrl ? 'object-contain' : 'object-cover'}`} />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <h3 className="font-display text-xl sm:text-2xl leading-tight text-cream">{name}</h3>
+          <p className="mt-1 text-xs text-gold-soft">{t(open ? 'product.option_close' : 'product.option_open')}</p>
+        </div>
+        {/* Precios siempre a la vista, también con la tarjeta cerrada: adulto y menor, en dólares y en pesos, para
+            comparar servicios de un vistazo. En el celular van en una fila debajo del título. */}
+        <div className="order-3 sm:order-none w-full sm:w-auto shrink-0 flex gap-2 sm:text-right">
+          <div className="flex-1 sm:flex-none rounded-lg border border-gold/25 bg-gold/5 px-3 py-1.5">
+            <p className="text-[10px] uppercase tracking-wider text-cream/50">{t('product.price_adult')}</p>
+            <div className="flex flex-wrap items-baseline gap-x-2 sm:block">
+              <p className="font-display text-xl text-gold leading-tight whitespace-nowrap">{usd(option.price_adult_usd)}</p>
+              {exchangeRate != null && (
+                <p className="text-[11px] text-cream/50 whitespace-nowrap">{ars(option.price_adult_usd * exchangeRate)}</p>
+              )}
+            </div>
+          </div>
+          {showChildPrice && (
+            <div className="flex-1 sm:flex-none rounded-lg border border-gold/15 bg-ink/30 px-3 py-1.5">
+              <p className="text-[10px] uppercase tracking-wider text-cream/50">
+                {t('product.price_child')}{productChildrenAgeLabel ? ` · ${productChildrenAgeLabel}` : ''}
+              </p>
+              <div className="flex flex-wrap items-baseline gap-x-2 sm:block">
+                <p className="font-display text-lg text-gold-soft leading-tight whitespace-nowrap">{usd(option.price_child_usd)}</p>
+                {exchangeRate != null && (
+                  <p className="text-[11px] text-cream/50 whitespace-nowrap">{ars((option.price_child_usd ?? 0) * exchangeRate)}</p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+        <ChevronDown
+          className={`order-2 sm:order-none h-5 w-5 shrink-0 text-gold transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+          strokeWidth={2}
+          aria-hidden
+        />
+      </div>
+
+      {open && (
+      <Collapse overflowWhenOpen>
+      <div id={`product-option-body-${option.id}`} className="border-t border-gold/10 px-4 pb-4 pt-4 sm:px-5 sm:pb-5" onClick={() => { if (!selected) onSelect(); }}>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         {imageUrls.length > 0 && (
           <CardSlideshow
@@ -636,8 +714,7 @@ function OptionCard({
           />
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="font-display text-2xl text-cream">{name}</h3>
-          {description && <p className="mt-1 text-xs text-cream/70">{description}</p>}
+          {description && <p className="text-xs text-cream/70">{description}</p>}
           {(option.has_dinner || option.transfer_mode !== 'none') && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {option.has_dinner && (
@@ -654,29 +731,6 @@ function OptionCard({
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border border-sky-700/40 bg-sky-900/10 text-sky-300/80">
                   🚐 {t('product.transfer_optional')}
                 </span>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Precios a la vista en el borde superior derecho (13/12): adulto y menor, en dólares y en pesos,
-            para comparar servicios de un vistazo. En el celular pasa a una fila debajo del título. */}
-        <div className="w-full sm:w-auto sm:ml-auto shrink-0 flex sm:flex-col gap-2 sm:gap-1.5 sm:text-right">
-          <div className="flex-1 sm:flex-none rounded-lg border border-gold/25 bg-gold/5 px-3 py-1.5">
-            <p className="text-[10px] uppercase tracking-wider text-cream/50">{t('product.price_adult')}</p>
-            <p className="font-display text-xl text-gold leading-tight whitespace-nowrap">{usd(option.price_adult_usd)}</p>
-            {exchangeRate != null && (
-              <p className="text-[11px] text-cream/50 whitespace-nowrap">{ars(option.price_adult_usd * exchangeRate)}</p>
-            )}
-          </div>
-          {showChildPrice && (
-            <div className="flex-1 sm:flex-none rounded-lg border border-gold/15 bg-ink/30 px-3 py-1.5">
-              <p className="text-[10px] uppercase tracking-wider text-cream/50">
-                {t('product.price_child')}{productChildrenAgeLabel ? ` · ${productChildrenAgeLabel}` : ''}
-              </p>
-              <p className="font-display text-lg text-gold-soft leading-tight whitespace-nowrap">{usd(option.price_child_usd)}</p>
-              {exchangeRate != null && (
-                <p className="text-[11px] text-cream/50 whitespace-nowrap">{ars((option.price_child_usd ?? 0) * exchangeRate)}</p>
               )}
             </div>
           )}
@@ -967,7 +1021,9 @@ function OptionCard({
           <p className="mt-1.5 text-center text-[11px] text-cream/45">{t('product.next_step_note')}</p>
         </div>
       </div>
-
+      </div>
+      </Collapse>
+      )}
     </div>
   );
 }

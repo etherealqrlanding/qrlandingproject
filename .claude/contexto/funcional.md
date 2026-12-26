@@ -46,6 +46,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - El cliente elige casa → servicio (tier) → fecha en el calendario → adultos, menores e infantes →
   traslado (si el tier lo ofrece) → datos personales (la nacionalidad es obligatoria) y acepta los
   términos.
+- **Servicios en acordeón** (página de cada casa y Catálogo del recomendador, desde el 26/12/2026): cada servicio se ve cerrado, con el logo de la casa, el nombre y el precio de adulto y de menor (en el Catálogo, también el % de incentivo); al tocarlo se despliega con toda su información. Pueden quedar **dos abiertos a la vez** para compararlos: al abrir el tercero se cierra el que lleva más tiempo abierto. Viniendo de elegir un servicio en la home, llega ya abierto; una casa con un solo servicio lo muestra abierto. Cerrar una tarjeta no borra lo cargado; abrir o elegir otro servicio sí empieza de cero. Si se toca "Reservar" sin fecha, la tarjeta elegida se abre sola y muestra qué falta. En Nueva reserva y en la carga del admin los servicios siguen siempre desplegados. Regla en `apps/web/src/lib/openCards.ts`.
 - **La tarjeta de cada servicio arma la reserva:** ahí mismo elige pasajeros, fecha y, si quiere traslado, el hotel y la
   habitación. Debajo del total está el botón **"Continuar con la reserva"**, con un aviso de qué falta ("Elegí la fecha…",
   "Elegí tu hotel…") que pasa a "¡Listo!" cuando está todo. Lo elegido llega ya cargado al formulario final, donde solo
@@ -153,6 +154,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - **Una orden pagada solo cambia por su propio pago.** Un intento rechazado que llega tarde o un pago
   viejo no la tocan. Un **segundo pago aprobado** para la misma reserva es un **doble cobro**: no pisa
   el primero y dispara una alerta [URGENTE] para devolverlo.
+- **Pago tardío sobre una "Fallida":** si el cliente paga el link después de que la marcaste Fallida, la reserva se confirma sola solo si la fecha todavía tiene lugar (y vuelve a Órdenes si estaba archivada). Si el lugar ya se vendió, queda Fallida y llega una alerta [URGENTE] para devolver el pago.
 - **Links del portal y del panel:** el de tarjeta vence a las 3 horas, igual que la reserva. Si la
   tarjeta es rechazada, la reserva sigue pendiente con su lugar y el cliente puede reintentar. El QR de
   PIX dura unos 30 minutos y el cliente puede generar otro desde el mismo link.
@@ -187,6 +189,7 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
   cancelar, reprogramar ni cambiar el hotel (sí confirmar un cobro). Cualquier corrección la hace el
   admin.
 - **Histórico de la orden — qué se cobró y qué se devolvió:** cada ampliación (a cobrar, cobrada en efectivo o por tarjeta) y cada reducción muestra un cuadro con el desglose por **adultos, menores, infantes y traslado** (cantidad × precio congelado de la reserva), el total en USD y en ARS, y la fecha y hora del movimiento; el título del evento dice si fue efectivo o tarjeta. El traslado es lo que sobra del monto una vez restadas las entradas (incluye el de los infantes, que no pagan entrada pero sí traslado). El primer paso de la orden muestra **qué incluía la compra original** (adultos, menores, infantes y traslado con su precio). Cada ampliación o reducción nueva guarda cómo estaba la reserva **antes y después**, así el cuadro dice cuántos pasajeros tenían traslado y a qué precio, y cierra con "Quedó en: …". Se arma al leer el histórico (`services/eventBreakdown.ts`): las ampliaciones y reducciones anteriores a este cambio muestran su desglose, pero sin la cantidad exacta de pasajeros con traslado; y en una reserva que ya se había modificado antes no se puede reconstruir con certeza la compra original, así que ahí no se muestra. Lo ven el recomendador y el admin.
+- **También quedan en el histórico** el link de pago de una ampliación con tarjeta (cuando se genera, antes de pagarse) y el pago real que llega sobre una orden que ya se había marcado pagada a mano.
 - **Reserva en efectivo sin cobrar:** al reducirla no hay devolución; solo baja el monto a cobrar, y
   el email al cliente lo dice así. También se puede **ampliar sin cobrar**: la ampliación queda aparte, se
   cobra después de la reserva original (son dos cobros) y el admin los ve separados en el detalle. En el portal del recomendador, si la reserva y su ampliación están sin cobrar, hay **un solo botón** ("Confirmar cobro de todo (reserva + ampliación)") que muestra la suma y cobra las dos juntas; la ampliación conserva solo "Cancelar". Si la reserva ya estaba cobrada, queda únicamente el botón de la ampliación.
@@ -238,7 +241,8 @@ sincroniza). Los PIN del equipo tienen su propio reseteo por link, aparte de la 
 - Desde el detalle de la orden → **Reintegrar reserva** (solo tarjeta con pago confirmado). El detalle
   dice qué pasarela cobró (Mercado Pago o Payway) y el dinero se devuelve por esa.
 - **Total:** devuelve el pago original **y cada ampliación pagada por link**; la orden pasa a
-  Reintegrada y se cancelan las ampliaciones pendientes.
+  Reintegrada y se cancelan las ampliaciones pendientes. Si las reducciones ya habían devuelto todo el pago original, devuelve lo que
+  queda en las ampliaciones; esas reducciones nunca anulan por sí solas la reserva.
 - **Parcial:** un monto en USD; sale solo del pago original (tope: total menos ampliaciones). La orden
   sigue Pagada con el total y la comisión ajustados.
 - Repetir el botón (doble clic, error de red) **nunca devuelve dos veces**: Mercado Pago reconoce el
@@ -371,7 +375,7 @@ reserva **pagada** lleva "este email es tu entrada" y el voucher. Destildar "not
 mail al admin ni al recomendador.
 
 **Alertas [URGENTE]** (una sola vez por pago): pago aprobado sin reserva, doble cobro, pago sobre una
-orden ya cerrada, pago llegado después de vencer su cupo en espera, ampliación cobrada que no se pudo
+orden ya cerrada, pago sobre una "Fallida" sin lugar, ampliación pagada dos veces, pago llegado después de vencer su cupo en espera, ampliación cobrada que no se pudo
 sumar, PIX pagado de un QR viejo.
 
 **Dónde mirar:** `api/src/services/email.ts`, `emailRetry.ts`, `emailContactsLogic.ts`, `emailDeliveryLogic.ts` y
